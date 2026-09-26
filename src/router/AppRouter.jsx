@@ -36,6 +36,7 @@ import OrganizerReportTemplatesPage from '../pages/OrganizerReportTemplatesPage'
 import OrganizerFinancePage from '../pages/OrganizerFinancePage';
 import OrganizerEventFinancePage from '../pages/OrganizerEventFinancePage';
 import VendorDashboardPage from '../pages/VendorDashboardPage';
+import VendorServicesPage from '../pages/VendorServicesPage';
 import CreateEventPage from '../pages/CreateEventPage';
 import InvitationAcceptPage from '../pages/InvitationAcceptPage';
 import NotificationPage from '../pages/NotificationPage';
@@ -133,7 +134,7 @@ const AppRouter = () => {
         <Route path="/vendor" element={<ProtectedRoute allowedRoles={['VENDOR']}><VendorLayout /></ProtectedRoute>}>
           <Route index element={<Navigate to="/vendor/dashboard" replace />} />
           <Route path="dashboard" element={<VendorDashboardPage />} />
-          <Route path="services" element={<VendorDashboardPage />} />
+          <Route path="services" element={<VendorServicesPage />} />
           <Route path="orders" element={<VendorDashboardPage />} />
           <Route path="chat" element={<VendorDashboardPage />} />
           <Route path="ai" element={<VendorDashboardPage />} />
