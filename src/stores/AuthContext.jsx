@@ -5,6 +5,18 @@ import { AuthContext } from './authContext';
 
 import { DEMO_ACCOUNTS } from '../constants/demoAccounts';
 
+const sanitizeUser = (userData) => {
+  if (!userData) return userData;
+  let fullName = userData.fullName || '';
+  if (fullName.includes('?') || !fullName.trim()) {
+    if (userData.role === 'VENDOR') fullName = 'Đối Tác Cung Cấp Vendor';
+    else if (userData.role === 'ADMIN') fullName = 'Quản Trị Viên Hệ Thống';
+    else if (userData.role === 'ATTENDEE') fullName = 'Khách Hàng Tham Gia';
+    else if (userData.role === 'ORGANIZER') fullName = 'Prestige Events JSC';
+  }
+  return { ...userData, fullName };
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -13,7 +25,16 @@ export const AuthProvider = ({ children }) => {
     const savedUser = localStorage.getItem('user');
     const token = localStorage.getItem('accessToken');
     if (savedUser && token) {
-      setUser(JSON.parse(savedUser));
+      try {
+        const parsed = JSON.parse(savedUser);
+        const cleaned = sanitizeUser(parsed);
+        if (cleaned.fullName !== parsed.fullName) {
+          localStorage.setItem('user', JSON.stringify(cleaned));
+        }
+        setUser(cleaned);
+      } catch (e) {
+        setUser(null);
+      }
     }
     setLoading(false);
   }, []);
@@ -22,13 +43,14 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await authService.login(email, password);
       const { accessToken, refreshToken, user: userData } = response.data;
+      const cleanedUser = sanitizeUser(userData);
 
       localStorage.setItem('accessToken', accessToken);
       localStorage.setItem('refreshToken', refreshToken);
-      localStorage.setItem('user', JSON.stringify(userData));
+      localStorage.setItem('user', JSON.stringify(cleanedUser));
 
-      setUser(userData);
-      return userData;
+      setUser(cleanedUser);
+      return cleanedUser;
     } catch (error) {
       // Check if matches one of the 4 demo accounts
       const normalizedEmail = (email || '').trim().toLowerCase();
