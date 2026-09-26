@@ -39,6 +39,7 @@ import VendorDashboardPage from '../pages/VendorDashboardPage';
 import VendorServicesPage from '../pages/VendorServicesPage';
 import VendorOrdersPage from '../pages/VendorOrdersPage';
 import VendorReportsPage from '../pages/VendorReportsPage';
+import VendorSettingsPage from '../pages/VendorSettingsPage';
 import CreateEventPage from '../pages/CreateEventPage';
 import InvitationAcceptPage from '../pages/InvitationAcceptPage';
 import NotificationPage from '../pages/NotificationPage';
@@ -141,7 +142,7 @@ const AppRouter = () => {
           <Route path="chat" element={<VendorDashboardPage />} />
           <Route path="ai" element={<VendorDashboardPage />} />
           <Route path="reports" element={<VendorReportsPage />} />
-          <Route path="settings" element={<SettingsPage />} />
+          <Route path="settings" element={<VendorSettingsPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
