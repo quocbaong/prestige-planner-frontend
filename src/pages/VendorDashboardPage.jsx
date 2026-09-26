@@ -93,7 +93,12 @@ const VendorDashboardPage = () => {
               <h2 className="text-xl font-bold text-slate-900">Doanh thu theo tháng</h2>
               <p className="text-sm text-slate-500">Tăng trưởng so với tháng trước</p>
             </div>
-            <button className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">Tháng 9</button>
+            <button
+              onClick={() => navigate('/vendor/reports')}
+              className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 transition"
+            >
+              Chi tiết báo cáo
+            </button>
           </div>
 
           <div className="flex h-56 items-end gap-4">
