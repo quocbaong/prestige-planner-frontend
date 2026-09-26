@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight,
   Bot,
@@ -38,6 +39,8 @@ const quickActions = [
 ];
 
 const VendorDashboardPage = () => {
+  const navigate = useNavigate();
+
   return (
     <div className="space-y-8">
       <section className="rounded-[32px] border border-slate-200 bg-gradient-to-br from-indigo-600 via-blue-600 to-sky-500 p-6 text-white shadow-xl shadow-indigo-500/20 sm:p-8">
@@ -53,7 +56,10 @@ const VendorDashboardPage = () => {
             </p>
           </div>
 
-          <button className="inline-flex items-center justify-center rounded-2xl bg-white px-5 py-3 text-sm font-bold text-primary shadow-lg shadow-blue-950/10 transition hover:-translate-y-0.5">
+          <button
+            onClick={() => navigate('/vendor/services')}
+            className="inline-flex items-center justify-center rounded-2xl bg-white px-5 py-3 text-sm font-bold text-primary shadow-lg shadow-blue-950/10 transition hover:-translate-y-0.5 active:translate-y-0"
+          >
             + Tạo gói dịch vụ
           </button>
         </div>
@@ -110,7 +116,14 @@ const VendorDashboardPage = () => {
             </div>
             <div className="space-y-3">
               {quickActions.map(({ title, desc, icon: Icon }) => (
-                <div key={title} className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                <div
+                  key={title}
+                  onClick={() => {
+                    if (title === 'Đăng ký dịch vụ mới') navigate('/vendor/services');
+                    else if (title === 'Xem chat với organizer') navigate('/vendor/chat');
+                  }}
+                  className="rounded-2xl border border-slate-200 bg-slate-50 p-3 transition hover:bg-slate-100 hover:border-slate-300 cursor-pointer"
+                >
                   <div className="flex items-start gap-3">
                     <div className="rounded-xl bg-indigo-100 p-2 text-indigo-600">
                       <Icon className="h-4 w-4" />
@@ -144,7 +157,12 @@ const VendorDashboardPage = () => {
         <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5 flex items-center justify-between">
             <h2 className="text-xl font-bold text-slate-900">Dịch vụ đang hoạt động</h2>
-            <button className="text-sm font-semibold text-primary">Xem tất cả</button>
+            <button
+              onClick={() => navigate('/vendor/services')}
+              className="text-sm font-semibold text-primary hover:underline"
+            >
+              Xem tất cả
+            </button>
           </div>
 
           <div className="space-y-4">
