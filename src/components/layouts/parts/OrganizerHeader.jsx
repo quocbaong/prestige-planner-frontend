@@ -5,7 +5,7 @@ import UserProfileModal from '../../modals/UserProfileModal';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { notificationService } from '../../../services/notificationService';
 
-const OrganizerHeader = ({ onToggleSidebar }) => {
+const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -90,9 +90,12 @@ const OrganizerHeader = ({ onToggleSidebar }) => {
           <div className="flex items-center gap-2">
             <button
               onClick={onToggleSidebar}
-              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors mr-1"
+              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors mr-1 cursor-pointer"
+              title={isSidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
             >
-              <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">menu</span>
+              <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">
+                {isSidebarOpen ? 'menu_open' : 'menu'}
+              </span>
             </button>
 
             <div className="flex items-center gap-1.5 overflow-hidden">
