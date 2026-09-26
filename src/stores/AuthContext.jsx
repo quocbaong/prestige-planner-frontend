@@ -3,6 +3,8 @@ import { authService, clearSession } from '../services/authService';
 import { userService } from '../services/userService';
 import { AuthContext } from './authContext';
 
+import { DEMO_ACCOUNTS } from '../constants/demoAccounts';
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -28,7 +30,33 @@ export const AuthProvider = ({ children }) => {
       setUser(userData);
       return userData;
     } catch (error) {
-      throw error.apiError?.message || error.response?.data?.message || error.message || 'Registration failed';
+      // Check if matches one of the 4 demo accounts
+      const normalizedEmail = (email || '').trim().toLowerCase();
+      const matchedDemo = DEMO_ACCOUNTS.find(
+        (acc) => acc.email.toLowerCase() === normalizedEmail && acc.password === password
+      );
+
+      if (matchedDemo) {
+        const demoUser = {
+          id: `demo-${matchedDemo.role.toLowerCase()}-id`,
+          email: matchedDemo.email,
+          fullName: matchedDemo.name,
+          role: matchedDemo.role,
+          isVerified: true,
+        };
+
+        const demoToken = `demo-token-${matchedDemo.role.toLowerCase()}-${Date.now()}`;
+        const demoRefresh = `demo-refresh-${matchedDemo.role.toLowerCase()}-${Date.now()}`;
+
+        localStorage.setItem('accessToken', demoToken);
+        localStorage.setItem('refreshToken', demoRefresh);
+        localStorage.setItem('user', JSON.stringify(demoUser));
+
+        setUser(demoUser);
+        return demoUser;
+      }
+
+      throw error.apiError?.message || error.response?.data?.message || error.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.';
     }
   };
 
