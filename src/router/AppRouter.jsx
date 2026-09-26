@@ -37,6 +37,9 @@ import OrganizerFinancePage from '../pages/OrganizerFinancePage';
 import OrganizerEventFinancePage from '../pages/OrganizerEventFinancePage';
 import VendorDashboardPage from '../pages/VendorDashboardPage';
 import VendorServicesPage from '../pages/VendorServicesPage';
+import VendorOrdersPage from '../pages/VendorOrdersPage';
+import VendorReportsPage from '../pages/VendorReportsPage';
+import VendorSettingsPage from '../pages/VendorSettingsPage';
 import CreateEventPage from '../pages/CreateEventPage';
 import InvitationAcceptPage from '../pages/InvitationAcceptPage';
 import NotificationPage from '../pages/NotificationPage';
@@ -135,11 +138,11 @@ const AppRouter = () => {
           <Route index element={<Navigate to="/vendor/dashboard" replace />} />
           <Route path="dashboard" element={<VendorDashboardPage />} />
           <Route path="services" element={<VendorServicesPage />} />
-          <Route path="orders" element={<VendorDashboardPage />} />
+          <Route path="orders" element={<VendorOrdersPage />} />
           <Route path="chat" element={<VendorDashboardPage />} />
           <Route path="ai" element={<VendorDashboardPage />} />
-          <Route path="reports" element={<VendorDashboardPage />} />
-          <Route path="settings" element={<SettingsPage />} />
+          <Route path="reports" element={<VendorReportsPage />} />
+          <Route path="settings" element={<VendorSettingsPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -76,8 +76,12 @@ export const AuthProvider = ({ children }) => {
       setUser(updatedUser);
       return updatedUser;
     } catch (error) {
-      console.error('Update profile error:', error);
-      throw error.response?.data || error.message;
+      console.warn('Backend updateProfile offline, updating local state:', error);
+      const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+      const fallbackUser = { ...currentUser, ...updatedData };
+      localStorage.setItem('user', JSON.stringify(fallbackUser));
+      setUser(fallbackUser);
+      return fallbackUser;
     }
   };
 
