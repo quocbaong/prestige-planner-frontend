@@ -8,16 +8,14 @@ const VendorLayout = () => {
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-800">
-      <div className="hidden lg:block">
-        <VendorSidebar
-          isCollapsed={!isSidebarOpen}
-          onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
-        />
-      </div>
+      <VendorSidebar
+        isCollapsed={!isSidebarOpen}
+        onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
+      />
 
       <div
         className={`flex-1 flex flex-col min-h-screen transition-all duration-300 ${
-          isSidebarOpen ? 'lg:ml-64' : 'lg:ml-20 ml-0'
+          isSidebarOpen ? 'ml-64' : 'ml-20'
         }`}
       >
         <VendorHeader

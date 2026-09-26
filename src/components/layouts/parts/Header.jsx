@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
-import { Search, Bell, Mail, ChevronRight, Settings, User as UserIcon, LogOut, Check } from 'lucide-react';
+import { Search, Bell, Mail, ChevronRight, Settings, User as UserIcon, LogOut, Check, Menu } from 'lucide-react';
 import UserProfileModal from '../../modals/UserProfileModal';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { useAuth } from '../../../stores/useAuth';
 import { notificationService } from '../../../services/notificationService';
 
-const Header = () => {
+const Header = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -105,8 +105,20 @@ const Header = () => {
     <>
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/80 backdrop-blur-xl px-5 py-3.5 sm:px-6 lg:px-8 flex items-center justify-between">
         {/* Title / Breadcrumbs */}
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          {getBreadcrumbs()}
+        <div className="flex items-center gap-3 text-sm text-slate-500">
+          {onToggleSidebar && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              className="p-1.5 hover:bg-slate-100 rounded-xl transition-colors text-slate-600 cursor-pointer"
+              title={isSidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          )}
+          <div className="flex items-center gap-2">
+            {getBreadcrumbs()}
+          </div>
         </div>
 
         {/* Right Actions */}

@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
-import { Search, Bell, User as UserIcon, Settings, LogOut, Check } from 'lucide-react';
+import { Search, Bell, User as UserIcon, Settings, LogOut, Check, Menu } from 'lucide-react';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { useAuth } from '../../../stores/useAuth';
 import UserProfileModal from '../../modals/UserProfileModal';
 import { notificationService } from '../../../services/notificationService';
 
-const AttendeeHeader = () => {
+const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -56,8 +56,18 @@ const AttendeeHeader = () => {
   return (
     <>
       <header className="h-[var(--topbar-height)] border-b border-slate-50 bg-white sticky top-0 z-[100] px-8 flex items-center justify-between">
-        {/* Left: Search Bar */}
-        <div className="flex-1 max-w-[400px]">
+        {/* Left: Toggle & Search Bar */}
+        <div className="flex-1 max-w-[440px] flex items-center gap-3">
+          {onToggleSidebar && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0"
+              title={isSidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          )}
           <div className="relative w-full group">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-400 group-focus-within:text-indigo-600 transition-all" />
             <input
