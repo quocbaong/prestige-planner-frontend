@@ -27,7 +27,7 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '../../../stores/useAuth';
 
-const VendorHeader = ({ onToggleSidebar }) => {
+const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isEditAccountModalOpen, setIsEditAccountModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState('profile'); // 'profile' | 'security'
@@ -140,12 +140,13 @@ const VendorHeader = ({ onToggleSidebar }) => {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/80 backdrop-blur-xl">
         <div className="flex items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button
               onClick={onToggleSidebar}
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              title={isSidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
             >
               <Menu className="h-4 w-4" />
             </button>

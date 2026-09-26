@@ -12,6 +12,8 @@ import GlobalEventsPage from '../pages/GlobalEventsPage';
 import BroadcastPage from '../pages/BroadcastPage';
 import FeedbackPage from '../pages/FeedbackPage';
 import SettingsPage from '../pages/SettingsPage';
+import OrganizerSettingsPage from '../pages/OrganizerSettingsPage';
+import AttendeeSettingsPage from '../pages/AttendeeSettingsPage';
 import GuestsPage from '../pages/GuestsPage';
 import AdminReportsPage from '../pages/AdminReportsPage';
 import AdminFinancePage from '../pages/AdminFinancePage';
@@ -108,7 +110,7 @@ const AppRouter = () => {
           <Route path="qr" element={<AttendeeQRPage />} />
           <Route path="reviews" element={<AttendeeReviewPage />} />
           <Route path="favorites" element={<AttendeeFavoritesPage />} />
-          <Route path="settings" element={<SettingsPage />} />
+          <Route path="settings" element={<AttendeeSettingsPage />} />
           <Route path="help" element={<SupportPage />} />
           <Route path="notifications" element={<NotificationPage />} />
         </Route>
@@ -128,7 +130,7 @@ const AppRouter = () => {
           <Route path="reports/templates" element={<OrganizerReportTemplatesPage />} />
           <Route path="finance" element={<OrganizerFinancePage />} />
           <Route path="finance/:id" element={<OrganizerEventFinancePage />} />
-          <Route path="settings" element={<SettingsPage />} />
+          <Route path="settings" element={<OrganizerSettingsPage />} />
           <Route path="help" element={<SupportPage />} />
           <Route path="notifications" element={<NotificationPage />} />
         </Route>
@@ -143,6 +145,7 @@ const AppRouter = () => {
           <Route path="ai" element={<VendorDashboardPage />} />
           <Route path="reports" element={<VendorReportsPage />} />
           <Route path="settings" element={<VendorSettingsPage />} />
+          <Route path="help" element={<SupportPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
