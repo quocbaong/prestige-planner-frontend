@@ -1,36 +1,32 @@
 import React from 'react';
-import { TrendingUp, TrendingDown } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, Star } from 'lucide-react';
 
-const StatCard = ({ title, value, subtext, trend, trendValue, icon: Icon, iconBg, iconColor, rating }) => { void Icon;
+const StatCard = ({ title, value, subtext, trend, trendValue, icon: Icon, iconBg, iconColor, rating }) => {
   return (
-    <div className="bg-white p-6 rounded-[24px] border border-border-color hover:shadow-xl hover:shadow-primary/5 transition-all duration-300">
-      <div className="flex justify-between items-start gap-4 mb-4">
-        <div className="flex-1 min-w-0">
-          <h3 className="text-text-secondary text-sm font-semibold mb-1 truncate" title={title}>{title}</h3>
-          <p className="text-[19px] sm:text-2xl font-extrabold text-text-primary tracking-tight whitespace-nowrap">{value}</p>
+    <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+      <div className="mb-3.5 flex items-center justify-between">
+        <div className={`rounded-2xl p-2.5 ${iconBg || 'bg-indigo-50'} ${iconColor || 'text-indigo-600'}`}>
+          {Icon && <Icon className="h-5 w-5" />}
         </div>
-        <div className={`p-3 rounded-2xl shrink-0 ${iconBg} ${iconColor}`}>
-          <Icon className="w-6 h-6" />
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2">
         {trendValue && (
-          <div className={`flex items-center gap-0.5 text-xs font-bold ${trend === 'up' ? 'text-green-500' : 'text-red-500'}`}>
-            {trend === 'up' ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-            <span>{trendValue}</span>
-          </div>
+          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
+            trend === 'down' ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'
+          }`}>
+            {trend === 'down' ? <ArrowDownRight className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}
+            {trendValue}
+          </span>
         )}
-        <span className="text-[12px] text-text-secondary font-medium">{subtext}</span>
-
-        {rating && (
-          <div className="flex items-center gap-0.5">
-            {[...Array(5)].map((_, i) => (
-              <span key={i} className={`text-xs ${i < Math.floor(rating) ? 'text-yellow-400' : 'text-gray-200'}`}>★</span>
-            ))}
+        {rating !== undefined && rating !== null && (
+          <div className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-600">
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            <span>{rating > 0 ? rating : '5.0'}</span>
           </div>
         )}
       </div>
+
+      <p className="text-sm font-medium text-slate-500 truncate" title={title}>{title}</p>
+      <h3 className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">{value}</h3>
+      {subtext && <p className="mt-1 text-xs font-medium text-slate-400">{subtext}</p>}
     </div>
   );
 };
