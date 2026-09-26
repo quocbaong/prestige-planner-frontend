@@ -171,13 +171,7 @@ const VendorHeader = ({ onToggleSidebar }) => {
               <Bell className="h-4 w-4" />
             </button>
 
-            <button
-              onClick={() => navigate('/vendor/settings')}
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"
-              title="Cài đặt hệ thống"
-            >
-              <Settings className="h-4 w-4" />
-            </button>
+
 
             <div className="relative">
               <button

@@ -103,16 +103,7 @@ const AttendeeHeader = () => {
             <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} onNotificationStateChanged={fetchNotifications} />
           </div>
 
-          {/* Settings Icon */}
-          <button
-            onClick={() => navigate('/attendee/settings')}
-            className={`p-2 rounded-xl text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition-all ${
-              location.pathname === '/attendee/settings' ? 'text-indigo-600 bg-indigo-50' : ''
-            }`}
-            title="Cài đặt hệ thống"
-          >
-            <Settings className="w-6 h-6" />
-          </button>
+
 
           {/* User Profile Trigger and Menu */}
           <div className="relative">

@@ -139,15 +139,7 @@ const Header = () => {
 
             <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} onNotificationStateChanged={fetchNotifications} />
 
-            <Link
-              to="/admin/settings"
-              className={`rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition cursor-pointer ${
-                location.pathname === '/admin/settings' ? 'bg-primary/10 text-primary border-primary/20' : ''
-              }`}
-              title="Cấu hình hệ thống"
-            >
-              <Settings className="w-4 h-4" />
-            </Link>
+
           </div>
 
           <div className="h-6 w-px bg-slate-200 mx-1 hidden sm:block"></div>
