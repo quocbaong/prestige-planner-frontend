@@ -140,7 +140,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/80 backdrop-blur-xl">
         <div className="flex items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button

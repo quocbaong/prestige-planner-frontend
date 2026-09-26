@@ -30,13 +30,13 @@ const OrganizerLayout = () => {
         transition={{ type: 'spring', damping: 26, stiffness: 240 }}
         className="flex-1 flex flex-col min-h-screen relative"
       >
-        <div className="sticky top-0 z-40 w-full">
+        <div className="sticky top-0 z-50 w-full">
           <OrganizerHeader
             onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
             isSidebarOpen={isSidebarOpen}
           />
         </div>
-        <main className="flex-1 w-full">
+        <main className="flex-1 w-full relative z-0">
           <Outlet />
         </main>
       </Motion.div>

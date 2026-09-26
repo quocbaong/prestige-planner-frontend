@@ -13,11 +13,13 @@ const MainLayout = () => {
         onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
       />
       <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        <Header
-          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-          isSidebarOpen={isSidebarOpen}
-        />
-        <main className="flex-1 overflow-y-auto w-full p-4 sm:p-6 lg:p-8">
+        <div className="sticky top-0 z-50 w-full">
+          <Header
+            onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+            isSidebarOpen={isSidebarOpen}
+          />
+        </div>
+        <main className="flex-1 overflow-y-auto w-full p-4 sm:p-6 lg:p-8 relative z-0">
           <Outlet />
         </main>
       </div>
