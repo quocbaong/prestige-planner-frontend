@@ -8,7 +8,7 @@ import {
   QrCode,
   Star,
   Heart,
-  LogOut,
+  Settings,
   HelpCircle
 } from 'lucide-react';
 import { useAuth } from '../../../stores/useAuth';
@@ -132,10 +132,13 @@ const AttendeeSidebar = ({ isCollapsed = false, onToggle }) => {
           isCollapsed={isCollapsed}
           onClick={() => navigate('/attendee/favorites')}
         />
-      </nav>
-
-      {/* Bottom Section */}
-      <div className={`pt-4 border-t border-slate-100 space-y-1 ${isCollapsed ? 'overflow-visible px-1' : 'px-4'}`}>
+        <SidebarItem
+          icon={Settings}
+          label="Cài đặt"
+          active={isActive('/attendee/settings')}
+          isCollapsed={isCollapsed}
+          onClick={() => navigate('/attendee/settings')}
+        />
         <SidebarItem
           icon={HelpCircle}
           label="Hỗ trợ"
@@ -143,32 +146,7 @@ const AttendeeSidebar = ({ isCollapsed = false, onToggle }) => {
           isCollapsed={isCollapsed}
           onClick={() => navigate('/attendee/help')}
         />
-        <SidebarItem
-          icon={LogOut}
-          label="Đăng xuất"
-          isCollapsed={isCollapsed}
-          onClick={handleLogout}
-        />
-
-        {/* Optional sidebar toggle at bottom */}
-        {onToggle && (
-          <div className="pt-2 border-t border-slate-100 flex justify-center">
-            <button
-              type="button"
-              onClick={onToggle}
-              title={isCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
-              className={`w-full flex items-center transition-all duration-200 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-50 ${
-                isCollapsed ? 'justify-center p-2.5 h-10 w-10 mx-auto' : 'gap-3 px-3 py-2'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[20px]">
-                {isCollapsed ? 'chevron_right' : 'chevron_left'}
-              </span>
-              {!isCollapsed && <span className="text-xs font-semibold">Thu gọn menu</span>}
-            </button>
-          </div>
-        )}
-      </div>
+      </nav>
     </aside>
   );
 };

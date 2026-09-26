@@ -68,6 +68,7 @@ const Sidebar = ({ isCollapsed = false, onToggle }) => {
     { icon: BarChart3, label: 'Báo cáo', path: '/admin/reports' },
     { icon: Wallet, label: 'Tài chính', path: '/admin/finance' },
     { icon: Settings, label: 'Cài đặt', path: '/admin/settings' },
+    { icon: HelpCircle, label: 'Hỗ trợ', path: '/admin/help' },
   ];
 
   return (
@@ -114,8 +115,8 @@ const Sidebar = ({ isCollapsed = false, onToggle }) => {
         })}
       </nav>
 
-      {/* AI Card & Bottom Section */}
-      <div className="pt-3 space-y-2 shrink-0">
+      {/* AI Card Section */}
+      <div className="pt-3 shrink-0">
         {!isCollapsed ? (
           <div className="rounded-2xl border border-primary/10 bg-primary/5 p-4">
             <div className="mb-1.5 flex items-center gap-2 text-primary">
@@ -139,41 +140,6 @@ const Sidebar = ({ isCollapsed = false, onToggle }) => {
               AI Quản Trị
               <div className="absolute top-1/2 -left-1 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
             </div>
-          </div>
-        )}
-
-        <div className={`pt-2 border-t border-slate-100 space-y-1 ${isCollapsed ? 'overflow-visible' : ''}`}>
-          <SidebarItem
-            icon={HelpCircle}
-            label="Hỗ trợ"
-            active={location.pathname === '/admin/help'}
-            isCollapsed={isCollapsed}
-            onClick={() => navigate('/admin/help')}
-          />
-          <SidebarItem
-            icon={LogOut}
-            label="Đăng xuất"
-            isCollapsed={isCollapsed}
-            onClick={handleLogout}
-          />
-        </div>
-
-        {/* Optional sidebar toggle at bottom */}
-        {onToggle && (
-          <div className="pt-2 border-t border-slate-100 flex justify-center">
-            <button
-              type="button"
-              onClick={onToggle}
-              title={isCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
-              className={`w-full flex items-center transition-all duration-200 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 ${
-                isCollapsed ? 'justify-center p-2.5 h-10 w-10 mx-auto' : 'gap-3 px-3 py-2'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[20px]">
-                {isCollapsed ? 'chevron_right' : 'chevron_left'}
-              </span>
-              {!isCollapsed && <span className="text-xs font-semibold">Thu gọn menu</span>}
-            </button>
           </div>
         )}
       </div>

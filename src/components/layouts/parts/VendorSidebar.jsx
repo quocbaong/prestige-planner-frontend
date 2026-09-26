@@ -8,6 +8,7 @@ import {
   Bot,
   BarChart3,
   Settings,
+  HelpCircle,
   Sparkles,
 } from 'lucide-react';
 import logo from '../../../assets/logo.png';
@@ -55,6 +56,7 @@ const VendorSidebar = ({ isCollapsed = false, onToggle }) => {
     { icon: Bot, label: 'AI hỗ trợ', path: '/vendor/ai' },
     { icon: BarChart3, label: 'Báo cáo', path: '/vendor/reports' },
     { icon: Settings, label: 'Cài đặt', path: '/vendor/settings' },
+    { icon: HelpCircle, label: 'Hỗ trợ', path: '/vendor/help' },
   ];
 
   return (
@@ -121,21 +123,6 @@ const VendorSidebar = ({ isCollapsed = false, onToggle }) => {
             AI Vendor
             <div className="absolute top-1/2 -left-1 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
           </div>
-        </div>
-      )}
-
-      {/* Optional sidebar toggle at bottom */}
-      {onToggle && (
-        <div className="pt-3 mt-2 border-t border-slate-100 flex justify-center">
-          <button
-            onClick={onToggle}
-            title={isCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
-            className="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition-colors"
-          >
-            <span className="material-symbols-outlined text-[20px]">
-              {isCollapsed ? 'chevron_right' : 'chevron_left'}
-            </span>
-          </button>
         </div>
       )}
     </aside>
