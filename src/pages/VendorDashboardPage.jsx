@@ -197,10 +197,22 @@ const VendorDashboardPage = () => {
         </div>
 
         <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h2 className="mb-5 text-xl font-bold text-slate-900">Đơn hàng mới</h2>
+          <div className="mb-5 flex items-center justify-between">
+            <h2 className="text-xl font-bold text-slate-900">Đơn hàng mới</h2>
+            <button
+              onClick={() => navigate('/vendor/orders')}
+              className="text-sm font-semibold text-primary hover:underline"
+            >
+              Xem tất cả
+            </button>
+          </div>
           <div className="space-y-3">
             {orders.map((order) => (
-              <div key={order.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+              <div
+                key={order.id}
+                onClick={() => navigate('/vendor/orders')}
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-3 transition hover:bg-slate-100 cursor-pointer"
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-bold text-slate-800">{order.item}</p>
