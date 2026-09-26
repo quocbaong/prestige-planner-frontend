@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../stores/useAuth';
 import {
   HelpCircle,
@@ -12,12 +13,28 @@ import {
   DollarSign,
   Sparkles,
   UserCheck,
-  ArrowRight
+  ArrowRight,
+  Store,
+  ShieldCheck,
+  CalendarCheck
 } from 'lucide-react';
 
 const SupportPage = () => {
   const { user } = useAuth();
-  const role = user?.role || 'ATTENDEE'; // Fallback to attendee
+  const location = useLocation();
+
+  // Xác định role dựa trên URL path trước, sau đó fallback theo user role trong auth context
+  const pathRole = location.pathname.startsWith('/admin')
+    ? 'ADMIN'
+    : location.pathname.startsWith('/organizer')
+    ? 'ORGANIZER'
+    : location.pathname.startsWith('/vendor')
+    ? 'VENDOR'
+    : location.pathname.startsWith('/attendee')
+    ? 'ATTENDEE'
+    : null;
+
+  const role = pathRole || user?.role || 'ATTENDEE';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFaq, setActiveFaq] = useState(null);
@@ -28,10 +45,21 @@ const SupportPage = () => {
   const [ticketMessage, setTicketMessage] = useState('');
   const supportTicketCreationSupported = false;
 
+  const roleDisplayName = role === 'ADMIN'
+    ? 'Quản trị viên'
+    : role === 'ORGANIZER'
+    ? 'Nhà tổ chức'
+    : role === 'VENDOR'
+    ? 'Nhà cung cấp dịch vụ (Vendor)'
+    : 'Khách tham gia sự kiện';
+
   // Chat assistant state
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState([
-    { sender: 'bot', text: `Xin chào! Tôi là trợ lý ảo NexusAI. Bạn cần hỗ trợ gì về vai trò ${role === 'ADMIN' ? 'Quản trị viên' : role === 'ORGANIZER' ? 'Nhà tổ chức' : 'Người tham gia'} của mình?` }
+    {
+      sender: 'bot',
+      text: `Xin chào! Tôi là trợ lý ảo Prestige AI. Bạn cần hỗ trợ gì về vai trò ${roleDisplayName} của mình?`
+    }
   ]);
 
   // Calculator state for Organizer
@@ -39,7 +67,12 @@ const SupportPage = () => {
   const [calcPrice, setCalcPrice] = useState('200000');
   const [calcCommission, setCalcCommission] = useState('15');
 
-  // Dynamic FAQs based on Role
+  // Calculator state for Vendor
+  const [vendorContractValue, setVendorContractValue] = useState('15000000');
+  const [vendorDepositRate, setVendorDepositRate] = useState('40');
+  const [vendorFeeRate, setVendorFeeRate] = useState('5');
+
+  // Dynamic FAQs based on Role (Đầy đủ cả 4 role: ADMIN, ORGANIZER, VENDOR, ATTENDEE)
   const faqs = {
     ADMIN: [
       {
@@ -52,17 +85,17 @@ const SupportPage = () => {
       },
       {
         q: "Cấu hình cổng thanh toán Stripe ở đâu?",
-        a: "Nhấp vào nút biểu tượng răng cưa 'Cài đặt' ở góc trên bên phải, kéo xuống phần 'API & Tích hợp' và nhập đầy đủ Publishable Key và Secret Key của tài khoản Stripe doanh nghiệp."
+        a: "Nhấp vào nút biểu tượng răng cưa 'Cài đặt' ở góc trên bên phải, chọn tab 'API & Tích hợp' và nhập đầy đủ Publishable Key và Secret Key của tài khoản Stripe doanh nghiệp."
       },
       {
         q: "Sao lưu cơ sở dữ liệu hệ thống như thế nào?",
-        a: "Trong phần 'Cài đặt' -> 'Sao lưu & Khôi phục', nhấp vào 'Sao lưu ngay'. Hệ thống sẽ tự động tạo file dump SQL và lưu trữ đám mây an toàn."
+        a: "Trong phần 'Cài đặt' -> tab 'Sao lưu & Khôi phục', nhấp vào 'Bắt đầu xuất dữ liệu ngay'. Hệ thống sẽ tự động tạo file dump SQL và tải về máy tính an toàn."
       }
     ],
     ORGANIZER: [
       {
         q: "Phí hoa hồng nền tảng được tính như thế nào?",
-        a: "Phí hoa hồng nền tảng được tính dựa trên tỷ lệ % (mặc định 15%) trừ trực tiếp trên tổng doanh số bán vé thực tế của từng sự kiện trước khi thanh toán."
+        a: "Phí hoa hồng nền tảng được tính dựa trên tỷ lệ % (mặc định 15%) trừ trực tiếp trên tổng doanh số bán vé thực tế của từng sự kiện trước khi đối soát thanh toán."
       },
       {
         q: "Làm cách nào để yêu cầu rút tiền doanh thu sự kiện?",
@@ -70,11 +103,29 @@ const SupportPage = () => {
       },
       {
         q: "Tôi có thể tự tạo mã giảm giá (voucher) cho khách hàng không?",
-        a: "Có, khi tạo hoặc chỉnh sửa sự kiện, bạn có thể thêm cấu hình vé Khuyến mãi hoặc liên hệ Admin để tạo các chiến dịch marketing lớn toàn hệ thống."
+        a: "Có, khi tạo hoặc chỉnh sửa sự kiện, bạn có thể thêm cấu hình vé Khuyến mãi hoặc tạo các chương trình ưu đãi Early Bird trực tiếp trên hệ thống."
       },
       {
         q: "Làm thế nào để kiểm tra danh sách và check-in khách mời?",
-        a: "Truy cập mục 'Khách mời' trên Sidebar để xem toàn bộ danh sách khách đăng ký, hoặc sử dụng công cụ quét mã QR trên ứng dụng di động để check-in tức thì tại sự kiện."
+        a: "Truy cập mục 'Người tham gia' trên Sidebar để xem toàn bộ danh sách khách đăng ký, hoặc sử dụng công cụ quét mã QR trên ứng dụng di động để check-in tức thì tại quầy sự kiện."
+      }
+    ],
+    VENDOR: [
+      {
+        q: "Làm thế nào để đăng tải dịch vụ hoặc thiết bị mới lên sàn?",
+        a: "Truy cập mục 'Dịch vụ' từ thanh menu bên trái, nhấn nút '+ Thêm dịch vụ mới', nhập đầy đủ tên gói dịch vụ, giá tiền, hình ảnh minh họa chất lượng cao và chọn đúng danh mục ngành hàng."
+      },
+      {
+        q: "Quy trình tiếp nhận và xử lý đơn đặt hàng (Booking) từ Nhà tổ chức?",
+        a: "Khi Ban tổ chức sự kiện gửi yêu cầu hợp tác, đơn hàng sẽ hiển thị tại mục 'Đơn hàng' ở trạng thái 'Chờ xác nhận'. Bạn có thể xem yêu cầu, trao đổi chi tiết kỹ thuật qua Chat và bấm 'Xác nhận đơn' hoặc 'Từ chối'."
+      },
+      {
+        q: "Chính sách thanh toán tiền đặt cọc và quyết toán hợp đồng dịch vụ?",
+        a: "Sau khi đơn hàng được xác nhận, tiền cọc từ Nhà tổ chức (thường là 30% - 50%) được giữ an toàn trên sàn và giải ngân vào tài khoản ngân hàng của bạn trong 24h. Khoản thanh toán còn lại sẽ được quyết toán sau khi sự kiện nghiệm thu thành công."
+      },
+      {
+        q: "Làm cách nào để tăng thứ hạng hiển thị và nhận nhiều đơn booking hơn?",
+        a: "Hoàn thiện 100% hồ sơ doanh nghiệp tại trang 'Cài đặt', duy trì tỷ lệ phản hồi tin nhắn nhanh, cập nhật hình ảnh dự án thực tế sắc nét và khuyến khích các Organizer đánh giá 5 sao sau khi hoàn thành sự kiện."
       }
     ],
     ATTENDEE: [
@@ -101,8 +152,7 @@ const SupportPage = () => {
 
   const handleTicketSubmit = (e) => {
     e.preventDefault();
-    // The frozen contract has no attendee/organizer ticket-create endpoint.
-    window.alert('Contract hiá»‡n táº¡i chÆ°a cÃ³ owner endpoint cho táº¡o support ticket.');
+    window.alert('Tính năng gửi Support Ticket trực tiếp hiện đang trong lộ trình phát triển. Vui lòng liên hệ Hotline khẩn cấp để được hỗ trợ tức thì.');
   };
 
   const handleBotQuestionClick = (question, answer) => {
@@ -131,12 +181,66 @@ const SupportPage = () => {
 
   const payoutResult = calculatePayout();
 
+  // Calculator helper for Vendor
+  const calculateVendorPayout = () => {
+    const val = parseFloat(vendorContractValue) || 0;
+    const depRate = parseFloat(vendorDepositRate) || 0;
+    const feeRate = parseFloat(vendorFeeRate) || 0;
+    const deposit = val * (depRate / 100);
+    const fee = val * (feeRate / 100);
+    const net = val - fee;
+
+    return {
+      deposit: deposit.toLocaleString('vi-VN') + ' đ',
+      fee: fee.toLocaleString('vi-VN') + ' đ',
+      net: net.toLocaleString('vi-VN') + ' đ'
+    };
+  };
+
+  const vendorPayoutResult = calculateVendorPayout();
+
+  // Danh mục sự cố phù hợp từng vai trò
+  const getCategories = () => {
+    if (role === 'VENDOR') {
+      return [
+        { value: 'ORDER_ISSUE', label: 'Xác nhận đơn hàng & Hợp đồng dịch vụ' },
+        { value: 'PAYMENT_PAYOUT', label: 'Quyết toán tiền cọc / Rút tiền về ngân hàng' },
+        { value: 'SERVICE_CATALOG', label: 'Đăng tải dịch vụ & Danh mục thiết bị' },
+        { value: 'TECH_ISSUE', label: 'Lỗi kỹ thuật hệ thống / Ứng dụng' },
+        { value: 'OTHER', label: 'Yêu cầu hỗ trợ khác' },
+      ];
+    }
+    if (role === 'ORGANIZER') {
+      return [
+        { value: 'EVENT_APPROVAL', label: 'Kiểm duyệt sự kiện & Đăng bán vé' },
+        { value: 'PAYMENT_PAYOUT', label: 'Đối soát & Rút doanh thu bán vé' },
+        { value: 'TICKETING', label: 'Cấu hình loại vé & Mã giảm giá' },
+        { value: 'TECH_ISSUE', label: 'Lỗi kỹ thuật check-in QR / Hệ thống' },
+        { value: 'OTHER', label: 'Yêu cầu hỗ trợ khác' },
+      ];
+    }
+    if (role === 'ADMIN') {
+      return [
+        { value: 'SERVER_INFRA', label: 'Hạ tầng máy chủ & Cơ sở dữ liệu' },
+        { value: 'SECURITY_ALERT', label: 'Cảnh báo an ninh & Xác thực 2FA' },
+        { value: 'API_INTEGRATION', label: 'Tích hợp Stripe / SendGrid API' },
+        { value: 'OTHER', label: 'Yêu cầu hỗ trợ khác' },
+      ];
+    }
+    return [
+      { value: 'TICKET_ISSUE', label: 'Vấn đề vé điện tử & Mã QR check-in' },
+      { value: 'PAYMENT_ISSUE', label: 'Thanh toán vé & Chính sách hoàn tiền' },
+      { value: 'EVENT_INFO', label: 'Thông tin địa điểm & Lịch trình sự kiện' },
+      { value: 'TECH_ISSUE', label: 'Lỗi ứng dụng di động / Tài khoản' },
+      { value: 'OTHER', label: 'Yêu cầu hỗ trợ khác' },
+    ];
+  };
+
   return (
     <div className="flex flex-col h-full bg-[#f8fafc] font-sans overflow-y-auto no-scrollbar">
 
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-800 text-white py-14 px-10 relative overflow-hidden flex-shrink-0">
-        {/* Decorative background shapes */}
         <div className="absolute top-0 right-0 w-96 h-96 bg-white/5 rounded-full blur-3xl -translate-y-12 translate-x-12 pointer-events-none"></div>
         <div className="absolute bottom-0 left-1/3 w-64 h-64 bg-purple-500/10 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -146,14 +250,16 @@ const SupportPage = () => {
             <span>Trang Hỗ Trợ Hệ Thống</span>
           </div>
 
-          <h1 className="text-4xl lg:text-5xl font-black tracking-tight leading-none">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-none">
             {role === 'ADMIN' ? 'Trung tâm Hỗ trợ Quản trị viên' :
              role === 'ORGANIZER' ? 'Trung tâm Hỗ trợ Nhà tổ chức' :
+             role === 'VENDOR' ? 'Trung tâm Hỗ trợ Đối tác Cung cấp (Vendor)' :
              'Trung tâm Hỗ trợ Người tham gia'}
           </h1>
           <p className="text-indigo-100 max-w-xl font-bold text-sm lg:text-base leading-relaxed">
             {role === 'ADMIN' ? 'Công cụ hướng dẫn vận hành hệ thống, tối ưu máy chủ, sao lưu dữ liệu và xử lý các phản hồi khẩn cấp.' :
              role === 'ORGANIZER' ? 'Giải đáp thắc mắc về tạo sự kiện, thiết lập loại vé, đối soát tài chính và quyết toán doanh thu bán vé.' :
+             role === 'VENDOR' ? 'Tìm kiếm câu trả lời về đăng tải dịch vụ, quản lý đơn đặt hàng (booking), đối soát thanh toán cọc và kết nối với Nhà tổ chức.' :
              'Tìm kiếm câu trả lời nhanh chóng về vé điện tử, thanh toán, mã QR check-in và quyền lợi khi tham dự sự kiện.'}
           </p>
 
@@ -172,7 +278,7 @@ const SupportPage = () => {
       </div>
 
       {/* Main Grid Content */}
-      <div className="max-w-[1200px] w-full mx-auto px-10 py-12 grid grid-cols-12 gap-8">
+      <div className="max-w-[1200px] w-full mx-auto px-6 sm:px-10 py-12 grid grid-cols-12 gap-8">
 
         {/* Left Column: FAQ & Interactive Tools (8/12) */}
         <div className="col-span-12 lg:col-span-8 space-y-8">
@@ -216,17 +322,17 @@ const SupportPage = () => {
             </div>
           </div>
 
-          {/* Interactive Tool based on role */}
+          {/* Interactive Tool based on role: ORGANIZER */}
           {role === 'ORGANIZER' && (
             <div className="bg-gradient-to-br from-indigo-900 to-purple-950 text-white rounded-[32px] p-8 shadow-xl relative overflow-hidden">
               <div className="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full blur-2xl -translate-y-8 translate-x-8"></div>
 
               <h2 className="text-lg font-black uppercase tracking-wider mb-6 flex items-center gap-2 text-indigo-200">
                 <DollarSign className="w-5 h-5 text-indigo-400" />
-                <span>Công Cụ Tính Doanh Thu Thực Nhận</span>
+                <span>Công Cụ Tính Doanh Thu Bán Vé Thực Nhận</span>
               </h2>
 
-              <div className="grid grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 <div className="space-y-2">
                   <label className="text-[10px] font-black text-indigo-300 uppercase tracking-widest">Số vé ước tính</label>
                   <input
@@ -256,7 +362,7 @@ const SupportPage = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-6 mt-8 pt-6 border-t border-white/10">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mt-8 pt-6 border-t border-white/10">
                 <div>
                   <p className="text-[10px] text-indigo-300 font-bold uppercase tracking-wider">Tổng Doanh Số</p>
                   <p className="text-xl font-black text-white mt-1">{payoutResult.gross}</p>
@@ -273,20 +379,98 @@ const SupportPage = () => {
             </div>
           )}
 
+          {/* Interactive Tool based on role: VENDOR */}
+          {role === 'VENDOR' && (
+            <div className="bg-gradient-to-br from-blue-900 via-indigo-900 to-slate-900 text-white rounded-[32px] p-8 shadow-xl relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-48 h-48 bg-white/5 rounded-full blur-2xl -translate-y-8 translate-x-8"></div>
+
+              <h2 className="text-lg font-black uppercase tracking-wider mb-6 flex items-center gap-2 text-cyan-200">
+                <Store className="w-5 h-5 text-cyan-400" />
+                <span>Công Cụ Tính Tiền Cọc & Thu Nhập Dịch Vụ Vendor</span>
+              </h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-cyan-300 uppercase tracking-widest">Giá trị dịch vụ (đ)</label>
+                  <input
+                    type="number"
+                    value={vendorContractValue}
+                    onChange={(e) => setVendorContractValue(e.target.value)}
+                    className="w-full bg-white/10 border border-white/10 rounded-xl p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-cyan-300 uppercase tracking-widest">Tỷ lệ đặt cọc (%)</label>
+                  <input
+                    type="number"
+                    value={vendorDepositRate}
+                    onChange={(e) => setVendorDepositRate(e.target.value)}
+                    className="w-full bg-white/10 border border-white/10 rounded-xl p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-cyan-300 uppercase tracking-widest">Phí dịch vụ sàn (%)</label>
+                  <input
+                    type="number"
+                    value={vendorFeeRate}
+                    onChange={(e) => setVendorFeeRate(e.target.value)}
+                    className="w-full bg-white/10 border border-white/10 rounded-xl p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mt-8 pt-6 border-t border-white/10">
+                <div>
+                  <p className="text-[10px] text-cyan-300 font-bold uppercase tracking-wider">Tiền Cọc Nhận Trước</p>
+                  <p className="text-xl font-black text-cyan-300 mt-1">{vendorPayoutResult.deposit}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-cyan-300 font-bold uppercase tracking-wider">Phí Nền Tảng</p>
+                  <p className="text-xl font-black text-rose-400 mt-1">{vendorPayoutResult.fee}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-cyan-300 font-bold uppercase tracking-wider">Thực Nhận Tổng Hợp Đồng</p>
+                  <p className="text-2xl font-black text-emerald-400 mt-1">{vendorPayoutResult.net}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Interactive Tool based on role: ADMIN */}
           {role === 'ADMIN' && (
             <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100/50">
               <h2 className="text-xl font-black text-slate-800 mb-6 flex items-center gap-2">
                 <UserCheck className="w-5 h-5 text-indigo-600" />
                 <span>Tiêu chuẩn Vận hành Hệ thống</span>
               </h2>
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
                   <h4 className="text-sm font-black text-slate-800">Thời gian phản hồi SLA</h4>
-                  <p className="text-xs text-slate-400 leading-relaxed font-bold">Cam kết phản hồi phản hồi/khiếu nại kỹ thuật của người dùng trong vòng tối đa 2 giờ làm việc kể từ khi nhận được ticket.</p>
+                  <p className="text-xs text-slate-500 leading-relaxed font-bold">Cam kết phản hồi phản hồi/khiếu nại kỹ thuật của người dùng trong vòng tối đa 2 giờ làm việc kể từ khi nhận được ticket.</p>
                 </div>
                 <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
                   <h4 className="text-sm font-black text-slate-800">Chu kỳ kiểm tra hiệu năng</h4>
-                  <p className="text-xs text-slate-400 leading-relaxed font-bold">Hệ thống tiến hành tự động hóa dọn dẹp cache Redis vào lúc 03:00 AM mỗi Chủ nhật để đảm bảo hiệu suất truy cập tốt nhất.</p>
+                  <p className="text-xs text-slate-500 leading-relaxed font-bold">Hệ thống tiến hành tự động hóa dọn dẹp cache Redis vào lúc 03:00 AM mỗi Chủ nhật để đảm bảo hiệu suất truy cập tốt nhất.</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Interactive Tool based on role: ATTENDEE */}
+          {role === 'ATTENDEE' && (
+            <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100/50">
+              <h2 className="text-xl font-black text-slate-800 mb-6 flex items-center gap-2">
+                <CalendarCheck className="w-5 h-5 text-indigo-600" />
+                <span>Quyền Lợi & Hướng Dẫn Dành Cho Khách Tham Dự</span>
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
+                  <h4 className="text-sm font-black text-slate-800">Bảo vệ quyền lợi vé điện tử</h4>
+                  <p className="text-xs text-slate-500 leading-relaxed font-bold">Mỗi vé sự kiện có mã QR duy nhất với chữ ký số bảo mật, hỗ trợ đổi trả nếu sự kiện thay đổi lịch trình theo quy định của Ban tổ chức.</p>
+                </div>
+                <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
+                  <h4 className="text-sm font-black text-slate-800">Check-in một chạm siêu tốc</h4>
+                  <p className="text-xs text-slate-500 leading-relaxed font-bold">Mở mã QR tại mục 'Vé của tôi' ngay trên điện thoại để nhân viên quét mã check-in qua cổng chỉ trong 1-2 giây không cần in vé giấy.</p>
                 </div>
               </div>
             </div>
@@ -308,66 +492,64 @@ const SupportPage = () => {
 
             {!supportTicketCreationSupported && (
               <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-800 font-bold leading-relaxed">
-                Chức năng tạo support ticket chưa có owner endpoint trong API contract hiện tại. Biểu mẫu được giữ để tham chiếu nhưng chưa thể gửi.
+                Chức năng gửi ticket trực tiếp đang được nâng cấp cổng xử lý SLA. Biểu mẫu được lưu giữ để tham chiếu.
               </div>
             )}
-              <form onSubmit={handleTicketSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Tiêu đề yêu cầu</label>
-                  <input
-                    type="text"
-                    value={ticketSubject}
-                    onChange={(e) => setTicketSubject(e.target.value)}
-                    placeholder="Tóm tắt ngắn gọn vấn đề cần hỗ trợ..."
-                    className="w-full bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
-                    required
-                  />
-                </div>
+            <form onSubmit={handleTicketSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Tiêu đề yêu cầu</label>
+                <input
+                  type="text"
+                  value={ticketSubject}
+                  onChange={(e) => setTicketSubject(e.target.value)}
+                  placeholder="Tóm tắt ngắn gọn vấn đề cần hỗ trợ..."
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
+                  required
+                />
+              </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Danh mục sự cố</label>
-                  <select
-                    value={ticketCategory}
-                    onChange={(e) => setTicketCategory(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all"
-                    required
-                  >
-                    <option value="">-- Chọn danh mục --</option>
-                    <option value="TECH_ISSUE">Lỗi kỹ thuật hệ thống</option>
-                    <option value="PAYMENT">Vấn đề thanh toán / Giao dịch</option>
-                    <option value="SUGGESTION">Góp ý phát triển sản phẩm</option>
-                    <option value="CONTENT_REPORT">Báo cáo nội dung xấu</option>
-                    <option value="OTHER">Lý do khác</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Mô tả chi tiết</label>
-                  <textarea
-                    rows={4}
-                    value={ticketMessage}
-                    onChange={(e) => setTicketMessage(e.target.value)}
-                    placeholder="Mô tả cụ thể sự cố bạn gặp phải để chúng tôi hỗ trợ nhanh nhất..."
-                    className="w-full bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-slate-700 font-medium text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={!supportTicketCreationSupported}
-                  className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white rounded-xl font-black text-[11px] uppercase tracking-wider shadow-lg shadow-indigo-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Danh mục sự cố</label>
+                <select
+                  value={ticketCategory}
+                  onChange={(e) => setTicketCategory(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all"
+                  required
                 >
-                  {!supportTicketCreationSupported ? (
-                    <>Chưa được hỗ trợ</>
-                  ) : (
-                    <>
-                      <span>Gửi yêu cầu ngay</span>
-                      <Send className="w-3.5 h-3.5" />
-                    </>
-                  )}
-                </button>
-              </form>
+                  <option value="">-- Chọn danh mục --</option>
+                  {getCategories().map((cat) => (
+                    <option key={cat.value} value={cat.value}>{cat.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Mô tả chi tiết</label>
+                <textarea
+                  rows={4}
+                  value={ticketMessage}
+                  onChange={(e) => setTicketMessage(e.target.value)}
+                  placeholder="Mô tả cụ thể sự cố bạn gặp phải để chúng tôi hỗ trợ nhanh nhất..."
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-slate-700 font-medium text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={!supportTicketCreationSupported}
+                className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white rounded-xl font-black text-[11px] uppercase tracking-wider shadow-lg shadow-indigo-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+              >
+                {!supportTicketCreationSupported ? (
+                  <>Đang cập nhật</>
+                ) : (
+                  <>
+                    <span>Gửi yêu cầu ngay</span>
+                    <Send className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
+            </form>
           </div>
 
           {/* Contact Channels */}
@@ -404,7 +586,7 @@ const SupportPage = () => {
                 <Sparkles className="w-4 h-4 text-yellow-300" />
               </div>
               <div>
-                <h3 className="font-black text-sm">NexusAI Assistant</h3>
+                <h3 className="font-black text-sm">Prestige AI Assistant</h3>
                 <p className="text-[9px] text-indigo-200 font-bold uppercase tracking-widest">Trợ lý hỗ trợ 24/7</p>
               </div>
             </div>
@@ -433,6 +615,25 @@ const SupportPage = () => {
           <div className="p-4 border-t border-slate-100 bg-white flex flex-col gap-2 flex-shrink-0">
             <p className="text-[9px] text-slate-400 font-black uppercase tracking-wider ml-1">Chọn câu hỏi nhanh:</p>
             <div className="flex flex-col gap-1.5 max-h-[120px] overflow-y-auto no-scrollbar">
+              {role === 'VENDOR' && (
+                <>
+                  <button
+                    onClick={() => handleBotQuestionClick("Khi nào nhận được tiền cọc đơn hàng?", "Tiền đặt cọc của Nhà tổ chức sẽ được giải ngân vào số tài khoản ngân hàng của bạn trong vòng 24 giờ sau khi hai bên xác nhận đơn.")}
+                    className="text-[11px] font-bold text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 p-2.5 rounded-xl text-left transition-all flex items-center justify-between"
+                  >
+                    <span>Khi nào nhận được tiền cọc đơn hàng?</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={() => handleBotQuestionClick("Làm sao thêm danh mục dịch vụ mới?", "Bạn vào mục 'Dịch vụ', nhấn '+ Thêm dịch vụ mới' và chọn đúng danh mục ngành hàng để Ban tổ chức dễ dàng tìm thấy.")}
+                    className="text-[11px] font-bold text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 p-2.5 rounded-xl text-left transition-all flex items-center justify-between"
+                  >
+                    <span>Làm sao thêm danh mục dịch vụ mới?</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </>
+              )}
+
               {role === 'ORGANIZER' && (
                 <>
                   <button
@@ -451,6 +652,7 @@ const SupportPage = () => {
                   </button>
                 </>
               )}
+
               {role === 'ATTENDEE' && (
                 <>
                   <button
@@ -469,6 +671,7 @@ const SupportPage = () => {
                   </button>
                 </>
               )}
+
               {role === 'ADMIN' && (
                 <>
                   <button
