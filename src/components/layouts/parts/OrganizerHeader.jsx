@@ -142,13 +142,7 @@ const OrganizerHeader = ({ onToggleSidebar }) => {
 
               <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} onNotificationStateChanged={fetchUnreadCount} />
 
-              <button
-                onClick={() => navigate('/organizer/settings')}
-                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all"
-                title="Cài đặt hệ thống"
-              >
-                <span className="material-symbols-outlined">settings</span>
-              </button>
+
             </div>
 
             {/* User Profile Trigger and Menu */}

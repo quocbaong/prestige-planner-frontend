@@ -1,57 +1,77 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { adminEventService } from '../services/adminEventService';
 import { eventService } from '../services/eventService';
+import StatCard from '../components/ui/StatCard';
 import {
-  ChevronRight,
+  Calendar,
+  Activity,
+  Clock,
+  AlertTriangle,
   Search,
   Filter,
-  MoreVertical,
+  RotateCcw,
   CheckCircle2,
   XCircle,
   Ban,
-  Eye,
-  RotateCcw,
-  AlertCircle,
-  Clock,
-  ExternalLink,
+  RefreshCw,
   ChevronLeft,
   ChevronsLeft,
+  ChevronRight,
   ChevronsRight,
+  ChevronDown,
   Sparkles,
   PieChart
 } from 'lucide-react';
 
-const StatCard = ({ title, value, valueColor = "text-text-primary", footer }) => (
-  <div className="bg-white p-3 rounded-2xl border border-border-color shadow-sm flex flex-col gap-1.5 min-w-[120px] flex-1">
-    <span className="text-[9px] uppercase tracking-widest font-black text-text-secondary/60">
-      {title}
-    </span>
-    <div className="space-y-2">
-      <h3 className={`text-2xl font-black tracking-tighter ${valueColor}`}>{value}</h3>
-      {footer}
-    </div>
-  </div>
-);
-
 const FilterDropdown = ({ label, value, onChange, options }) => (
   <div className="flex flex-col gap-1.5 flex-1 min-w-[180px]">
-    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">{label}</span>
-    <div className="relative group">
+    <span className="text-xs font-bold text-slate-500">{label}</span>
+    <div className="relative">
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-white border border-border-color rounded-xl py-3 px-4 text-sm font-bold text-text-primary appearance-none outline-none focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer"
+        className="w-full bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-2xl py-3 px-4 text-sm font-semibold text-slate-700 appearance-none outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all cursor-pointer"
       >
         {options.map(opt => (
           <option key={opt} value={opt}>{opt}</option>
         ))}
       </select>
-      <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center pointer-events-none group-focus:rotate-180 transition-transform">
-        <ChevronRight className="w-4 h-4 text-gray-400 rotate-90" />
+      <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
+        <ChevronDown className="w-4 h-4 text-slate-400" />
       </div>
     </div>
   </div>
 );
+
+const getStatusInfo = (statusText) => {
+  switch (statusText) {
+    case 'Đang diễn ra':
+      return {
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/60',
+        dotClass: 'bg-emerald-500',
+      };
+    case 'Chờ phê duyệt':
+      return {
+        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/60',
+        dotClass: 'bg-amber-500',
+      };
+    case 'Bị đình chỉ':
+      return {
+        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/60',
+        dotClass: 'bg-rose-500',
+      };
+    case 'Sắp diễn ra':
+      return {
+        badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200/60',
+        dotClass: 'bg-indigo-500',
+      };
+    default:
+      return {
+        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200/60',
+        dotClass: 'bg-slate-400',
+      };
+  }
+};
 
 const GlobalEventsPage = () => {
   const [loading, setLoading] = useState(true);
@@ -126,7 +146,7 @@ const GlobalEventsPage = () => {
           name: event.title,
           image: eventService.getEventImageUrl(event) || 'https://images.unsplash.com/photo-1540575861501-7ad05823c9f5?auto=format&fit=crop&q=80&w=200',
           organizer: { name: event.organizerName || '—', role: 'Verified', avatar: 'https://ui-avatars.com/api/?name=Organizer' },
-          status: { text: statusText, color: statusText === 'Bị đình chỉ' ? 'bg-red-50 text-red-600' : statusText === 'Chờ phê duyệt' ? 'bg-orange-50 text-orange-600' : 'bg-green-50 text-green-600' },
+          status: { text: statusText },
           joined: { current: joined, total, percent: total ? Math.round((joined / total) * 100) : 0 },
           date: event.startDate ? new Date(event.startDate).toLocaleDateString('vi-VN') : '--',
           time: event.startDate ? new Date(event.startDate).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '--',
@@ -140,7 +160,13 @@ const GlobalEventsPage = () => {
         return matchesSearch && matchesStatus;
       });
       setEvents(filteredEvents.slice((currentPage - 1) * 10, currentPage * 10));
-      setStats((current) => ({ ...current, totalEvents: mappedEvents.length, ongoingEvents: mappedEvents.filter(event => event.status.text === 'Đang diễn ra').length, pendingEvents: mappedEvents.filter(event => event.status.text === 'Chờ phê duyệt').length }));
+      setStats((current) => ({
+        ...current,
+        totalEvents: mappedEvents.length,
+        ongoingEvents: mappedEvents.filter(event => event.status.text === 'Đang diễn ra').length,
+        pendingEvents: mappedEvents.filter(event => event.status.text === 'Chờ phê duyệt').length,
+        reportedEvents: mappedEvents.filter(event => event.status.text === 'Bị đình chỉ').length
+      }));
       if (fetchedStats) setStats(fetchedStats);
 
       if (fetchedCategories) {
@@ -164,8 +190,8 @@ const GlobalEventsPage = () => {
       setPagination(fetchedPagination || {
         currentPage,
         pageSize: 10,
-        totalItems: fetchedEvents.length,
-        totalPages: Math.max(1, Math.ceil(fetchedEvents.length / 10)),
+        totalItems: filteredEvents.length,
+        totalPages: Math.max(1, Math.ceil(filteredEvents.length / 10)),
       });
     } catch (error) {
       console.error('Lỗi khi tải danh sách sự kiện', error);
@@ -186,6 +212,20 @@ const GlobalEventsPage = () => {
       organizerRole: selectedOrganizerRole,
       status: selectedStatus
     });
+  };
+
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setSelectedCategory("Tất cả hạng mục");
+    setSelectedOrganizerRole("Tất cả cấp độ");
+    setSelectedStatus("Tất cả trạng thái");
+    setAppliedFilters({
+      search: "",
+      category: "Tất cả hạng mục",
+      organizerRole: "Tất cả cấp độ",
+      status: "Tất cả trạng thái"
+    });
+    setCurrentPage(1);
   };
 
   const handleApproveEvent = async (dbId) => {
@@ -281,135 +321,174 @@ const GlobalEventsPage = () => {
   };
 
   return (
-    <div className="p-6 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 bg-[#fbfbfd]">
+    <div className="p-6 sm:p-8 space-y-8 bg-[#f8fafc] min-h-screen font-sans animate-in fade-in duration-500">
       {/* Header Section */}
-      <div className="flex justify-between items-start">
-        <div className="max-w-2xl">
-          <h1 className="text-4xl font-extrabold text-text-primary tracking-tight mb-2 whitespace-nowrap">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 text-primary px-3 py-1 text-xs font-bold mb-2">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Hệ thống Quản trị Sự kiện</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             Quản lý Sự kiện Toàn cầu
           </h1>
-          <p className="text-text-secondary font-medium">
-            Giám sát và kiểm duyệt tất cả các hoạt động trên nền tảng. <br />
-            Đảm bảo chất lượng nội dung và an toàn cho cộng đồng.
+          <p className="text-slate-500 max-w-2xl text-sm font-medium mt-1">
+            Giám sát, kiểm duyệt chất lượng nội dung và điều phối tất cả các hoạt động sự kiện trên toàn bộ nền tảng.
           </p>
         </div>
 
-        {/* Top Summary Stats */}
-        <div className="flex gap-2 w-full max-w-2xl">
-          <StatCard
-            title="Tổng sự kiện"
-            value={stats.totalEvents.toLocaleString()}
-            footer={
-              <div className="flex items-center gap-1.5 text-green-500 font-bold text-sm">
-                <span className="text-lg">↗</span> {stats.totalEventsTrend}
-              </div>
-            }
-          />
-          <StatCard
-            title="Đang diễn ra"
-            value={stats.ongoingEvents.toLocaleString()}
-            valueColor="text-primary"
-            footer={
-              <div className="w-full h-1 bg-gray-100 rounded-full overflow-hidden mt-1">
-                <div
-                  className="h-full bg-primary rounded-full transition-all duration-1000"
-                  style={{ width: `${stats.totalEvents > 0 ? (stats.ongoingEvents * 100) / stats.totalEvents : 0}%` }}
-                ></div>
-              </div>
-            }
-          />
-          <StatCard
-            title="Chờ duyệt"
-            value={stats.pendingEvents.toLocaleString()}
-            valueColor="text-orange-700"
-            footer={
-              <span className="inline-flex px-2 py-1 bg-orange-100 text-orange-700 rounded-full text-[10px] font-black uppercase tracking-tight">
-                Khẩn cấp
-              </span>
-            }
-          />
-          <StatCard
-            title="Bị báo cáo"
-            value={stats.reportedEvents.toLocaleString()}
-            valueColor="text-red-600"
-            footer={
-              <div className="flex items-center gap-1.5 text-red-600 font-bold text-xs">
-                <AlertCircle className="w-3.5 h-3.5 fill-current text-red-600" />
-                Cần xử lý
-              </div>
-            }
-          />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => fetchEvents()}
+            disabled={loading}
+            className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+            title="Làm mới dữ liệu"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-primary' : 'text-slate-500'}`} />
+            <span>Làm mới</span>
+          </button>
         </div>
       </div>
 
-      {/* Filters Area */}
-      <div className="bg-white p-6 rounded-3xl border border-border-color shadow-sm flex flex-wrap items-end gap-6">
-        <div className="flex flex-col gap-1.5 flex-1 min-w-[200px]">
-          <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Tìm kiếm sự kiện</span>
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Nhập tên, mô tả hoặc ID..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border border-border-color rounded-xl py-3 pl-10 pr-4 text-sm font-bold text-text-primary outline-none focus:ring-2 focus:ring-primary/20 transition-all"
-            />
-            <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+      {/* Core KPI Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+        <StatCard
+          title="Tổng sự kiện"
+          value={stats.totalEvents.toLocaleString()}
+          subtext="Toàn bộ sự kiện trên sàn"
+          trend="up"
+          trendValue={stats.totalEventsTrend || "+12%"}
+          icon={Calendar}
+          iconBg="bg-indigo-50"
+          iconColor="text-indigo-600"
+        />
+        <StatCard
+          title="Đang diễn ra"
+          value={stats.ongoingEvents.toLocaleString()}
+          subtext={stats.totalEvents > 0 ? `${Math.round((stats.ongoingEvents / stats.totalEvents) * 100)}% trên tổng số` : "Đang mở bán & hoạt động"}
+          trend="up"
+          trendValue={stats.ongoingEvents > 0 ? "Hoạt động" : "0"}
+          icon={Activity}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+        />
+        <StatCard
+          title="Chờ phê duyệt"
+          value={stats.pendingEvents.toLocaleString()}
+          subtext="Yêu cầu kiểm duyệt mới"
+          trend={stats.pendingEvents > 0 ? "warning" : "neutral"}
+          trendValue={stats.pendingEvents > 0 ? "Khẩn cấp" : "Đã duyệt hết"}
+          icon={Clock}
+          iconBg="bg-amber-50"
+          iconColor="text-amber-600"
+        />
+        <StatCard
+          title="Bị báo cáo / Đình chỉ"
+          value={stats.reportedEvents.toLocaleString()}
+          subtext="Cần xem xét an toàn"
+          trend={stats.reportedEvents > 0 ? "down" : "neutral"}
+          trendValue={stats.reportedEvents > 0 ? "Cần xử lý" : "An toàn"}
+          icon={AlertTriangle}
+          iconBg="bg-rose-50"
+          iconColor="text-rose-600"
+        />
+      </div>
+
+      {/* Search & Filter Toolbar */}
+      <div className="bg-white p-6 rounded-[28px] border border-slate-200/80 shadow-sm space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-bold text-slate-500">Tìm kiếm sự kiện</span>
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="Nhập tên, mô tả hoặc ID..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleApplyFilters(); }}
+                className="w-full bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-2xl py-3 pl-11 pr-4 text-sm font-semibold text-slate-800 placeholder:text-slate-400 outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all"
+              />
+              <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+            </div>
           </div>
+
+          <FilterDropdown
+            label="Hạng mục"
+            value={selectedCategory}
+            onChange={setSelectedCategory}
+            options={["Tất cả hạng mục", "Hội thảo", "Âm nhạc", "Thể thao", "Khác"]}
+          />
+          <FilterDropdown
+            label="Cấp độ tổ chức"
+            value={selectedOrganizerRole}
+            onChange={setSelectedOrganizerRole}
+            options={["Tất cả cấp độ", "Platinum", "Verified", "Standard"]}
+          />
+          <FilterDropdown
+            label="Trạng thái kiểm duyệt"
+            value={selectedStatus}
+            onChange={setSelectedStatus}
+            options={["Tất cả trạng thái", "Sắp diễn ra", "Đang diễn ra", "Đã hoàn tất", "Chờ phê duyệt", "Bị đình chỉ"]}
+          />
         </div>
 
-        <FilterDropdown
-          label="Lọc theo hạng mục"
-          value={selectedCategory}
-          onChange={setSelectedCategory}
-          options={["Tất cả hạng mục", "Hội thảo", "Âm nhạc", "Thể thao", "Khác"]}
-        />
-        <FilterDropdown
-          label="Hạng người tổ chức"
-          value={selectedOrganizerRole}
-          onChange={setSelectedOrganizerRole}
-          options={["Tất cả cấp độ", "Platinum", "Verified", "Standard"]}
-        />
-        <FilterDropdown
-          label="Trạng thái báo cáo"
-          value={selectedStatus}
-          onChange={setSelectedStatus}
-          options={["Tất cả trạng thái", "Sắp diễn ra", "Đang diễn ra", "Đã hoàn tất", "Chờ phê duyệt", "Bị đình chỉ"]}
-        />
-
-        <button
-          onClick={handleApplyFilters}
-          className="bg-primary hover:bg-primary-hover text-white px-8 py-3.5 rounded-2xl font-black text-sm transition-all flex items-center gap-2 shadow-xl shadow-primary/20 active:scale-95"
-        >
-          <Filter className="w-4 h-4 fill-current" />
-          Áp dụng lọc
-        </button>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+          <div className="text-xs font-semibold text-slate-500 flex items-center gap-2">
+            {appliedFilters.search || appliedFilters.category !== "Tất cả hạng mục" || appliedFilters.status !== "Tất cả trạng thái" ? (
+              <span className="inline-flex items-center gap-1.5 text-primary font-bold">
+                <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                Đang áp dụng bộ lọc tùy chỉnh
+              </span>
+            ) : (
+              <span>Hiển thị tất cả sự kiện trên hệ thống</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            {(searchQuery || selectedCategory !== "Tất cả hạng mục" || selectedOrganizerRole !== "Tất cả cấp độ" || selectedStatus !== "Tất cả trạng thái") && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="px-4 py-2.5 rounded-2xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Đặt lại
+              </button>
+            )}
+            <button
+              onClick={handleApplyFilters}
+              className="bg-primary hover:bg-primary-hover text-white px-6 py-2.5 rounded-2xl font-bold text-xs transition-all flex items-center gap-2 shadow-lg shadow-primary/20 active:scale-95 cursor-pointer"
+            >
+              <Filter className="w-3.5 h-3.5 fill-current" />
+              Áp dụng lọc
+            </button>
+          </div>
+        </div>
       </div>
 
       {actionError && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 animate-in fade-in">
           {actionError}
         </div>
       )}
 
       {/* Main Table Content */}
-      <div className="bg-white rounded-[32px] border border-border-color shadow-sm overflow-hidden">
+      <div className="bg-white rounded-[28px] border border-slate-200/80 shadow-sm overflow-hidden">
         {/* Table Toolbar */}
-        <div className="p-6 border-b border-border-color flex justify-between items-center">
-          <div className="flex items-center gap-4">
-            <h3 className="text-lg font-black text-text-primary">Danh sách sự kiện</h3>
-            <span className="text-sm font-medium text-text-secondary pl-4 border-l border-border-color">
-              Đã chọn <span className="font-black text-primary">{selectedIds.length}</span> mục
+        <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <h3 className="text-base font-bold text-slate-900">Danh sách sự kiện</h3>
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">
+              Đã chọn <strong className="text-primary ml-1">{selectedIds.length}</strong>
             </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               disabled={selectedIds.length === 0}
               onClick={handleBulkApprove}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition-all ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs transition-all ${
                 selectedIds.length > 0
-                  ? 'bg-green-50 text-green-700 hover:bg-green-100 cursor-pointer'
-                  : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/60 cursor-pointer shadow-sm'
+                  : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-transparent'
               }`}
             >
               <CheckCircle2 className="w-4 h-4" />
@@ -418,10 +497,10 @@ const GlobalEventsPage = () => {
             <button
               disabled={selectedIds.length === 0}
               onClick={handleBulkSuspend}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition-all ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs transition-all ${
                 selectedIds.length > 0
-                  ? 'bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer'
-                  : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60 cursor-pointer shadow-sm'
+                  : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-transparent'
               }`}
             >
               <Ban className="w-4 h-4" />
@@ -435,129 +514,158 @@ const GlobalEventsPage = () => {
           {loading ? (
             <div className="py-24 flex flex-col items-center justify-center gap-3">
               <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
-              <p className="text-sm font-bold text-text-secondary">Đang tải danh sách sự kiện...</p>
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Đang tải danh sách sự kiện...</p>
             </div>
           ) : events.length === 0 ? (
-            <div className="py-24 flex flex-col items-center justify-center gap-3 text-center">
-              <AlertCircle className="w-12 h-12 text-gray-300" />
-              <p className="text-lg font-black text-text-primary">Không tìm thấy sự kiện nào</p>
-              <p className="text-sm font-medium text-text-secondary">Vui lòng thử lại với bộ lọc khác hoặc từ khóa khác.</p>
+            <div className="py-20 flex flex-col items-center justify-center gap-3 text-center px-4">
+              <div className="w-16 h-16 rounded-full bg-slate-50 border border-slate-200/80 flex items-center justify-center text-slate-400 mb-1">
+                <Calendar className="w-8 h-8 text-slate-400" />
+              </div>
+              <p className="text-base font-bold text-slate-800">Không tìm thấy sự kiện nào</p>
+              <p className="text-xs font-medium text-slate-400 max-w-sm">
+                {appliedFilters.search || appliedFilters.category !== "Tất cả hạng mục" || appliedFilters.status !== "Tất cả trạng thái"
+                  ? "Không có sự kiện nào phù hợp với bộ lọc hiện tại. Hãy thử đặt lại để xem tất cả."
+                  : "Hệ thống chưa ghi nhận sự kiện nào hoặc dữ liệu đang được đồng bộ."}
+              </p>
+              {(appliedFilters.search || appliedFilters.category !== "Tất cả hạng mục" || appliedFilters.status !== "Tất cả trạng thái") && (
+                <button
+                  onClick={handleResetFilters}
+                  className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Xóa bộ lọc
+                </button>
+              )}
             </div>
           ) : (
             <table className="w-full text-left">
               <thead>
-                <tr className="border-b border-border-color bg-gray-50/50">
+                <tr className="border-b border-slate-100 bg-slate-50/75">
                   <th className="px-6 py-4 w-12">
                     <input
                       type="checkbox"
-                      className="rounded-md accent-primary"
+                      className="rounded-lg accent-primary w-4 h-4 cursor-pointer"
                       checked={events.length > 0 && selectedIds.length === events.length}
                       onChange={handleToggleSelectAll}
                     />
                   </th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase text-gray-400 tracking-widest">Sự kiện & ID</th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase text-gray-400 tracking-widest">Người tổ chức</th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase text-gray-400 tracking-widest">Trạng thái</th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase text-gray-400 tracking-widest text-center">Tham gia</th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase text-gray-400 tracking-widest">Ngày diễn ra</th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase text-gray-400 tracking-widest text-right">Thao tác</th>
+                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider">Sự kiện & ID</th>
+                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider">Người tổ chức</th>
+                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider">Trạng thái</th>
+                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider text-center">Tham gia</th>
+                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider">Thời gian</th>
+                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border-color">
-                {events.map((row) => (
-                  <tr key={row.dbId} className="hover:bg-gray-50/80 transition-all cursor-pointer group">
-                    <td className="px-6 py-6" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        className="rounded-md accent-primary"
-                        checked={selectedIds.includes(row.dbId)}
-                        onChange={() => handleToggleSelectOne(row.dbId)}
-                      />
-                    </td>
-                    <td className="px-6 py-6 font-bold">
-                      <div className="flex items-center gap-4">
-                        <img src={row.image} className="w-12 h-12 rounded-xl object-cover shadow-sm group-hover:scale-105 transition-transform" />
-                        <div>
-                          <p className="text-text-primary text-sm font-black tracking-tight">{row.name}</p>
-                          <p className="text-[11px] text-gray-400 font-bold uppercase tracking-widest mt-1">{row.id}</p>
+              <tbody className="divide-y divide-slate-100">
+                {events.map((row) => {
+                  const statusInfo = getStatusInfo(row.status.text);
+                  return (
+                    <tr key={row.dbId} className="hover:bg-slate-50/70 transition-colors group">
+                      <td className="px-6 py-5" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          className="rounded-lg accent-primary w-4 h-4 cursor-pointer"
+                          checked={selectedIds.includes(row.dbId)}
+                          onChange={() => handleToggleSelectOne(row.dbId)}
+                        />
+                      </td>
+                      <td className="px-6 py-5">
+                        <div className="flex items-center gap-3.5">
+                          <img
+                            src={row.image}
+                            alt={row.name}
+                            className="w-12 h-12 rounded-2xl object-cover shadow-sm ring-1 ring-slate-100 shrink-0 group-hover:scale-105 transition-transform"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-slate-900 text-sm font-bold truncate max-w-xs group-hover:text-primary transition-colors">
+                              {row.name}
+                            </p>
+                            <p className="text-[11px] text-slate-400 font-semibold font-mono mt-0.5 truncate">
+                              #{row.id}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-6">
-                      <div className="flex items-center gap-3">
-                        <img src={row.organizer.avatar} className="w-8 h-8 rounded-full border border-border-color" />
-                        <div>
-                          <p className="text-sm font-bold text-text-primary">{row.organizer.name}</p>
-                          <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
-                            row.organizer.role === 'Platinum' ? 'bg-blue-100 text-blue-600' :
-                            row.organizer.role === 'Verified' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'
-                          }`}>
-                            {row.organizer.role}
+                      </td>
+                      <td className="px-6 py-5">
+                        <div className="flex items-center gap-2.5">
+                          <img
+                            src={row.organizer.avatar}
+                            alt={row.organizer.name}
+                            className="w-8 h-8 rounded-full border border-slate-200 shrink-0"
+                          />
+                          <div>
+                            <p className="text-xs font-bold text-slate-800">{row.organizer.name}</p>
+                            <span className={`inline-block text-[9px] font-bold uppercase px-2 py-0.5 rounded-full mt-0.5 ${
+                              row.organizer.role === 'Platinum' ? 'bg-indigo-50 text-indigo-700' :
+                              row.organizer.role === 'Verified' ? 'bg-emerald-50 text-emerald-700' :
+                              'bg-slate-100 text-slate-600'
+                            }`}>
+                              {row.organizer.role}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-5">
+                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusInfo.badgeClass}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${statusInfo.dotClass} animate-pulse`} />
+                          {row.status.text}
+                        </span>
+                      </td>
+                      <td className="px-6 py-5 text-center">
+                        <div className="flex flex-col items-center gap-1.5 min-w-[100px]">
+                          <span className="text-xs font-bold text-slate-800">
+                            {row.joined.current} <span className="text-slate-400 font-medium">/ {row.joined.total}</span>
                           </span>
+                          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-primary to-indigo-500 rounded-full transition-all duration-700"
+                              style={{ width: `${row.joined.percent}%` }}
+                            />
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-6">
-                      <div className="flex items-center gap-2">
-                         <span className={`px-4 py-1.5 rounded-full text-[11px] font-black tracking-tight flex items-center gap-2 shadow-sm ${row.status.color}`}>
-                           <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${
-                             row.status.text === 'Đang diễn ra' ? 'bg-green-500' :
-                             row.status.text === 'Chờ phê duyệt' ? 'bg-orange-500' : 'bg-red-500'
-                           }`}></span>
-                           {row.status.text}
-                         </span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-6 text-center">
-                      <div className="flex flex-col items-center gap-2 min-w-[100px]">
-                        <span className="text-sm font-black text-text-primary tracking-tight">{row.joined.current} <span className="text-gray-300 font-medium">/ {row.joined.total}</span></span>
-                        <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                          <div className="h-full bg-green-500 rounded-full transition-all duration-1000" style={{ width: `${row.joined.percent}%` }}></div>
+                      </td>
+                      <td className="px-6 py-5 whitespace-nowrap">
+                        <p className="text-xs font-bold text-slate-800">{row.date}</p>
+                        <p className="text-[11px] text-slate-400 font-medium mt-0.5">{row.time}</p>
+                      </td>
+                      <td className="px-6 py-5" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex justify-end gap-1.5">
+                          {row.status.text === 'Chờ phê duyệt' && (
+                            <button
+                              disabled={processingIds.includes(row.dbId)}
+                              onClick={() => handleApproveEvent(row.dbId)}
+                              className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition cursor-pointer disabled:opacity-50"
+                              title="Phê duyệt sự kiện"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                            </button>
+                          )}
+                          {row.status.text === 'Chờ phê duyệt' && (
+                            <button
+                              disabled={processingIds.includes(row.dbId)}
+                              onClick={() => handleRejectEvent(row.dbId)}
+                              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer disabled:opacity-50"
+                              title="Từ chối sự kiện"
+                            >
+                              <XCircle className="w-4 h-4" />
+                            </button>
+                          )}
+                          {['Đang diễn ra', 'Sắp diễn ra'].includes(row.status.text) && (
+                            <button
+                              disabled={processingIds.includes(row.dbId)}
+                              onClick={() => handleSuspendEvent(row.dbId)}
+                              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer disabled:opacity-50"
+                              title="Đình chỉ sự kiện"
+                            >
+                              <Ban className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-6 whitespace-nowrap">
-                      <div>
-                        <p className="text-sm font-black text-text-primary">{row.date}</p>
-                        <p className="text-[11px] text-text-secondary font-medium mt-0.5">{row.time}</p>
-                      </div>
-                    </td>
-                    <td className="px-6 py-6" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex justify-end gap-2">
-                        {row.status.text === 'Chờ phê duyệt' && (
-                          <button
-                            disabled={processingIds.includes(row.dbId)}
-                            onClick={() => handleApproveEvent(row.dbId, row.name)}
-                            className="p-2.5 rounded-xl hover:bg-green-50 text-green-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                            title="Phê duyệt sự kiện"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                          </button>
-                        )}
-                        {row.status.text === 'Chờ phê duyệt' && (
-                          <button
-                            disabled={processingIds.includes(row.dbId)}
-                            onClick={() => handleRejectEvent(row.dbId)}
-                            className="p-2.5 rounded-xl hover:bg-red-50 text-red-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                            title="Từ chối sự kiện"
-                          >
-                            <XCircle className="w-4 h-4" />
-                          </button>
-                        )}
-                        {['Đang diễn ra', 'Sắp diễn ra'].includes(row.status.text) && (
-                          <button
-                            disabled={processingIds.includes(row.dbId)}
-                            onClick={() => handleSuspendEvent(row.dbId, row.name)}
-                            className="p-2.5 rounded-xl hover:bg-red-50 text-red-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                            title="Đình chỉ sự kiện"
-                          >
-                            <Ban className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -565,42 +673,42 @@ const GlobalEventsPage = () => {
 
         {/* Pagination */}
         {!loading && events.length > 0 && (
-          <div className="px-6 py-6 bg-gray-50/50 flex justify-between items-center">
-            <p className="text-sm font-medium text-text-secondary">
-              Hiển thị <span className="font-black text-text-primary">
+          <div className="px-6 py-4 bg-slate-50/75 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <p className="text-xs font-semibold text-slate-500">
+              Hiển thị <span className="font-bold text-slate-900">
                 {((pagination.currentPage - 1) * pagination.pageSize) + 1} - {Math.min(pagination.currentPage * pagination.pageSize, pagination.totalItems)}
-              </span> trong số <span className="font-black text-text-primary">{pagination.totalItems.toLocaleString()}</span> sự kiện
+              </span> trong số <span className="font-bold text-slate-900">{pagination.totalItems.toLocaleString()}</span> sự kiện
             </p>
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setCurrentPage(1)}
                 disabled={pagination.currentPage === 1}
-                className="p-2 rounded-lg text-gray-300 hover:text-text-primary disabled:text-gray-200 disabled:hover:text-gray-200 transition-colors"
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-white disabled:text-slate-300 disabled:hover:bg-transparent transition cursor-pointer disabled:cursor-not-allowed"
               >
                 <ChevronsLeft className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                 disabled={pagination.currentPage === 1}
-                className="p-2 rounded-lg text-gray-300 hover:text-text-primary disabled:text-gray-200 disabled:hover:text-gray-200 transition-colors"
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-white disabled:text-slate-300 disabled:hover:bg-transparent transition cursor-pointer disabled:cursor-not-allowed"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
-              <div className="flex items-center gap-1 mx-2">
+              <div className="flex items-center gap-1 mx-1">
                 {Array.from({ length: pagination.totalPages }, (_, i) => i + 1)
                   .filter(p => Math.abs(p - pagination.currentPage) <= 2 || p === 1 || p === pagination.totalPages)
                   .map((p, idx, arr) => {
                     const showEllipsis = idx > 0 && p - arr[idx - 1] > 1;
                     return (
                       <React.Fragment key={p}>
-                        {showEllipsis && <span className="px-2 text-gray-400">...</span>}
+                        {showEllipsis && <span className="px-2 text-slate-400 text-xs">...</span>}
                         <button
                           onClick={() => setCurrentPage(p)}
-                          className={`w-10 h-10 rounded-xl font-black text-sm transition-all ${
+                          className={`w-8 h-8 rounded-xl font-bold text-xs transition cursor-pointer ${
                             pagination.currentPage === p
-                              ? 'bg-primary text-white shadow-lg shadow-primary/20'
-                              : 'hover:bg-gray-200 text-text-secondary font-bold'
+                              ? 'bg-primary text-white shadow-sm'
+                              : 'hover:bg-white text-slate-600'
                           }`}
                         >
                           {p}
@@ -613,14 +721,14 @@ const GlobalEventsPage = () => {
               <button
                 onClick={() => setCurrentPage(prev => Math.min(prev + 1, pagination.totalPages))}
                 disabled={pagination.currentPage === pagination.totalPages}
-                className="p-2 rounded-lg text-gray-300 hover:text-text-primary disabled:text-gray-200 disabled:hover:text-gray-200 transition-colors"
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-white disabled:text-slate-300 disabled:hover:bg-transparent transition cursor-pointer disabled:cursor-not-allowed"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setCurrentPage(pagination.totalPages)}
                 disabled={pagination.currentPage === pagination.totalPages}
-                className="p-2 rounded-lg text-gray-300 hover:text-text-primary disabled:text-gray-200 disabled:hover:text-gray-200 transition-colors"
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-white disabled:text-slate-300 disabled:hover:bg-transparent transition cursor-pointer disabled:cursor-not-allowed"
               >
                 <ChevronsRight className="w-4 h-4" />
               </button>
@@ -629,25 +737,23 @@ const GlobalEventsPage = () => {
         )}
       </div>
 
-      {/* Bottom Area - AI and Distribution */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pb-12">
+      {/* Bottom Area - AI Insights & Distribution */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pb-8">
         {/* AI Banner */}
-        <div className="lg:col-span-2 relative group overflow-hidden bg-primary rounded-[40px] p-10 flex flex-col justify-between text-white shadow-2xl shadow-primary/30 min-h-[300px]">
-          <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-white/10 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/3"></div>
-          <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-blue-400/20 rounded-full blur-[60px] translate-y-1/3 -translate-x-1/4"></div>
+        <div className="lg:col-span-2 relative overflow-hidden bg-gradient-to-br from-primary via-indigo-600 to-purple-600 rounded-[28px] p-8 sm:p-10 flex flex-col justify-between text-white shadow-xl shadow-primary/10 min-h-[280px]">
+          <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-white/10 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/3 pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-blue-400/20 rounded-full blur-[60px] translate-y-1/3 -translate-x-1/4 pointer-events-none" />
 
           <div className="relative z-10">
-            <div className="flex items-center gap-3 mb-8">
-              <div className="p-2.5 bg-white/20 backdrop-blur-xl rounded-2xl ring-1 ring-white/30">
-                <Sparkles className="w-6 h-6 text-white" />
-              </div>
-              <span className="text-xs font-black uppercase tracking-[0.2em]">Gợi ý từ AI</span>
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-md mb-6">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span>Gợi ý từ AI Hệ thống</span>
             </div>
-            <h2 className="text-4xl font-black tracking-tight mb-4 leading-tight">
-              Tự động phát hiện vi phạm
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight mb-3 leading-tight">
+              Tự động rà soát & phát hiện vi phạm
             </h2>
-            <p className="text-white/80 text-lg font-medium leading-relaxed max-w-lg mb-10">
-              Hệ thống AI đã phát hiện các sự kiện mới có các dấu hiệu vi phạm chuyên môn hoặc có nội dung hình ảnh không phù hợp. Hãy kiểm tra ngay các mục trong danh sách chờ duyệt.
+            <p className="text-white/85 text-sm sm:text-base font-normal leading-relaxed max-w-xl mb-6">
+              Hệ thống AI liên tục giám sát chất lượng sự kiện mới, phân tích nội dung và hình ảnh để cảnh báo các sự kiện có dấu hiệu vi phạm chính sách cộng đồng.
             </p>
           </div>
 
@@ -664,34 +770,39 @@ const GlobalEventsPage = () => {
                 });
                 setCurrentPage(1);
               }}
-              className="bg-white text-primary px-8 py-4 rounded-2xl font-black hover:shadow-xl hover:-translate-y-1 transition-all active:scale-95 group/btn"
+              className="inline-flex items-center gap-2 bg-white text-primary px-6 py-3 rounded-2xl font-bold text-xs shadow-md hover:shadow-lg hover:-translate-y-0.5 transition cursor-pointer active:scale-95"
             >
-              Kiểm tra ngay
-              <ChevronRight className="w-4 h-4 inline-block ml-2 group-hover/btn:translate-x-1 transition-transform" />
+              <span>Kiểm tra sự kiện chờ duyệt</span>
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
         {/* Distribution Card */}
-        <div className="bg-white p-10 rounded-[40px] border border-border-color shadow-sm flex flex-col justify-between">
+        <div className="bg-white p-7 rounded-[28px] border border-slate-200/80 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex justify-between items-center mb-10">
-               <h3 className="text-xl font-black text-text-primary tracking-tight">Phân bố hạng mục</h3>
-               <PieChart className="w-5 h-5 text-gray-300" />
+            <div className="flex justify-between items-center mb-6">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">Phân bố hạng mục</h3>
+                <p className="text-xs text-slate-400 font-medium mt-0.5">Tỷ trọng các thể loại sự kiện</p>
+              </div>
+              <div className="p-2 rounded-xl bg-slate-50 text-slate-400 border border-slate-100">
+                <PieChart className="w-4 h-4" />
+              </div>
             </div>
 
-            <div className="space-y-8">
+            <div className="space-y-5">
               {categories.map((cat) => (
-                <div key={cat.name} className="space-y-3">
-                  <div className="flex justify-between items-end">
-                    <span className="text-[11px] font-black text-text-secondary uppercase tracking-[0.15em]">{cat.name}</span>
-                    <span className="text-sm font-black text-text-primary">{cat.percent}%</span>
+                <div key={cat.name} className="space-y-2">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="font-bold text-slate-600">{cat.name}</span>
+                    <span className="font-extrabold text-slate-900">{cat.percent}%</span>
                   </div>
-                  <div className="w-full h-2.5 bg-gray-50 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className={`h-full ${cat.color} rounded-full transition-all duration-1000 shadow-sm`}
+                      className={`h-full ${cat.color} rounded-full transition-all duration-700 shadow-xs`}
                       style={{ width: `${cat.percent}%` }}
-                    ></div>
+                    />
                   </div>
                 </div>
               ))}
