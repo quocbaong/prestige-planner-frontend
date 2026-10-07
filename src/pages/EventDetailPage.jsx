@@ -8,6 +8,7 @@ import { registrationService } from '../services/registrationService';
 import LandingNavbar from '../components/common/LandingNavbar';
 import LandingFooter from '../components/common/LandingFooter';
 import { bookingAvailability } from '../lib/booking';
+import { apiErrorMessage } from '../lib/errorMessages';
 import { QRCodeSVG } from 'qrcode.react';
 import SeatSelectionModal from '../components/modals/SeatSelectionModal';
 
@@ -427,7 +428,7 @@ const EventDetailPage = () => {
       }
     } catch (err) {
       console.error('Registration failed:', err);
-      setRegError(err.response?.data?.error || err.response?.data?.message || 'Có lỗi xảy ra khi đăng ký vé.');
+      setRegError(apiErrorMessage(err, 'Có lỗi xảy ra khi đăng ký vé.'));
       setFlowState('selection');
     }
   };
@@ -453,7 +454,7 @@ const EventDetailPage = () => {
       }
     } catch (err) {
       console.error('Payment confirmation failed:', err);
-      setRegError(err.response?.data?.error || err.response?.data?.message || 'Không thể xác nhận thanh toán.');
+      setRegError(apiErrorMessage(err, 'Không thể xác nhận thanh toán.'));
       setFlowState('payment_pending');
     }
   };
@@ -475,7 +476,7 @@ const EventDetailPage = () => {
       refreshEventData();
     } catch (err) {
       console.error('Registration cancellation failed:', err);
-      setRegError(err.response?.data?.error || err.response?.data?.message || 'Không thể hủy đăng ký. Vui lòng thử lại.');
+      setRegError(apiErrorMessage(err, 'Không thể hủy đăng ký. Vui lòng thử lại.'));
     } finally {
       setIsCancelling(false);
     }
@@ -806,7 +807,7 @@ const EventDetailPage = () => {
                           ) : user ? (
                             <button
                               onClick={handleRegister}
-                              disabled={!availability.canRegister}
+                              disabled={!availability.canRegister || flowState === 'registering'}
                               className="flex-1 bg-[#5c46e5] text-white py-4 rounded-2xl font-black text-sm hover:bg-[#4d38da] transition shadow-lg shadow-indigo-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                               Đăng ký ngay
