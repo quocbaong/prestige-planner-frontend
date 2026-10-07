@@ -1,9 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { dashboardService } from '../services/dashboardService';
+import DOMPurify from 'dompurify';
+import { dashboardService, emptyOrganizerTotals } from '../services/dashboardService';
 import { eventService } from '../services/eventService';
 import { reportService } from '../services/reportService';
+import { useAuth } from '../stores/useAuth';
+
+// Tiêu đề và khuyến nghị là văn bản thuần nhưng bị nhúng thẳng vào HTML của cửa sổ in PDF,
+// nên phải escape tại chỗ thay vì sanitize như HTML.
+const escapeHtml = (value) => String(value ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
 
 // ─── Mock Data ────────────────────────────────────────────────────────────────
 const templates = [
@@ -374,12 +385,16 @@ const GenerateReportModal = ({ template, onClose }) => {
 };
 
 // ─── AI Report Generator Modal ──────────────────────────────────────────────────
-const AiReportGeneratorModal = ({ onClose, activeEvents, kpiOverview, funnelOverview }) => {
+const AiReportGeneratorModal = ({ onClose, activeEvents, reportTotals = emptyOrganizerTotals() }) => {
+  const { user } = useAuth();
   const [eventSelect, setEventSelect] = useState('all');
   const [promptText, setPromptText] = useState('');
   const [generating, setGenerating] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [resultReport, setResultReport] = useState(null);
+
+  // Không có số liệu thật thì không dựng báo cáo — tránh thay số bịa bằng số 0 gây hiểu sai.
+  const hasMetrics = reportTotals.metricsEventCount > 0;
 
   const steps = [
     'Đang truy vấn cơ sở dữ liệu giao dịch và check-in...',
@@ -415,18 +430,19 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, kpiOverview, funnelOver
   const generateAiReportContent = () => {
     const promptLower = promptText.toLowerCase();
 
-    // 1. Dữ liệu thực tế kéo từ Database (thời gian thực)
-    const totalRev = kpiOverview?.totalRevenue ? Number(kpiOverview.totalRevenue) : 186200000;
+    // 1. Số liệu tổng hợp thật từ order-service + ticket-service (order-metrics / ticket-metrics).
+    //    Không còn giá trị bịa thay thế: event nào tải lỗi thì bị loại khỏi tổng.
+    const totalRev = reportTotals.revenue;
     const formattedRev = totalRev.toLocaleString() + ' ₫';
 
-    const cartConvRate = funnelOverview?.cartConversionRate ? Number(funnelOverview.cartConversionRate) : 5.4;
-    const cartAbanRate = funnelOverview?.cartAbandonmentRate ? Number(funnelOverview.cartAbandonmentRate) : 34.2;
+    const cartConvRate = reportTotals.completionRate;
+    const cartAbanRate = reportTotals.abandonmentRate;
 
-    const rawAvgOrderValue = funnelOverview?.averageOrderValue ? Number(funnelOverview.averageOrderValue) : 450000;
+    const rawAvgOrderValue = reportTotals.averageOrderValue;
     const formattedAvgOrderValue = rawAvgOrderValue.toLocaleString() + ' ₫';
 
-    const totalEventsCount = kpiOverview?.totalEvents || (activeEvents && activeEvents.length) || 3;
-    const totalAttendeesCount = kpiOverview?.totalAttendees || 345;
+    const totalEventsCount = activeEvents.length;
+    const totalAttendeesCount = reportTotals.attendeeCount;
 
     // 2. Phân tách và quy đổi Số mục tiêu từ prompt tự do (hỗ trợ triệu, tỷ, M, k, v.v.)
     const numbersInPrompt = promptText.match(/\b\d+(?:[.,]\d+)?\b/g);
@@ -672,7 +688,15 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, kpiOverview, funnelOver
       ];
     }
 
-    setResultReport({ title, summaryHtml, deepDiveHtml, recommendations });
+    // Chốt chặn duy nhất: mọi HTML sinh ra đều đi qua đây trước khi tới
+    // dangerouslySetInnerHTML hoặc cửa sổ in PDF. promptText là dữ liệu người dùng
+    // nhập và được nội suy thẳng vào deepDiveHtml/title, nên không được bỏ qua bước này.
+    setResultReport({
+      title,
+      summaryHtml: DOMPurify.sanitize(summaryHtml),
+      deepDiveHtml: DOMPurify.sanitize(deepDiveHtml),
+      recommendations,
+    });
   };
 
   const handleDownloadPdf = () => {
@@ -700,10 +724,10 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, kpiOverview, funnelOver
           </head>
           <body>
             <div class="header">
-              <h1>${resultReport.title}</h1>
+              <h1>${escapeHtml(resultReport.title)}</h1>
               <p><strong>Ngày xuất báo cáo AI:</strong> ${today}</p>
               <p><strong>Công nghệ phân tích:</strong> Trợ lý Trí tuệ Nhân tạo EventHub AI (Deep Insights v2.0)</p>
-              <p><strong>Tài khoản yêu cầu:</strong> nbao76296@gmail.com</p>
+              <p><strong>Tài khoản yêu cầu:</strong> ${user?.email || 'Không xác định'}</p>
             </div>
 
             <div class="section-title">Chỉ số thống kê chính</div>
@@ -718,7 +742,7 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, kpiOverview, funnelOver
 
             <div class="section-title">Khuyến nghị chiến lược đề xuất</div>
             <ul class="rec-list">
-              ${resultReport.recommendations.map(r => `<li class="rec-item">${r}</li>`).join('')}
+              ${resultReport.recommendations.map(r => `<li class="rec-item">${escapeHtml(r)}</li>`).join('')}
             </ul>
 
             <script>
@@ -929,6 +953,12 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, kpiOverview, funnelOver
                   </div>
                 </div>
 
+                {!hasMetrics && (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-bold text-amber-700 leading-relaxed">
+                    Chưa tải được số liệu từ order-service/ticket-service cho sự kiện nào, nên chưa có dữ liệu thật để phân tích. Hệ thống không hiển thị số liệu giả — vui lòng thử lại sau.
+                  </div>
+                )}
+
                 <div className="pt-4 border-t border-slate-100 flex gap-3">
                   <button
                     onClick={onClose}
@@ -938,7 +968,7 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, kpiOverview, funnelOver
                   </button>
                   <button
                     onClick={handleGenerate}
-                    disabled={!promptText.trim()}
+                    disabled={!promptText.trim() || !hasMetrics}
                     className="flex-[2] py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-black shadow-md shadow-indigo-100 hover:shadow-lg hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                   >
                     <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
@@ -969,28 +999,18 @@ const OrganizerReportTemplatesPage = () => {
   const [exportError, setExportError] = useState('');
 
   const [activeEvents, setActiveEvents] = useState([]);
-  const [kpiOverview, setKpiOverview] = useState(null);
-  const funnelOverview = null;
+  const [reportTotals, setReportTotals] = useState(emptyOrganizerTotals);
 
   useEffect(() => {
     // Fetch live active events using standard event service for accurate id/title mapping
     eventService.getEvents()
-      .then(res => {
-        if (res.data) {
-          setActiveEvents(res.data);
-        }
+      .then(async (res) => {
+        const events = res.data || [];
+        setActiveEvents(events);
+        // Tổng hợp số liệu thật cho các event đang hoạt động (order-metrics + ticket-metrics)
+        setReportTotals(await dashboardService.getOrganizerTotals(events.map((evt) => evt?.id)));
       })
       .catch(err => console.error("Error fetching events for templates:", err));
-
-    // Fetch live KPI Summary
-    dashboardService.getOrganizerFinance()
-      .then(res => {
-        if (res.data) {
-          setKpiOverview(res.data);
-        }
-      })
-      .catch(err => console.error("Error fetching KPI overview:", err));
-
   }, []);
 
   const handleExport = async () => {
@@ -1298,8 +1318,7 @@ const OrganizerReportTemplatesPage = () => {
           <AiReportGeneratorModal
             onClose={() => setShowAiModal(false)}
             activeEvents={activeEvents}
-            kpiOverview={kpiOverview}
-            funnelOverview={funnelOverview}
+            reportTotals={reportTotals}
           />
         )}
       </AnimatePresence>
