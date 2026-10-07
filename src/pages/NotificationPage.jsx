@@ -61,7 +61,7 @@ const NotificationPage = () => {
     {
       id: 'mock-3',
       type: 'approval',
-      title: 'Xác nhận đăng ký: Đêm nhạc Indigo Nexus',
+      title: 'Xác nhận đăng ký: Đêm nhạc Indigo',
       description: 'Yêu cầu đăng ký của bạn đã được phê duyệt thành công. Vé điện tử đã được gửi tới email cá nhân của bạn.',
       date: '15 Th05, 2024',
       actionLabel: 'CHI TIẾT VÉ',

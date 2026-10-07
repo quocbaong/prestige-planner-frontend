@@ -160,7 +160,7 @@ const AttendeeTicketsPage = () => {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-[10px] font-black text-indigo-600 bg-indigo-50/70 border border-indigo-100/30 px-3.5 py-1.5 rounded-full uppercase tracking-[0.2em] shadow-sm">
-                NEXUS WALLET
+                PRESTIGE WALLET
               </span>
               <span className="flex items-center gap-1.5 text-[10px] font-black text-emerald-600 bg-emerald-50/70 border border-emerald-100/30 px-3.5 py-1.5 rounded-full uppercase tracking-wider shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />

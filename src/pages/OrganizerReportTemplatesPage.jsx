@@ -726,7 +726,7 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, reportTotals = emptyOrg
             <div class="header">
               <h1>${escapeHtml(resultReport.title)}</h1>
               <p><strong>Ngày xuất báo cáo AI:</strong> ${today}</p>
-              <p><strong>Công nghệ phân tích:</strong> Trợ lý Trí tuệ Nhân tạo EventHub AI (Deep Insights v2.0)</p>
+              <p><strong>Công nghệ phân tích:</strong> Trợ lý Trí tuệ Nhân tạo Prestige Planner AI (Deep Insights v2.0)</p>
               <p><strong>Tài khoản yêu cầu:</strong> ${user?.email || 'Không xác định'}</p>
             </div>
 
@@ -809,7 +809,7 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, reportTotals = emptyOrg
                   </div>
                 </div>
 
-                <h4 className="font-black text-slate-800 text-base mb-4">EventHub AI đang làm việc...</h4>
+                <h4 className="font-black text-slate-800 text-base mb-4">Prestige Planner AI đang làm việc...</h4>
 
                 <div className="w-full max-w-md bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-3.5 text-left">
                   {steps.map((step, idx) => {

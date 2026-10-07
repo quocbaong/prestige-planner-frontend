@@ -23,7 +23,7 @@ const defaultSlides = [
   {
     title: "Hệ thống bảo trì",
     type: "Bảo trì hệ thống",
-    body: "Hệ thống EventArchitect sẽ tiến hành bảo trì nâng cấp định kỳ vào lúc 02:00 AM ngày 20/10/2023. Một số dịch vụ có thể bị gián đoạn tạm thời trong khoảng 30 phút."
+    body: "Hệ thống Prestige Planner sẽ tiến hành bảo trì nâng cấp định kỳ vào lúc 02:00 AM ngày 20/10/2023. Một số dịch vụ có thể bị gián đoạn tạm thời trong khoảng 30 phút."
   },
   {
     title: "Ưu đãi cực khủng tháng 12",
@@ -134,7 +134,7 @@ const BroadcastPage = () => {
       return {
         title: title || 'Hệ thống bảo trì',
         type: type,
-        body: body || 'Hệ thống EventArchitect sẽ tiến hành bảo trì nâng cấp định kỳ...'
+        body: body || 'Hệ thống Prestige Planner sẽ tiến hành bảo trì nâng cấp định kỳ...'
       };
     }
     const slides = getSlides();

@@ -125,7 +125,7 @@ const AttendeeHeader = () => {
                   {user?.fullName || 'Người tham gia'}
                 </p>
                 <p className="text-xs text-slate-500 font-medium">
-                  {user?.role === 'ATTENDEE' ? 'Thành viên Nexus' : 'Khách mời'}
+                  {user?.role === 'ATTENDEE' ? 'Thành viên Prestige Planner' : 'Khách mời'}
                 </p>
               </div>
 

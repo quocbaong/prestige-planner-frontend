@@ -260,7 +260,7 @@ const AttendeeEventsPage = () => {
       </div>
 
       <footer className="pt-8 flex justify-center text-slate-400 font-bold text-[11px] opacity-60">
-        <p>© 2024 EventArchitect. Nền tảng quản lý sự kiện thông minh.</p>
+        <p>© 2024 Prestige Planner. Nền tảng quản lý sự kiện thông minh.</p>
       </footer>
     </div>
   );

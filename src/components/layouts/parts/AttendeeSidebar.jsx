@@ -52,7 +52,7 @@ const AttendeeSidebar = () => {
         onClick={() => navigate('/attendee/dashboard')}
         className="px-6 mb-8 cursor-pointer hover:opacity-85 transition-opacity"
       >
-        <img src={logo} alt="Nexus Events" className="h-14 w-auto object-contain" />
+        <img src={logo} alt="Prestige Planner" className="h-14 w-auto object-contain" />
       </div>
 
       {/* Main Menu */}
