@@ -328,7 +328,7 @@ const CreateEventPage = () => {
                   {/* Description */}
                   <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
-                      Mô tả *
+                      Mô tả sự kiện *
                     </label>
                     <textarea
                       required
@@ -339,6 +339,9 @@ const CreateEventPage = () => {
                       placeholder="Mô tả cụ thể về nội dung sự kiện, các diễn giả, lợi ích khi tham gia,..."
                       className="w-full px-5 py-4 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-700 placeholder-slate-400 resize-none leading-relaxed"
                     />
+                    <p className="text-[11px] text-slate-400 font-medium ml-1">
+                      Nhập toàn bộ thông tin mô tả sự kiện. Hệ thống sẽ tự động tạo tóm tắt ngắn cho thẻ sự kiện.
+                    </p>
                   </div>
 
                   {/* Category Grid Selection */}
