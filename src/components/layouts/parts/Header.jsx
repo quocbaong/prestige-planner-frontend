@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
-import { Search, Bell, Mail, ChevronRight, Settings, User as UserIcon, LogOut, Check, Menu } from 'lucide-react';
+import { Bell, Mail, ChevronRight, Settings, User as UserIcon, LogOut, Check, Menu } from 'lucide-react';
 import UserProfileModal from '../../modals/UserProfileModal';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { useAuth } from '../../../stores/useAuth';
@@ -123,17 +123,7 @@ const Header = ({ onToggleSidebar, isSidebarOpen = true }) => {
 
         {/* Right Actions */}
         <div className="flex items-center gap-3">
-          {/* Search Bar */}
-          {!['/admin/broadcast', '/admin/settings'].includes(location.pathname) && (
-            <div className="hidden w-[280px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-500 md:flex">
-              <Search className="w-4 h-4 shrink-0 text-slate-400" />
-              <input
-                type="text"
-                placeholder={location.pathname === '/admin/feedback' ? "Tìm kiếm phản hồi..." : "Tìm kiếm nhanh..."}
-                className="w-full bg-transparent border-none text-sm outline-none placeholder:text-slate-400"
-              />
-            </div>
-          )}
+
 
           {/* Icons */}
           <div className="flex items-center gap-2 relative">

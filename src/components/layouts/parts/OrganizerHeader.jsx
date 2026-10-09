@@ -121,16 +121,7 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
-            <div className="relative flex items-center bg-surface-container-high rounded-full px-4 py-2 w-64">
-              <span className="material-symbols-outlined text-slate-400 text-lg mr-2">search</span>
-              <input
-                className="bg-transparent border-none focus:ring-0 text-sm w-full p-0 outline-none"
-                placeholder="Tìm kiếm..."
-                type="text"
-              />
-            </div>
-
+          <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 relative">
               <button
                 onClick={() => setIsNotifOpen(!isNotifOpen)}
