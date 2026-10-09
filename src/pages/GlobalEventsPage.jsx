@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { adminEventService } from '../services/adminEventService';
 import { eventService } from '../services/eventService';
 import StatCard from '../components/ui/StatCard';
+import ConfirmActionModal from '../components/modals/ConfirmActionModal';
 import {
   Calendar,
   Activity,
@@ -117,6 +118,15 @@ const GlobalEventsPage = () => {
   const [selectedIds, setSelectedIds] = useState([]);
   const [processingIds, setProcessingIds] = useState([]);
   const [actionError, setActionError] = useState('');
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    actionType: 'approve',
+    eventId: null,
+    eventName: '',
+    isBulk: false,
+    bulkIds: [],
+    isLoading: false
+  });
 
   const fetchEvents = useCallback(async () => {
     try {
@@ -228,79 +238,111 @@ const GlobalEventsPage = () => {
     setCurrentPage(1);
   };
 
-  const handleApproveEvent = async (dbId) => {
-    if (processingIds.includes(dbId)) return;
-    setProcessingIds(prev => [...prev, dbId]);
-    try {
-      await adminEventService.approve(dbId);
-      await fetchEvents();
-    } catch (error) {
-      console.error('Lỗi khi phê duyệt sự kiện', error);
-    } finally {
-      setProcessingIds(prev => prev.filter(id => id !== dbId));
-    }
+  const promptApprove = (row) => {
+    setConfirmModal({
+      isOpen: true,
+      actionType: 'approve',
+      eventId: row.dbId,
+      eventName: row.name,
+      isBulk: false,
+      bulkIds: [],
+      isLoading: false
+    });
   };
 
-  const handleSuspendEvent = async (dbId) => {
-    if (processingIds.includes(dbId)) return;
-    setProcessingIds(prev => [...prev, dbId]);
-    try {
-      await adminEventService.suspend(dbId);
-      await fetchEvents();
-    } catch (error) {
-      console.error('Lỗi khi đình chỉ sự kiện', error);
-    } finally {
-      setProcessingIds(prev => prev.filter(id => id !== dbId));
-    }
+  const promptSuspend = (row) => {
+    setConfirmModal({
+      isOpen: true,
+      actionType: 'suspend',
+      eventId: row.dbId,
+      eventName: row.name,
+      isBulk: false,
+      bulkIds: [],
+      isLoading: false
+    });
   };
 
-  const handleRejectEvent = async (dbId) => {
-    if (processingIds.includes(dbId)) return;
-    setActionError('');
-    setProcessingIds(prev => [...prev, dbId]);
-    try {
-      await adminEventService.reject(dbId);
-      await fetchEvents();
-    } catch (error) {
-      console.error('Lỗi khi từ chối sự kiện', error);
-      setActionError(error.apiError?.message || error.response?.data?.message || 'Không thể từ chối sự kiện');
-    } finally {
-      setProcessingIds(prev => prev.filter(id => id !== dbId));
-    }
+  const promptReject = (row) => {
+    setConfirmModal({
+      isOpen: true,
+      actionType: 'reject',
+      eventId: row.dbId,
+      eventName: row.name,
+      isBulk: false,
+      bulkIds: [],
+      isLoading: false
+    });
   };
 
-  const handleBulkApprove = async () => {
+  const promptBulkApprove = () => {
     if (selectedIds.length === 0) return;
     const pendingIds = events
       .filter(event => selectedIds.includes(event.dbId) && event.status.text === 'Chờ phê duyệt')
       .map(event => event.dbId);
     if (pendingIds.length === 0) return;
-    if (window.confirm(`Bạn có chắc chắn muốn phê duyệt ${pendingIds.length} sự kiện đã chọn?`)) {
-      try {
-        await adminEventService.bulkApprove(pendingIds);
-        setSelectedIds([]);
-        fetchEvents();
-      } catch (error) {
-        console.error('Lỗi khi phê duyệt hàng loạt', error);
-      }
-    }
+    setConfirmModal({
+      isOpen: true,
+      actionType: 'approve',
+      eventId: null,
+      eventName: `${pendingIds.length} sự kiện đã chọn`,
+      isBulk: true,
+      bulkIds: pendingIds,
+      isLoading: false
+    });
   };
 
-  const handleBulkSuspend = async () => {
+  const promptBulkSuspend = () => {
     if (selectedIds.length === 0) return;
     const actionableIds = events
       .filter(event => selectedIds.includes(event.dbId)
         && ['Chờ phê duyệt', 'Đang diễn ra', 'Sắp diễn ra'].includes(event.status.text))
       .map(event => event.dbId);
     if (actionableIds.length === 0) return;
-    if (window.confirm(`Bạn có chắc chắn muốn xử lý ${actionableIds.length} sự kiện đã chọn?`)) {
-      try {
-        await adminEventService.bulkSuspend(actionableIds);
+    setConfirmModal({
+      isOpen: true,
+      actionType: 'suspend',
+      eventId: null,
+      eventName: `${actionableIds.length} sự kiện đã chọn`,
+      isBulk: true,
+      bulkIds: actionableIds,
+      isLoading: false
+    });
+  };
+
+  const handleConfirmAction = async () => {
+    setConfirmModal(prev => ({ ...prev, isLoading: true }));
+    setActionError('');
+    try {
+      if (confirmModal.isBulk) {
+        if (confirmModal.actionType === 'approve') {
+          await adminEventService.bulkApprove(confirmModal.bulkIds);
+        } else if (confirmModal.actionType === 'suspend') {
+          await adminEventService.bulkSuspend(confirmModal.bulkIds);
+        }
         setSelectedIds([]);
-        fetchEvents();
-      } catch (error) {
-        console.error('Lỗi khi đình chỉ hàng loạt', error);
+      } else {
+        if (confirmModal.actionType === 'approve') {
+          await adminEventService.approve(confirmModal.eventId);
+        } else if (confirmModal.actionType === 'suspend') {
+          await adminEventService.suspend(confirmModal.eventId);
+        } else if (confirmModal.actionType === 'reject') {
+          await adminEventService.reject(confirmModal.eventId);
+        }
       }
+      setConfirmModal({
+        isOpen: false,
+        actionType: 'approve',
+        eventId: null,
+        eventName: '',
+        isBulk: false,
+        bulkIds: [],
+        isLoading: false
+      });
+      await fetchEvents();
+    } catch (error) {
+      console.error('Lỗi khi thực hiện thao tác sự kiện', error);
+      setActionError(error.apiError?.message || error.response?.data?.message || 'Có lỗi xảy ra khi thực hiện thao tác');
+      setConfirmModal(prev => ({ ...prev, isLoading: false }));
     }
   };
 
@@ -484,7 +526,7 @@ const GlobalEventsPage = () => {
           <div className="flex items-center gap-2.5">
             <button
               disabled={selectedIds.length === 0}
-              onClick={handleBulkApprove}
+              onClick={promptBulkApprove}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs transition-all ${
                 selectedIds.length > 0
                   ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/60 cursor-pointer shadow-sm'
@@ -496,7 +538,7 @@ const GlobalEventsPage = () => {
             </button>
             <button
               disabled={selectedIds.length === 0}
-              onClick={handleBulkSuspend}
+              onClick={promptBulkSuspend}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs transition-all ${
                 selectedIds.length > 0
                   ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/60 cursor-pointer shadow-sm'
@@ -634,7 +676,7 @@ const GlobalEventsPage = () => {
                           {row.status.text === 'Chờ phê duyệt' && (
                             <button
                               disabled={processingIds.includes(row.dbId)}
-                              onClick={() => handleApproveEvent(row.dbId)}
+                              onClick={() => promptApprove(row)}
                               className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition cursor-pointer disabled:opacity-50"
                               title="Phê duyệt sự kiện"
                             >
@@ -644,7 +686,7 @@ const GlobalEventsPage = () => {
                           {row.status.text === 'Chờ phê duyệt' && (
                             <button
                               disabled={processingIds.includes(row.dbId)}
-                              onClick={() => handleRejectEvent(row.dbId)}
+                              onClick={() => promptReject(row)}
                               className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer disabled:opacity-50"
                               title="Từ chối sự kiện"
                             >
@@ -654,7 +696,7 @@ const GlobalEventsPage = () => {
                           {['Đang diễn ra', 'Sắp diễn ra'].includes(row.status.text) && (
                             <button
                               disabled={processingIds.includes(row.dbId)}
-                              onClick={() => handleSuspendEvent(row.dbId)}
+                              onClick={() => promptSuspend(row)}
                               className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer disabled:opacity-50"
                               title="Đình chỉ sự kiện"
                             >
@@ -810,6 +852,23 @@ const GlobalEventsPage = () => {
           </div>
         </div>
       </div>
+
+      {/* Confirmation Modal */}
+      <ConfirmActionModal
+        isOpen={confirmModal.isOpen}
+        onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={handleConfirmAction}
+        actionType={confirmModal.actionType}
+        eventName={confirmModal.eventName}
+        message={
+          confirmModal.actionType === 'approve'
+            ? `Bạn có chắc chắn muốn phê duyệt sự kiện [${confirmModal.eventName}] không?`
+            : confirmModal.actionType === 'suspend'
+            ? `Bạn có chắc chắn muốn đình chỉ sự kiện [${confirmModal.eventName}] không?`
+            : `Bạn có chắc chắn muốn từ chối sự kiện [${confirmModal.eventName}] không?`
+        }
+        isLoading={confirmModal.isLoading}
+      />
     </div>
   );
 };

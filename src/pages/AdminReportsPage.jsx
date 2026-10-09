@@ -21,9 +21,11 @@ import {
   Search,
   Filter,
   Check,
-  Zap
+  Zap,
+  Ban
 } from 'lucide-react';
 import StatCard from '../components/ui/StatCard';
+import ConfirmActionModal from '../components/modals/ConfirmActionModal';
 
 const AdminReportsPage = () => {
   const [period, setPeriod] = useState(30);
@@ -33,6 +35,12 @@ const AdminReportsPage = () => {
   const [selectedReportedEvent, setSelectedReportedEvent] = useState(null);
   const [actionNotes, setActionNotes] = useState('');
   const [toast, setToast] = useState({ message: '', type: 'success', visible: false });
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    actionType: 'suspend',
+    eventItem: null,
+    isLoading: false
+  });
 
   // Custom Toast trigger
   const showToast = (message, type = 'success') => {
@@ -94,21 +102,43 @@ const AdminReportsPage = () => {
     }, 1500);
   };
 
+  const promptModerateAction = (eventItem, actionType) => {
+    if (!eventItem) return;
+    setConfirmModal({
+      isOpen: true,
+      actionType,
+      eventItem,
+      isLoading: false
+    });
+  };
+
   const handleModerationAction = (actionType) => {
+    if (selectedReportedEvent) {
+      promptModerateAction(selectedReportedEvent, actionType);
+    }
+  };
+
+  const executeModerationAction = () => {
+    const { eventItem, actionType } = confirmModal;
+    if (!eventItem) return;
+
     const updatedStatus = actionType === 'suspend' ? 'Đã khóa' : 'Đã bỏ qua';
     setReportedEvents(prev => prev.map(item =>
-      item.id === selectedReportedEvent.id ? { ...item, status: updatedStatus } : item
+      item.id === eventItem.id ? { ...item, status: updatedStatus } : item
     ));
 
     showToast(
       actionType === 'suspend'
-        ? `Đã khóa vĩnh viễn sự kiện và đình chỉ nhà tổ chức!`
-        : `Đã bác bỏ tất cả báo cáo cho sự kiện này!`,
+        ? `Đã đình chỉ và khóa sự kiện "${eventItem.eventName}" thành công!`
+        : `Đã phê duyệt duy trì sự kiện và bác bỏ báo cáo vi phạm!`,
       actionType === 'suspend' ? 'error' : 'success'
     );
 
-    setSelectedReportedEvent(null);
-    setActionNotes('');
+    setConfirmModal(prev => ({ ...prev, isOpen: false, eventItem: null }));
+    if (selectedReportedEvent && selectedReportedEvent.id === eventItem.id) {
+      setSelectedReportedEvent(null);
+      setActionNotes('');
+    }
   };
 
   return (
@@ -573,12 +603,28 @@ const AdminReportsPage = () => {
                           </td>
                           <td className="px-6 py-4 text-center">
                             {evt.status === 'Đang xử lý' ? (
-                              <button
-                                onClick={() => setSelectedReportedEvent(evt)}
-                                className="bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-slate-800 transition-all cursor-pointer active:scale-95 shadow-sm"
-                              >
-                                Xem & Giải quyết
-                              </button>
+                              <div className="flex items-center justify-center gap-1.5">
+                                <button
+                                  onClick={() => setSelectedReportedEvent(evt)}
+                                  className="bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-xl hover:bg-slate-800 transition-all cursor-pointer active:scale-95 shadow-sm"
+                                >
+                                  Chi tiết
+                                </button>
+                                <button
+                                  onClick={() => promptModerateAction(evt, 'approve')}
+                                  title="Phê duyệt sự kiện (Bác bỏ báo cáo)"
+                                  className="p-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl font-bold transition-all cursor-pointer active:scale-95 border border-emerald-200"
+                                >
+                                  <CheckCircle2 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={() => promptModerateAction(evt, 'suspend')}
+                                  title="Đình chỉ & Khóa sự kiện"
+                                  className="p-2 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-xl font-bold transition-all cursor-pointer active:scale-95 border border-rose-200"
+                                >
+                                  <Ban className="w-4 h-4" />
+                                </button>
+                              </div>
                             ) : (
                               <span className="text-xs text-slate-400 font-bold">Đã hoàn thành</span>
                             )}
@@ -675,22 +721,43 @@ const AdminReportsPage = () => {
 
               <div className="p-8 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
                 <button
-                  onClick={() => handleModerationAction('dismiss')}
-                  className="px-6 py-3.5 bg-white border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-100 transition-all rounded-xl cursor-pointer"
+                  onClick={() => promptModerateAction(selectedReportedEvent, 'approve')}
+                  className="px-6 py-3.5 bg-white border border-slate-200 text-slate-700 hover:text-emerald-700 hover:border-emerald-300 font-bold text-sm hover:bg-emerald-50 transition-all rounded-xl cursor-pointer"
                 >
-                  Bác bỏ báo cáo
+                  Phê duyệt & Bác bỏ báo cáo
                 </button>
                 <button
-                  onClick={() => handleModerationAction('suspend')}
+                  onClick={() => promptModerateAction(selectedReportedEvent, 'suspend')}
                   className="px-8 py-3.5 bg-rose-600 text-white font-black text-sm rounded-xl hover:bg-rose-700 transition-all shadow-xl shadow-rose-100 cursor-pointer"
                 >
-                  Đóng & Khóa sự kiện
+                  Đình chỉ & Khóa sự kiện
                 </button>
               </div>
             </Motion.div>
           </div>
         )}
       </AnimatePresence>
+
+      {/* Confirmation Modal */}
+      <ConfirmActionModal
+        isOpen={confirmModal.isOpen}
+        onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false, eventItem: null }))}
+        onConfirm={executeModerationAction}
+        actionType={confirmModal.actionType}
+        eventName={confirmModal.eventItem?.eventName}
+        message={
+          confirmModal.actionType === 'approve'
+            ? `Bạn có chắc chắn muốn phê duyệt sự kiện [${confirmModal.eventItem?.eventName || ''}] không?`
+            : `Bạn có chắc chắn muốn đình chỉ sự kiện [${confirmModal.eventItem?.eventName || ''}] không?`
+        }
+        description={
+          confirmModal.actionType === 'approve'
+            ? 'Bác bỏ các báo cáo khiếu nại và phê duyệt cho phép sự kiện tiếp tục hoạt động bình thường trên hệ thống.'
+            : 'Đình chỉ sự kiện sẽ lập tức khóa hiển thị trên trang chủ, ngừng toàn bộ giao dịch bán vé và thông báo đến ban tổ chức.'
+        }
+        confirmText={confirmModal.actionType === 'approve' ? 'Phê duyệt ngay' : 'Đình chỉ ngay'}
+        isLoading={confirmModal.isLoading}
+      />
     </div>
   );
 };
