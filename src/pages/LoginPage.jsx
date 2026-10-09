@@ -135,10 +135,10 @@ const LoginPage = () => {
           )}
 
           {/* Social Logins */}
-          <div className="flex gap-3 mb-4">
+          <div className="mb-4">
             <button
               type="button"
-              className="flex-1 flex items-center justify-center gap-2.5 py-2.5 px-3 bg-gray-50 border border-gray-200/80 rounded-xl hover:bg-gray-100 hover:border-gray-300 transition-all font-semibold text-xs sm:text-sm text-gray-700 shadow-sm active:scale-[0.98] cursor-pointer"
+              className="w-full flex items-center justify-center gap-2.5 py-2.5 px-3 bg-gray-50 border border-gray-200/80 rounded-xl hover:bg-gray-100 hover:border-gray-300 transition-all font-semibold text-xs sm:text-sm text-gray-700 shadow-sm active:scale-[0.98] cursor-pointer"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -146,16 +146,7 @@ const LoginPage = () => {
                 <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
                 <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
               </svg>
-              Google
-            </button>
-            <button
-              type="button"
-              className="flex-1 flex items-center justify-center gap-2.5 py-2.5 px-3 bg-gray-50 border border-gray-200/80 rounded-xl hover:bg-gray-100 hover:border-gray-300 transition-all font-semibold text-xs sm:text-sm text-gray-700 shadow-sm active:scale-[0.98] cursor-pointer"
-            >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M17.05 20.28c-.96.95-2.14 1.72-3.4 2.13-1.2.39-2.48.59-3.76.59-1.33 0-2.66-.23-3.92-.68-1.28-.46-2.44-1.18-3.41-2.12-1.95-1.89-3.05-4.56-3.04-7.34 0-2.82 1.08-5.46 3.01-7.41 1.94-1.95 4.54-3.03 7.33-3.03 1.15 0 2.29.18 3.36.54 1.05.35 2.01.88 2.86 1.57.8.65 1.45 1.47 1.91 2.4.49.98.74 2.06.74 3.16 0 1.9-.71 3.69-2.01 5.07-.46.49-1 .89-1.6 1.18-.57.27-1.18.41-1.8.41-.64 0-1.26-.14-1.82-.42-.51-.25-.97-.61-1.34-1.04-.37.43-.84.79-1.36 1.04-.56.28-1.18.42-1.81.42s-1.25-.14-1.81-.42c-.51-.25-.97-.61-1.34-1.04-1.4 1.48-2.17 3.44-2.17 5.48 0 2.06.78 4.02 2.19 5.51 1.41 1.48 3.33 2.3 5.37 2.3 1.46 0 2.87-.41 4.09-1.19a8.62 8.62 0 0 0 3.01-3.23l1.83.91zM11.91 1.44c.04 0 .09 0 .14.01-.15.82-.48 1.6-.96 2.29-.48.69-1.12 1.25-1.86 1.63-.74.39-1.57.59-2.42.59-.04 0-.08 0-.13-.01.16-.84.5-1.62.99-2.3.49-.69 1.14-1.25 1.9-1.63.75-.38 1.59-.58 2.44-.58z"/>
-              </svg>
-              Apple
+              Đăng nhập với Google
             </button>
           </div>
 
