@@ -14,11 +14,20 @@ import {
   X,
   Settings,
   Sparkles,
-  Server
+  Server,
+  Building2,
+  Globe,
+  MapPin,
+  Tag,
+  Phone,
+  Mail,
+  User
 } from 'lucide-react';
 import { settingsService } from '../services/settingsService';
+import { useAuth } from '../stores/useAuth';
 
 const navItems = [
+  { id: 'organizerProfile', label: 'Hồ sơ Nhà tổ chức', icon: Building2, desc: 'Tên công ty, website, MST, địa chỉ' },
   { id: 'finance', label: 'Cấu hình Tài chính', icon: CreditCard, desc: 'Tiền tệ, hoa hồng, gói đăng ký' },
   { id: 'api', label: 'Tích hợp API & Dịch vụ', icon: Code2, desc: 'Stripe, SendGrid SMTP' },
   { id: 'security', label: 'Bảo mật hệ thống & 2FA', icon: ShieldCheck, desc: 'Phiên đăng nhập, mật khẩu' },
@@ -27,8 +36,36 @@ const navItems = [
 ];
 
 const SettingsPage = () => {
-  const [activeTab, setActiveTab] = useState('finance');
+  const { user, updateUser } = useAuth();
+  const [activeTab, setActiveTab] = useState(user?.role === 'ORGANIZER' ? 'organizerProfile' : 'finance');
   const [loading, setLoading] = useState(true);
+  const [organizerProfile, setOrganizerProfile] = useState({
+    companyName: user?.companyName || user?.businessName || 'Công ty Cổ phần Tổ chức Sự kiện Prestige',
+    representative: user?.fullName || 'Nguyễn Quốc Bảo',
+    phone: user?.phone || '0908 123 456',
+    email: user?.email || 'organizer@prestigeplanner.com',
+    website: user?.website || 'https://prestigeplanner.com',
+    taxCode: user?.taxCode || '0316998877',
+    address: user?.address || 'Quận 7, TP. Hồ Chí Minh',
+    category: user?.category || 'Hội nghị doanh nghiệp, Gala Dinner & Lễ hội âm nhạc'
+  });
+
+  useEffect(() => {
+    if (user) {
+      const comp = user.companyName || user.businessName || 'Công ty Cổ phần Tổ chức Sự kiện Prestige';
+      setOrganizerProfile((prev) => ({
+        ...prev,
+        companyName: comp,
+        representative: user.fullName || prev.representative,
+        phone: user.phone || prev.phone,
+        email: user.email || prev.email,
+        website: user.website || prev.website,
+        taxCode: user.taxCode || prev.taxCode,
+        address: user.address || prev.address,
+        category: user.category || prev.category
+      }));
+    }
+  }, [user]);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -126,7 +163,23 @@ const SettingsPage = () => {
     if (e) e.preventDefault();
     try {
       setSaving(true);
-      if (activeTab === 'finance') {
+      if (activeTab === 'organizerProfile') {
+        const comp = organizerProfile.companyName;
+        await updateUser({
+          fullName: comp || organizerProfile.representative,
+          representative: organizerProfile.representative,
+          companyName: comp,
+          businessName: comp,
+          phone: organizerProfile.phone,
+          website: organizerProfile.website,
+          taxCode: organizerProfile.taxCode,
+          address: organizerProfile.address,
+          category: organizerProfile.category
+        });
+        showToast('Đã lưu hồ sơ Nhà tổ chức thành công!', 'success');
+        setSaving(false);
+        return;
+      } else if (activeTab === 'finance') {
         const saved = await settingsService.savePayment({
           'finance.currency': currency,
           'finance.commissionRate': String(commissionRate),
@@ -398,6 +451,169 @@ const SettingsPage = () => {
 
           {/* Tab Panel */}
           <div className="lg:col-span-8">
+            {/* TAB: Organizer Profile */}
+            {activeTab === 'organizerProfile' && (
+              <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Hồ sơ Doanh nghiệp & Đơn vị Tổ chức</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Quản lý thông tin pháp nhân, thương hiệu, website và liên hệ của Organizer.</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Tên công ty / Đơn vị tổ chức <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="VD: Công ty Cổ phần Tổ chức Sự kiện Prestige"
+                        value={organizerProfile.companyName}
+                        onChange={(e) => setOrganizerProfile({ ...organizerProfile, companyName: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Mã số thuế (MST) <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <ShieldCheck className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="VD: 0316998877"
+                        value={organizerProfile.taxCode}
+                        onChange={(e) => setOrganizerProfile({ ...organizerProfile, taxCode: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 font-mono focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Website chính thức
+                    </label>
+                    <div className="relative">
+                      <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="url"
+                        placeholder="https://prestigeplanner.com"
+                        value={organizerProfile.website}
+                        onChange={(e) => setOrganizerProfile({ ...organizerProfile, website: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Lĩnh vực sự kiện chính
+                    </label>
+                    <div className="relative">
+                      <Tag className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="VD: Hội nghị doanh nghiệp, Gala Dinner..."
+                        value={organizerProfile.category}
+                        onChange={(e) => setOrganizerProfile({ ...organizerProfile, category: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Địa chỉ doanh nghiệp / Trụ sở <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="VD: Quận 7, TP. Hồ Chí Minh"
+                      value={organizerProfile.address}
+                      onChange={(e) => setOrganizerProfile({ ...organizerProfile, address: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-4">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-primary mb-3">
+                    Người đại diện & Thông tin liên hệ
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Người đại diện <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                          type="text"
+                          required
+                          value={organizerProfile.representative}
+                          onChange={(e) => setOrganizerProfile({ ...organizerProfile, representative: e.target.value })}
+                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Số điện thoại Hotline <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                          type="tel"
+                          required
+                          value={organizerProfile.phone}
+                          onChange={(e) => setOrganizerProfile({ ...organizerProfile, phone: e.target.value })}
+                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Email liên hệ sự kiện <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                          type="email"
+                          required
+                          value={organizerProfile.email}
+                          onChange={(e) => setOrganizerProfile({ ...organizerProfile, email: e.target.value })}
+                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{saving ? 'Đang lưu...' : 'Lưu hồ sơ Nhà tổ chức'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
             {/* TAB 1: Finance */}
             {activeTab === 'finance' && (
               <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">

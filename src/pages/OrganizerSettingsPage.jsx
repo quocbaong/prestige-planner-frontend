@@ -45,7 +45,8 @@ const OrganizerSettingsPage = () => {
 
   // Form State - Hồ sơ đơn vị
   const [profileData, setProfileData] = useState({
-    businessName: user?.businessName || 'Công ty Cổ phần Tổ chức Sự kiện Prestige',
+    companyName: user?.companyName || user?.businessName || 'Công ty Cổ phần Tổ chức Sự kiện Prestige',
+    businessName: user?.companyName || user?.businessName || 'Công ty Cổ phần Tổ chức Sự kiện Prestige',
     representative: user?.fullName || 'Nguyễn Quốc Bảo',
     phone: user?.phone || '0908 123 456',
     email: user?.email || 'organizer@prestigeplanner.com',
@@ -55,6 +56,24 @@ const OrganizerSettingsPage = () => {
     website: user?.website || 'https://prestigeplanner.com',
     bio: 'Đơn vị chuyên tổ chức sự kiện chuyên nghiệp với quy mô từ 500 - 10.000 khách tham dự.'
   });
+
+  React.useEffect(() => {
+    if (user) {
+      const comp = user.companyName || user.businessName || 'Công ty Cổ phần Tổ chức Sự kiện Prestige';
+      setProfileData((prev) => ({
+        ...prev,
+        companyName: comp,
+        businessName: comp,
+        representative: user.fullName || prev.representative,
+        phone: user.phone || prev.phone,
+        email: user.email || prev.email,
+        address: user.address || prev.address,
+        taxCode: user.taxCode || prev.taxCode,
+        category: user.category || prev.category,
+        website: user.website || prev.website
+      }));
+    }
+  }, [user]);
 
   // Form State - Ngân hàng
   const [bankingData, setBankingData] = useState({
@@ -92,12 +111,16 @@ const OrganizerSettingsPage = () => {
   const handleSave = async (e) => {
     e.preventDefault();
     try {
+      const comp = profileData.companyName || profileData.businessName;
       await updateUser({
-        fullName: profileData.representative,
-        businessName: profileData.businessName,
+        fullName: comp || profileData.representative,
+        representative: profileData.representative,
+        companyName: comp,
+        businessName: comp,
         phone: profileData.phone,
         address: profileData.address,
-        website: profileData.website
+        website: profileData.website,
+        taxCode: profileData.taxCode
       });
       toast.success('Đã lưu cấu hình hệ thống thành công!');
     } catch {
@@ -172,8 +195,8 @@ const OrganizerSettingsPage = () => {
                         <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                         <input
                           type="text"
-                          value={profileData.businessName}
-                          onChange={(e) => setProfileData({ ...profileData, businessName: e.target.value })}
+                          value={profileData.companyName || profileData.businessName}
+                          onChange={(e) => setProfileData({ ...profileData, companyName: e.target.value, businessName: e.target.value })}
                           className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
