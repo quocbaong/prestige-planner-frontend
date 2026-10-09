@@ -174,6 +174,13 @@ const AttendeeExplorePage = () => {
     return Boolean(search || selectedCity || activeCategory !== 'Tất cả');
   }, [search, selectedCity, activeCategory]);
 
+  const handleNavigateEvent = (ev) => {
+    if (ev) {
+      eventService.recordRecentlyViewed(ev);
+      navigate('/attendee/events/' + ev.slug);
+    }
+  };
+
   const clearAllFilters = () => {
     setSearch('');
     setSelectedCity('');

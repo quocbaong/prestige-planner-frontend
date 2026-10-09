@@ -1,8 +1,11 @@
-﻿import api from '../lib/axios';
+import api from '../lib/axios';
 
 import { resolveMediaUrl as resolveMediaPath, resolveEventImage } from '../lib/eventImage';
 
 const resolveMediaUrl = (path) => resolveMediaPath(path, api.defaults.baseURL);
+
+const RECENTLY_VIEWED_KEY = 'recently_viewed_events';
+const MAX_RECENTLY_VIEWED = 10;
 
 export const eventService = {
   getEvents: () => api.get('/organizer/events'),
@@ -39,5 +42,82 @@ export const eventService = {
   getPublicEventDetail: (slug) => api.get(`/events/${encodeURIComponent(slug)}`),
   getPublicEventSchedules: (id) => api.get(`/events/${id}/schedules`),
   getPublicEventTimeline: (id) => api.get(`/events/${id}/timeline`),
-};
 
+  // Recently Viewed Events Management (localStorage - Max 10)
+  getRecentlyViewed: () => {
+    try {
+      const data = localStorage.getItem(RECENTLY_VIEWED_KEY);
+      return data ? JSON.parse(data) : [];
+    } catch (err) {
+      console.error('Error reading recently viewed events:', err);
+      return [];
+    }
+  },
+
+  recordRecentlyViewed: (event) => {
+    if (!event || (!event.id && !event.slug)) return [];
+    try {
+      const currentList = eventService.getRecentlyViewed();
+      const identifier = event.slug || event.id;
+
+      // Filter out existing item to avoid duplicate
+      const filtered = currentList.filter(
+        item => item.slug !== identifier && item.id !== identifier
+      );
+
+      // Create a clean item snapshot to store
+      const itemToSave = {
+        id: event.id,
+        slug: event.slug || event.id,
+        title: event.title,
+        shortDesc: event.shortDesc || event.description,
+        bannerUrl: event.bannerUrl || event.thumbnailUrl,
+        thumbnailUrl: event.thumbnailUrl || event.bannerUrl,
+        startDate: event.startDate,
+        endDate: event.endDate,
+        venue: event.venue,
+        city: event.city,
+        category: event.category,
+        price: event.price,
+        ticketTypes: Array.isArray(event.ticketTypes) ? event.ticketTypes.map(t => ({
+          id: t.id,
+          name: t.name,
+          price: t.price
+        })) : [],
+        viewedAt: new Date().toISOString()
+      };
+
+      const updated = [itemToSave, ...filtered].slice(0, MAX_RECENTLY_VIEWED);
+      localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(updated));
+      window.dispatchEvent(new Event('recently_viewed_updated'));
+      return updated;
+    } catch (err) {
+      console.error('Error recording recently viewed event:', err);
+      return [];
+    }
+  },
+
+  removeRecentlyViewed: (idOrSlug) => {
+    try {
+      const currentList = eventService.getRecentlyViewed();
+      const updated = currentList.filter(
+        item => item.slug !== idOrSlug && item.id !== idOrSlug
+      );
+      localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(updated));
+      window.dispatchEvent(new Event('recently_viewed_updated'));
+      return updated;
+    } catch (err) {
+      console.error('Error removing recently viewed event:', err);
+      return [];
+    }
+  },
+
+  clearRecentlyViewed: () => {
+    try {
+      localStorage.removeItem(RECENTLY_VIEWED_KEY);
+      window.dispatchEvent(new Event('recently_viewed_updated'));
+    } catch (err) {
+      console.error('Error clearing recently viewed events:', err);
+    }
+  }
+};
