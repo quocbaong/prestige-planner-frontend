@@ -438,6 +438,7 @@ const OrganizerEventsPage = () => {
         bannerUrl: createForm.bannerUrl || undefined,
         thumbnailUrl: uploadedThumbnailUrl || createForm.bannerUrl || undefined,
         maxAttendees: createForm.maxAttendees ? parseInt(createForm.maxAttendees) : undefined,
+        tags: [],
       };
       const res = await eventService.createEvent(payload);
       setEvents(prev => [mapEventFromApi(res.data), ...prev]);

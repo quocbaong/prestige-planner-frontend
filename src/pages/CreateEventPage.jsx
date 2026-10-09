@@ -4,7 +4,6 @@ import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Calendar,
   MapPin,
-  Tag,
   Image as ImageIcon,
   Users,
   AlertCircle,
@@ -163,6 +162,7 @@ const CreateEventPage = () => {
         registrationDeadline: form.registrationDeadline ? new Date(form.registrationDeadline).toISOString() : undefined,
         maxAttendees: form.maxAttendees ? parseInt(form.maxAttendees) : undefined,
         thumbnailUrl: uploadedThumbnailUrl,
+        tags: [], // Mặc định lưu mảng rỗng vào database
       };
 
       await eventService.createEvent(payload);
