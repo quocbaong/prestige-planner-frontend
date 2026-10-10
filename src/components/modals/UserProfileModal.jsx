@@ -37,7 +37,9 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
     phone: '',
     address: '',
     // Organizer & Vendor specific
+    companyName: '',
     businessName: '',
+    taxCode: '',
     category: '',
     website: '',
     // Admin specific
@@ -56,12 +58,15 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
   // Sync state on open
   useEffect(() => {
     if (user && isOpen) {
+      const orgCompany = user.companyName || user.businessName || (currentRole === 'ORGANIZER' ? 'Công ty Cổ phần Tổ chức Sự kiện Prestige' : 'Prestige Sound & Stage Solutions');
       setFormData({
-        fullName: user.fullName || (currentRole === 'ADMIN' ? 'Quản Trị Viên Hệ Thống' : currentRole === 'ORGANIZER' ? 'Prestige Events JSC' : currentRole === 'VENDOR' ? 'Đối Tác Cung Cấp Vendor' : 'Khách Hàng Thân Thiết'),
+        fullName: user.fullName || (currentRole === 'ADMIN' ? 'Quản Trị Viên Hệ Thống' : currentRole === 'ORGANIZER' ? 'Nguyễn Quốc Bảo' : currentRole === 'VENDOR' ? 'Đối Tác Cung Cấp Vendor' : 'Khách Hàng Thân Thiết'),
         email: user.email || (currentRole === 'ADMIN' ? 'admin@prestigeplanner.com' : currentRole === 'ORGANIZER' ? 'organizer@prestigeplanner.com' : currentRole === 'VENDOR' ? 'vendor@prestigeplanner.com' : 'attendee@prestigeplanner.com'),
         phone: user.phone || '0908 123 456',
         address: user.address || (currentRole === 'ADMIN' ? 'Tòa nhà Prestige Tower, Quận 1, TP.HCM' : currentRole === 'ORGANIZER' ? 'Quận 7, TP. Hồ Chí Minh' : currentRole === 'VENDOR' ? '120 Nguyễn Thị Minh Khai, Quận 3, TP.HCM' : 'Quận Bình Thạnh, TP.HCM'),
-        businessName: user.businessName || (currentRole === 'ORGANIZER' ? 'Công ty Cổ phần Tổ chức Sự kiện Prestige' : 'Prestige Sound & Stage Solutions'),
+        companyName: orgCompany,
+        businessName: orgCompany,
+        taxCode: user.taxCode || (currentRole === 'ORGANIZER' ? '0316998877' : ''),
         category: user.category || (currentRole === 'ORGANIZER' ? 'Hội nghị doanh nghiệp, Gala Dinner & Lễ hội âm nhạc' : 'Âm thanh, Ánh sáng & Sân khấu chuyên nghiệp'),
         website: user.website || 'https://prestigeplanner.com',
         department: user.department || 'Ban Điều Hành & An Ninh Hệ Thống',
@@ -93,12 +98,12 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
   const roleConfig = {
     ORGANIZER: {
       badge: 'Hồ sơ Nhà tổ chức sự kiện - ORGANIZER',
-      title: 'Thông tin tài khoản Nhà tổ chức',
-      subtitle: 'Quản lý thông tin đơn vị tổ chức, người đại diện và bảo mật tài khoản.',
+      title: 'Hồ sơ Doanh nghiệp & Đơn vị Tổ chức',
+      subtitle: 'Quản lý thông tin thương hiệu, pháp nhân, MST, website và liên hệ của đơn vị tổ chức.',
       roleLabel: 'Nhà tổ chức Prestige',
       gradient: 'from-indigo-600 to-purple-600',
       badgeBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-      tabLabel: 'Thông tin Đơn vị & Liên hệ'
+      tabLabel: 'Thông tin Doanh nghiệp & Tổ chức'
     },
     ADMIN: {
       badge: 'Tài khoản Quản trị viên - ADMIN',
@@ -153,13 +158,19 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
 
     try {
       setIsSaving(true);
+      const isOrganizer = currentRole === 'ORGANIZER';
+      const companyVal = formData.companyName || formData.businessName;
+
       await updateUser({
-        fullName: formData.fullName,
+        fullName: isOrganizer ? companyVal : formData.fullName,
+        representative: formData.fullName,
+        companyName: companyVal,
+        businessName: companyVal,
+        taxCode: formData.taxCode,
         phone: formData.phone,
         address: formData.address,
-        businessName: formData.businessName,
-        category: formData.category,
         website: formData.website,
+        category: formData.category,
         department: formData.department,
         dob: formData.dob,
         gender: formData.gender,
@@ -243,112 +254,100 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                 {/* User Card Preview */}
                 <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-slate-50 to-indigo-50/40 p-4 border border-indigo-100/60">
                   <div className="flex items-center gap-4">
-                    <div className={`flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br ${roleConfig.gradient} text-xl font-black text-white shadow-md`}>
-                      {getInitials(formData.fullName)}
+                    <div className={`flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br ${roleConfig.gradient} text-xl font-black text-white shadow-md shrink-0`}>
+                      {getInitials(currentRole === 'ORGANIZER' ? (formData.companyName || formData.fullName) : formData.fullName)}
                     </div>
                     <div>
-                      <h4 className="text-base font-bold text-slate-900">{formData.fullName || 'Người dùng'}</h4>
+                      <h4 className="text-base font-bold text-slate-900">
+                        {currentRole === 'ORGANIZER' ? (formData.companyName || formData.fullName || 'Đơn vị tổ chức') : (formData.fullName || 'Người dùng')}
+                      </h4>
                       <p className="text-xs text-slate-500">{formData.email}</p>
-                      <div className="mt-1 flex items-center gap-2">
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                           <Check className="h-3 w-3" /> Đã xác thực
                         </span>
                         <span className="text-[10px] font-semibold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200">
                           {roleConfig.roleLabel}
                         </span>
+                        {currentRole === 'ORGANIZER' && formData.taxCode && (
+                          <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
+                            MST: {formData.taxCode}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Common Fields */}
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">
-                      Họ và tên <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <User className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="text"
-                        required
-                        value={formData.fullName}
-                        onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                        className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
-                      />
+                                {/* ORGANIZER PROFILE FORM */}
+                {currentRole === 'ORGANIZER' ? (
+                  <div className="space-y-4">
+                    <div className="border-b border-slate-100 pb-1">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-indigo-600">
+                        Thông tin Pháp nhân & Thương hiệu
+                      </h4>
                     </div>
-                  </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">
-                      Email đăng nhập <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="email"
-                        required
-                        value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Số điện thoại liên hệ</label>
-                    <div className="relative">
-                      <Phone className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="tel"
-                        value={formData.phone}
-                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                        className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Địa chỉ</label>
-                    <div className="relative">
-                      <MapPin className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="text"
-                        value={formData.address}
-                        onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                        className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Role Specific Fields */}
-                {currentRole === 'ORGANIZER' && (
-                  <>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-700">Tên đơn vị / Thương hiệu tổ chức</label>
+                        <label className="text-xs font-bold text-slate-700">
+                          Tên công ty / Đơn vị tổ chức <span className="text-red-500">*</span>
+                        </label>
                         <div className="relative">
-                          <Building2 className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                           <input
                             type="text"
-                            value={formData.businessName}
-                            onChange={(e) => setFormData({ ...formData, businessName: e.target.value })}
+                            required
+                            placeholder="VD: Công ty Cổ phần Tổ chức Sự kiện Prestige"
+                            value={formData.companyName}
+                            onChange={(e) => setFormData({ ...formData, companyName: e.target.value, businessName: e.target.value })}
                             className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                           />
                         </div>
                       </div>
 
                       <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-700">
+                          Mã số thuế (MST) <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <ShieldCheck className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                          <input
+                            type="text"
+                            required
+                            placeholder="VD: 0316998877"
+                            value={formData.taxCode}
+                            onChange={(e) => setFormData({ ...formData, taxCode: e.target.value })}
+                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white font-mono"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
                         <label className="text-xs font-bold text-slate-700">Website chính thức</label>
                         <div className="relative">
-                          <Globe className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                           <input
                             type="url"
+                            placeholder="https://prestigeplanner.com"
                             value={formData.website}
                             onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-700">Lĩnh vực sự kiện chính</label>
+                        <div className="relative">
+                          <Tag className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                          <input
+                            type="text"
+                            placeholder="VD: Hội nghị doanh nghiệp, Gala Dinner..."
+                            value={formData.category}
+                            onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                             className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                           />
                         </div>
@@ -356,15 +355,142 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700">Lĩnh vực tổ chức sự kiện chính</label>
+                      <label className="text-xs font-bold text-slate-700">
+                        Địa chỉ doanh nghiệp / Trụ sở <span className="text-red-500">*</span>
+                      </label>
                       <div className="relative">
-                        <Tag className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                         <input
                           type="text"
-                          value={formData.category}
-                          onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                          required
+                          placeholder="VD: Quận 7, TP. Hồ Chí Minh"
+                          value={formData.address}
+                          onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                           className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
+                      </div>
+                    </div>
+
+                    <div className="border-b border-slate-100 pb-1 pt-2">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-indigo-600">
+                        Người đại diện & Thông tin liên hệ
+                      </h4>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-700">
+                          Người đại diện pháp luật <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                          <input
+                            type="text"
+                            required
+                            placeholder="VD: Nguyễn Quốc Bảo"
+                            value={formData.fullName}
+                            onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-700">
+                          Số điện thoại Hotline <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                          <input
+                            type="tel"
+                            required
+                            placeholder="VD: 0908 123 456"
+                            value={formData.phone}
+                            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-700">
+                        Email liên hệ sự kiện <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                          type="email"
+                          required
+                          value={formData.email}
+                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* Common Fields */}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-700">
+                          Họ và tên <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                          <input
+                            type="text"
+                            required
+                            value={formData.fullName}
+                            onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-700">
+                          Email đăng nhập <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                          <input
+                            type="email"
+                            required
+                            value={formData.email}
+                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-700">Số điện thoại liên hệ</label>
+                        <div className="relative">
+                          <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                          <input
+                            type="tel"
+                            value={formData.phone}
+                            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-700">Địa chỉ</label>
+                        <div className="relative">
+                          <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                          <input
+                            type="text"
+                            value={formData.address}
+                            onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          />
+                        </div>
                       </div>
                     </div>
                   </>
