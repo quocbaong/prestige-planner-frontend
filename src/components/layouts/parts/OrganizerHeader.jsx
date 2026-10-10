@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../stores/useAuth';
+import { User, Settings, LogOut, ChevronRight, Check } from 'lucide-react';
 import UserProfileModal from '../../modals/UserProfileModal';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { notificationService } from '../../../services/notificationService';
 
-const OrganizerHeader = ({ onToggleSidebar }) => {
+const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -84,15 +85,18 @@ const OrganizerHeader = ({ onToggleSidebar }) => {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl shadow-sm border-b border-slate-200/50">
+      <header className="sticky top-0 z-50 w-full bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl shadow-sm border-b border-slate-200/50">
         <div className="flex items-center justify-between px-8 py-4">
           {/* Page Title / Breadcrumb */}
           <div className="flex items-center gap-2">
             <button
               onClick={onToggleSidebar}
-              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors mr-1"
+              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors mr-1 cursor-pointer"
+              title={isSidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
             >
-              <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">menu</span>
+              <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">
+                {isSidebarOpen ? 'menu_open' : 'menu'}
+              </span>
             </button>
 
             <div className="flex items-center gap-1.5 overflow-hidden">
@@ -117,16 +121,7 @@ const OrganizerHeader = ({ onToggleSidebar }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
-            <div className="relative flex items-center bg-surface-container-high rounded-full px-4 py-2 w-64">
-              <span className="material-symbols-outlined text-slate-400 text-lg mr-2">search</span>
-              <input
-                className="bg-transparent border-none focus:ring-0 text-sm w-full p-0 outline-none"
-                placeholder="Tìm kiếm..."
-                type="text"
-              />
-            </div>
-
+          <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 relative">
               <button
                 onClick={() => setIsNotifOpen(!isNotifOpen)}
@@ -141,89 +136,97 @@ const OrganizerHeader = ({ onToggleSidebar }) => {
               </button>
 
               <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} onNotificationStateChanged={fetchUnreadCount} />
-
-              <button
-                onClick={() => navigate('/organizer/settings')}
-                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all"
-                title="Cài đặt hệ thống"
-              >
-                <span className="material-symbols-outlined">settings</span>
-              </button>
             </div>
 
-            {/* User Profile Trigger and Menu */}
+            {/* User Profile Capsule Trigger and Dropdown */}
             <div className="relative">
-              <div
+              <button
+                type="button"
                 onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-                className="flex items-center gap-3 pl-6 border-l border-slate-200 cursor-pointer group select-none"
+                className="flex items-center gap-3 rounded-full border border-slate-200 bg-slate-50 px-2 py-1.5 hover:bg-slate-100 transition cursor-pointer"
               >
-                <div className="text-right hidden sm:block">
-                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 transition-colors">
-                    {user?.fullName || 'Hoàng Nam'}
-                  </p>
-                  <p className="text-xs text-slate-500 font-medium">
-                    {user?.role === 'ORGANIZER' ? 'Nhà tổ chức Prestige' : 'Ban tổ chức'}
-                  </p>
-                </div>
-
-                {/* Custom Avatar with premium initials layout */}
-                <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm bg-gradient-to-tr from-indigo-500 to-purple-600 text-white ring-2 ring-indigo-100 dark:ring-indigo-900 group-hover:ring-indigo-300 transition-all overflow-hidden shadow-sm">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-blue-500 text-sm font-bold text-white shadow-sm">
                   {getInitials(user?.fullName)}
                 </div>
-              </div>
+                <div className="hidden text-left text-sm md:block pr-1.5">
+                  <div className="font-semibold text-slate-800 leading-tight">{user?.fullName || 'Ban Tổ Chức'}</div>
+                  <div className="text-xs text-slate-500">Ban tổ chức sự kiện</div>
+                </div>
+              </button>
 
-              {/* Floating Dropdown Menu */}
               {isProfileMenuOpen && (
                 <>
-                  <div className="fixed inset-0 z-30" onClick={() => setIsProfileMenuOpen(false)} />
-                  <div className="absolute right-0 mt-3 w-72 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 py-3 z-40 animate-in fade-in slide-in-from-top-2 duration-200">
-                    <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-full flex items-center justify-center font-black text-base bg-gradient-to-tr from-indigo-500 to-purple-600 text-white shadow-md">
+                  <div className="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} />
+                  <div className="absolute right-0 z-50 mt-3 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl animate-fade-in">
+                    <div className="flex items-center gap-3 border-b border-slate-100 pb-3 px-1">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-primary to-blue-500 font-bold text-white shadow-md text-base">
                         {getInitials(user?.fullName)}
                       </div>
-                      <div className="overflow-hidden">
-                        <h4 className="text-sm font-bold text-slate-950 dark:text-white truncate">
-                          {user?.fullName || 'Nhà tổ chức'}
-                        </h4>
-                        <p className="text-xs text-slate-400 truncate">{user?.email}</p>
-                        {user?.isVerified && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-full">
-                            <span className="material-symbols-outlined text-[12px] font-black">verified</span> Đã xác thực
-                          </span>
-                        )}
+                      <div className="flex-1 min-w-0">
+                        <div className="font-bold text-slate-800 truncate">{user?.fullName || 'Ban Tổ Chức Sự Kiện'}</div>
+                        <div className="text-xs text-slate-500 truncate">{user?.email || 'organizer@prestigeplanner.com'}</div>
+                        <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                          <Check className="h-3 w-3" />
+                          Đã xác thực
+                        </div>
                       </div>
                     </div>
 
-                    <div className="px-2 py-2 border-b border-slate-100 dark:border-slate-800">
+                    <div className="mt-2 space-y-1">
+                      {/* Item: Thông tin tài khoản */}
                       <button
+                        type="button"
                         onClick={() => {
                           setIsProfileMenuOpen(false);
                           setIsProfileModalOpen(true);
                         }}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-semibold rounded-xl transition-colors"
+                        className="w-full flex items-center justify-between rounded-xl p-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-primary/5 hover:text-primary transition group"
                       >
-                        <span className="material-symbols-outlined text-slate-400 text-lg">person</span>
-                        Hồ sơ của tôi
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-primary group-hover:bg-primary group-hover:text-white transition">
+                            <User className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <span className="block text-xs font-bold text-slate-800 group-hover:text-primary">Thông tin tài khoản</span>
+                            <span className="block text-[10px] font-normal text-slate-400">Xem và chỉnh sửa thông tin</span>
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-primary transition" />
                       </button>
+
+                      {/* Item: Cài đặt hệ thống */}
                       <button
+                        type="button"
                         onClick={() => {
                           setIsProfileMenuOpen(false);
                           navigate('/organizer/settings');
                         }}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-semibold rounded-xl transition-colors"
+                        className="w-full flex items-center justify-between rounded-xl p-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 transition group"
                       >
-                        <span className="material-symbols-outlined text-slate-400 text-lg">settings</span>
-                        Cài đặt tài khoản
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 group-hover:bg-slate-200 transition">
+                            <Settings className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <span className="block text-xs font-bold text-slate-800">Cài đặt hệ thống</span>
+                            <span className="block text-[10px] font-normal text-slate-400">Thanh toán, vé, thông báo</span>
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-slate-600 transition" />
                       </button>
-                    </div>
 
-                    <div className="px-2 pt-2">
+                      <div className="my-1 border-t border-slate-100" />
+
+                      {/* Item: Đăng xuất */}
                       <button
+                        type="button"
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-sm font-bold rounded-xl transition-colors"
+                        className="w-full flex items-center gap-2.5 rounded-xl p-2.5 text-left text-xs font-bold text-red-600 hover:bg-red-50 transition"
                       >
-                        <span className="material-symbols-outlined text-rose-500 text-lg">logout</span>
-                        Đăng xuất
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-600">
+                          <LogOut className="h-4 w-4" />
+                        </div>
+                        <span>Đăng xuất</span>
                       </button>
                     </div>
                   </div>
@@ -234,10 +237,11 @@ const OrganizerHeader = ({ onToggleSidebar }) => {
         </div>
       </header>
 
-      {/* Glassmorphism Detailed Profile Modal (Mockup design) */}
+      {/* Detailed Profile Modal */}
       <UserProfileModal
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
+        role="ORGANIZER"
       />
     </>
   );

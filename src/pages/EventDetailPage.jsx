@@ -194,6 +194,7 @@ const EventDetailPage = () => {
         const eventRes = await eventService.getPublicEventDetail(slug);
         const eventData = eventRes.data;
         setEvent(eventData);
+        eventService.recordRecentlyViewed(eventData);
 
         if (eventData.ticketTypes && eventData.ticketTypes.length > 0) {
           const restored = location.state?.booking?.ticketTypeId;

@@ -38,7 +38,7 @@ export const DEMO_ACCOUNTS = [
   {
     role: 'VENDOR',
     label: 'Vendor',
-    name: 'Nhà cung cấp Dịch vụ',
+    name: 'Đối Tác Cung Cấp Vendor',
     email: 'vendor@prestigeplanner.com',
     password: 'Password123@',
     color: 'amber',

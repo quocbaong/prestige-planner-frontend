@@ -3,13 +3,33 @@ import { useNavigate } from 'react-router-dom';
 import {
   Calendar,
   Ticket,
-  Plus,
   ArrowRight,
   TrendingUp,
-  QrCode
+  QrCode,
+  MapPin,
+  Trash2,
+  Clock,
+  History,
+  X,
+  Compass,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../stores/useAuth';
 import { registrationService } from '../services/registrationService';
+import { eventService } from '../services/eventService';
+
+const categoryMap = {
+  MUSIC: { label: 'Âm nhạc', icon: 'music_note' },
+  TECH: { label: 'Công nghệ', icon: 'lan' },
+  FOOD: { label: 'Ẩm thực', icon: 'restaurant' },
+  ART: { label: 'Nghệ thuật', icon: 'palette' },
+  BUSINESS: { label: 'Doanh nghiệp', icon: 'rocket_launch' },
+  SPORTS: { label: 'Thể thao', icon: 'sports_soccer' },
+  EDUCATION: { label: 'Giáo dục', icon: 'school' },
+  ENTERTAINMENT: { label: 'Giải trí', icon: 'celebration' },
+  OTHER: { label: 'Khác', icon: 'event' }
+};
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '';
@@ -21,13 +41,49 @@ const formatDate = (dateStr) => {
   });
 };
 
+const formatPrice = (price) => {
+  if (price === undefined || price === null || price === 0) return 'Miễn phí';
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+};
+
+const getItemPriceLabel = (item) => {
+  if (!item) return 'Miễn phí';
+  if (item.ticketTypes && item.ticketTypes.length > 0) {
+    const prices = item.ticketTypes.map(t => Number(t.price) || 0);
+    const minPrice = Math.min(...prices);
+    if (minPrice === 0) return 'Miễn phí';
+    return `Từ ${formatPrice(minPrice)}`;
+  }
+  if (item.price) return formatPrice(item.price);
+  return 'Miễn phí';
+};
+
 const AttendeeDashboardPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [stats, setStats] = useState({ upcomingCount: 0, totalTickets: 0 });
-  const [recentEvents, setRecentEvents] = useState([]);
+  const [recentBookings, setRecentBookings] = useState([]);
+  const [recentlyViewed, setRecentlyViewed] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Load recently viewed events from localStorage
+  const loadRecentlyViewed = () => {
+    const list = eventService.getRecentlyViewed();
+    setRecentlyViewed(list);
+  };
+
+  useEffect(() => {
+    loadRecentlyViewed();
+
+    window.addEventListener('recently_viewed_updated', loadRecentlyViewed);
+    window.addEventListener('storage', loadRecentlyViewed);
+    return () => {
+      window.removeEventListener('recently_viewed_updated', loadRecentlyViewed);
+      window.removeEventListener('storage', loadRecentlyViewed);
+    };
+  }, []);
+
+  // Load registration stats and recent bookings
   useEffect(() => {
     const loadDashboardData = async () => {
       try {
@@ -54,8 +110,8 @@ const AttendeeDashboardPage = () => {
           totalTickets: ticketsCount
         });
 
-        // Get 2 most recent registrations
-        setRecentEvents(regs.slice(0, 2));
+        // 2 most recent registrations
+        setRecentBookings(regs.slice(0, 2));
       } catch (err) {
         console.error('Error loading attendee dashboard stats:', err);
       } finally {
@@ -66,166 +122,381 @@ const AttendeeDashboardPage = () => {
     loadDashboardData();
   }, []);
 
+  const handleClearHistory = () => {
+    if (window.confirm('Bạn có chắc muốn xóa toàn bộ lịch sử các sự kiện đã xem gần đây?')) {
+      eventService.clearRecentlyViewed();
+      setRecentlyViewed([]);
+    }
+  };
+
+  const handleRemoveSingleItem = (idOrSlug, e) => {
+    e.stopPropagation();
+    const updated = eventService.removeRecentlyViewed(idOrSlug);
+    setRecentlyViewed(updated);
+  };
+
   const displayName = user?.fullName || user?.email?.split('@')[0] || 'Hội viên';
 
   return (
-    <div className="p-6 lg:p-8 space-y-8 animate-in fade-in slide-in-from-bottom-8 duration-1000 bg-[#fbfcff] min-h-screen pb-20">
+    <div className="p-6 lg:p-10 space-y-10 animate-in fade-in duration-500 bg-[#fbfcff] min-h-screen pb-24">
 
       {/* 1. Compact Premium Greeting Section */}
-      <div className="relative overflow-hidden bg-slate-900 rounded-[48px] p-10 lg:p-14 text-white shadow-2xl shadow-indigo-100/20">
-        {/* Background Decor */}
-        <div className="absolute top-[-80px] right-[-80px] w-64 h-64 bg-indigo-600/20 blur-[100px] rounded-full" />
+      <div className="relative overflow-hidden bg-slate-900 rounded-[36px] p-8 lg:p-12 text-white shadow-xl shadow-indigo-100/20">
+        <div className="absolute top-[-60px] right-[-60px] w-64 h-64 bg-indigo-600/20 blur-[90px] rounded-full pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col xl:flex-row justify-between items-center gap-12">
+        <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8">
           {/* Left: Content */}
-          <div className="flex-1">
-             <div className="flex items-center gap-3 mb-6 opacity-80">
-                <span className="h-[2px] w-12 bg-indigo-500"></span>
-                <span className="text-[11px] font-black uppercase tracking-[0.3em] text-indigo-400">HỘI VIÊN CHÍNH THỨC</span>
-             </div>
-             <h2 className="text-[44px] lg:text-[52px] font-black leading-tight mb-8 tracking-tighter">
-                Chào mừng quay lại, <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400">{displayName}!</span> 👋
-             </h2>
-             <div className="flex flex-wrap items-center gap-4">
-                <div className="bg-white/5 border border-white/10 px-6 py-3 rounded-2xl flex items-center gap-3">
-                   <div className="w-2 h-2 rounded-full bg-indigo-500 shadow-[0_0_12px_#6366f1]"></div>
-                   <span className="text-[12px] font-black tracking-widest uppercase text-white/90">Premium account</span>
-                </div>
-                <div className="bg-emerald-500/5 border border-emerald-500/10 px-6 py-3 rounded-2xl flex items-center gap-3">
-                   <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981]"></div>
-                   <span className="text-[12px] font-black tracking-widest uppercase text-emerald-400">Sẵn sàng trải nghiệm</span>
-                </div>
-             </div>
+          <div className="space-y-4 max-w-2xl">
+            <div className="flex items-center gap-2.5 opacity-80">
+              <span className="h-[2px] w-8 bg-indigo-500"></span>
+              <span className="text-[11px] font-black uppercase tracking-[0.25em] text-indigo-400">TRANG DÀNH CHO NGƯỜI THAM DỰ</span>
+            </div>
+            <h2 className="text-3xl lg:text-4xl font-black leading-tight tracking-tight">
+              Chào mừng quay lại, <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400">{displayName}!</span> 👋
+            </h2>
+            <p className="text-xs lg:text-sm text-slate-300 font-medium leading-relaxed">
+              Theo dõi lịch trình các sự kiện đã đăng ký, tiếp tục đặt vé cho các sự kiện bạn vừa xem gần đây.
+            </p>
           </div>
 
           {/* Right: Modern Stats */}
-          <div className="flex gap-6 w-full xl:w-auto">
-             <div className="flex-1 xl:w-[220px] bg-white/[0.03] border border-white/10 p-8 rounded-[40px] group hover:bg-white/[0.08] transition-all">
-                <div className="p-4 bg-indigo-500/20 text-indigo-400 rounded-2xl w-fit mb-6 transition-transform group-hover:scale-110">
-                   <Calendar className="w-7 h-7" />
-                </div>
-                <p className="text-[11px] font-black text-white/30 uppercase tracking-[0.2em] mb-2">Sắp tới</p>
-                <div className="flex items-baseline gap-2">
-                   <h4 className="text-[36px] font-black">{loading ? '...' : stats.upcomingCount}</h4>
-                   {stats.upcomingCount > 0 && (
-                     <span className="text-[10px] font-black text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-md">MỚI</span>
-                   )}
-                </div>
-             </div>
+          <div className="flex gap-4 w-full xl:w-auto">
+            <div className="flex-1 xl:w-[190px] bg-white/[0.04] border border-white/10 p-5 rounded-2xl group hover:bg-white/[0.07] transition-all">
+              <div className="p-3 bg-indigo-500/20 text-indigo-400 rounded-xl w-fit mb-3 transition-transform group-hover:scale-105">
+                <Calendar className="w-5 h-5" />
+              </div>
+              <p className="text-[10px] font-black text-white/40 uppercase tracking-widest mb-1">Sự kiện sắp tới</p>
+              <div className="flex items-baseline gap-2">
+                <h4 className="text-3xl font-black">{loading ? '...' : stats.upcomingCount}</h4>
+                {stats.upcomingCount > 0 && (
+                  <span className="text-[9px] font-black text-emerald-400 bg-emerald-400/10 px-1.5 py-0.5 rounded">MỚI</span>
+                )}
+              </div>
+            </div>
 
-             <div className="flex-1 xl:w-[220px] bg-white/[0.03] border border-white/10 p-8 rounded-[40px] group hover:bg-white/[0.08] transition-all">
-                <div className="p-4 bg-purple-500/20 text-purple-400 rounded-2xl w-fit mb-6 transition-transform group-hover:scale-110">
-                   <Ticket className="w-7 h-7" />
-                </div>
-                <p className="text-[11px] font-black text-white/30 uppercase tracking-[0.2em] mb-2">Vé của tôi</p>
-                <h4 className="text-[36px] font-black">{loading ? '...' : stats.totalTickets}</h4>
-             </div>
+            <div className="flex-1 xl:w-[190px] bg-white/[0.04] border border-white/10 p-5 rounded-2xl group hover:bg-white/[0.07] transition-all">
+              <div className="p-3 bg-purple-500/20 text-purple-400 rounded-xl w-fit mb-3 transition-transform group-hover:scale-105">
+                <Ticket className="w-5 h-5" />
+              </div>
+              <p className="text-[10px] font-black text-white/40 uppercase tracking-widest mb-1">Vé đã sở hữu</p>
+              <h4 className="text-3xl font-black">{loading ? '...' : stats.totalTickets}</h4>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 2. Grid Widgets */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-10">
-        {/* Recent Events Section */}
-        <div className="xl:col-span-8 space-y-8">
-           <div className="flex items-center justify-between">
-              <h3 className="text-2xl font-black text-slate-800 tracking-tight">Sự kiện gần đây</h3>
-              <button
-                onClick={() => navigate('/attendee/events')}
-                className="text-[14px] font-bold text-indigo-600 hover:underline"
-              >
-                Xem tất cả
-              </button>
-           </div>
+      {/* 2. Main Grid Layout */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
+        
+        {/* Left Column (8 cols): Recently Viewed + Booked Events */}
+        <div className="xl:col-span-8 space-y-10">
 
-           {loading ? (
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-               {[1, 2].map((i) => (
-                 <div key={i} className="bg-white rounded-[40px] border border-slate-100 h-[340px] animate-pulse"></div>
-               ))}
-             </div>
-           ) : recentEvents.length > 0 ? (
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                {recentEvents.map((reg) => (
-                  <div key={reg.id} className="bg-white rounded-[40px] overflow-hidden border border-slate-50 shadow-sm hover:shadow-xl transition-all duration-500 group flex flex-col justify-between">
-                     <div className="relative h-[200px] overflow-hidden bg-slate-100 shrink-0">
-                        {reg.eventBannerUrl ? (
-                          <img src={reg.eventBannerUrl} alt={reg.eventTitle} className="w-full h-full object-cover transition-transform group-hover:scale-110" />
+          {/* SECTION A: SỰ KIỆN ĐÃ XEM GẦN ĐÂY (FEATURED REQUEST) */}
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                  <History className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-lg lg:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                    <span>Đã xem gần đây</span>
+                    {recentlyViewed.length > 0 && (
+                      <span className="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100">
+                        {recentlyViewed.length} sự kiện
+                      </span>
+                    )}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Các sự kiện bạn đã quan tâm và bấm xem chi tiết gần đây.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {recentlyViewed.length > 0 && (
+                  <button
+                    onClick={handleClearHistory}
+                    className="text-xs font-bold text-slate-400 hover:text-rose-600 flex items-center gap-1 transition-colors py-1"
+                    title="Xóa lịch sử xem"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Xóa lịch sử</span>
+                  </button>
+                )}
+                <button
+                  onClick={() => navigate('/attendee/explore')}
+                  className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 transition-colors"
+                >
+                  <span>Khám phá thêm</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* List of Recently Viewed Events */}
+            {recentlyViewed.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {recentlyViewed.slice(0, 6).map((item) => {
+                  const catInfo = categoryMap[item.category] || categoryMap.OTHER;
+                  const priceLabel = getItemPriceLabel(item);
+
+                  return (
+                    <div
+                      key={item.id || item.slug}
+                      onClick={() => navigate(`/attendee/events/${item.slug}`)}
+                      className="bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col group cursor-pointer"
+                    >
+                      {/* Banner */}
+                      <div className="relative h-[150px] overflow-hidden bg-slate-100">
+                        {/* Remove from history button */}
+                        <button
+                          onClick={(e) => handleRemoveSingleItem(item.slug || item.id, e)}
+                          className="absolute top-2.5 right-2.5 z-10 w-7 h-7 bg-white/90 backdrop-blur-md rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 shadow-sm border border-slate-200/50 transition-all opacity-0 group-hover:opacity-100"
+                          title="Xóa khỏi danh sách đã xem"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+
+                        {/* Category Tag */}
+                        <div className="absolute top-2.5 left-2.5 z-10 bg-white/95 backdrop-blur-md text-slate-800 text-[9px] font-bold px-2 py-0.5 rounded-md shadow-sm border border-slate-200/50 flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[11px] text-indigo-600">{catInfo.icon}</span>
+                          <span>{catInfo.label}</span>
+                        </div>
+
+                        {item.bannerUrl || item.thumbnailUrl ? (
+                          <img
+                            src={eventService.getEventImageUrl(item) || item.bannerUrl || item.thumbnailUrl}
+                            alt={item.title}
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
                         ) : (
-                          <div className="w-full h-full bg-[#5c46e5]/10 flex items-center justify-center text-slate-300">
-                            <span className="material-symbols-outlined text-4xl">event</span>
+                          <div className="w-full h-full bg-slate-900 flex items-center justify-center text-slate-400">
+                            <span className="material-symbols-outlined text-3xl">event</span>
                           </div>
                         )}
-                     </div>
-                     <div className="p-8 flex-1 flex flex-col justify-between">
+                      </div>
+
+                      {/* Info & Action */}
+                      <div className="p-4 flex-1 flex flex-col justify-between">
                         <div>
-                          <h4 className="text-[18px] font-black text-slate-800 mb-4 tracking-tight leading-tight line-clamp-2">{reg.eventTitle}</h4>
-                          <div className="flex items-center gap-3 text-[13px] font-bold text-slate-400">
-                             <Calendar className="w-4 h-4 text-indigo-500" /> {formatDate(reg.eventStartDate)}
+                          <h4 
+                            className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug group-hover:text-indigo-600 transition-colors mb-2"
+                            title={item.title}
+                          >
+                            {item.title}
+                          </h4>
+
+                          <div className="space-y-1 text-[11px] text-slate-500 mb-3">
+                            <div className="flex items-center gap-1.5 font-medium">
+                              <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                              <span>{formatDate(item.startDate) || 'Đang cập nhật'}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 font-medium">
+                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span className="line-clamp-1">{item.venue || item.city || 'Địa điểm trực tuyến'}</span>
+                            </div>
                           </div>
                         </div>
-                        <div className="mt-6 pt-6 border-t border-slate-50 flex items-center justify-between">
-                           <span className="text-xs text-slate-400 font-bold">
-                             {reg.tickets?.length || 0} vé • <span className="uppercase">{reg.status === 'CONFIRMED' ? 'Đã xác nhận' : 'Chờ duyệt'}</span>
-                           </span>
-                           <button
-                             onClick={() => navigate('/attendee/tickets', { state: { selectedRegId: reg.id } })}
-                             className="text-indigo-600 font-black text-[13px] flex items-center gap-1 group"
-                           >
-                              Chi tiết <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                           </button>
+
+                        {/* Footer: Price & Buy CTA */}
+                        <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[9px] text-slate-400 uppercase font-bold block leading-none mb-0.5">Giá</span>
+                            <span className={`text-xs font-black ${
+                              priceLabel === 'Miễn phí' ? 'text-emerald-600' : 'text-slate-900'
+                            }`}>
+                              {priceLabel}
+                            </span>
+                          </div>
+
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/attendee/events/${item.slug}`);
+                            }}
+                            className="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs py-1.5 px-3 rounded-lg shadow-sm shadow-indigo-100 flex items-center gap-1 transition-all"
+                          >
+                            <Ticket className="w-3.5 h-3.5" />
+                            <span>Mua vé ngay</span>
+                          </button>
                         </div>
-                     </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-8 text-center space-y-3">
+                <div className="w-12 h-12 bg-indigo-50 text-indigo-500 rounded-xl flex items-center justify-center mx-auto">
+                  <Clock className="w-6 h-6" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-slate-800">Chưa có sự kiện nào đã xem gần đây</h4>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+                    Khi bạn bấm vào xem chi tiết các sự kiện trên hệ thống, các sự kiện đó sẽ tự động hiển thị tại đây để bạn dễ dàng quay lại đặt vé.
+                  </p>
+                </div>
+                <button
+                  onClick={() => navigate('/attendee/explore')}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-4 py-2 rounded-xl shadow-sm transition-all inline-flex items-center gap-1.5"
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  <span>Khám phá sự kiện ngay</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* SECTION B: VÉ & SỰ KIỆN ĐÃ ĐẶT GẦN ĐÂY */}
+          <div className="space-y-5">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-200/80">
+              <div>
+                <h3 className="text-lg lg:text-xl font-black text-slate-900 tracking-tight">
+                  Vé & Sự kiện đã đặt
+                </h3>
+                <p className="text-xs text-slate-500 font-medium">
+                  Sự kiện bạn đã đăng ký tham gia gần đây nhất.
+                </p>
+              </div>
+              <button
+                onClick={() => navigate('/attendee/events')}
+                className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 transition-colors"
+              >
+                <span>Xem tất cả sự kiện của tôi</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {loading ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {[1, 2].map((i) => (
+                  <div key={i} className="bg-white rounded-2xl border border-slate-100 h-[220px] animate-pulse"></div>
+                ))}
+              </div>
+            ) : recentBookings.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {recentBookings.map((reg) => (
+                  <div 
+                    key={reg.id} 
+                    className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+                  >
+                    <div className="p-5 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${
+                          reg.status === 'CONFIRMED'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border border-amber-300'
+                        }`}>
+                          {reg.status === 'CONFIRMED' ? (
+                            <CheckCircle2 className="w-3 h-3" />
+                          ) : (
+                            <AlertCircle className="w-3 h-3" />
+                          )}
+                          <span>{reg.status === 'CONFIRMED' ? 'Đã xác nhận' : 'Chờ thanh toán'}</span>
+                        </span>
+                        <span className="text-xs font-bold text-slate-500">
+                          {reg.tickets?.length || 1} vé
+                        </span>
+                      </div>
+
+                      <h4 
+                        onClick={() => navigate(`/attendee/events/${reg.eventSlug}`)}
+                        className="text-sm font-bold text-slate-900 tracking-tight leading-snug line-clamp-2 hover:text-indigo-600 cursor-pointer transition-colors"
+                      >
+                        {reg.eventTitle}
+                      </h4>
+
+                      <div className="space-y-1 text-xs text-slate-600">
+                        <div className="flex items-center gap-2 font-medium">
+                          <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                          <span>{formatDate(reg.eventStartDate)}</span>
+                        </div>
+                        <div className="flex items-center gap-2 font-medium">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span className="line-clamp-1">{reg.eventVenue || 'Địa điểm trực tuyến'}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="px-5 py-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between">
+                      <button
+                        onClick={() => reg.status === 'PENDING'
+                          ? navigate(`/events/${reg.eventSlug}`, { state: { pendingRegistrationId: reg.id } })
+                          : navigate('/attendee/tickets', { state: { selectedRegId: reg.id } })}
+                        className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 group"
+                      >
+                        <span>{reg.status === 'PENDING' ? 'Thanh toán ngay' : 'Xem vé & Mã QR'}</span>
+                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      </button>
+                    </div>
                   </div>
                 ))}
-             </div>
-           ) : (
-             <div className="text-center py-16 bg-slate-50 border border-dashed border-slate-200 rounded-[32px]">
-               <span className="material-symbols-outlined text-4xl text-slate-300 mb-3">confirmation_number</span>
-               <p className="text-slate-500 font-bold text-sm">Bạn chưa đăng ký sự kiện nào.</p>
-               <button onClick={() => navigate('/events')} className="text-indigo-600 font-black text-xs mt-3 hover:underline flex items-center gap-1 mx-auto">
-                 Khám phá sự kiện ngay <ArrowRight className="w-3.5 h-3.5" />
-               </button>
-             </div>
-           )}
+              </div>
+            ) : (
+              <div className="text-center py-10 bg-white border border-dashed border-slate-200 rounded-2xl p-6">
+                <Ticket className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                <p className="text-slate-600 font-bold text-xs">Bạn chưa có vé sự kiện nào.</p>
+                <button 
+                  onClick={() => navigate('/attendee/explore')} 
+                  className="text-indigo-600 font-bold text-xs mt-2 hover:underline inline-flex items-center gap-1"
+                >
+                  <span>Khám phá sự kiện ngay</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Quick Actions & Suggestions */}
-        <div className="xl:col-span-4 space-y-10">
-           {/* Recommendation Card */}
-           <div className="bg-indigo-50/50 p-10 rounded-[48px] border border-indigo-100 space-y-8">
-              <div className="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-[22px] flex items-center justify-center">
-                 <TrendingUp className="w-7 h-7" />
-              </div>
-              <div>
-                 <h4 className="text-xl font-black text-slate-800 tracking-tight mb-2">Gợi ý sự kiện</h4>
-                 <p className="text-[13px] font-bold text-slate-500 leading-relaxed">Chúng tôi có những sự kiện hội thảo công nghệ mới phù hợp với bạn.</p>
-              </div>
-              <button
-                onClick={() => navigate('/events')}
-                className="w-full bg-white text-indigo-600 py-4 rounded-[22px] font-black text-[14px] shadow-sm border border-indigo-100 hover:bg-slate-50 transition-all"
-              >
-                Khám phá ngay
-              </button>
-           </div>
+        {/* Right Column (4 cols): Quick Actions & Utilities */}
+        <div className="xl:col-span-4 space-y-6">
+          {/* Recommendation Card */}
+          <div className="bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/50 p-6 rounded-3xl border border-indigo-100 shadow-sm space-y-5">
+            <div className="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center shadow-sm">
+              <TrendingUp className="w-6 h-6" />
+            </div>
+            <div>
+              <h4 className="text-base font-bold text-slate-900 tracking-tight mb-1">
+                Gợi ý cho bạn
+              </h4>
+              <p className="text-xs text-slate-600 leading-relaxed font-medium">
+                Khám phá các hội thảo, workshop và sự kiện công nghệ đang được quan tâm nhiều nhất.
+              </p>
+            </div>
+            <button
+              onClick={() => navigate('/attendee/explore')}
+              className="w-full bg-white text-indigo-600 py-2.5 rounded-xl font-bold text-xs shadow-sm border border-indigo-200/80 hover:bg-indigo-50/50 transition-all flex items-center justify-center gap-2"
+            >
+              <span>Xem sự kiện nổi bật</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
-           {/* Quick Check-in Card */}
-           <div className="bg-slate-900 p-10 rounded-[48px] text-white space-y-8">
-              <div className="w-14 h-14 bg-white/10 text-white rounded-[22px] flex items-center justify-center">
-                 <QrCode className="w-7 h-7" />
-              </div>
-              <div>
-                 <h4 className="text-xl font-black tracking-tight mb-2">Check-in nhanh</h4>
-                 <p className="text-[13px] font-bold text-white/50 leading-relaxed">Lấy mã QR vé để tham gia sự kiện nhanh chóng hơn.</p>
-              </div>
-              <button
-                onClick={() => navigate('/attendee/tickets')}
-                className="w-full bg-indigo-600 text-white py-4 rounded-[22px] font-black text-[14px] shadow-lg shadow-indigo-600/20 hover:bg-indigo-700 transition-all"
-              >
-                Lấy mã QR
-              </button>
-           </div>
+          {/* Quick Check-in Card */}
+          <div className="bg-slate-900 p-6 rounded-3xl text-white shadow-xl shadow-slate-900/10 space-y-5">
+            <div className="w-12 h-12 bg-white/10 text-white rounded-2xl flex items-center justify-center border border-white/10">
+              <QrCode className="w-6 h-6" />
+            </div>
+            <div>
+              <h4 className="text-base font-bold tracking-tight mb-1">
+                Check-in bằng Mã QR
+              </h4>
+              <p className="text-xs text-white/60 leading-relaxed font-medium">
+                Xuất trình mã QR tại bàn tiếp tân để vào sự kiện dễ dàng và thuận tiện.
+              </p>
+            </div>
+            <button
+              onClick={() => navigate('/attendee/tickets')}
+              className="w-full bg-indigo-600 text-white py-2.5 rounded-xl font-bold text-xs shadow-md shadow-indigo-600/30 hover:bg-indigo-500 transition-all flex items-center justify-center gap-2"
+            >
+              <span>Mở vé & Mã QR</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
+
       </div>
 
     </div>

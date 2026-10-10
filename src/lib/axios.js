@@ -82,11 +82,19 @@ api.interceptors.response.use(
     const isAuthRequest = requestUrl.includes('/auth/');
 
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthRequest) {
+      const currentToken = localStorage.getItem('accessToken') || '';
+      const currentRefresh = localStorage.getItem('refreshToken') || '';
+
+      // Do not kick demo sessions out to login
+      if (currentToken.startsWith('demo-') || currentRefresh.startsWith('demo-') || currentToken === 'vendor-demo-token') {
+        return Promise.reject(normalizeError(error));
+      }
+
       originalRequest._retry = true;
 
       try {
         const refreshToken = localStorage.getItem('refreshToken');
-        if (!refreshToken) throw new Error('No refresh token');
+        if (!refreshToken || refreshToken.startsWith('demo-')) throw new Error('No refresh token');
 
         refreshPromise ||= api.post('/auth/refresh', { refreshToken }, { skipAuthRefresh: true })
           .finally(() => { refreshPromise = null; });

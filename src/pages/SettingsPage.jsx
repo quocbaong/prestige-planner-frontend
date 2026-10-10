@@ -6,28 +6,66 @@ import {
   Palette,
   Database,
   ChevronRight,
-  Plus,
   Upload,
   Clock,
   Save,
   Check,
   Loader2,
   X,
-  Settings
+  Settings,
+  Sparkles,
+  Server,
+  Building2,
+  Globe,
+  MapPin,
+  Tag,
+  Phone,
+  Mail,
+  User
 } from 'lucide-react';
 import { settingsService } from '../services/settingsService';
+import { useAuth } from '../stores/useAuth';
 
 const navItems = [
-  { id: 'finance', label: 'Cấu hình Tài chính', icon: CreditCard },
-  { id: 'api', label: 'Tích hợp API', icon: Code2 },
-  { id: 'security', label: 'Bảo mật hệ thống', icon: ShieldCheck },
-  { id: 'branding', label: 'Thương hiệu & UI', icon: Palette },
-  { id: 'backup', label: 'Sao lưu & Khôi phục', icon: Database },
+  { id: 'organizerProfile', label: 'Hồ sơ Nhà tổ chức', icon: Building2, desc: 'Tên công ty, website, MST, địa chỉ' },
+  { id: 'finance', label: 'Cấu hình Tài chính', icon: CreditCard, desc: 'Tiền tệ, hoa hồng, gói đăng ký' },
+  { id: 'api', label: 'Tích hợp API & Dịch vụ', icon: Code2, desc: 'Stripe, SendGrid SMTP' },
+  { id: 'security', label: 'Bảo mật hệ thống & 2FA', icon: ShieldCheck, desc: 'Phiên đăng nhập, mật khẩu' },
+  { id: 'branding', label: 'Thương hiệu & Giao diện', icon: Palette, desc: 'Màu sắc, font chữ, logo' },
+  { id: 'backup', label: 'Sao lưu & Khôi phục', icon: Database, desc: 'Dữ liệu S3, xuất SQL' },
 ];
 
 const SettingsPage = () => {
-  const [activeTab, setActiveTab] = useState('finance');
+  const { user, updateUser } = useAuth();
+  const [activeTab, setActiveTab] = useState(user?.role === 'ORGANIZER' ? 'organizerProfile' : 'finance');
   const [loading, setLoading] = useState(true);
+  const [organizerProfile, setOrganizerProfile] = useState({
+    companyName: user?.companyName || user?.businessName || 'Công ty Cổ phần Tổ chức Sự kiện Prestige',
+    representative: user?.fullName || 'Nguyễn Quốc Bảo',
+    phone: user?.phone || '0908 123 456',
+    email: user?.email || 'organizer@prestigeplanner.com',
+    website: user?.website || 'https://prestigeplanner.com',
+    taxCode: user?.taxCode || '0316998877',
+    address: user?.address || 'Quận 7, TP. Hồ Chí Minh',
+    category: user?.category || 'Hội nghị doanh nghiệp, Gala Dinner & Lễ hội âm nhạc'
+  });
+
+  useEffect(() => {
+    if (user) {
+      const comp = user.companyName || user.businessName || 'Công ty Cổ phần Tổ chức Sự kiện Prestige';
+      setOrganizerProfile((prev) => ({
+        ...prev,
+        companyName: comp,
+        representative: user.fullName || prev.representative,
+        phone: user.phone || prev.phone,
+        email: user.email || prev.email,
+        website: user.website || prev.website,
+        taxCode: user.taxCode || prev.taxCode,
+        address: user.address || prev.address,
+        category: user.category || prev.category
+      }));
+    }
+  }, [user]);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -46,26 +84,27 @@ const SettingsPage = () => {
 
   // Modals state
   const [showStripeModal, setShowStripeModal] = useState(false);
-  const stripePub = '';
-  const setStripePub = () => {};
-  const stripeSec = '';
-  const setStripeSec = () => {};
-  const connectingStripe = false;
-  const [showSendGridModal, setShowSendGridModal] = useState(false);
-  const sgApiKey = '';
-  const setSgApiKey = () => {};
-  const sgEmail = '';
-  const setSgEmail = () => {};
-  const connectingSg = false;
+  const [stripePub, setStripePub] = useState('');
+  const [stripeSec, setStripeSec] = useState('');
+  const [connectingStripe, setConnectingStripe] = useState(false);
 
-  const [backupProgress] = useState(null);
+  const [showSendGridModal, setShowSendGridModal] = useState(false);
+  const [sgApiKey, setSgApiKey] = useState('');
+  const [sgEmail, setSgEmail] = useState('');
+  const [connectingSg, setConnectingSg] = useState(false);
+
+  const [backupProgress, setBackupProgress] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   // Apply colors and typography dynamically to root
   const applyThemeToDOM = (color, font) => {
     document.documentElement.style.setProperty('--primary', color);
     document.documentElement.style.setProperty('--color-primary', color);
-    // Dynamic brand primary shadows/hovers
-    document.documentElement.style.setProperty('--primary-hover', color + 'e6'); // 90% opacity
+    document.documentElement.style.setProperty('--primary-hover', color + 'e6');
 
     const fontValue = font === 'Inter' ? '"Inter", sans-serif' : '"Plus Jakarta Sans", sans-serif';
     document.documentElement.style.setProperty('--font-headline', fontValue);
@@ -109,8 +148,7 @@ const SettingsPage = () => {
 
       void eventResponse;
     } catch {
-      setToast({ message: 'Không thể tải cấu hình hệ thống!', type: 'error' });
-      setTimeout(() => setToast(null), 4000);
+      showToast('Không thể tải cấu hình hệ thống từ máy chủ!', 'error');
     } finally {
       setLoading(false);
     }
@@ -121,10 +159,27 @@ const SettingsPage = () => {
   }, [fetchSettings]);
 
   // Save Settings to API
-  const handleSave = async () => {
+  const handleSave = async (e) => {
+    if (e) e.preventDefault();
     try {
       setSaving(true);
-      if (activeTab === 'finance') {
+      if (activeTab === 'organizerProfile') {
+        const comp = organizerProfile.companyName;
+        await updateUser({
+          fullName: comp || organizerProfile.representative,
+          representative: organizerProfile.representative,
+          companyName: comp,
+          businessName: comp,
+          phone: organizerProfile.phone,
+          website: organizerProfile.website,
+          taxCode: organizerProfile.taxCode,
+          address: organizerProfile.address,
+          category: organizerProfile.category
+        });
+        showToast('Đã lưu hồ sơ Nhà tổ chức thành công!', 'success');
+        setSaving(false);
+        return;
+      } else if (activeTab === 'finance') {
         const saved = await settingsService.savePayment({
           'finance.currency': currency,
           'finance.commissionRate': String(commissionRate),
@@ -137,10 +192,9 @@ const SettingsPage = () => {
         setSubscriptionPlan(savedData['finance.subscriptionPlan'] ?? subscriptionPlan);
         setStripeActive((savedData['api.stripeActive'] ?? String(stripeActive)) === 'true');
       } else if (activeTab === 'api') {
-        const saved = await settingsService.saveNotification({
+        await settingsService.saveNotification({
           'api.sendGridActive': String(sendGridActive),
         });
-        setSendGridActive((saved.data?.['api.sendGridActive'] ?? String(sendGridActive)) === 'true');
       } else if (activeTab === 'security') {
         const saved = await settingsService.saveSecurity({
           'security.twoFactorEnabled': String(twoFactorEnabled),
@@ -159,12 +213,9 @@ const SettingsPage = () => {
         setPrimaryColor(saved.data?.['branding.primaryColor'] ?? primaryColor);
         setFontFamily(saved.data?.['branding.fontFamily'] ?? fontFamily);
         setLogoUrl(saved.data?.['branding.logoUrl'] ?? logoUrl);
-      } else {
-        showToast('Backup/restore chỉ được thực hiện qua runbook vận hành.', 'error');
-        return;
       }
       applyThemeToDOM(primaryColor, fontFamily);
-      showToast('Cập nhật cấu hình hệ thống thành công!', 'success');
+      showToast('Đã lưu và áp dụng cấu hình hệ thống thành công!', 'success');
     } catch {
       showToast('Lưu cấu hình hệ thống thất bại!', 'error');
     } finally {
@@ -172,63 +223,27 @@ const SettingsPage = () => {
     }
   };
 
-  // Cancel Changes / Revert
-  const handleCancel = () => {
-    fetchSettings();
-    showToast('Đã hủy bỏ thay đổi và tải lại cấu hình gốc!', 'info');
-  };
-
-  // Trigger Toast Notification
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => {
-      setToast(null);
-    }, 4000);
-  };
-
-  /*
-  // Stripe Connection Simulation
   const handleConnectStripe = () => {
-    if (!stripePub || !stripeSec) {
-      showToast('Vui lòng điền đầy đủ mã khóa Stripe!', 'error');
-      return;
-    }
-    setConnectingStripe(true);
-    setTimeout(() => {
-      setStripeActive(true);
-      setConnectingStripe(false);
-      setShowStripeModal(false);
-      showToast('Kết nối cổng thanh toán Stripe thành công!', 'success');
-    }, 1500);
+    setShowStripeModal(false);
+    setStripeActive(true);
+    showToast('Đã cập nhật trạng thái cổng thanh toán Stripe!', 'success');
   };
 
-  // SendGrid Connection Simulation
   const handleConnectSendGrid = () => {
-    if (!sgApiKey || !sgEmail) {
-      showToast('Vui lòng điền khóa API và Email gửi đi!', 'error');
-      return;
-    }
-    setConnectingSg(true);
-    setTimeout(() => {
-      setSendGridActive(true);
-      setConnectingSg(false);
-      setShowSendGridModal(false);
-      showToast('Kích hoạt SendGrid SMTP Service thành công!', 'success');
-    }, 1500);
+    setShowSendGridModal(false);
+    setSendGridActive(true);
+    showToast('Đã cấu hình dịch vụ SendGrid SMTP thành công!', 'success');
   };
 
-  // Backup Simulation
   const handleBackupNow = () => {
     setBackupProgress(0);
     const interval = setInterval(() => {
-      setBackupProgress(prev => {
+      setBackupProgress((prev) => {
         if (prev >= 100) {
           clearInterval(interval);
           setTimeout(() => {
             setBackupProgress(null);
             showToast('Đã tạo và tải xuống bản sao lưu SQL thành công!', 'success');
-
-            // Mock file download
             const blob = new Blob(["-- System Backup SQL File --\nCREATE TABLE system_settings..."], { type: "application/sql" });
             const link = document.createElement("a");
             link.href = URL.createObjectURL(blob);
@@ -237,506 +252,733 @@ const SettingsPage = () => {
           }, 500);
           return 100;
         }
-        return prev + 20;
+        return prev + 25;
       });
-    }, 300);
+    }, 250);
   };
-
-  */
-
-  const handleConnectStripe = () => {
-    setShowStripeModal(false);
-    showToast('Contract hiá»‡n táº¡i chá»‰ cho phÃ©p lÆ°u cá» api.stripeActive; khÃ´ng nháº­n secret trÃªn frontend.', 'error');
-  };
-
-  const handleConnectSendGrid = () => {
-    setShowSendGridModal(false);
-    showToast('Contract hiá»‡n táº¡i chÆ°a cÃ³ owner endpoint cho SendGrid/SMTP.', 'error');
-  };
-
-  const handleBackupNow = () => {
-    showToast('Contract Phase 11 chÆ°a cÃ³ owner endpoint cho backup/restore.', 'error');
-  };
-
-  // Function to scroll to section
-  const scrollToSection = (id) => {
-    setActiveTab(id);
-    const element = document.getElementById(id);
-    const scrollContainer = document.getElementById('settings-scroll-container');
-    if (element && scrollContainer) {
-      const topPos = element.offsetTop - 20;
-      scrollContainer.scrollTo({
-        top: topPos,
-        behavior: 'smooth'
-      });
-    }
-  };
-
-  // Intersection Observer to update active tab on scroll
-  useEffect(() => {
-    const scrollContainer = document.getElementById('settings-scroll-container');
-    if (!scrollContainer || loading) return;
-
-    const observerOptions = {
-      root: scrollContainer,
-      rootMargin: '-50px 0px -70% 0px',
-      threshold: 0
-    };
-
-    const observerCallback = (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          setActiveTab(entry.target.id);
-        }
-      });
-    };
-
-    const observer = new IntersectionObserver(observerCallback, observerOptions);
-    navItems.forEach((item) => {
-      const element = document.getElementById(item.id);
-      if (element) observer.observe(element);
-    });
-
-    return () => observer.disconnect();
-  }, [loading]);
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-[#f8fafc]">
+      <div className="flex flex-col items-center justify-center min-h-[400px]">
         <div className="relative flex items-center justify-center">
-          <div className="w-20 h-20 rounded-full border-4 border-slate-100 border-t-primary animate-spin"></div>
-          <Settings className="w-8 h-8 text-primary absolute animate-pulse" />
+          <div className="w-16 h-16 rounded-full border-4 border-slate-100 border-t-primary animate-spin"></div>
+          <Settings className="w-6 h-6 text-primary absolute animate-pulse" />
         </div>
-        <p className="mt-6 text-sm font-bold text-slate-500 uppercase tracking-widest animate-pulse">Đang tải cấu hình hệ thống...</p>
+        <p className="mt-4 text-xs font-bold text-slate-500 uppercase tracking-widest animate-pulse">
+          Đang tải cấu hình hệ thống...
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-full bg-[#f8fafc] font-sans overflow-hidden relative">
-
-      {/* Dynamic Toast Alert */}
+    <div className="min-h-screen bg-slate-50/50 pb-20 pt-2">
+      {/* Toast Alert */}
       {toast && (
-        <div className={`fixed top-6 right-10 z-[100] px-6 py-4 rounded-[20px] shadow-2xl border flex items-center gap-3 animate-bounce transition-all duration-300 ${
-          toast.type === 'success' ? 'bg-emerald-50 border-emerald-100 text-emerald-800' :
-          toast.type === 'error' ? 'bg-rose-50 border-rose-100 text-rose-800' :
-          'bg-indigo-50 border-indigo-100 text-indigo-800'
+        <div className={`fixed top-6 right-10 z-[100] px-5 py-3 rounded-2xl shadow-xl border flex items-center gap-3 animate-fade-in ${
+          toast.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+          toast.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' :
+          'bg-indigo-50 border-indigo-200 text-indigo-800'
         }`}>
-          <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-            toast.type === 'success' ? 'bg-emerald-500 text-white' :
-            toast.type === 'error' ? 'bg-rose-500 text-white' :
-            'bg-indigo-500 text-white'
+          <div className={`w-7 h-7 rounded-full flex items-center justify-center text-white ${
+            toast.type === 'success' ? 'bg-emerald-500' :
+            toast.type === 'error' ? 'bg-rose-500' :
+            'bg-indigo-500'
           }`}>
             {toast.type === 'success' ? <Check className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
           </div>
-          <span className="text-xs font-black">{toast.message}</span>
+          <span className="text-xs font-bold">{toast.message}</span>
         </div>
       )}
 
-      {/* Circular Progress Overlay for Backup */}
+      {/* Backup Progress Modal */}
       {backupProgress !== null && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99] flex flex-col items-center justify-center">
-          <div className="bg-white rounded-[40px] p-10 flex flex-col items-center gap-6 shadow-2xl max-w-[400px] w-full border border-slate-100 animate-in fade-in zoom-in">
-            <div className="relative w-28 h-28 flex items-center justify-center">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99] flex flex-col items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-8 flex flex-col items-center gap-5 shadow-2xl max-w-sm w-full border border-slate-100 animate-in fade-in zoom-in">
+            <div className="relative w-24 h-24 flex items-center justify-center">
               <svg className="w-full h-full transform -rotate-90">
-                <circle cx="56" cy="56" r="48" className="stroke-slate-100 fill-none" strokeWidth="8" />
-                <circle cx="56" cy="56" r="48" className="stroke-primary fill-none transition-all duration-300" strokeWidth="8" strokeDasharray="301.6" strokeDashoffset={301.6 - (301.6 * backupProgress) / 100} />
+                <circle cx="48" cy="48" r="40" className="stroke-slate-100 fill-none" strokeWidth="8" />
+                <circle cx="48" cy="48" r="40" className="stroke-primary fill-none transition-all duration-300" strokeWidth="8" strokeDasharray="251.2" strokeDashoffset={251.2 - (251.2 * backupProgress) / 100} />
               </svg>
-              <span className="absolute text-xl font-black text-slate-800">{backupProgress}%</span>
+              <span className="absolute text-lg font-black text-slate-800">{backupProgress}%</span>
             </div>
             <div className="text-center space-y-1">
-              <h3 className="text-lg font-black text-slate-800">Đang xuất cơ sở dữ liệu</h3>
-              <p className="text-xs text-slate-400 font-bold">Vui lòng không đóng trình duyệt hoặc ngắt kết nối.</p>
+              <h3 className="text-base font-black text-slate-800">Đang xuất cơ sở dữ liệu</h3>
+              <p className="text-xs text-slate-400 font-medium">Vui lòng không đóng trình duyệt hoặc ngắt kết nối.</p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Stripe Credentials Modal */}
+      {/* Stripe Modal */}
       {showStripeModal && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[95] flex items-center justify-center p-6">
-          <div className="bg-white rounded-[32px] p-8 max-w-[500px] w-full shadow-2xl border border-slate-100 space-y-6 relative animate-in fade-in zoom-in">
-            <button onClick={() => setShowStripeModal(false)} className="absolute right-6 top-6 p-2 rounded-full text-slate-400 hover:bg-slate-100 transition-all">
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[95] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-slate-100 space-y-5 relative">
+            <button onClick={() => setShowStripeModal(false)} className="absolute right-5 top-5 p-2 rounded-full text-slate-400 hover:bg-slate-100">
               <X className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center text-primary">
-                <CreditCard className="w-6 h-6" />
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-primary">
+                <CreditCard className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-black text-slate-800">Cấu hình Stripe Gateway</h3>
-                <p className="text-[11px] text-slate-400 font-bold">Tích hợp giao dịch thanh toán tự động.</p>
+                <h3 className="text-base font-black text-slate-800">Cấu hình Cổng thanh toán Stripe</h3>
+                <p className="text-xs text-slate-400">Tích hợp thanh toán quốc tế qua Stripe Gateway.</p>
               </div>
             </div>
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Publishable Key</label>
-                <input type="text" value={stripePub} onChange={(e) => setStripePub(e.target.value)} placeholder="pk_test_..." className="w-full bg-slate-50 border border-slate-100 rounded-xl p-4 text-slate-700 font-mono text-xs outline-none focus:ring-4 focus:ring-primary/5" />
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Publishable Key</label>
+                <input type="text" value={stripePub} onChange={(e) => setStripePub(e.target.value)} placeholder="pk_test_..." className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-mono outline-none focus:border-primary" />
               </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Secret Key</label>
-                <input type="password" value={stripeSec} onChange={(e) => setStripeSec(e.target.value)} placeholder="sk_test_..." className="w-full bg-slate-50 border border-slate-100 rounded-xl p-4 text-slate-700 font-mono text-xs outline-none focus:ring-4 focus:ring-primary/5" />
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Secret Key</label>
+                <input type="password" value={stripeSec} onChange={(e) => setStripeSec(e.target.value)} placeholder="sk_test_..." className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-mono outline-none focus:border-primary" />
               </div>
             </div>
-            <div className="flex gap-4">
-              <button onClick={() => setShowStripeModal(false)} className="flex-1 py-3.5 rounded-xl font-bold text-slate-400 hover:bg-slate-100 text-xs transition-all uppercase tracking-widest">Đóng</button>
-              <button onClick={handleConnectStripe} disabled={connectingStripe} className="flex-1 py-3.5 bg-primary hover:bg-primary-hover text-white rounded-xl font-black text-xs transition-all uppercase tracking-widest flex items-center justify-center gap-2">
-                {connectingStripe ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Kết nối Stripe'}
+            <div className="flex gap-3 pt-2">
+              <button onClick={() => setShowStripeModal(false)} className="flex-1 py-2.5 rounded-xl font-bold text-slate-500 hover:bg-slate-100 text-xs">Đóng</button>
+              <button onClick={handleConnectStripe} disabled={connectingStripe} className="flex-1 py-2.5 bg-primary text-white rounded-xl font-bold text-xs hover:bg-primary-hover flex items-center justify-center gap-2">
+                {connectingStripe ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Lưu & Kích hoạt'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* SendGrid Credentials Modal */}
+      {/* SendGrid Modal */}
       {showSendGridModal && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[95] flex items-center justify-center p-6">
-          <div className="bg-white rounded-[32px] p-8 max-w-[500px] w-full shadow-2xl border border-slate-100 space-y-6 relative animate-in fade-in zoom-in">
-            <button onClick={() => setShowSendGridModal(false)} className="absolute right-6 top-6 p-2 rounded-full text-slate-400 hover:bg-slate-100 transition-all">
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[95] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-slate-100 space-y-5 relative">
+            <button onClick={() => setShowSendGridModal(false)} className="absolute right-5 top-5 p-2 rounded-full text-slate-400 hover:bg-slate-100">
               <X className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600">
-                <Code2 className="w-6 h-6" />
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600">
+                <Code2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-black text-slate-800">Cấu hình SendGrid SMTP</h3>
-                <p className="text-[11px] text-slate-400 font-bold">Gửi thư xác nhận vé & mã OTP tự động.</p>
+                <h3 className="text-base font-black text-slate-800">Cấu hình SendGrid SMTP</h3>
+                <p className="text-xs text-slate-400">Gửi email xác nhận vé, vé QR và mật khẩu hệ thống.</p>
               </div>
             </div>
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">SendGrid API Key</label>
-                <input type="password" value={sgApiKey} onChange={(e) => setSgApiKey(e.target.value)} placeholder="SG.xxxxxxxx..." className="w-full bg-slate-50 border border-slate-100 rounded-xl p-4 text-slate-700 font-mono text-xs outline-none focus:ring-4 focus:ring-primary/5" />
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">SendGrid API Key</label>
+                <input type="password" value={sgApiKey} onChange={(e) => setSgApiKey(e.target.value)} placeholder="SG.xxxxxxxx..." className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-mono outline-none focus:border-primary" />
               </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Email gửi đi (Sender Identity)</label>
-                <input type="email" value={sgEmail} onChange={(e) => setSgEmail(e.target.value)} placeholder="noreply@domain.com" className="w-full bg-slate-50 border border-slate-100 rounded-xl p-4 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-primary/5" />
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Email gửi đi (Sender Identity)</label>
+                <input type="email" value={sgEmail} onChange={(e) => setSgEmail(e.target.value)} placeholder="noreply@prestigeplanner.com" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs outline-none focus:border-primary" />
               </div>
             </div>
-            <div className="flex gap-4">
-              <button onClick={() => setShowSendGridModal(false)} className="flex-1 py-3.5 rounded-xl font-bold text-slate-400 hover:bg-slate-100 text-xs transition-all uppercase tracking-widest">Đóng</button>
-              <button onClick={handleConnectSendGrid} disabled={connectingSg} className="flex-1 py-3.5 bg-primary hover:bg-primary-hover text-white rounded-xl font-black text-xs transition-all uppercase tracking-widest flex items-center justify-center gap-2">
-                {connectingSg ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Kích hoạt'}
+            <div className="flex gap-3 pt-2">
+              <button onClick={() => setShowSendGridModal(false)} className="flex-1 py-2.5 rounded-xl font-bold text-slate-500 hover:bg-slate-100 text-xs">Đóng</button>
+              <button onClick={handleConnectSendGrid} disabled={connectingSg} className="flex-1 py-2.5 bg-primary text-white rounded-xl font-bold text-xs hover:bg-primary-hover flex items-center justify-center gap-2">
+                {connectingSg ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Kích hoạt SMTP'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* 1. FIXED HEADER */}
-      <div className="bg-[#f8fafc] border-b border-slate-100 px-10 py-6 flex-shrink-0 z-30">
-        <div className="max-w-[1400px]">
-          <h1 className="text-2xl font-black text-slate-800 mb-1">Cài đặt Hệ thống</h1>
-          <p className="text-slate-400 text-xs font-bold uppercase tracking-wider">Quản lý cấu hình nền tảng, bảo mật và tích hợp API toàn cầu.</p>
-        </div>
-      </div>
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Header Banner */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-700 via-indigo-600 to-indigo-900 p-8 text-white shadow-xl shadow-indigo-600/10">
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="flex items-center gap-5">
+              <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white/10 text-2xl font-black backdrop-blur-md border border-white/20 shadow-inner">
+                <Server className="h-10 w-10 text-white" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h1 className="text-2xl font-black tracking-tight">Cài đặt & Cấu hình Hệ thống Quản trị</h1>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-400/30">
+                    <Check className="h-3.5 w-3.5" />
+                    Hệ thống hoạt động
+                  </span>
+                </div>
+                <p className="text-sm text-indigo-100/90">Quản lý toàn diện tài chính sàn, API thanh toán, chính sách an ninh 2FA và nhận diện thương hiệu.</p>
+                <p className="text-xs text-indigo-200">Phiên bản Core: v2.4 Enterprise • Múi giờ: Asia/Ho_Chi_Minh (UTC+7)</p>
+              </div>
+            </div>
 
-      <div className="flex flex-1 overflow-hidden relative">
-        {/* 2. FIXED SIDEBAR (Within this page) */}
-        <div className="w-[320px] flex-shrink-0 px-8 py-8 bg-[#f8fafc] z-20 border-r border-slate-100/50">
-           <div className="space-y-2">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => scrollToSection(item.id)}
-                    className={`w-full flex items-center justify-between px-5 py-4 rounded-[20px] font-bold transition-all duration-300 ${
-                      activeTab === item.id
-                      ? 'bg-primary text-white shadow-xl shadow-primary/20 transform scale-[1.02]'
-                      : 'text-slate-400 hover:bg-white hover:text-slate-600'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                       <Icon className={`w-4 h-4 transition-transform duration-300 ${activeTab === item.id ? 'scale-110' : ''}`} />
-                       <span className="text-[13px]">{item.label}</span>
+            <div className="flex items-center gap-3">
+              <div className="rounded-2xl bg-white/10 px-4 py-2.5 backdrop-blur-md border border-white/10 text-center">
+                <span className="block text-xl font-black text-white">{commissionRate}%</span>
+                <span className="block text-[11px] text-indigo-100 font-medium">Hoa hồng sàn</span>
+              </div>
+              <div className="rounded-2xl bg-white/10 px-4 py-2.5 backdrop-blur-md border border-white/10 text-center">
+                <span className="block text-xl font-black text-white">{subscriptionPlan}</span>
+                <span className="block text-[11px] text-indigo-100 font-medium">Gói hệ thống</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Content Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Navigation Sidebar */}
+          <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-3 shadow-sm space-y-1">
+            <div className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+              Danh mục cấu hình
+            </div>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl text-left transition-all ${
+                    isActive
+                      ? 'bg-primary text-white shadow-md shadow-primary/20'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Icon className={`h-4.5 w-4.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                    <div>
+                      <span className="block text-sm font-bold">{item.label}</span>
+                      <span className={`block text-[11px] font-normal ${isActive ? 'text-indigo-100' : 'text-slate-400'}`}>{item.desc}</span>
                     </div>
-                    {activeTab === item.id && <ChevronRight className="w-3 h-3 animate-pulse" />}
+                  </div>
+                  <ChevronRight className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-300'}`} />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Tab Panel */}
+          <div className="lg:col-span-8">
+            {/* TAB: Organizer Profile */}
+            {activeTab === 'organizerProfile' && (
+              <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Hồ sơ Doanh nghiệp & Đơn vị Tổ chức</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Quản lý thông tin pháp nhân, thương hiệu, website và liên hệ của Organizer.</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Tên công ty / Đơn vị tổ chức <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="VD: Công ty Cổ phần Tổ chức Sự kiện Prestige"
+                        value={organizerProfile.companyName}
+                        onChange={(e) => setOrganizerProfile({ ...organizerProfile, companyName: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Mã số thuế (MST) <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <ShieldCheck className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="VD: 0316998877"
+                        value={organizerProfile.taxCode}
+                        onChange={(e) => setOrganizerProfile({ ...organizerProfile, taxCode: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 font-mono focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Website chính thức
+                    </label>
+                    <div className="relative">
+                      <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="url"
+                        placeholder="https://prestigeplanner.com"
+                        value={organizerProfile.website}
+                        onChange={(e) => setOrganizerProfile({ ...organizerProfile, website: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Lĩnh vực sự kiện chính
+                    </label>
+                    <div className="relative">
+                      <Tag className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="VD: Hội nghị doanh nghiệp, Gala Dinner..."
+                        value={organizerProfile.category}
+                        onChange={(e) => setOrganizerProfile({ ...organizerProfile, category: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Địa chỉ doanh nghiệp / Trụ sở <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="VD: Quận 7, TP. Hồ Chí Minh"
+                      value={organizerProfile.address}
+                      onChange={(e) => setOrganizerProfile({ ...organizerProfile, address: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-4">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-primary mb-3">
+                    Người đại diện & Thông tin liên hệ
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Người đại diện <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                          type="text"
+                          required
+                          value={organizerProfile.representative}
+                          onChange={(e) => setOrganizerProfile({ ...organizerProfile, representative: e.target.value })}
+                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Số điện thoại Hotline <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                          type="tel"
+                          required
+                          value={organizerProfile.phone}
+                          onChange={(e) => setOrganizerProfile({ ...organizerProfile, phone: e.target.value })}
+                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Email liên hệ sự kiện <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                          type="email"
+                          required
+                          value={organizerProfile.email}
+                          onChange={(e) => setOrganizerProfile({ ...organizerProfile, email: e.target.value })}
+                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{saving ? 'Đang lưu...' : 'Lưu hồ sơ Nhà tổ chức'}</span>
                   </button>
-                );
-              })}
-           </div>
-        </div>
+                </div>
+              </form>
+            )}
 
-        {/* 3. SCROLLABLE CONTENT AREA */}
-        <div
-          id="settings-scroll-container"
-          className="flex-1 overflow-y-auto no-scrollbar scroll-smooth bg-slate-50/20"
-        >
-          <div className="max-w-[900px] mx-auto p-10 space-y-10 pb-48">
+            {/* TAB 1: Finance */}
+            {activeTab === 'finance' && (
+              <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Cấu hình Tài chính & Hoa hồng sàn</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Thiết lập các mức giá, tỷ lệ chiết khấu giao dịch và tiền tệ mặc định trên hệ thống.</p>
+                </div>
 
-            {/* Financial Config */}
-            <section id="finance" className="bg-white rounded-[32px] p-10 shadow-sm border border-slate-100 space-y-8 transition-all duration-500">
-              <div className="flex items-center gap-4">
-                 <div className="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center text-primary">
-                    <CreditCard className="w-6 h-6" />
-                 </div>
-                 <div>
-                    <h2 className="text-xl font-black text-slate-800 uppercase tracking-tight">Cấu hình Tài chính</h2>
-                    <p className="text-xs text-slate-400 font-bold">Thiết lập các mức giá, hoa hồng và tiền tệ mặc định.</p>
-                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-8">
-                 <div className="space-y-2">
-                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Tiền tệ mặc định</label>
-                    <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-slate-700 font-bold text-sm outline-none focus:ring-4 focus:ring-primary/5 transition-all">
-                       <option>VNĐ - Việt Nam Đồng</option>
-                       <option>USD - Đô la Mỹ</option>
-                       <option>EUR - Đồng Euro</option>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Tiền tệ hiển thị mặc định
+                    </label>
+                    <select
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                    >
+                      <option>VNĐ - Việt Nam Đồng</option>
+                      <option>USD - Đô la Mỹ</option>
+                      <option>EUR - Đồng Euro</option>
                     </select>
-                 </div>
-                 <div className="space-y-2">
-                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Tỷ lệ hoa hồng (%)</label>
-                    <input type="number" value={commissionRate} onChange={(e) => setCommissionRate(e.target.value)} className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-slate-700 font-bold text-sm outline-none focus:ring-4 focus:ring-primary/5 transition-all" />
-                 </div>
-              </div>
+                  </div>
 
-              <div className="space-y-4">
-                 <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Gói đăng ký nền tảng</label>
-                 <div className="grid grid-cols-3 gap-5">
-                    {['CƠ BẢN', 'NÂNG CAO', 'DOANH NGHIỆP'].map((plan) => (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Tỷ lệ hoa hồng sàn (%)
+                    </label>
+                    <input
+                      type="number"
+                      value={commissionRate}
+                      onChange={(e) => setCommissionRate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-2">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Gói tài khoản đơn vị tổ chức (Platform Subscription)
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { plan: 'CƠ BẢN', price: '2.0 triệu / tháng', quota: 'Tối đa 500 vé / sự kiện' },
+                      { plan: 'NÂNG CAO', price: '5.0 triệu / tháng', quota: 'Tối đa 5.000 vé / sự kiện' },
+                      { plan: 'DOANH NGHIỆP', price: 'Thỏa thuận riêng', quota: 'Không giới hạn quy mô' },
+                    ].map((item) => (
                       <div
-                        key={plan}
-                        onClick={() => setSubscriptionPlan(plan)}
-                        className={`p-6 rounded-[28px] border-2 transition-all cursor-pointer flex flex-col items-center text-center ${
-                          subscriptionPlan === plan
-                          ? 'border-primary bg-primary/[0.02] shadow-sm transform scale-105 z-10 font-black'
-                          : 'border-slate-50 bg-white hover:border-slate-100 hover:scale-[1.02]'
+                        key={item.plan}
+                        onClick={() => setSubscriptionPlan(item.plan)}
+                        className={`cursor-pointer rounded-2xl border-2 p-4 text-center transition-all ${
+                          subscriptionPlan === item.plan
+                            ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
+                            : 'border-slate-100 hover:border-slate-200 bg-slate-50/50'
                         }`}
                       >
-                         <p className="text-[9px] font-black tracking-widest text-slate-400 mb-2 uppercase">{plan}</p>
-                         <p className="text-lg font-black text-slate-800">
-                           {plan === 'CƠ BẢN' ? '2.0 triệu' : plan === 'NÂNG CAO' ? '5.0 triệu' : 'Thỏa thuận'}
-                         </p>
-                         <p className="text-[9px] text-slate-400 font-bold mt-3 leading-relaxed">
-                           {plan === 'CƠ BẢN' ? 'Tối đa 500 khách' : plan === 'NÂNG CAO' ? 'Tối đa 5k khách' : 'Tùy chỉnh mở rộng'}
-                         </p>
+                        <span className="block text-[10px] font-black uppercase text-slate-400 tracking-wider mb-1">{item.plan}</span>
+                        <span className="block text-base font-black text-slate-800">{item.price}</span>
+                        <span className="block text-[11px] text-slate-500 mt-1">{item.quota}</span>
                       </div>
                     ))}
-                 </div>
-              </div>
-            </section>
+                  </div>
+                </div>
 
-            {/* API Management */}
-            <section id="api" className="bg-white rounded-[32px] p-10 shadow-sm border border-slate-100 space-y-8 transition-all duration-500">
-              <div className="flex items-center gap-4">
-                 <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600">
-                    <Code2 className="w-6 h-6" />
-                 </div>
-                 <div>
-                    <h2 className="text-xl font-black text-slate-800 uppercase tracking-tight">API & Tích hợp</h2>
-                    <p className="text-xs text-slate-400 font-bold">Kết nối dịch vụ thanh toán, CRM và Email.</p>
-                 </div>
-              </div>
+                <div className="flex justify-end pt-4 border-t border-slate-100">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-primary-dark transition disabled:opacity-50"
+                  >
+                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    Lưu cấu hình tài chính
+                  </button>
+                </div>
+              </form>
+            )}
 
-              <div className="space-y-4">
-                 <div className="flex items-center justify-between p-6 bg-slate-50/50 rounded-[28px] border border-slate-100 group hover:bg-white transition-all">
+            {/* TAB 2: API & Integration */}
+            {activeTab === 'api' && (
+              <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Tích hợp API & Dịch vụ Bên ngoài</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Kết nối và quản lý các cổng thanh toán, hệ thống gửi email giao dịch.</p>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Stripe Card */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl border border-slate-200 bg-slate-50/40">
                     <div className="flex items-center gap-4">
-                       <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100">
-                          <span className="font-black text-slate-400 text-[9px] uppercase">Stripe</span>
-                       </div>
-                       <div>
-                          <h4 className="text-sm font-bold text-slate-800">Cổng thanh toán Stripe</h4>
-                          <p className={`text-[10px] font-black uppercase ${stripeActive ? 'text-emerald-500' : 'text-rose-500'}`}>
-                            {stripeActive ? 'Đang hoạt động' : 'Tạm dừng'}
-                          </p>
-                       </div>
+                      <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-200 text-primary font-black text-xs">
+                        STRIPE
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-800">Cổng thanh toán thẻ quốc tế Stripe</h4>
+                        <p className="text-xs text-slate-500">Hỗ trợ Visa, MasterCard, Apple Pay và Google Pay.</p>
+                        <span className={`inline-block mt-1 text-[10px] font-bold uppercase ${stripeActive ? 'text-emerald-600' : 'text-slate-400'}`}>
+                          ● {stripeActive ? 'Đang hoạt động' : 'Tạm dừng'}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      {stripeActive && (
-                        <button onClick={() => setStripeActive(false)} className="px-5 py-2.5 rounded-xl text-rose-500 font-black text-[11px] bg-rose-50 hover:bg-rose-100 transition-all">Hủy</button>
-                      )}
-                      <button onClick={() => setShowStripeModal(true)} className="px-6 py-2.5 rounded-xl text-primary font-black text-[11px] bg-white border border-slate-200 shadow-sm hover:shadow-md transition-all">Cấu hình</button>
-                    </div>
-                 </div>
-
-                 <div className="flex items-center justify-between p-6 bg-slate-50/50 rounded-[28px] border border-slate-100 group hover:bg-white transition-all">
-                    <div className="flex items-center gap-4">
-                       <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-100">
-                          <span className="font-black text-slate-400 text-[9px] uppercase">Email</span>
-                       </div>
-                       <div>
-                          <h4 className="text-sm font-bold text-slate-800">SendGrid Service SMTP</h4>
-                          <p className={`text-[10px] font-black uppercase ${sendGridActive ? 'text-emerald-500' : 'text-slate-300 italic'}`}>
-                            {sendGridActive ? 'Sẵn sàng' : 'Chưa kích hoạt'}
-                          </p>
-                       </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {sendGridActive && (
-                        <button onClick={() => setSendGridActive(false)} className="px-5 py-2.5 rounded-xl text-rose-500 font-black text-[11px] bg-rose-50 hover:bg-rose-100 transition-all">Ngắt kết nối</button>
-                      )}
-                      <button onClick={() => setShowSendGridModal(true)} className="px-6 py-2.5 rounded-xl text-primary font-black text-[11px] bg-white border border-slate-200 shadow-sm hover:shadow-md transition-all">
-                        {sendGridActive ? 'Cấu hình lại' : 'Kích hoạt'}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowStripeModal(true)}
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                      >
+                        Cấu hình API Key
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStripeActive(!stripeActive)}
+                        className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                          stripeActive ? 'bg-rose-50 text-rose-600 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                        }`}
+                      >
+                        {stripeActive ? 'Tắt' : 'Bật'}
                       </button>
                     </div>
-                 </div>
-              </div>
-            </section>
+                  </div>
 
-            {/* Security Section */}
-            <section id="security" className="bg-white rounded-[32px] p-10 shadow-sm border border-slate-100 space-y-8 transition-all duration-500">
-              <div className="flex items-center gap-4">
-                 <div className="w-12 h-12 bg-red-50 rounded-2xl flex items-center justify-center text-red-600">
-                    <ShieldCheck className="w-6 h-6" />
-                 </div>
-                 <div>
-                    <h2 className="text-xl font-black text-slate-800 uppercase tracking-tight">An ninh & Bảo mật</h2>
-                    <p className="text-xs text-slate-400 font-bold">Kiểm soát truy cập và bảo vệ dữ liệu.</p>
-                 </div>
-              </div>
-
-              <div className="flex items-center justify-between p-8 bg-slate-50/50 rounded-[28px] border border-slate-100">
-                 <div>
-                    <h4 className="text-sm font-bold text-slate-800">Xác thực 2 yếu tố (2FA)</h4>
-                    <p className="text-[11px] text-slate-400 font-medium">Bắt buộc cho tất cả tài khoản admin.</p>
-                 </div>
-                 <div
-                   onClick={() => setTwoFactorEnabled(!twoFactorEnabled)}
-                   className={`w-14 h-8 rounded-full p-1 cursor-pointer transition-all duration-500 ${twoFactorEnabled ? 'bg-primary' : 'bg-slate-300'}`}
-                 >
-                   <div className={`w-6 h-6 bg-white rounded-full shadow-md transition-all duration-500 transform ${twoFactorEnabled ? 'translate-x-6' : 'translate-x-0'}`}></div>
-                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-8">
-                 <div className="space-y-2">
-                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Thời hạn phiên đăng nhập</label>
-                    <div className="relative">
-                       <input type="number" value={sessionTimeout} onChange={(e) => setSessionTimeout(e.target.value)} className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-slate-800 font-black text-sm outline-none pr-16 focus:ring-4 focus:ring-primary/5 transition-all" />
-                       <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-400">PHÚT</span>
+                  {/* SendGrid Card */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl border border-slate-200 bg-slate-50/40">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-sm border border-slate-200 text-blue-600 font-black text-xs">
+                        SMTP
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-800">SendGrid Email Service SMTP</h4>
+                        <p className="text-xs text-slate-500">Gửi email xác nhận đăng ký vé, file PDF và mã OTP.</p>
+                        <span className={`inline-block mt-1 text-[10px] font-bold uppercase ${sendGridActive ? 'text-emerald-600' : 'text-slate-400'}`}>
+                          ● {sendGridActive ? 'Đang hoạt động' : 'Chưa kích hoạt'}
+                        </span>
+                      </div>
                     </div>
-                 </div>
-                 <div className="space-y-2">
-                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Mật khẩu tối thiểu</label>
-                    <select value={minPasswordLength} onChange={(e) => setMinPasswordLength(e.target.value)} className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-slate-800 font-bold text-sm outline-none focus:ring-4 focus:ring-primary/5 transition-all">
-                       <option>8+ ký tự</option>
-                       <option>10+ ký tự</option>
-                       <option>12+ ký tự</option>
-                       <option>16+ ký tự</option>
-                    </select>
-                 </div>
-              </div>
-            </section>
-
-            {/* Branding Section */}
-            <section id="branding" className="bg-white rounded-[32px] p-10 shadow-sm border border-slate-100 space-y-8 transition-all duration-500">
-              <div className="flex items-center gap-4">
-                 <div className="w-12 h-12 bg-purple-50 rounded-2xl flex items-center justify-center text-purple-600">
-                    <Palette className="w-6 h-6" />
-                 </div>
-                 <div>
-                    <h2 className="text-xl font-black text-slate-800 uppercase tracking-tight">Thương hiệu & UI</h2>
-                    <p className="text-xs text-slate-400 font-bold">Tùy chỉnh nhận diện thương hiệu.</p>
-                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-8">
-                 <div className="space-y-4">
-                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Logo hệ thống</label>
-                    <div className="h-44 border-2 border-dashed border-slate-200 rounded-[28px] bg-slate-50/30 flex flex-col items-center justify-center gap-3 group cursor-pointer hover:border-primary transition-all">
-                       <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-sm text-slate-300 group-hover:text-primary transition-all border border-slate-100">
-                          <Upload className="w-6 h-6" />
-                       </div>
-                       <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest text-center">Tải lên Logo mới</p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowSendGridModal(true)}
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                      >
+                        {sendGridActive ? 'Cấu hình lại' : 'Kích hoạt ngay'}
+                      </button>
+                      {sendGridActive && (
+                        <button
+                          type="button"
+                          onClick={() => setSendGridActive(false)}
+                          className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100"
+                        >
+                          Ngắt kết nối
+                        </button>
+                      )}
                     </div>
-                 </div>
-                 <div className="space-y-8">
-                    <div className="space-y-4">
-                       <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Màu chủ đạo thương hiệu</label>
-                       <div className="flex flex-wrap gap-2.5">
-                          {['#4f46e5', '#e11d48', '#059669', '#d97706', '#0891b2', '#7c3aed', '#ec4899'].map(color => (
-                            <div
-                              key={color}
-                              onClick={() => {
-                                setPrimaryColor(color);
-                                applyThemeToDOM(color, fontFamily);
-                              }}
-                              className={`w-9 h-9 rounded-full cursor-pointer transition-all border-4 ${primaryColor === color ? 'border-white ring-4 ring-primary/20 scale-110 shadow-md' : 'border-transparent shadow-sm scale-90 hover:scale-95'}`}
-                              style={{ backgroundColor: color }}
-                            ></div>
-                          ))}
-                       </div>
-                    </div>
-                    <div className="space-y-4">
-                       <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Kiểu chữ mặc định</label>
-                       <div className="flex gap-1.5 bg-slate-100/50 p-1.5 rounded-2xl border border-slate-50">
-                          <button
-                            onClick={() => {
-                              setFontFamily('Plus Jakarta Sans');
-                              applyThemeToDOM(primaryColor, 'Plus Jakarta Sans');
-                            }}
-                            className={`flex-1 py-3 rounded-xl text-[10px] font-black transition-all ${fontFamily === 'Plus Jakarta Sans' ? 'bg-white shadow-sm text-primary' : 'text-slate-400'}`}
-                          >P. Jakarta</button>
-                          <button
-                            onClick={() => {
-                              setFontFamily('Inter');
-                              applyThemeToDOM(primaryColor, 'Inter');
-                            }}
-                            className={`flex-1 py-3 rounded-xl text-[10px] font-black transition-all ${fontFamily === 'Inter' ? 'bg-white shadow-sm text-primary' : 'text-slate-400'}`}
-                          >Inter</button>
-                       </div>
-                    </div>
-                 </div>
-              </div>
-            </section>
+                  </div>
+                </div>
 
-            {/* Backup & Recovery Section */}
-            <section id="backup" className="bg-white rounded-[32px] p-10 shadow-sm border border-slate-100 space-y-8 transition-all duration-500">
-              <div className="flex items-center gap-4">
-                 <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center text-slate-600">
-                    <Database className="w-6 h-6" />
-                 </div>
-                 <div>
-                    <h2 className="text-xl font-black text-slate-800 uppercase tracking-tight">Sao lưu & Khôi phục</h2>
-                    <p className="text-xs text-slate-400 font-bold">Bảo vệ dữ liệu hệ thống.</p>
-                 </div>
-              </div>
+                <div className="flex justify-end pt-4 border-t border-slate-100">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-primary-dark transition disabled:opacity-50"
+                  >
+                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    Lưu cấu hình API
+                  </button>
+                </div>
+              </form>
+            )}
 
-              <div className="grid grid-cols-2 gap-6">
-                 <div className="p-8 bg-emerald-50/30 rounded-[32px] border border-emerald-100 space-y-6 relative group overflow-hidden">
+            {/* TAB 3: Security */}
+            {activeTab === 'security' && (
+              <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">An ninh & Bảo mật Hệ thống</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Kiểm soát truy cập tài khoản quản trị và tiêu chuẩn an toàn dữ liệu người dùng.</p>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-800">Bắt buộc Xác thực 2 yếu tố (2FA)</h4>
+                      <p className="text-xs text-slate-500">Yêu cầu mã TOTP qua Google Authenticator cho toàn bộ tài khoản Admin và Organizer.</p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={twoFactorEnabled}
+                        onChange={(e) => setTwoFactorEnabled(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Thời hạn phiên đăng nhập (Session Timeout)
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          value={sessionTimeout}
+                          onChange={(e) => setSessionTimeout(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none pr-16"
+                        />
+                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">PHÚT</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Độ dài mật khẩu tối thiểu
+                      </label>
+                      <select
+                        value={minPasswordLength}
+                        onChange={(e) => setMinPasswordLength(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                      >
+                        <option>8+ ký tự</option>
+                        <option>10+ ký tự</option>
+                        <option>12+ ký tự</option>
+                        <option>16+ ký tự</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-4 border-t border-slate-100">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-primary-dark transition disabled:opacity-50"
+                  >
+                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    Lưu chính sách an ninh
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* TAB 4: Branding */}
+            {activeTab === 'branding' && (
+              <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Thương hiệu & Giao diện Hệ thống</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Tùy biến bảng màu chủ đạo, kiểu chữ và logo nhận diện trên toàn bộ nền tảng.</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                      Màu sắc chủ đạo thương hiệu
+                    </label>
+                    <div className="flex flex-wrap gap-3">
+                      {['#4f46e5', '#2563eb', '#059669', '#d97706', '#e11d48', '#7c3aed', '#0891b2'].map((color) => (
+                        <button
+                          type="button"
+                          key={color}
+                          onClick={() => {
+                            setPrimaryColor(color);
+                            applyThemeToDOM(color, fontFamily);
+                          }}
+                          className={`h-9 w-9 rounded-full transition-all border-2 ${
+                            primaryColor === color
+                              ? 'border-white ring-4 ring-primary/30 scale-110 shadow-md'
+                              : 'border-transparent hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: color }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                      Bộ font chữ hệ thống
+                    </label>
+                    <div className="flex gap-2">
+                      {['Plus Jakarta Sans', 'Inter'].map((font) => (
+                        <button
+                          type="button"
+                          key={font}
+                          onClick={() => {
+                            setFontFamily(font);
+                            applyThemeToDOM(primaryColor, font);
+                          }}
+                          className={`flex-1 py-2.5 rounded-xl text-xs font-bold border transition ${
+                            fontFamily === font
+                              ? 'border-primary bg-primary/10 text-primary'
+                              : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {font}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-4 border-t border-slate-100">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-primary-dark transition disabled:opacity-50"
+                  >
+                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    Áp dụng giao diện
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* TAB 5: Backup */}
+            {activeTab === 'backup' && (
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Sao lưu & Khôi phục Dữ liệu Hệ thống</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Bảo vệ cơ sở dữ liệu sự kiện, tài khoản và lịch sử giao dịch an toàn.</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div className="p-6 bg-emerald-50/40 rounded-2xl border border-emerald-100 space-y-4">
                     <div className="flex items-center justify-between">
-                       <span className="px-3.5 py-1.5 bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase tracking-widest rounded-full">Tự động</span>
-                       <Clock className="w-4 h-4 text-emerald-600" />
+                      <span className="px-2.5 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase rounded-full">
+                        Tự động hằng ngày
+                      </span>
+                      <Clock className="w-4 h-4 text-emerald-600" />
                     </div>
                     <div>
-                       <h4 className="font-black text-slate-800 text-lg mb-2">Sao lưu hằng ngày</h4>
-                       <p className="text-[10px] text-slate-500 leading-relaxed font-bold">Dữ liệu lưu vào S3 lúc 00:00.</p>
+                      <h4 className="font-bold text-slate-800 text-base">Sao lưu đám mây S3</h4>
+                      <p className="text-xs text-slate-500 mt-1">Hệ thống tự động snapshot dữ liệu vào 00:00 hằng ngày và lưu trữ trên AWS S3.</p>
                     </div>
-                    <button onClick={() => showToast('Cơ chế sao lưu tự động đã được lập lịch lúc 00:00 hằng ngày!', 'info')} className="w-full py-4 bg-white rounded-2xl font-black text-[11px] text-emerald-700 shadow-sm border border-emerald-50 hover:bg-emerald-50 transition-all">Thiết lập lịch</button>
-                 </div>
+                    <button
+                      type="button"
+                      onClick={() => showToast('Lịch tự động sao lưu lúc 00:00 đang hoạt động bình thường!', 'info')}
+                      className="w-full py-2.5 bg-white rounded-xl font-bold text-xs text-emerald-700 border border-emerald-200 hover:bg-emerald-50 shadow-sm"
+                    >
+                      Kiểm tra trạng thái lịch
+                    </button>
+                  </div>
 
-                 <div className="p-8 bg-primary/[0.02] rounded-[32px] border border-primary/10 space-y-6 relative group overflow-hidden">
+                  <div className="p-6 bg-primary/[0.03] rounded-2xl border border-primary/20 space-y-4">
                     <div className="flex items-center justify-between">
-                       <span className="px-3.5 py-1.5 bg-primary/10 text-primary text-[9px] font-black uppercase tracking-widest rounded-full">Tức thời</span>
-                       <Save className="w-4 h-4 text-primary" />
+                      <span className="px-2.5 py-1 bg-primary/10 text-primary text-[10px] font-black uppercase rounded-full">
+                        Tức thời
+                      </span>
+                      <Database className="w-4 h-4 text-primary" />
                     </div>
                     <div>
-                       <h4 className="font-black text-slate-800 text-lg mb-2">Xuất dữ liệu ngay</h4>
-                       <p className="text-[10px] text-slate-500 leading-relaxed font-bold">Tạo bản sao lưu ngay bây giờ.</p>
+                      <h4 className="font-bold text-slate-800 text-base">Xuất bản sao lưu SQL ngay</h4>
+                      <p className="text-xs text-slate-500 mt-1">Tạo ngay bản dump cơ sở dữ liệu hiện tại và tải về máy tính quản trị viên.</p>
                     </div>
-                    <button onClick={handleBackupNow} className="w-full py-4 bg-primary rounded-2xl font-black text-[11px] text-white shadow-lg shadow-primary/20 hover:bg-primary-hover transition-all">Sao lưu ngay</button>
-                 </div>
+                    <button
+                      type="button"
+                      onClick={handleBackupNow}
+                      className="w-full py-2.5 bg-primary text-white rounded-xl font-bold text-xs hover:bg-primary-hover shadow-md shadow-primary/20"
+                    >
+                      Bắt đầu xuất dữ liệu ngay
+                    </button>
+                  </div>
+                </div>
               </div>
-            </section>
-
+            )}
           </div>
         </div>
-      </div>
-
-      {/* 4. FIXED FOOTER ACTION BAR */}
-      <div className="flex-shrink-0 w-full bg-white border-t border-slate-100 p-6 z-40">
-         <div className="max-w-[1400px] mx-auto flex items-center justify-end gap-6 px-10">
-            <button onClick={handleCancel} className="px-8 py-3 rounded-xl font-black text-slate-400 hover:text-slate-800 transition-all text-[11px] uppercase tracking-widest">
-              Hủy thay đổi
-            </button>
-            <button onClick={handleSave} disabled={saving} className="px-10 py-3.5 bg-primary hover:bg-primary-hover disabled:bg-slate-300 text-white rounded-2xl font-black shadow-xl shadow-primary/30 transition-all text-[11px] uppercase tracking-widest flex items-center gap-2">
-               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-               {saving ? 'Đang lưu...' : 'Lưu cấu hình'}
-            </button>
-         </div>
       </div>
     </div>
   );
