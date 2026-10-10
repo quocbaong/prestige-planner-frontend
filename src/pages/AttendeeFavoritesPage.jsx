@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Heart, Calendar, MapPin, Search, ArrowRight, Sparkles, Smile, Filter, ChevronDown } from 'lucide-react';
+import { attendeeEventPath } from '../lib/eventPath';
 
 const categoryMap = {
   MUSIC: { label: 'Âm nhạc', color: 'from-pink-500 to-rose-600', text: 'text-rose-500', bg: 'bg-rose-50' },
@@ -162,7 +163,7 @@ const AttendeeFavoritesPage = () => {
                   return (
                     <div
                       key={event.id}
-                      onClick={() => navigate(`/attendee/events/${event.slug}`)}
+                      onClick={() => navigate(attendeeEventPath(event))}
                       className="bg-white rounded-2xl overflow-hidden border-2 border-slate-200 hover:border-indigo-500 shadow-md hover:shadow-lg transition-all duration-300 group cursor-pointer flex flex-col h-full relative"
                     >
                       {/* Favorite Button on card top-right */}

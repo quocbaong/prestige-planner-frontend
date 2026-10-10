@@ -5,6 +5,7 @@ import eventTech from '../../assets/event_tech.png';
 import eventMusic from '../../assets/event_music.png';
 import eventMarketing from '../../assets/event_marketing.png';
 import { eventService } from '../../services/eventService';
+import { eventPath } from '../../lib/eventPath';
 
 const categoryDisplay = {
   MUSIC: { label: 'ÂM NHẠC', image: eventMusic, tagColor: 'text-purple-600 bg-purple-50' },
@@ -98,7 +99,7 @@ const FeaturedEventsSection = () => {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: index * 0.1, duration: 0.6 }}
-                  onClick={() => navigate(`/events/${event.slug}`)}
+                  onClick={() => navigate(eventPath(event))}
                   className="group bg-white rounded-[2.2rem] p-4 shadow-sm border border-slate-100 hover:shadow-2xl hover:shadow-indigo-500/10 transition-all duration-500 cursor-pointer"
                 >
                   <div className="relative aspect-[16/10] rounded-[1.8rem] overflow-hidden mb-6 shadow-inner">

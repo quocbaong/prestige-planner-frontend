@@ -39,7 +39,7 @@ export const eventService = {
   getPublicEvents: (params) => api.get('/events', { params }),
   getPublicFeaturedEvents: () => api.get('/events/featured'),
   getPublicUpcomingEvents: () => api.get('/events/upcoming'),
-  getPublicEventDetail: (slug) => api.get(`/events/${encodeURIComponent(slug)}`),
+  getPublicEventDetail: (id) => api.get(`/events/${encodeURIComponent(id)}`),
   getPublicEventSchedules: (id) => api.get(`/events/${id}/schedules`),
   getPublicEventTimeline: (id) => api.get(`/events/${id}/timeline`),
 
@@ -55,20 +55,18 @@ export const eventService = {
   },
 
   recordRecentlyViewed: (event) => {
-    if (!event || (!event.id && !event.slug)) return [];
+    if (!event?.id) return [];
     try {
       const currentList = eventService.getRecentlyViewed();
-      const identifier = event.slug || event.id;
 
-      // Filter out existing item to avoid duplicate
-      const filtered = currentList.filter(
-        item => item.slug !== identifier && item.id !== identifier
-      );
+      // The id is what identifies the event, so viewing it again replaces the entry it already
+      // has even after a rename moved the slug - which used to leave two entries for one event.
+      const filtered = currentList.filter(item => item.id !== event.id);
 
       // Create a clean item snapshot to store
       const itemToSave = {
         id: event.id,
-        slug: event.slug || event.id,
+        slug: event.slug || null,
         title: event.title,
         shortDesc: event.shortDesc || event.description,
         bannerUrl: event.bannerUrl || event.thumbnailUrl,
@@ -97,12 +95,10 @@ export const eventService = {
     }
   },
 
-  removeRecentlyViewed: (idOrSlug) => {
+  removeRecentlyViewed: (id) => {
     try {
       const currentList = eventService.getRecentlyViewed();
-      const updated = currentList.filter(
-        item => item.slug !== idOrSlug && item.id !== idOrSlug
-      );
+      const updated = currentList.filter(item => item.id !== id);
       localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(updated));
       window.dispatchEvent(new Event('recently_viewed_updated'));
       return updated;
