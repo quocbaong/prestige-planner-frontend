@@ -17,7 +17,7 @@ const api = axios.create({
 });
 
 const publicAuthPaths = [
-  '/auth/login', '/auth/register', '/auth/refresh', '/auth/verify-otp',
+  '/auth/login', '/auth/register', '/auth/google', '/auth/refresh', '/auth/verify-otp',
   '/auth/resend-otp', '/auth/forgot-password', '/auth/verify-reset-otp', '/auth/reset-password',
 ];
 

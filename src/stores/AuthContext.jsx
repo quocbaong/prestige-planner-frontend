@@ -82,6 +82,23 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const loginWithGoogle = async (idToken, role = 'ATTENDEE') => {
+    try {
+      const response = await authService.googleAuth({ idToken, role });
+      const { accessToken, refreshToken, user: userData } = response.data;
+      const cleanedUser = sanitizeUser(userData);
+
+      localStorage.setItem('accessToken', accessToken);
+      localStorage.setItem('refreshToken', refreshToken);
+      localStorage.setItem('user', JSON.stringify(cleanedUser));
+
+      setUser(cleanedUser);
+      return cleanedUser;
+    } catch (error) {
+      throw error.apiError?.message || error.response?.data?.message || error.message || 'Đăng nhập Google thất bại.';
+    }
+  };
+
   const register = async (registerData) => {
     try {
       await authService.register(registerData);
@@ -136,7 +153,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading, updateUser, setSession }}>
+    <AuthContext.Provider value={{ user, login, loginWithGoogle, register, logout, loading, updateUser, setSession }}>
       {children}
     </AuthContext.Provider>
   );

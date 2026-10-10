@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, Check, Loader2, ShieldCheck, Calendar, Ticket, Store } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useGoogleLogin } from '@react-oauth/google';
+import toast from 'react-hot-toast';
 import { bookingReturnPath } from '../lib/booking';
 import { useAuth } from '../stores/useAuth';
 import { DEMO_ACCOUNTS } from '../constants/demoAccounts';
@@ -23,9 +25,16 @@ const LoginPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
 
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const isGoogleConfigured = Boolean(
+    googleClientId &&
+    !googleClientId.includes('your-google-client-id') &&
+    googleClientId.trim() !== ''
+  );
 
   const selectedAccount = DEMO_ACCOUNTS.find(
     (acc) => acc.email.toLowerCase() === email.trim().toLowerCase()
@@ -37,6 +46,79 @@ const LoginPage = () => {
     setError('');
   };
 
+  const handlePostLoginRedirect = (loggedUser) => {
+    const returnTo = bookingReturnPath(location.state?.from);
+    if (returnTo && (!returnTo.startsWith('/attendee/') || loggedUser.role === 'ATTENDEE')) {
+      navigate(returnTo, { replace: true, state: { booking: location.state?.booking } });
+    } else if (loggedUser.role === 'ADMIN') {
+      navigate('/admin/dashboard');
+    } else if (loggedUser.role === 'ORGANIZER') {
+      navigate('/organizer/dashboard');
+    } else if (loggedUser.role === 'VENDOR') {
+      navigate('/vendor/dashboard');
+    } else {
+      navigate('/attendee/dashboard');
+    }
+  };
+
+  const triggerGoogleLogin = useGoogleLogin({
+    onSuccess: async (tokenResponse) => {
+      const token = tokenResponse.access_token || tokenResponse.credential;
+      if (!token) {
+        setError('Không nhận được mã xác thực từ Google.');
+        return;
+      }
+      setError('');
+      setIsSubmitting(true);
+      try {
+        const loggedUser = await loginWithGoogle(token);
+        toast.success('Đăng nhập bằng Google thành công!');
+        handlePostLoginRedirect(loggedUser);
+      } catch (err) {
+        setError(typeof err === 'string' ? err : 'Đăng nhập Google thất bại. Vui lòng thử lại.');
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    onError: () => {
+      setError('Đăng nhập Google không thành công hoặc cửa sổ đã bị đóng.');
+    },
+  });
+
+  const handleGoogleClick = () => {
+    if (!isGoogleConfigured) {
+      handleFallbackGoogleClick();
+      return;
+    }
+    triggerGoogleLogin();
+  };
+
+  const handleFallbackGoogleClick = async () => {
+    if (!isGoogleConfigured) {
+      if (import.meta.env.DEV) {
+        setIsSubmitting(true);
+        try {
+          toast.loading('Đang đăng nhập bằng Google (Mock Dev Mode)...', { id: 'google-login' });
+          const loggedUser = await loginWithGoogle('mock-google:user.google@prestigeplanner.com:Nguyễn Văn Google');
+          toast.success('Đăng nhập Google (Dev) thành công!', { id: 'google-login' });
+          handlePostLoginRedirect(loggedUser);
+        } catch (err) {
+          toast.dismiss('google-login');
+          setError(
+            typeof err === 'string'
+              ? err
+              : 'Đăng nhập Google thất bại. Vui lòng thử lại.'
+          );
+        } finally {
+          setIsSubmitting(false);
+        }
+        return;
+      }
+      toast.error('Vui lòng cấu hình VITE_GOOGLE_CLIENT_ID trong file .env.local để kích hoạt đăng nhập Google.');
+      return;
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -44,18 +126,7 @@ const LoginPage = () => {
 
     try {
       const user = await login(email, password);
-      const returnTo = bookingReturnPath(location.state?.from);
-      if (returnTo && (!returnTo.startsWith('/attendee/') || user.role === 'ATTENDEE')) {
-        navigate(returnTo, { replace: true, state: { booking: location.state?.booking } });
-      } else if (user.role === 'ADMIN') {
-        navigate('/admin/dashboard');
-      } else if (user.role === 'ORGANIZER') {
-        navigate('/organizer/dashboard');
-      } else if (user.role === 'VENDOR') {
-        navigate('/vendor/dashboard');
-      } else {
-        navigate('/attendee/dashboard');
-      }
+      handlePostLoginRedirect(user);
     } catch (err) {
       setError(err || 'Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.');
     } finally {
@@ -138,7 +209,9 @@ const LoginPage = () => {
           <div className="mb-4">
             <button
               type="button"
-              className="w-full flex items-center justify-center gap-2.5 py-2.5 px-3 bg-gray-50 border border-gray-200/80 rounded-xl hover:bg-gray-100 hover:border-gray-300 transition-all font-semibold text-xs sm:text-sm text-gray-700 shadow-sm active:scale-[0.98] cursor-pointer"
+              onClick={handleGoogleClick}
+              disabled={isSubmitting}
+              className="w-full flex items-center justify-center gap-2.5 py-2.5 sm:py-3 px-4 bg-white border border-gray-200/90 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition-all font-semibold text-xs sm:text-sm text-gray-700 shadow-sm active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -146,7 +219,7 @@ const LoginPage = () => {
                 <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
                 <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
               </svg>
-              Đăng nhập với Google
+              Đăng nhập bằng Google
             </button>
           </div>
 

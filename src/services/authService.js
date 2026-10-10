@@ -4,6 +4,7 @@ export { clearSession };
 
 export const authService = {
   login: (email, password) => api.post('/auth/login', { email, password }),
+  googleAuth: (data) => api.post('/auth/google', data),
   register: (data) => api.post('/auth/register', data),
   logout: () => api.post('/auth/logout'),
   verifyOtp: (data) => api.post('/auth/verify-otp', data),
