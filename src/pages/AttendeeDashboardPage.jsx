@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../stores/useAuth';
 import { registrationService } from '../services/registrationService';
 import { eventService } from '../services/eventService';
+import { attendeeEventPath, eventPath } from '../lib/eventPath';
 
 const categoryMap = {
   MUSIC: { label: 'Âm nhạc', icon: 'music_note' },
@@ -129,9 +130,9 @@ const AttendeeDashboardPage = () => {
     }
   };
 
-  const handleRemoveSingleItem = (idOrSlug, e) => {
+  const handleRemoveSingleItem = (id, e) => {
     e.stopPropagation();
-    const updated = eventService.removeRecentlyViewed(idOrSlug);
+    const updated = eventService.removeRecentlyViewed(id);
     setRecentlyViewed(updated);
   };
 
@@ -244,14 +245,14 @@ const AttendeeDashboardPage = () => {
                   return (
                     <div
                       key={item.id || item.slug}
-                      onClick={() => navigate(`/attendee/events/${item.slug}`)}
+                      onClick={() => navigate(attendeeEventPath(item))}
                       className="bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col group cursor-pointer"
                     >
                       {/* Banner */}
                       <div className="relative h-[150px] overflow-hidden bg-slate-100">
                         {/* Remove from history button */}
                         <button
-                          onClick={(e) => handleRemoveSingleItem(item.slug || item.id, e)}
+                          onClick={(e) => handleRemoveSingleItem(item.id, e)}
                           className="absolute top-2.5 right-2.5 z-10 w-7 h-7 bg-white/90 backdrop-blur-md rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 shadow-sm border border-slate-200/50 transition-all opacity-0 group-hover:opacity-100"
                           title="Xóa khỏi danh sách đã xem"
                         >
@@ -314,7 +315,7 @@ const AttendeeDashboardPage = () => {
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              navigate(`/attendee/events/${item.slug}`);
+                              navigate(attendeeEventPath(item));
                             }}
                             className="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs py-1.5 px-3 rounded-lg shadow-sm shadow-indigo-100 flex items-center gap-1 transition-all"
                           >
@@ -402,7 +403,7 @@ const AttendeeDashboardPage = () => {
                       </div>
 
                       <h4 
-                        onClick={() => navigate(`/attendee/events/${reg.eventSlug}`)}
+                        onClick={() => navigate(attendeeEventPath({ id: reg.eventId, slug: reg.eventSlug }))}
                         className="text-sm font-bold text-slate-900 tracking-tight leading-snug line-clamp-2 hover:text-indigo-600 cursor-pointer transition-colors"
                       >
                         {reg.eventTitle}
@@ -423,7 +424,7 @@ const AttendeeDashboardPage = () => {
                     <div className="px-5 py-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between">
                       <button
                         onClick={() => reg.status === 'PENDING'
-                          ? navigate(`/events/${reg.eventSlug}`, { state: { pendingRegistrationId: reg.id } })
+                          ? navigate(eventPath({ id: reg.eventId, slug: reg.eventSlug }), { state: { pendingRegistrationId: reg.id } })
                           : navigate('/attendee/tickets', { state: { selectedRegId: reg.id } })}
                         className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 group"
                       >

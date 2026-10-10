@@ -13,6 +13,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { eventService } from '../services/eventService';
+import { attendeeEventPath } from '../lib/eventPath';
 
 const categoryMap = {
   MUSIC: { label: 'Âm nhạc', icon: 'music_note' },
@@ -177,7 +178,7 @@ const AttendeeExplorePage = () => {
   const handleNavigateEvent = (ev) => {
     if (ev) {
       eventService.recordRecentlyViewed(ev);
-      navigate('/attendee/events/' + ev.slug);
+      navigate(attendeeEventPath(ev));
     }
   };
 
@@ -293,7 +294,7 @@ const AttendeeExplorePage = () => {
               {/* Highlight Primary Event */}
               {featuredEvents[0] && (
                 <div
-                  onClick={() => navigate(`/attendee/events/${featuredEvents[0].slug}`)}
+                  onClick={() => navigate(attendeeEventPath(featuredEvents[0]))}
                   className="lg:col-span-2 group relative rounded-2xl overflow-hidden cursor-pointer h-[320px] shadow-sm hover:shadow-md transition-all duration-300"
                 >
                   {/* Favorite Button */}
@@ -341,7 +342,7 @@ const AttendeeExplorePage = () => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          navigate(`/attendee/events/${featuredEvents[0].slug}`);
+                          navigate(attendeeEventPath(featuredEvents[0]));
                         }}
                         className="bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-bold text-xs py-2.5 px-4 rounded-xl shadow-md flex items-center gap-2 transition-all"
                       >
@@ -358,7 +359,7 @@ const AttendeeExplorePage = () => {
                 {featuredEvents.slice(1, 3).map((c) => (
                   <div
                     key={c.id}
-                    onClick={() => navigate(`/attendee/events/${c.slug}`)}
+                    onClick={() => navigate(attendeeEventPath(c))}
                     className="group relative rounded-2xl overflow-hidden cursor-pointer h-[148px] shadow-sm hover:shadow-md transition-all duration-300"
                   >
                     <button
@@ -437,7 +438,7 @@ const AttendeeExplorePage = () => {
               return (
                 <div
                   key={event.id}
-                  onClick={() => navigate(`/attendee/events/${event.slug}`)}
+                  onClick={() => navigate(attendeeEventPath(event))}
                   className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 flex flex-col group cursor-pointer"
                 >
                   {/* Banner */}
@@ -521,7 +522,7 @@ const AttendeeExplorePage = () => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          navigate(`/attendee/events/${event.slug}`);
+                          navigate(attendeeEventPath(event));
                         }}
                         className="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs py-2 px-4 rounded-xl shadow-sm shadow-indigo-100 flex items-center gap-1.5 transition-all hover:shadow-md hover:shadow-indigo-200"
                       >

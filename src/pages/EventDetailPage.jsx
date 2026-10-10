@@ -8,6 +8,7 @@ import { registrationService } from '../services/registrationService';
 import LandingNavbar from '../components/common/LandingNavbar';
 import LandingFooter from '../components/common/LandingFooter';
 import { bookingAvailability } from '../lib/booking';
+import { eventPath, attendeeEventPath } from '../lib/eventPath';
 import { apiErrorMessage } from '../lib/errorMessages';
 import { QRCodeSVG } from 'qrcode.react';
 import SeatSelectionModal from '../components/modals/SeatSelectionModal';
@@ -61,9 +62,9 @@ const getTicketAvailabilityReason = (ticket, event, now = Date.now()) => {
   return '';
 };
 
-const getPendingRegistrationStorageKey = (userId, eventSlug) => (
-  userId && eventSlug
-    ? `prestige-planner:pending-registration:${userId}:${encodeURIComponent(eventSlug)}`
+const getPendingRegistrationStorageKey = (userId, eventId) => (
+  userId && eventId
+    ? `prestige-planner:pending-registration:${userId}:${encodeURIComponent(eventId)}`
     : null
 );
 
@@ -84,13 +85,13 @@ const hasCompleteRegistration = (registration, expectedTicketCount) => {
 };
 
 const EventDetailPage = () => {
-  const { id: slug } = useParams();
+  const { id, slug } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
   const isAttendeeSpace = location.pathname.startsWith('/attendee');
   const statePendingRegistrationId = location.state?.pendingRegistrationId;
-  const pendingRegistrationStorageKey = getPendingRegistrationStorageKey(user?.id, slug);
+  const pendingRegistrationStorageKey = getPendingRegistrationStorageKey(user?.id, id);
   const [storedPendingRegistrationId, setStoredPendingRegistrationId] = useState(null);
   const pendingRegistrationId = statePendingRegistrationId || storedPendingRegistrationId;
 
@@ -191,7 +192,7 @@ const EventDetailPage = () => {
     const fetchEventData = async () => {
       try {
         setLoading(true);
-        const eventRes = await eventService.getPublicEventDetail(slug);
+        const eventRes = await eventService.getPublicEventDetail(id);
         const eventData = eventRes.data;
         setEvent(eventData);
         eventService.recordRecentlyViewed(eventData);
@@ -246,7 +247,7 @@ const EventDetailPage = () => {
     // Polling interval to fetch ticket availability in real-time
     const interval = setInterval(async () => {
       try {
-        const eventRes = await eventService.getPublicEventDetail(slug);
+        const eventRes = await eventService.getPublicEventDetail(id);
         setEvent(eventRes.data);
       } catch (err) {
         console.error('Failed to silently refresh event tickets:', err);
@@ -255,12 +256,24 @@ const EventDetailPage = () => {
 
     return () => clearInterval(interval);
   }, [
-    slug,
+    id,
     location.state?.booking?.ticketTypeId,
     pendingRegistrationId,
     pendingRegistrationStorageKey,
     user?.id
   ]);
+
+  // The slug in the address is decoration - the id alone opens the event - so the address is
+  // rewritten to the slug the event carries today, once that is known. That is what makes a link
+  // shared before a rename land on the current URL rather than the old one. The guard is the
+  // comparison itself: after the replace the param matches, so this fires exactly once, no loop.
+  useEffect(() => {
+    if (!event?.slug || slug === event.slug) return;
+    navigate(isAttendeeSpace ? attendeeEventPath(event) : eventPath(event), {
+      replace: true,
+      state: location.state
+    });
+  }, [event, isAttendeeSpace, navigate, slug, location.state]);
 
   useEffect(() => {
     if (!user?.id || !pendingRegistrationId || !event?.id || flowState !== 'payment_pending') {
@@ -281,7 +294,7 @@ const EventDetailPage = () => {
     };
     const refreshEvent = async () => {
       try {
-        const eventRes = await eventService.getPublicEventDetail(slug);
+        const eventRes = await eventService.getPublicEventDetail(id);
         if (!disposed) setEvent(eventRes.data);
       } catch (err) {
         if (!disposed) console.error('Failed to refresh event data:', err);
@@ -343,14 +356,14 @@ const EventDetailPage = () => {
     navigate,
     pendingRegistrationId,
     pendingRegistrationStorageKey,
-    slug,
+    id,
     ticketQuantity,
     user?.id
   ]);
 
   const refreshEventData = async () => {
     try {
-      const eventRes = await eventService.getPublicEventDetail(slug);
+      const eventRes = await eventService.getPublicEventDetail(id);
       setEvent(eventRes.data);
     } catch (err) {
       console.error('Failed to refresh event data:', err);

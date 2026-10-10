@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { eventService } from '../services/eventService';
+import { eventPath } from '../lib/eventPath';
 import LandingNavbar from '../components/common/LandingNavbar';
 import LandingFooter from '../components/common/LandingFooter';
 
@@ -149,7 +150,7 @@ const FeaturedEvents = () => {
         {mainEvent && (
           <div 
             className="lg:col-span-2 group relative rounded-3xl overflow-hidden cursor-pointer h-[400px] lg:h-[480px]"
-            onClick={() => navigate(`/events/${mainEvent.slug}`)}
+            onClick={() => navigate(eventPath(mainEvent))}
           >
             <img
               src={eventService.getEventImageUrl(mainEvent) || "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200&h=800"}
@@ -183,7 +184,7 @@ const FeaturedEvents = () => {
             <div 
               key={event.id}
               className="flex-1 group relative rounded-3xl overflow-hidden cursor-pointer"
-              onClick={() => navigate(`/events/${event.slug}`)}
+              onClick={() => navigate(eventPath(event))}
             >
               <img
                 src={eventService.getEventImageUrl(event) || "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&q=80&w=600&h=400"}
@@ -287,7 +288,7 @@ const DiscoverEvents = ({ searchQuery = "" }) => {
               <div 
                 key={event.id} 
                 className="bg-white rounded-[24px] overflow-hidden shadow-sm border border-slate-100 hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] hover:-translate-y-1 transition-all duration-300 group cursor-pointer flex flex-col h-full"
-                onClick={() => navigate(`/events/${event.slug}`)}
+                onClick={() => navigate(eventPath(event))}
               >
                 <div className="relative h-[220px] overflow-hidden">
                   <img

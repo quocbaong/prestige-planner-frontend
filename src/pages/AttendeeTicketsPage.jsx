@@ -20,6 +20,7 @@ import {
   Printer
 } from 'lucide-react';
 import { registrationService } from '../services/registrationService';
+import { eventPath } from '../lib/eventPath';
 
 const categoryMap = {
   MUSIC: { label: 'ÂM NHẠC', icon: 'music_note', color: 'from-pink-500 to-rose-600', text: 'text-rose-500', bg: 'bg-rose-50' },
@@ -367,7 +368,7 @@ const AttendeeTicketsPage = () => {
                       </p>
                     </div>
                     <button
-                      onClick={() => navigate(`/events/${activeReg.eventSlug}`, {
+                      onClick={() => navigate(eventPath({ id: activeReg.eventId, slug: activeReg.eventSlug }), {
                         state: { pendingRegistrationId: activeReg.id }
                       })}
                       className="bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white px-6 py-2.5 rounded-xl font-black text-xs transition-all shadow-md shadow-indigo-200/65 inline-flex items-center gap-1.5"

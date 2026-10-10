@@ -16,6 +16,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { registrationService } from '../services/registrationService';
+import { attendeeEventPath, eventPath } from '../lib/eventPath';
 
 const categoryMap = {
   MUSIC: { label: 'Âm nhạc', icon: 'music_note' },
@@ -264,7 +265,7 @@ const AttendeeEventsPage = () => {
                   <div>
                     {/* Event Title */}
                     <h3 
-                      onClick={() => navigate(`/attendee/events/${reg.eventSlug}`)}
+                      onClick={() => navigate(attendeeEventPath({ id: reg.eventId, slug: reg.eventSlug }))}
                       className="text-base font-bold text-slate-900 leading-snug line-clamp-2 cursor-pointer hover:text-indigo-600 transition-colors mb-3"
                       title={reg.eventTitle}
                     >
@@ -300,7 +301,7 @@ const AttendeeEventsPage = () => {
                       </button>
                     ) : reg.status === 'PENDING' ? (
                       <button
-                        onClick={() => navigate(`/events/${reg.eventSlug}`, {
+                        onClick={() => navigate(eventPath({ id: reg.eventId, slug: reg.eventSlug }), {
                           state: { pendingRegistrationId: reg.id }
                         })}
                         className="w-full bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm shadow-amber-100 transition-all hover:shadow-md"
@@ -310,7 +311,7 @@ const AttendeeEventsPage = () => {
                       </button>
                     ) : (
                       <button
-                        onClick={() => navigate(`/attendee/events/${reg.eventSlug}`)}
+                        onClick={() => navigate(attendeeEventPath({ id: reg.eventId, slug: reg.eventSlug }))}
                         className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all"
                       >
                         <span>Xem chi tiết</span>
@@ -318,7 +319,7 @@ const AttendeeEventsPage = () => {
                     )}
 
                     <button
-                      onClick={() => navigate(`/attendee/events/${reg.eventSlug}`)}
+                      onClick={() => navigate(attendeeEventPath({ id: reg.eventId, slug: reg.eventSlug }))}
                       className="text-[11px] font-semibold text-slate-400 hover:text-indigo-600 transition-colors flex items-center justify-center gap-1 py-0.5"
                     >
                       <span>Trang thông tin sự kiện</span>
