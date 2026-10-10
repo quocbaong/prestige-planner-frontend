@@ -56,10 +56,7 @@ const SupportPage = () => {
   // Chat assistant state
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState([
-    {
-      sender: 'bot',
-      text: `Xin chào! Tôi là trợ lý ảo Prestige AI. Bạn cần hỗ trợ gì về vai trò ${roleDisplayName} của mình?`
-    }
+    { sender: 'bot', text: `Xin chào! Tôi là trợ lý ảo Prestige Planner AI. Bạn cần hỗ trợ gì về vai trò ${role === 'ADMIN' ? 'Quản trị viên' : role === 'ORGANIZER' ? 'Nhà tổ chức' : 'Người tham gia'} của mình?` }
   ]);
 
   // Calculator state for Organizer
@@ -568,7 +565,7 @@ const SupportPage = () => {
         </div>
       </div>
 
-      {/* Floating Action Button (FAB) for NexusAI Chatbot assistant */}
+      {/* Floating Action Button (FAB) for Prestige Planner AI Chatbot assistant */}
       <button
         onClick={() => setChatOpen(!chatOpen)}
         className="fixed bottom-8 right-8 w-16 h-16 bg-gradient-to-tr from-indigo-600 to-purple-600 text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-50 animate-pulse"
@@ -576,7 +573,7 @@ const SupportPage = () => {
         <Sparkles className="w-7 h-7" />
       </button>
 
-      {/* NexusAI Chatbot Widget Overlay */}
+      {/* Prestige Planner AI Chatbot Widget Overlay */}
       {chatOpen && (
         <div className="fixed bottom-28 right-8 w-[380px] h-[500px] bg-white rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.15)] border border-slate-100 flex flex-col overflow-hidden z-50 animate-in slide-in-from-bottom-6 duration-300">
           {/* Header */}
@@ -586,7 +583,7 @@ const SupportPage = () => {
                 <Sparkles className="w-4 h-4 text-yellow-300" />
               </div>
               <div>
-                <h3 className="font-black text-sm">Prestige AI Assistant</h3>
+                <h3 className="font-black text-sm">Prestige Planner AI</h3>
                 <p className="text-[9px] text-indigo-200 font-bold uppercase tracking-widest">Trợ lý hỗ trợ 24/7</p>
               </div>
             </div>

@@ -91,7 +91,7 @@ const AdminReportsPage = () => {
     { id: 102, eventName: 'Live Concert: Đêm Nhạc Trẻ Lậu', organizer: 'Music Underground', category: 'Bản quyền hình ảnh', reporter: 'fpt_legal@fpt.vn', date: '17/05/2026', reportsCount: 6, status: 'Đang xử lý', severity: 'Trung bình' },
     { id: 103, eventName: 'Hội thảo Nhận Quà Miễn Phí 100k', organizer: 'Trí Tuệ Việt Group', category: 'Lừa đảo / Spam', reporter: 'trunghieu@gmail.com', date: '16/05/2026', reportsCount: 22, status: 'Đang xử lý', severity: 'Cao' },
     { id: 104, eventName: 'Triển lãm Vẽ Bậy Đường Phố', organizer: 'Graffiti Club', category: 'Thiếu giấy phép', reporter: 'chinhquyen_quan1@gov.vn', date: '14/05/2026', reportsCount: 4, status: 'Đã bỏ qua', severity: 'Thấp' },
-    { id: 105, eventName: 'Giải Đua Xe Địa Hình Chui', organizer: 'Riders Sài Gòn', category: 'Nguy hiểm / Bạo lực', reporter: 'admin_sys@eventarchitect.com', date: '12/05/2026', reportsCount: 12, status: 'Đã khóa', severity: 'Cao' }
+    { id: 105, eventName: 'Giải Đua Xe Địa Hình Chui', organizer: 'Riders Sài Gòn', category: 'Nguy hiểm / Bạo lực', reporter: 'admin_sys@prestigeplanner.com', date: '12/05/2026', reportsCount: 12, status: 'Đã khóa', severity: 'Cao' }
   ]);
 
   // Action Handlers

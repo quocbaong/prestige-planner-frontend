@@ -395,6 +395,10 @@ const AttendeeEventsPage = () => {
           <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600" />
         </div>
       </div>
+
+      <footer className="pt-8 flex justify-center text-slate-400 font-bold text-[11px] opacity-60">
+        <p>© 2026 Prestige Planner. Nền tảng quản lý sự kiện thông minh.</p>
+      </footer>
     </div>
   );
 };
