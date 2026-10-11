@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { eventService } from '../services/eventService';
 import { ticketTypeService } from '../services/ticketTypeService';
+import { apiErrorMessage } from '../lib/errorMessages';
 
 const STATUS_MAP = {
   DRAFT: { label: 'Draft', color: 'slate', pulse: false },
@@ -309,7 +310,7 @@ const OrganizerEventsPage = () => {
       setNewTicket({ name: '', price: '', totalQuantity: '', maxPerOrder: 5 });
       showNotification('Đã thêm loại vé thành công', 'success');
     } catch (err) {
-      const msg = err.response?.data?.error || 'Không thể tạo loại vé';
+      const msg = apiErrorMessage(err, 'Không thể tạo loại vé');
       showNotification(msg, 'error');
     }
   };
@@ -320,7 +321,7 @@ const OrganizerEventsPage = () => {
       setTicketTypes(prev => prev.filter(tt => tt.id !== ticketId));
       showNotification('Đã xóa loại vé thành công', 'success');
     } catch (err) {
-      const msg = err.response?.data?.error || 'Không thể xóa loại vé';
+      const msg = apiErrorMessage(err, 'Không thể xóa loại vé');
       showNotification(msg, 'error');
     }
   };
@@ -337,7 +338,7 @@ const OrganizerEventsPage = () => {
       showNotification(`Đã xuất bản sự kiện: ${modalConfig.event.name}`, 'success');
       closeModal();
     } catch (err) {
-      const msg = err.response?.data?.error || 'Không thể mở bán vé';
+      const msg = apiErrorMessage(err, 'Không thể mở bán vé');
       showNotification(msg, 'error');
     }
   };
@@ -348,7 +349,7 @@ const OrganizerEventsPage = () => {
       setEvents(prev => prev.map(ev => ev.id === event.id ? mapEventFromApi(res.data) : ev));
       showNotification(`Đã gửi yêu cầu phê duyệt cho sự kiện: ${event.name}`, 'success');
     } catch (err) {
-      const msg = err.response?.data?.error || 'Không thể gửi yêu cầu phê duyệt';
+      const msg = apiErrorMessage(err, 'Không thể gửi yêu cầu phê duyệt');
       showNotification(msg, 'error');
     }
   };
@@ -362,7 +363,7 @@ const OrganizerEventsPage = () => {
       setEvents(prev => prev.filter(ev => ev.id !== event.id));
       showNotification(`Đã xóa sự kiện: ${event.name}`, 'success');
     } catch (err) {
-      const msg = err.response?.data?.error || 'Không thể xóa sự kiện';
+      const msg = apiErrorMessage(err, 'Không thể xóa sự kiện');
       showNotification(msg, 'error');
     }
     closeModal();
@@ -396,7 +397,7 @@ const OrganizerEventsPage = () => {
       showNotification('Đã cập nhật thông tin sự kiện!', 'success');
       closeModal();
     } catch (err) {
-      const msg = err.response?.data?.error || 'Không thể cập nhật sự kiện';
+      const msg = apiErrorMessage(err, 'Không thể cập nhật sự kiện');
       showNotification(msg, 'error');
     }
   };
@@ -445,7 +446,7 @@ const OrganizerEventsPage = () => {
       showNotification('Đã tạo sự kiện thành công!', 'success');
       closeModal();
     } catch (err) {
-      const msg = err.response?.data?.error || 'Không thể tạo sự kiện';
+      const msg = apiErrorMessage(err, 'Không thể tạo sự kiện');
       showNotification(msg, 'error');
     }
     */
