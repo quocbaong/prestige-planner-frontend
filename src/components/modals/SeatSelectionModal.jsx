@@ -10,7 +10,8 @@ import {
   ZoomIn, 
   ZoomOut, 
   AlertCircle,
-  Ticket
+  Ticket,
+  Users
 } from 'lucide-react';
 
 const formatPrice = (price) => {
@@ -36,7 +37,8 @@ const SeatSelectionModal = ({
   selectedTicketTypeId,
   currentSelectedSeats = [],
   onConfirmSeats,
-  maxSeatsAllowed = 6
+  maxSeatsAllowed = 10,
+  maxPerOrder
 }) => {
   const [selectedSeats, setSelectedSeats] = useState(() => currentSelectedSeats || []);
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -50,6 +52,20 @@ const SeatSelectionModal = ({
     }
     return [{ id: 'default', name: 'Vé Tiêu Chuẩn', price: 0 }];
   }, [event]);
+
+  // Find selected ticket to inspect its specific maxPerOrder limit if any
+  const selectedTicket = useMemo(() => {
+    return event?.ticketTypes?.find(t => t.id === selectedTicketTypeId) || ticketTypes[0];
+  }, [event?.ticketTypes, selectedTicketTypeId, ticketTypes]);
+
+  // Determine effective maxPerOrder / maxSeats limit (defaults to 5-10 tickets)
+  const effectiveMaxLimit = useMemo(() => {
+    const candidate = maxPerOrder ?? selectedTicket?.maxPerOrder ?? maxSeatsAllowed ?? 10;
+    const parsed = parseInt(candidate, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 10;
+  }, [maxPerOrder, selectedTicket?.maxPerOrder, maxSeatsAllowed]);
+
+  const isMaxReached = selectedSeats.length >= effectiveMaxLimit;
 
   // Generate seat grid layout dynamically based on ticket types and event
   const seatLayout = useMemo(() => {
@@ -101,8 +117,10 @@ const SeatSelectionModal = ({
     if (isAlreadySelected) {
       setSelectedSeats(prev => prev.filter(s => s.id !== seat.id));
     } else {
-      if (selectedSeats.length >= maxSeatsAllowed) {
-        setWarningMessage(`Bạn chỉ có thể chọn tối đa ${maxSeatsAllowed} ghế cho mỗi lượt đặt.`);
+      if (selectedSeats.length >= effectiveMaxLimit) {
+        setWarningMessage(
+          `Bạn chỉ có thể chọn tối đa ${effectiveMaxLimit} ghế cho mỗi lượt đặt. Để đặt vé số lượng lớn cho đoàn/doanh nghiệp, vui lòng liên hệ trực tiếp Ban tổ chức.`
+        );
         return;
       }
 
@@ -322,8 +340,30 @@ const SeatSelectionModal = ({
           </div>
         </div>
 
+        {/* Bulk order guidance banner when maximum seats/tickets reached */}
+        {isMaxReached && (
+          <div className="px-6 py-3 bg-indigo-50/95 border-t border-indigo-100 text-indigo-950 text-xs flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-indigo-600/10 text-indigo-600 flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
+              <p className="font-medium">
+                <span className="font-bold text-indigo-900">Đã chọn tối đa ({effectiveMaxLimit} vé/đơn):</span> Để đặt vé số lượng lớn cho đoàn/doanh nghiệp, vui lòng liên hệ trực tiếp Ban tổ chức.
+              </p>
+            </div>
+            {event?.organizerEmail && (
+              <a
+                href={`mailto:${event.organizerEmail}`}
+                className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-white px-2.5 py-1 rounded-full border border-indigo-200/70 hover:bg-indigo-50 transition shrink-0 shadow-sm"
+              >
+                Liên hệ BTC
+              </a>
+            )}
+          </div>
+        )}
+
         {/* Warning notification */}
-        {warningMessage && (
+        {warningMessage && !isMaxReached && (
           <div className="px-6 py-2.5 bg-amber-50 border-t border-amber-200 text-amber-800 text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>{warningMessage}</span>
@@ -339,9 +379,14 @@ const SeatSelectionModal = ({
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-500 font-medium">Ghế đã chọn:</span>
-                <span className="text-xs font-bold text-slate-900 font-mono">
-                  {selectedSeats.length} / {maxSeatsAllowed}
+                <span className={`text-xs font-bold font-mono ${isMaxReached ? 'text-indigo-600' : 'text-slate-900'}`}>
+                  {selectedSeats.length} / {effectiveMaxLimit}
                 </span>
+                {isMaxReached && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 border border-indigo-200/80">
+                    Tối đa
+                  </span>
+                )}
               </div>
               <div className="flex flex-wrap gap-1.5 mt-1 max-w-sm">
                 {selectedSeats.length === 0 ? (

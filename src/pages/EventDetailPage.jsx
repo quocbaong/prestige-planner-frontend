@@ -742,6 +742,16 @@ const EventDetailPage = () => {
                                     </div>
                                   )}
 
+                                  {/* Enterprise bulk order guidance */}
+                                  {ticketQuantity >= availability.limit && availability.limit > 0 && (
+                                    <div className="p-3 rounded-2xl bg-indigo-50/90 border border-indigo-100 text-xs text-indigo-900 flex items-start gap-2.5">
+                                      <span className="material-symbols-outlined text-indigo-600 text-[18px] shrink-0 mt-0.5">info</span>
+                                      <p className="leading-relaxed">
+                                        Đã chọn tối đa <span className="font-bold">{availability.limit}</span> vé/đơn. Để đặt vé số lượng lớn cho đoàn/doanh nghiệp, vui lòng liên hệ trực tiếp Ban tổ chức.
+                                      </p>
+                                    </div>
+                                  )}
+
                                   {/* Seat Selection Button */}
                                   <button
                                     type="button"
@@ -1028,7 +1038,8 @@ const EventDetailPage = () => {
         selectedTicketTypeId={selectedTicketTypeId}
         currentSelectedSeats={selectedSeats}
         onConfirmSeats={handleConfirmSeats}
-        maxSeatsAllowed={availability.limit || 6}
+        maxSeatsAllowed={availability.limit || 10}
+        maxPerOrder={availability.limit || 10}
       />
     </div>
   );
