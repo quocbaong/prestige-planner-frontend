@@ -86,7 +86,7 @@ const OrganizerFinancePage = () => {
 
         setOverview({
           totalRevenue: overviewRes.data?.totalRevenue || 0,
-          availableBalance: overviewRes.data?.netRevenue || 0,
+          availableBalance: overviewRes.data?.availableBalance || 0,
           totalTicketsSold: mappedEvents.reduce((sum, e) => sum + e.tickets, 0)
         });
 
