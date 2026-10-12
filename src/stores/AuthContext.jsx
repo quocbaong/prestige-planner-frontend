@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { authService, clearSession } from '../services/authService';
 import { userService } from '../services/userService';
+import { refreshAccessToken, setAccessToken } from '../lib/axios';
 import { AuthContext } from './authContext';
-
-import { DEMO_ACCOUNTS } from '../constants/demoAccounts';
 
 const sanitizeUser = (userData) => {
   if (!userData) return userData;
@@ -17,67 +16,99 @@ const sanitizeUser = (userData) => {
   return { ...userData, fullName };
 };
 
+// What the shell needs to render and to route by role -- id, email, role, fullName -- is already in
+// the access token the refresh returns, because those are the same fields the login response puts in
+// `user`. Read only when the cached profile is gone, so a browser that drops site data when it closes
+// (or a user who clears it) is not locked out of a session whose refresh cookie is still in the jar.
+const profileFromAccessToken = (token) => {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes));
+    if (!claims?.userId) return null;
+    return { id: claims.userId, email: claims.sub, role: claims.role, fullName: claims.fullName };
+  } catch {
+    return null;
+  }
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const savedUser = localStorage.getItem('user');
-    const token = localStorage.getItem('accessToken');
-    if (savedUser && token) {
+    let cancelled = false;
+
+    const restore = async () => {
+      // The refresh cookie -- not this cache -- is what decides whether a session survives. The cached
+      // profile is only what the shell renders from, and a browser that drops site data when it closes
+      // takes it away along with every other key. Treating its absence as "signed out" meant never
+      // asking the server, so a valid seven-day cookie went unused and the app showed the login form
+      // anyway: with "Ghi nhớ" ticked, that is a forced login the server had already prevented.
+      let cached = null;
       try {
-        const parsed = JSON.parse(savedUser);
-        const cleaned = sanitizeUser(parsed);
-        if (cleaned.fullName !== parsed.fullName) {
-          localStorage.setItem('user', JSON.stringify(cleaned));
-        }
-        setUser(cleaned);
-      } catch (e) {
-        setUser(null);
+        cached = JSON.parse(localStorage.getItem('user'));
+      } catch {
+        // Corrupt cache. Worth removing, but not worth signing anyone out over: the refresh below is
+        // the only thing that knows whether the session is real.
+        localStorage.removeItem('user');
       }
-    }
-    setLoading(false);
+
+      // The access token only ever lives in memory now, so a reload has to mint a fresh one from the
+      // HttpOnly refresh cookie the server set. The refresh deliberately returns no profile -- that is
+      // what keeps it off user-service -- so the cached user supplies the display fields, and the
+      // token's own claims stand in when the cache is gone.
+      try {
+        // Through the shared single-flight helper, never a second request of our own: this call and
+        // any 401 the interceptor is retrying right now are then one and the same. As two, the loser
+        // presented a token the winner had just rotated away, and its 401 was read below as a dead
+        // cookie -- which is how a reload logged out a session that was perfectly good.
+        const response = await refreshAccessToken();
+        if (cancelled) return;
+
+        const profile = sanitizeUser(cached || profileFromAccessToken(response.data.accessToken));
+        if (!profile) {
+          setUser(null);
+          return;
+        }
+        // Written on every boot rather than only when sanitizing changed something: this is also what
+        // puts the cache back after a browser, a cleaner or a person removed it.
+        localStorage.setItem('user', JSON.stringify(profile));
+        setUser(profile);
+      } catch (e) {
+        // Only a definitive 401 says the cookie is unusable, and then the cached profile goes with it:
+        // keeping it would render a signed-in shell that every single request 401s out of. A request
+        // that never reached Auth -- a gateway still starting, a timeout -- says nothing about the
+        // cookie, and dropping the profile on one of those turns a healthy session into a forced
+        // login. The state still ends signed out either way; only what survives on disk differs.
+        if (e.apiError?.status === 401) clearSession();
+        if (!cancelled) setUser(null);
+      }
+    };
+
+    restore().finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+
+    return () => { cancelled = true; };
   }, []);
 
-  const login = async (email, password) => {
+  const login = async (email, password, rememberMe = false) => {
     try {
-      const response = await authService.login(email, password);
-      const { accessToken, refreshToken, user: userData } = response.data;
+      const response = await authService.login(email, password, rememberMe);
+      const { accessToken, user: userData } = response.data;
       const cleanedUser = sanitizeUser(userData);
 
-      localStorage.setItem('accessToken', accessToken);
-      localStorage.setItem('refreshToken', refreshToken);
+      // Only display fields are persisted. The refresh token is an HttpOnly cookie the server just
+      // set and the access token stays in memory -- that pairing is the whole of the change.
+      setAccessToken(accessToken);
       localStorage.setItem('user', JSON.stringify(cleanedUser));
 
       setUser(cleanedUser);
       return cleanedUser;
     } catch (error) {
-      // Check if matches one of the 4 demo accounts
-      const normalizedEmail = (email || '').trim().toLowerCase();
-      const matchedDemo = DEMO_ACCOUNTS.find(
-        (acc) => acc.email.toLowerCase() === normalizedEmail && acc.password === password
-      );
-
-      if (matchedDemo) {
-        const demoUser = {
-          id: `demo-${matchedDemo.role.toLowerCase()}-id`,
-          email: matchedDemo.email,
-          fullName: matchedDemo.name,
-          role: matchedDemo.role,
-          isVerified: true,
-        };
-
-        const demoToken = `demo-token-${matchedDemo.role.toLowerCase()}-${Date.now()}`;
-        const demoRefresh = `demo-refresh-${matchedDemo.role.toLowerCase()}-${Date.now()}`;
-
-        localStorage.setItem('accessToken', demoToken);
-        localStorage.setItem('refreshToken', demoRefresh);
-        localStorage.setItem('user', JSON.stringify(demoUser));
-
-        setUser(demoUser);
-        return demoUser;
-      }
-
       throw error.apiError?.message || error.response?.data?.message || error.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.';
     }
   };
@@ -101,23 +132,6 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const setSession = (userData, token = 'vendor-demo-token', refreshToken = 'vendor-demo-refresh') => {
-    const normalizedUser = {
-      id: userData.id || 'vendor-demo',
-      email: userData.email || 'vendor@demo.local',
-      fullName: userData.fullName || 'Vendor Demo',
-      role: userData.role || 'VENDOR',
-      isVerified: true,
-      ...userData,
-    };
-
-    localStorage.setItem('accessToken', token);
-    localStorage.setItem('refreshToken', refreshToken);
-    localStorage.setItem('user', JSON.stringify(normalizedUser));
-    setUser(normalizedUser);
-    return normalizedUser;
-  };
-
   const updateUser = async (updatedData) => {
     try {
       const response = await userService.updateProfile(updatedData);
@@ -136,7 +150,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading, updateUser, setSession }}>
+    <AuthContext.Provider value={{ user, login, register, logout, loading, updateUser }}>
       {children}
     </AuthContext.Provider>
   );
