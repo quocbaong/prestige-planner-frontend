@@ -52,7 +52,7 @@ export const setAccessToken = (token) => {
 // the request ever reaches Auth -- which would leave the refresh cookie and the server-side session
 // alive. Without the header the call goes through and the cookie does the work.
 const publicAuthPaths = [
-  '/auth/login', '/auth/register', '/auth/refresh', '/auth/logout', '/auth/verify-otp',
+  '/auth/login', '/auth/register', '/auth/google', '/auth/refresh', '/auth/logout', '/auth/verify-otp',
   '/auth/resend-otp', '/auth/forgot-password', '/auth/verify-reset-otp', '/auth/reset-password',
 ];
 

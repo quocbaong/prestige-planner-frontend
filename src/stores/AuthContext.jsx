@@ -113,6 +113,27 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const loginWithGoogle = async (idToken, role = 'ATTENDEE') => {
+    try {
+      const response = await authService.googleAuth({ idToken, role });
+      const { accessToken, user: userData } = response.data;
+      const cleanedUser = sanitizeUser(userData);
+
+      // Same pairing as `login` just above: the access token goes into the axios module and dies with
+      // the tab, the refresh token is whatever HttpOnly cookie the server chose to set, and only
+      // display fields reach localStorage. Writing the tokens to storage here would leave a
+      // seven-day credential readable to any script -- and lib/axios.js deletes both keys the moment
+      // it is imported, so the very token this function needs in memory would be gone.
+      setAccessToken(accessToken);
+      localStorage.setItem('user', JSON.stringify(cleanedUser));
+
+      setUser(cleanedUser);
+      return cleanedUser;
+    } catch (error) {
+      throw error.apiError?.message || error.response?.data?.message || error.message || 'Đăng nhập Google thất bại.';
+    }
+  };
+
   const register = async (registerData) => {
     try {
       await authService.register(registerData);
@@ -150,7 +171,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading, updateUser }}>
+    <AuthContext.Provider value={{ user, login, loginWithGoogle, register, logout, loading, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

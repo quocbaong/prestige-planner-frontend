@@ -7,6 +7,7 @@ export const authService = {
   // rather than only when ticked, so the server is told the answer instead of having to infer it from
   // an absent field -- and the login page's checkbox is the only place that answer comes from.
   login: (email, password, rememberMe = false) => api.post('/auth/login', { email, password, rememberMe }),
+  googleAuth: (data) => api.post('/auth/google', data),
   register: (data) => api.post('/auth/register', data),
   // No `refresh` here on purpose. The boot path and the 401 interceptor have to share one request, and
   // the state that makes them share it lives in lib/axios.js, so that module owns the call: see
