@@ -11,8 +11,6 @@ import {
   Settings,
   HelpCircle
 } from 'lucide-react';
-import { useAuth } from '../../../stores/useAuth';
-
 const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, onClick }) => (
   <div className="relative group/attendeeitem">
     <button
@@ -52,12 +50,6 @@ const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, o
 const AttendeeSidebar = ({ isCollapsed = false, onToggle }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout } = useAuth();
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login');
-  };
 
   const isActive = (path) => location.pathname === path;
 

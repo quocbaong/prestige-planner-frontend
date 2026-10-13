@@ -8,16 +8,14 @@ import {
   Wallet,
   Settings,
   HelpCircle,
-  LogOut,
   Megaphone,
   MessageSquare,
   Sparkles,
 } from 'lucide-react';
 
 import logo from '../../../assets/logo.png';
-import { useAuth } from '../../../stores/useAuth';
 
-const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, onClick }) => (
+const SidebarItem =({ icon: Icon, label, active = false, isCollapsed = false, onClick }) => (
   <div className="relative group/adminitem">
     <button
       type="button"
@@ -52,12 +50,6 @@ const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, o
 const Sidebar = ({ isCollapsed = false, onToggle }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout } = useAuth();
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login');
-  };
 
   const menuItems = [
     { icon: LayoutDashboard, label: 'Tổng quan', path: '/admin/dashboard' },

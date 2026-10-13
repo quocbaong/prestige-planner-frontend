@@ -706,7 +706,7 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, reportTotals = emptyOrg
       newWin.document.write(`
         <html>
           <head>
-            <title>${resultReport.title.replace(/ /g, '_')}_${today}.pdf</title>
+            <title>${escapeHtml(resultReport.title).replace(/ /g, '_')}_${today}.pdf</title>
             <style>
               body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 40px; color: #334155; }
               .header { border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 30px; }
