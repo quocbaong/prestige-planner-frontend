@@ -122,22 +122,15 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
               className="flex items-center gap-3 rounded-full border border-slate-200 bg-slate-50 px-2 py-1.5 hover:bg-slate-100 transition cursor-pointer"
             >
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
-                  {user?.fullName || 'Người tham gia'}
-                </p>
-                <p className="text-xs text-slate-500 font-medium">
-                  {user?.role === 'ATTENDEE' ? 'Thành viên Prestige Planner' : 'Khách mời'}
-                </p>
-              </div>
-
               {/* Custom Avatar with premium initials layout */}
               <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm bg-gradient-to-tr from-indigo-500 to-purple-600 text-white ring-2 ring-indigo-100 group-hover:ring-indigo-300 transition-all overflow-hidden shadow-sm">
                 {getInitials(user?.fullName)}
               </div>
               <div className="hidden text-left text-sm md:block pr-1.5">
                 <div className="font-semibold text-slate-800 leading-tight">{user?.fullName || 'Người tham gia'}</div>
-                <div className="text-xs text-slate-500">Khách hàng thành viên</div>
+                <div className="text-xs text-slate-500">
+                  {user?.role === 'ATTENDEE' ? 'Thành viên Prestige Planner' : 'Khách mời'}
+                </div>
               </div>
             </button>
 
