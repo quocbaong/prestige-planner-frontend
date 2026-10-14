@@ -19,7 +19,7 @@ const MainLayout = () => {
             isSidebarOpen={isSidebarOpen}
           />
         </div>
-        <main className="flex-1 overflow-y-auto w-full p-4 sm:p-6 lg:p-8 relative z-0">
+        <main className="flex-1 overflow-y-auto w-full p-4 sm:p-6 lg:p-8 relative">
           <Outlet />
         </main>
       </div>
