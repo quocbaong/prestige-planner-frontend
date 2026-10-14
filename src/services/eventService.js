@@ -19,6 +19,8 @@ export const eventService = {
     formData.append('file', file);
     return api.post('/organizer/event-media', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      // A photo over a slow uplink takes far longer than the instance-wide 15s JSON budget.
+      timeout: 120000,
     });
   },
 

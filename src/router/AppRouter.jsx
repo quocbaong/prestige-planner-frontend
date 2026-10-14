@@ -1,52 +1,78 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from '../components/layouts/MainLayout';
 import AttendeeLayout from '../components/layouts/AttendeeLayout';
 import LoginPage from '../pages/LoginPage';
-import SignUpPage from '../pages/SignUpPage';
-import DashboardPage from '../pages/DashboardPage';
 import LandingPage from '../pages/LandingPage';
-import EventsPage from '../pages/EventsPage';
-import EventDetailPage from '../pages/EventDetailPage';
-import GlobalEventsPage from '../pages/GlobalEventsPage';
-import BroadcastPage from '../pages/BroadcastPage';
-import FeedbackPage from '../pages/FeedbackPage';
-import SettingsPage from '../pages/SettingsPage';
-import OrganizerSettingsPage from '../pages/OrganizerSettingsPage';
-import AttendeeSettingsPage from '../pages/AttendeeSettingsPage';
-import GuestsPage from '../pages/GuestsPage';
-import AdminReportsPage from '../pages/AdminReportsPage';
-import AdminFinancePage from '../pages/AdminFinancePage';
-import AttendeeDashboardPage from '../pages/AttendeeDashboardPage';
-import AttendeeTicketsPage from '../pages/AttendeeTicketsPage';
-import AttendeeEventsPage from '../pages/AttendeeEventsPage';
-import AttendeeExplorePage from '../pages/AttendeeExplorePage';
-import AttendeeQRPage from '../pages/AttendeeQRPage';
-import AttendeeReviewPage from '../pages/AttendeeReviewPage';
-import AttendeeFavoritesPage from '../pages/AttendeeFavoritesPage';
+
 import OrganizerLayout from '../components/layouts/OrganizerLayout';
 import VendorLayout from '../components/layouts/VendorLayout';
-import OrganizerDashboardPage from '../pages/OrganizerDashboardPage';
-import OrganizerEventsPage from '../pages/OrganizerEventsPage';
-import OrganizerAttendeesPage from '../pages/OrganizerAttendeesPage';
-import OrganizerEventAttendeesPage from '../pages/OrganizerEventAttendeesPage';
-import OrganizerSchedulePage from '../pages/OrganizerSchedulePage';
-import OrganizerTimelinePage from '../pages/OrganizerTimelinePage';
-import OrganizerReportPage from '../pages/OrganizerReportPage';
-import OrganizerReportAnalyticsPage from '../pages/OrganizerReportAnalyticsPage';
-import OrganizerReportTemplatesPage from '../pages/OrganizerReportTemplatesPage';
-import OrganizerFinancePage from '../pages/OrganizerFinancePage';
-import OrganizerEventFinancePage from '../pages/OrganizerEventFinancePage';
-import VendorDashboardPage from '../pages/VendorDashboardPage';
-import VendorServicesPage from '../pages/VendorServicesPage';
-import VendorOrdersPage from '../pages/VendorOrdersPage';
-import VendorReportsPage from '../pages/VendorReportsPage';
-import VendorSettingsPage from '../pages/VendorSettingsPage';
-import CreateEventPage from '../pages/CreateEventPage';
-import InvitationAcceptPage from '../pages/InvitationAcceptPage';
-import NotificationPage from '../pages/NotificationPage';
-import SupportPage from '../pages/SupportPage';
 import { useAuth } from '../stores/useAuth';
+
+// Fallback hiển thị bên trong <Outlet/> của layout, nên không dùng h-screen
+// (sẽ đẩy tràn vùng nội dung) — khác với spinner toàn trang của ProtectedRoute.
+const PageFallback = () => (
+  <div className="w-full min-h-[60vh] flex items-center justify-center">
+    <div className="w-12 h-12 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin"></div>
+  </div>
+);
+
+// Mỗi trang là một chunk riêng, chỉ tải khi route được mở.
+// Bọc Suspense ở đây (chứ không phải quanh <Routes>) để layout không bị unmount.
+const lazyPage = (loader) => {
+  const Page = lazy(loader);
+  return (props) => (
+    <Suspense fallback={<PageFallback />}>
+      <Page {...props} />
+    </Suspense>
+  );
+};
+
+const SignUpPage = lazyPage(() => import('../pages/SignUpPage'));
+const EventsPage = lazyPage(() => import('../pages/EventsPage'));
+const EventDetailPage = lazyPage(() => import('../pages/EventDetailPage'));
+const InvitationAcceptPage = lazyPage(() => import('../pages/InvitationAcceptPage'));
+
+const DashboardPage = lazyPage(() => import('../pages/DashboardPage'));
+const GlobalEventsPage = lazyPage(() => import('../pages/GlobalEventsPage'));
+const BroadcastPage = lazyPage(() => import('../pages/BroadcastPage'));
+const FeedbackPage = lazyPage(() => import('../pages/FeedbackPage'));
+const SettingsPage = lazyPage(() => import('../pages/SettingsPage'));
+const GuestsPage = lazyPage(() => import('../pages/GuestsPage'));
+const AdminReportsPage = lazyPage(() => import('../pages/AdminReportsPage'));
+const AdminFinancePage = lazyPage(() => import('../pages/AdminFinancePage'));
+
+const AttendeeDashboardPage = lazyPage(() => import('../pages/AttendeeDashboardPage'));
+const AttendeeTicketsPage = lazyPage(() => import('../pages/AttendeeTicketsPage'));
+const AttendeeEventsPage = lazyPage(() => import('../pages/AttendeeEventsPage'));
+const AttendeeExplorePage = lazyPage(() => import('../pages/AttendeeExplorePage'));
+const AttendeeQRPage = lazyPage(() => import('../pages/AttendeeQRPage'));
+const AttendeeReviewPage = lazyPage(() => import('../pages/AttendeeReviewPage'));
+const AttendeeFavoritesPage = lazyPage(() => import('../pages/AttendeeFavoritesPage'));
+const AttendeeSettingsPage = lazyPage(() => import('../pages/AttendeeSettingsPage'));
+
+const OrganizerDashboardPage = lazyPage(() => import('../pages/OrganizerDashboardPage'));
+const OrganizerEventsPage = lazyPage(() => import('../pages/OrganizerEventsPage'));
+const OrganizerAttendeesPage = lazyPage(() => import('../pages/OrganizerAttendeesPage'));
+const OrganizerEventAttendeesPage = lazyPage(() => import('../pages/OrganizerEventAttendeesPage'));
+const OrganizerSchedulePage = lazyPage(() => import('../pages/OrganizerSchedulePage'));
+const OrganizerTimelinePage = lazyPage(() => import('../pages/OrganizerTimelinePage'));
+const OrganizerReportPage = lazyPage(() => import('../pages/OrganizerReportPage'));
+const OrganizerReportAnalyticsPage = lazyPage(() => import('../pages/OrganizerReportAnalyticsPage'));
+const OrganizerReportTemplatesPage = lazyPage(() => import('../pages/OrganizerReportTemplatesPage'));
+const OrganizerFinancePage = lazyPage(() => import('../pages/OrganizerFinancePage'));
+const OrganizerEventFinancePage = lazyPage(() => import('../pages/OrganizerEventFinancePage'));
+const OrganizerSettingsPage = lazyPage(() => import('../pages/OrganizerSettingsPage'));
+const CreateEventPage = lazyPage(() => import('../pages/CreateEventPage'));
+
+const VendorDashboardPage = lazyPage(() => import('../pages/VendorDashboardPage'));
+const VendorServicesPage = lazyPage(() => import('../pages/VendorServicesPage'));
+const VendorOrdersPage = lazyPage(() => import('../pages/VendorOrdersPage'));
+const VendorReportsPage = lazyPage(() => import('../pages/VendorReportsPage'));
+const VendorSettingsPage = lazyPage(() => import('../pages/VendorSettingsPage'));
+
+const NotificationPage = lazyPage(() => import('../pages/NotificationPage'));
+const SupportPage = lazyPage(() => import('../pages/SupportPage'));
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, loading } = useAuth();

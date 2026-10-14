@@ -125,7 +125,7 @@ const LoginPage = () => {
     setIsSubmitting(true);
 
     try {
-      const user = await login(email, password);
+      const user = await login(email, password, rememberMe);
       handlePostLoginRedirect(user);
     } catch (err) {
       setError(err || 'Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.');
@@ -287,7 +287,7 @@ const LoginPage = () => {
               <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${rememberMe ? 'bg-indigo-600 border-indigo-600 shadow-sm shadow-indigo-200' : 'bg-gray-50 border-gray-300'}`}>
                 {rememberMe && <Check className="w-3.5 h-3.5 text-white" strokeWidth={3.5} />}
               </div>
-              <span className="ml-2.5 text-xs sm:text-sm font-medium text-gray-600">Ghi nhớ tôi trong 30 ngày</span>
+              <span className="ml-2.5 text-xs sm:text-sm font-medium text-gray-600">Ghi nhớ</span>
             </div>
 
             <button

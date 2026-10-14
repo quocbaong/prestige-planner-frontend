@@ -1,16 +1,10 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import logo from '../../../assets/logo.png';
-import { useAuth } from '../../../stores/useAuth';
+
 const OrganizerSidebar = ({ isCollapsed = false, onToggle }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout } = useAuth();
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login');
-  };
 
   const menuItems = [
     { icon: "dashboard", label: "Tổng quan", path: "/organizer/dashboard" },
