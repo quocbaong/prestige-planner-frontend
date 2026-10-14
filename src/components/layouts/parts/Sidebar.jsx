@@ -56,7 +56,7 @@ const Sidebar = ({ isCollapsed = false, onToggle }) => {
     { icon: Calendar, label: 'Sự kiện', path: '/admin/events' },
     { icon: Megaphone, label: 'Phát tin', path: '/admin/broadcast' },
     { icon: MessageSquare, label: 'Phản hồi', path: '/admin/feedback' },
-    { icon: Users, label: 'Khách mời', path: '/admin/guests' },
+    { icon: Users, label: 'Quản lý người dùng', path: '/admin/users' },
     { icon: BarChart3, label: 'Báo cáo', path: '/admin/reports' },
     { icon: Wallet, label: 'Tài chính', path: '/admin/finance' },
     { icon: Settings, label: 'Cài đặt', path: '/admin/settings' },

@@ -21,6 +21,7 @@ const ROLE_EXPLICIT = {
   FeedbackPage: 'role-admin',
   SettingsPage: 'role-admin',
   GuestsPage: 'role-admin',
+  UserManagementPage: 'role-admin',
   CreateEventPage: 'role-organizer',
   SignUpPage: 'role-public',
   EventsPage: 'role-public',
