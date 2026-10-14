@@ -162,6 +162,10 @@ const CreateEventPage = () => {
         registrationDeadline: form.registrationDeadline ? new Date(form.registrationDeadline).toISOString() : undefined,
         maxAttendees: form.maxAttendees ? parseInt(form.maxAttendees) : undefined,
         thumbnailUrl: uploadedThumbnailUrl,
+        // Banner dùng chung ảnh vừa upload — FE luôn ưu tiên thumbnailUrl khi hiển thị (lib/eventImage.js).
+        bannerUrl: uploadedThumbnailUrl,
+        // Múi giờ của máy organizer; backend tự quy về "UTC" nếu trống (EventRepositoryCustomImpl.timezone).
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         tags: [], // Mặc định lưu mảng rỗng vào database
       };
 
