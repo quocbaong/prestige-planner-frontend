@@ -17,7 +17,7 @@ const AttendeeLayout = () => {
           onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
           isSidebarOpen={isSidebarOpen}
         />
-        <main className="flex-1 overflow-y-auto w-full relative z-0">
+        <main className="flex-1 overflow-y-auto w-full relative">
           <Outlet />
         </main>
       </div>
