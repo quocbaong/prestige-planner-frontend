@@ -36,7 +36,7 @@ const OrganizerLayout = () => {
             isSidebarOpen={isSidebarOpen}
           />
         </div>
-        <main className="flex-1 w-full relative z-0">
+        <main className="flex-1 w-full relative">
           <Outlet />
         </main>
       </Motion.div>

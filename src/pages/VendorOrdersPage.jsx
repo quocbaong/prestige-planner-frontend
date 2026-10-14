@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   ShoppingBag,
@@ -626,8 +627,8 @@ const VendorOrdersPage = () => {
       {/* ======================================================== */}
       {/* 5. MODAL: Chi tiết đơn hàng & Hợp đồng (Chống tràn màn hình) */}
       {/* ======================================================== */}
-      {selectedDetailOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-sm animate-fade-in">
+      {selectedDetailOrder && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-sm animate-fade-in">
           <div className="relative flex w-full max-w-3xl max-h-[90vh] flex-col rounded-[28px] border border-slate-200 bg-white shadow-2xl overflow-hidden">
             {/* Header Cố định */}
             <div className="flex items-start justify-between border-b border-slate-100 bg-white px-6 py-5 sm:px-8 shrink-0">
@@ -817,7 +818,8 @@ const VendorOrdersPage = () => {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
