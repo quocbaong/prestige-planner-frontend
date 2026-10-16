@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { marketplaceService } from '../services/marketplaceService';
+import { useAuth } from '../stores/useAuth';
 import { createPortal } from 'react-dom';
 import {
   BriefcaseBusiness,
@@ -43,174 +44,6 @@ const CATEGORIES = [
   { id: 'equipment', name: 'Màn hình LED & Thiết bị', icon: BriefcaseBusiness, count: 0 },
 ];
 
-const INITIAL_SERVICES = [
-  {
-    id: 'SRV-001',
-    name: 'Gói âm thanh biểu diễn sân khấu ngoài trời (Quy mô 500 khách)',
-    categoryId: 'sound_light',
-    categoryName: 'Âm thanh & Ánh sáng',
-    price: 18500000,
-    priceUnit: 'gói / buổi',
-    depositRate: 30,
-    status: 'ACTIVE', // ACTIVE, PENDING, PAUSED, REVISION
-    leadTime: '3 giờ trước sự kiện',
-    capacity: '300 - 600 khách',
-    rating: 4.9,
-    reviewCount: 42,
-    bookingsCount: 78,
-    revenue: '144.3M',
-    imageUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=800&q=80',
-    description: 'Hệ thống âm thanh Line Array RCF chuyên nghiệp chuẩn quốc tế, phù hợp cho lễ hội âm nhạc, gala dinner, hội nghị doanh nghiệp ngoài trời.',
-    includedItems: [
-      '04 Thùng Line Array RCF Active HDL-20A',
-      '02 Subwoofer kép 18-inch công suất lớn',
-      '04 Loa Monitor kiểm âm sân khấu',
-      'Bàn Mixer Digital Behringer X32 kèm iPad điều khiển',
-      '04 Micro không dây Shure ULX-D chuyên dụng vocal',
-      '02 Kỹ thuật viên Sound Engineer phụ trách âm thanh trực tiếp'
-    ],
-    cancellationPolicy: 'Hoàn 100% cọc trước 7 ngày, hoàn 50% trước 3 ngày, không hoàn cọc trong vòng 48h trước sự kiện.',
-    createdAt: '15/08/2026'
-  },
-  {
-    id: 'SRV-002',
-    name: 'Gói trang trí Backdrop & Không gian Check-in Floral Luxury',
-    categoryId: 'stage_decor',
-    categoryName: 'Sân khấu & Trang trí',
-    price: 24000000,
-    priceUnit: 'gói trọn gói',
-    depositRate: 40,
-    status: 'ACTIVE',
-    leadTime: '5 giờ trước sự kiện',
-    capacity: 'Không giới hạn',
-    rating: 5.0,
-    reviewCount: 36,
-    bookingsCount: 52,
-    revenue: '124.8M',
-    imageUrl: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
-    description: 'Thiết kế không gian đón khách và chụp ảnh lưu niệm phong cách hiện đại kết hợp hoa tươi 100%, bảng chữ mica đèn LED neon theo nhận diện thương hiệu.',
-    includedItems: [
-      'Backdrop kích thước 4m x 2.8m kết cấu khung ván định hình cao cấp',
-      'Cụm hoa tươi nghệ thuật phối tone màu thương hiệu',
-      'Logo nổi mica gương phát sáng LED viền Neon flex',
-      '04 Đèn Spotlight chiếu sáng chụp ảnh chuyên nghiệp',
-      'Thảm trải sàn đón khách màu đỏ/xanh/ghi cao cấp 10m',
-      'Đội ngũ thi công và bàn giao trước giờ đón khách 1 giờ'
-    ],
-    cancellationPolicy: 'Hoàn cọc 70% trước 10 ngày do hoa tươi đã đặt trước tại vườn.',
-    createdAt: '10/08/2026'
-  },
-  {
-    id: 'SRV-003',
-    name: 'MC Song ngữ Anh - Việt sự kiện Hội nghị Doanh nghiệp & Gala',
-    categoryId: 'mc_host',
-    categoryName: 'MC & Hoạt náo',
-    price: 8500000,
-    priceUnit: 'buổi (4 giờ)',
-    depositRate: 50,
-    status: 'ACTIVE',
-    leadTime: '1 giờ trước sự kiện',
-    capacity: '100 - 1.000 khách',
-    rating: 4.8,
-    reviewCount: 29,
-    bookingsCount: 64,
-    revenue: '54.4M',
-    imageUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=800&q=80',
-    description: 'MC dẫn dắt chuẩn phong thái truyền hình, khả năng ứng biến linh hoạt, phát âm tiếng Anh chuẩn bản xứ, kinh nghiệm trên 6 năm dẫn dắt hội nghị cấp cao.',
-    includedItems: [
-      'Họp duyệt kịch bản (Run-through) trực tiếp với BTC trước 1 ngày',
-      'Trang phục Vest / Áo dài truyền thống trang trọng theo yêu cầu',
-      'Điều phối minigame / lễ vinh danh / quay số trúng thưởng',
-      'Hỗ trợ phiên dịch ngắn các câu hỏi thảo luận tọa đàm (Q&A)'
-    ],
-    cancellationPolicy: 'Đổi lịch miễn phí trước 5 ngày, hoàn cọc 80% nếu báo trước 7 ngày.',
-    createdAt: '01/09/2026'
-  },
-  {
-    id: 'SRV-004',
-    name: 'Gói chụp ảnh sự kiện phóng sự & Quay Highlight 4K Flycam',
-    categoryId: 'media_photo',
-    categoryName: 'Quay phim & Chụp ảnh',
-    price: 12000000,
-    priceUnit: 'gói 1 ngày',
-    depositRate: 30,
-    status: 'PENDING', // Đang chờ Sàn kiểm duyệt
-    leadTime: '1 giờ trước sự kiện',
-    capacity: 'Toàn bộ sự kiện',
-    rating: 4.9,
-    reviewCount: 18,
-    bookingsCount: 22,
-    revenue: '26.4M',
-    imageUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
-    description: 'Đội ngũ 2 thợ ảnh Sony Alpha A7IV + 1 thợ quay video 4K kèm Flycam DJI Mavic 3 Pro, ghi trọn từng khoảnh khắc cảm xúc và khoảnh khắc quan trọng.',
-    includedItems: [
-      '02 Nhiếp ảnh gia chụp không giới hạn số lượng ảnh',
-      '01 Quay phim chính ghi hình toàn bộ nghi thức & hội nghị',
-      'Flycam trên cao ghi cảnh toàn thể khuôn viên sự kiện',
-      'Trả toàn bộ ảnh gốc ngay sau khi kết thúc sự kiện',
-      'Hậu kỳ 80-120 ảnh xuất sắc nhất trong vòng 24 giờ',
-      '01 Video Clip Highlight thời lượng 3-5 phút Full HD/4K lồng nhạc'
-    ],
-    cancellationPolicy: 'Hoàn 100% nếu sự kiện bị hoãn do thời tiết bất khả kháng hoặc báo trước 7 ngày.',
-    createdAt: '20/09/2026'
-  },
-  {
-    id: 'SRV-005',
-    name: 'Tiệc Teabreak bánh ngọt cao cấp & Trà thảo mộc tự nhiên',
-    categoryId: 'catering',
-    categoryName: 'Tiệc & Ẩm thực',
-    price: 85000,
-    priceUnit: 'người (tối thiểu 50 suất)',
-    depositRate: 50,
-    status: 'ACTIVE',
-    leadTime: '2 giờ trước giờ nghỉ',
-    capacity: '50 - 500 khách',
-    rating: 4.7,
-    reviewCount: 24,
-    bookingsCount: 45,
-    revenue: '38.2M',
-    imageUrl: 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=800&q=80',
-    description: 'Bàn tiệc trà bánh phong cách Âu thanh lịch, 8 món bánh mặn ngọt tươi trong ngày cùng hoa quả tươi theo mùa và trà Earl Grey/nước ép nguyên chất.',
-    includedItems: [
-      '04 Loại bánh mặn (Croissant trứng muối, mini burger, pate chaud...)',
-      '04 Loại bánh ngọt (Tiramisu mini, mousse dâu tây, su kem, tart trái cây)',
-      '03 Loại trái cây tươi gọt sẵn chuẩn bị lạnh',
-      'Trà thảo mộc mật ong, cafe pha máy, nước cam ép tươi',
-      'Dụng cụ tiệc đĩa sứ, nĩa bạc, ly thủy tinh và khăn trải bàn cao cấp',
-      'Nhân viên phục vụ chỉnh trang bàn tiệc xuyên suốt giờ nghỉ'
-    ],
-    cancellationPolicy: 'Chốt số lượng suất ăn trước 48 giờ. Hủy trước 3 ngày hoàn 50% cọc.',
-    createdAt: '12/08/2026'
-  },
-  {
-    id: 'SRV-006',
-    name: 'Hệ thống ánh sáng Moving Head Beam & Par LED sân khấu',
-    categoryId: 'sound_light',
-    categoryName: 'Âm thanh & Ánh sáng',
-    price: 14500000,
-    priceUnit: 'gói / buổi',
-    depositRate: 30,
-    status: 'PAUSED', // Tạm ngưng nhận khách
-    leadTime: '3 giờ trước sự kiện',
-    capacity: 'Sân khấu 60m²',
-    rating: 4.8,
-    reviewCount: 15,
-    bookingsCount: 30,
-    revenue: '43.5M',
-    imageUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?auto=format&fit=crop&w=800&q=80',
-    description: 'Gói hiệu ứng ánh sáng chuyên nghiệp điều khiển qua bàn DMX GrandMA, tạo không khí bùng nổ cho tiết mục nghệ thuật hoặc trang trọng cho lễ trao giải.',
-    includedItems: [
-      '08 Đèn Moving Head Beam 380W cực nét',
-      '16 Đèn Par LED 54 bóng 3W nhuộm màu sân khấu',
-      '04 Đèn Par COB 200W vàng nắng rọi mặt nhân vật',
-      '02 Máy tạo khói Haze 3000W tạo luồng ánh sáng',
-      'Bàn điều khiển DMX chuyên nghiệp lập trình theo nhạc'
-    ],
-    cancellationPolicy: 'Hoàn 100% trước 5 ngày.',
-    createdAt: '05/08/2026'
-  }
-];
-
 const statusStyles = {
   ACTIVE: {
     label: 'Đang hoạt động',
@@ -240,20 +73,34 @@ const statusStyles = {
 };
 
 const VendorServicesPage = () => {
-  const [services, setServices] = useState(() => marketplaceService.getServices());
+  const { user } = useAuth();
+  const [services, setServices] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
 
+  const loadServices = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const list = await marketplaceService.getVendorServices(statusFilter, user?.id);
+      setServices(Array.isArray(list) ? list : []);
+    } catch (err) {
+      console.error('Failed to load vendor services:', err);
+      toast.error('Không thể tải danh sách dịch vụ của bạn');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [statusFilter, user?.id]);
+
   useEffect(() => {
-    const list = marketplaceService.getServices();
-    setServices(list);
+    loadServices();
     const unsubscribe = marketplaceService.subscribe(() => {
-      setServices(marketplaceService.getServices());
+      loadServices();
     });
     return () => unsubscribe();
-  }, []);
+  }, [loadServices]);
 
   // Modals
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -284,16 +131,16 @@ const VendorServicesPage = () => {
         const query = searchQuery.trim().toLowerCase();
         const matchSearch =
           !query ||
-          s.name.toLowerCase().includes(query) ||
-          s.categoryName.toLowerCase().includes(query) ||
-          s.description.toLowerCase().includes(query);
+          s.name?.toLowerCase().includes(query) ||
+          s.categoryName?.toLowerCase().includes(query) ||
+          s.description?.toLowerCase().includes(query);
         return matchCategory && matchStatus && matchSearch;
       })
       .sort((a, b) => {
         if (sortBy === 'price_asc') return a.price - b.price;
         if (sortBy === 'price_desc') return b.price - a.price;
-        if (sortBy === 'bookings') return b.bookingsCount - a.bookingsCount;
-        if (sortBy === 'rating') return b.rating - a.rating;
+        if (sortBy === 'bookings') return (b.bookingsCount || 0) - (a.bookingsCount || 0);
+        if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
         return 0; // default newest
       });
   }, [services, selectedCategory, statusFilter, searchQuery, sortBy]);
@@ -308,30 +155,38 @@ const VendorServicesPage = () => {
   }, [services]);
 
   // Hành động Bật/Tắt trạng thái nhận khách
-  const handleToggleStatus = (id) => {
-    const updated = marketplaceService.toggleStatus(id);
-    if (updated) {
-      toast.success(
-        updated.status === 'ACTIVE'
-          ? `Đã kích hoạt nhận lịch cho: ${updated.name}`
-          : `Đã tạm dừng nhận lịch cho: ${updated.name}`
-      );
-      setServices(marketplaceService.getServices());
+  const handleToggleStatus = async (id) => {
+    try {
+      const updated = await marketplaceService.toggleStatus(id);
+      if (updated) {
+        toast.success(
+          updated.status === 'ACTIVE'
+            ? `Đã kích hoạt nhận lịch cho: ${updated.name}`
+            : `Đã tạm dừng nhận lịch cho: ${updated.name}`
+        );
+        await loadServices();
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi cập nhật trạng thái');
     }
   };
 
   // Xóa dịch vụ
-  const handleDeleteService = (id) => {
+  const handleDeleteService = async (id) => {
     if (window.confirm('Bạn có chắc muốn xóa dịch vụ này khỏi danh sách quản lý?')) {
-      marketplaceService.deleteService(id);
-      setServices(marketplaceService.getServices());
-      toast.success('Đã xóa dịch vụ thành công');
-      if (selectedDetailService?.id === id) setSelectedDetailService(null);
+      try {
+        await marketplaceService.deleteService(id);
+        toast.success('Đã xóa dịch vụ thành công');
+        if (selectedDetailService?.id === id) setSelectedDetailService(null);
+        await loadServices();
+      } catch (err) {
+        toast.error(err?.response?.data?.message || 'Có lỗi khi xóa dịch vụ');
+      }
     }
   };
 
   // Xử lý gửi Form Đăng ký dịch vụ mới (Use Case: Gửi đăng ký dịch vụ)
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.price) {
       toast.error('Vui lòng nhập tên dịch vụ và giá niêm yết!');
@@ -346,52 +201,64 @@ const VendorServicesPage = () => {
           .filter(Boolean)
       : ['Bàn giao đúng giờ', 'Hỗ trợ kỹ thuật trực tiếp'];
 
-    marketplaceService.createService({
-      name: formData.name,
-      categoryId: formData.categoryId,
-      categoryName: categoryObj.name,
-      price: Number(formData.price),
-      priceUnit: formData.priceUnit,
-      depositRate: Number(formData.depositRate),
-      leadTime: formData.leadTime,
-      capacity: formData.capacity,
-      imageUrl:
-        formData.imageUrl ||
-        'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80',
-      description: formData.description || 'Dịch vụ chất lượng cao được cung cấp bởi đối tác uy tín của Prestige Planner.',
-      includedItems: itemsArray,
-      cancellationPolicy: formData.cancellationPolicy,
-    });
+    try {
+      await marketplaceService.createService({
+        name: formData.name,
+        categoryId: formData.categoryId,
+        categoryName: categoryObj.name,
+        price: Number(formData.price),
+        priceUnit: formData.priceUnit,
+        depositRate: Number(formData.depositRate),
+        leadTime: formData.leadTime,
+        capacity: formData.capacity,
+        imageUrl:
+          formData.imageUrl ||
+          'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80',
+        description: formData.description || 'Dịch vụ chất lượng cao được cung cấp bởi đối tác uy tín của Prestige Planner.',
+        includedItems: itemsArray,
+        cancellationPolicy: formData.cancellationPolicy,
+        vendorId: user?.id,
+        vendorName: user?.fullName || 'Đối Tác Cung Cấp Vendor',
+        vendorEmail: user?.email || 'vendor@prestigeplanner.com',
+        vendorPhone: user?.phone || '0901 234 567',
+      });
 
-    setServices(marketplaceService.getServices());
-    setIsRegisterModalOpen(false);
-    toast.success('🎉 Đã gửi hồ sơ đăng ký dịch vụ lên Ban Quản Trị Sàn để kiểm duyệt!');
+      setIsRegisterModalOpen(false);
+      toast.success('🎉 Đã gửi hồ sơ đăng ký dịch vụ lên Ban Quản Trị Sàn để kiểm duyệt!');
+      await loadServices();
 
-    // Reset Form
-    setFormData({
-      name: '',
-      categoryId: 'sound_light',
-      price: '',
-      priceUnit: 'gói trọn gói',
-      depositRate: 30,
-      leadTime: '2 giờ trước sự kiện',
-      capacity: '100 - 300 khách',
-      description: '',
-      imageUrl: '',
-      includedItemsInput: '',
-      cancellationPolicy: 'Hoàn 100% cọc trước 7 ngày, hoàn 50% trước 3 ngày, không hoàn sau 48h.'
-    });
+      // Reset Form
+      setFormData({
+        name: '',
+        categoryId: 'sound_light',
+        price: '',
+        priceUnit: 'gói trọn gói',
+        depositRate: 30,
+        leadTime: '2 giờ trước sự kiện',
+        capacity: '100 - 300 khách',
+        description: '',
+        imageUrl: '',
+        includedItemsInput: '',
+        cancellationPolicy: 'Hoàn 100% cọc trước 7 ngày, hoàn 50% trước 3 ngày, không hoàn sau 48h.'
+      });
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi gửi hồ sơ đăng ký');
+    }
   };
 
   // Xử lý cập nhật dịch vụ khi Edit
-  const handleUpdateService = (e) => {
+  const handleUpdateService = async (e) => {
     e.preventDefault();
     if (!editingService) return;
 
-    marketplaceService.updateService(editingService.id, editingService);
-    setServices(marketplaceService.getServices());
-    setEditingService(null);
-    toast.success('Đã cập nhật thông tin dịch vụ thành công!');
+    try {
+      await marketplaceService.updateService(editingService.id, editingService);
+      setEditingService(null);
+      toast.success('Đã cập nhật thông tin dịch vụ thành công!');
+      await loadServices();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi cập nhật dịch vụ');
+    }
   };
 
   return (

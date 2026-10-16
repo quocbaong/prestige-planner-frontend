@@ -1474,6 +1474,13 @@ const OrganizerEventsPage = () => {
                           </button>
                         )}
                         <button
+                          onClick={() => navigate(`/organizer/services?eventId=${event.id}&eventName=${encodeURIComponent(event.name || '')}`)}
+                          className="w-9 h-9 flex items-center justify-center bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-xl transition-all shadow-sm hover:shadow-md active:scale-90"
+                          title="Thuê & tìm dịch vụ cho sự kiện"
+                        >
+                          <span className="material-symbols-outlined text-[18px]">storefront</span>
+                        </button>
+                        <button
                           onClick={() => navigate(`/organizer/events/${event.id}/attendees`)}
                           className="w-9 h-9 flex items-center justify-center bg-purple-50 text-purple-600 hover:bg-purple-600 hover:text-white rounded-xl transition-all shadow-sm hover:shadow-md active:scale-90"
                           title="Quản lý khách mời"

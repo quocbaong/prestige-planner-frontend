@@ -57,10 +57,20 @@ const AdminServicesPage = () => {
     adminNote: '',
   });
 
+  const [isLoading, setIsLoading] = useState(false);
+
   // Load and subscribe to real-time service changes
-  const refreshServices = useCallback(() => {
-    const list = marketplaceService.getServices();
-    setServices(list);
+  const refreshServices = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const list = await marketplaceService.getAdminServices({ status: 'ALL' });
+      setServices(Array.isArray(list) ? list : []);
+    } catch (err) {
+      console.error('Failed to load admin services from backend:', err);
+      toast.error('Không thể kết nối đến dịch vụ quản trị chợ.');
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -111,14 +121,18 @@ const AdminServicesPage = () => {
   }, [services, selectedStatus, selectedCategory, searchQuery, sortBy]);
 
   // Handle Quick Approval
-  const handleQuickApprove = (service, e) => {
+  const handleQuickApprove = async (service, e) => {
     if (e) e.stopPropagation();
-    marketplaceService.approveService(
-      service.id,
-      'Ban Quản Trị Sàn đã duyệt và kích hoạt dịch vụ hiển thị trên Chợ Dịch Vụ.'
-    );
-    toast.success(`Đã phê duyệt gói dịch vụ: "${service.name}"`);
-    refreshServices();
+    try {
+      await marketplaceService.approveService(
+        service.id,
+        'Ban Quản Trị Sàn đã duyệt và kích hoạt dịch vụ hiển thị trên Chợ Dịch Vụ.'
+      );
+      toast.success(`Đã phê duyệt gói dịch vụ: "${service.name}"`);
+      await refreshServices();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi phê duyệt dịch vụ');
+    }
   };
 
   // Open Action Modal (Approve, Revision, Reject)
@@ -142,27 +156,31 @@ const AdminServicesPage = () => {
   };
 
   // Submit Action Modal
-  const handleConfirmAction = (e) => {
+  const handleConfirmAction = async (e) => {
     e.preventDefault();
     const { service, actionType, adminNote } = actionModal;
     if (!service) return;
 
-    if (actionType === 'APPROVE') {
-      marketplaceService.approveService(service.id, adminNote);
-      toast.success(`Đã phê duyệt thành công dịch vụ: ${service.name}`);
-    } else if (actionType === 'REVISION') {
-      marketplaceService.requestRevision(service.id, adminNote);
-      toast.success(`Đã gửi yêu cầu chỉnh sửa / bổ sung cho đối tác: ${service.vendorName}`);
-    } else if (actionType === 'REJECT') {
-      marketplaceService.rejectService(service.id, adminNote);
-      toast.error(`Đã từ chối kiểm duyệt dịch vụ: ${service.name}`);
-    }
+    try {
+      if (actionType === 'APPROVE') {
+        await marketplaceService.approveService(service.id, adminNote);
+        toast.success(`Đã phê duyệt thành công dịch vụ: ${service.name}`);
+      } else if (actionType === 'REVISION') {
+        await marketplaceService.requestRevision(service.id, adminNote);
+        toast.success(`Đã gửi yêu cầu chỉnh sửa / bổ sung cho đối tác: ${service.vendorName}`);
+      } else if (actionType === 'REJECT') {
+        await marketplaceService.rejectService(service.id, adminNote);
+        toast.error(`Đã từ chối kiểm duyệt dịch vụ: ${service.name}`);
+      }
 
-    setActionModal({ isOpen: false, service: null, actionType: 'APPROVE', adminNote: '' });
-    if (detailModalService?.id === service.id) {
-      setDetailModalService(null);
+      setActionModal({ isOpen: false, service: null, actionType: 'APPROVE', adminNote: '' });
+      if (detailModalService?.id === service.id) {
+        setDetailModalService(null);
+      }
+      await refreshServices();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Thao tác không thành công');
     }
-    refreshServices();
   };
 
   // Toggle selection
@@ -182,15 +200,19 @@ const AdminServicesPage = () => {
   };
 
   // Bulk Approve Selected
-  const handleBulkApprove = () => {
+  const handleBulkApprove = async () => {
     if (selectedServiceIds.length === 0) return;
-    marketplaceService.bulkApprove(
-      selectedServiceIds,
-      'Phê duyệt hàng loạt bởi Quản Trị Viên Sàn Prestige Planner.'
-    );
-    toast.success(`Đã phê duyệt thành công ${selectedServiceIds.length} dịch vụ!`);
-    setSelectedServiceIds([]);
-    refreshServices();
+    try {
+      await marketplaceService.bulkApprove(
+        selectedServiceIds,
+        'Phê duyệt hàng loạt bởi Quản Trị Viên Sàn Prestige Planner.'
+      );
+      toast.success(`Đã phê duyệt thành công ${selectedServiceIds.length} dịch vụ!`);
+      setSelectedServiceIds([]);
+      await refreshServices();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi phê duyệt hàng loạt');
+    }
   };
 
   // Format currency

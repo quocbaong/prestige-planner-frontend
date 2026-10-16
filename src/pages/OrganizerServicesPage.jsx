@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Store,
@@ -40,6 +41,7 @@ import {
   SERVICE_STATUSES
 } from '../services/marketplaceService';
 import { eventService } from '../services/eventService';
+import { useAuth } from '../stores/useAuth';
 
 const CATEGORY_ICONS = {
   all: Layers,
@@ -51,35 +53,16 @@ const CATEGORY_ICONS = {
   equipment: BriefcaseBusiness,
 };
 
-const DEFAULT_ORGANIZER_EVENTS = [
-  {
-    id: 'EVT-001',
-    name: 'Tech Vision Summit 2026',
-    date: '28/11/2026',
-    venue: 'SECC Tân Trào, Quận 7, TP.HCM',
-    attendees: '500 khách'
-  },
-  {
-    id: 'EVT-002',
-    name: 'Gala Dinner Doanh Nhân Tiên Phong 2026',
-    date: '15/12/2026',
-    venue: 'White Palace Hoàng Văn Thụ, Phú Nhuận',
-    attendees: '350 khách'
-  },
-  {
-    id: 'EVT-003',
-    name: 'Lễ Khai Mạc Triển Lãm Công Nghệ & Sáng Tạo',
-    date: '08/01/2027',
-    venue: 'GEM Center Nguyễn Bỉnh Khiêm, Quận 1',
-    attendees: '800 khách'
-  }
-];
-
 const OrganizerServicesPage = () => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('marketplace'); // 'marketplace' | 'my_bookings' | 'saved'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const eventIdParam = searchParams.get('eventId');
+  const eventNameParam = searchParams.get('eventName');
+
   const [services, setServices] = useState([]);
   const [bookings, setBookings] = useState([]);
-  const [organizerEvents, setOrganizerEvents] = useState(DEFAULT_ORGANIZER_EVENTS);
+  const [organizerEvents, setOrganizerEvents] = useState([]);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -95,38 +78,69 @@ const OrganizerServicesPage = () => {
 
   // Hire Form State
   const [hireForm, setHireForm] = useState({
-    eventId: 'EVT-001',
-    customEventName: '',
-    serviceDate: '28/11/2026',
+    eventId: eventIdParam || '',
+    customEventName: eventNameParam || '',
+    serviceDate: '',
     specialNotes: '',
-    contactPhone: '0901 234 567',
-    contactEmail: 'organizer@prestigeplanner.com'
+    contactPhone: user?.phone || '',
+    contactEmail: user?.email || ''
   });
+
+  useEffect(() => {
+    if (user) {
+      setHireForm((prev) => ({
+        ...prev,
+        contactPhone: prev.contactPhone || user.phone || '',
+        contactEmail: prev.contactEmail || user.email || ''
+      }));
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (eventIdParam) {
+      setHireForm((prev) => ({
+        ...prev,
+        eventId: eventIdParam,
+        customEventName: eventNameParam || prev.customEventName
+      }));
+    }
+  }, [eventIdParam, eventNameParam]);
 
   // Chat/Consultation Form State
   const [chatMessage, setChatMessage] = useState('');
 
-  // Load services and bookings
-  const loadData = useCallback(() => {
-    // Only load ACTIVE services for Organizer marketplace
-    const allServices = marketplaceService.getServices();
-    setServices(allServices);
+  const [isLoading, setIsLoading] = useState(false);
 
-    const myBookings = marketplaceService.getBookings({ organizerId: 'ORG-001' });
-    setBookings(myBookings);
-  }, []);
+  // Load services and bookings
+  const loadData = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      // Load ACTIVE services for Organizer marketplace and current bookings
+      const [allServices, myBookings] = await Promise.all([
+        marketplaceService.getServices({ status: 'ACTIVE' }),
+        marketplaceService.getBookings(user?.id ? { organizerId: user.id } : {})
+      ]);
+      setServices(Array.isArray(allServices) ? allServices : []);
+      setBookings(Array.isArray(myBookings) ? myBookings : []);
+    } catch (err) {
+      console.error('Failed to load marketplace data:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user?.id]);
 
   useEffect(() => {
     loadData();
     const unsubServices = marketplaceService.subscribe(() => loadData());
     const unsubBookings = marketplaceService.subscribeBookings(() => loadData());
 
-    // Try fetching real organizer events if API exists
+    // Fetch real organizer events from backend
     eventService
       .getEvents()
       .then((res) => {
-        if (res?.data && res.data.length > 0) {
-          const mapped = res.data.map((evt) => ({
+        const list = Array.isArray(res?.data) ? res.data : [];
+        if (list.length > 0) {
+          const mapped = list.map((evt) => ({
             id: evt.id,
             name: evt.title || evt.name,
             date: evt.startDate ? new Date(evt.startDate).toLocaleDateString('vi-VN') : 'Sắp diễn ra',
@@ -134,20 +148,22 @@ const OrganizerServicesPage = () => {
             attendees: `${evt.currentAttendees || 0} / ${evt.maxAttendees || 500} khách`
           }));
           setOrganizerEvents(mapped);
-          if (mapped[0]) {
+          if (mapped[0] && !eventIdParam) {
             setHireForm((prev) => ({ ...prev, eventId: mapped[0].id, serviceDate: mapped[0].date }));
           }
+        } else {
+          setOrganizerEvents([]);
         }
       })
       .catch(() => {
-        // Fallback to default mock events
+        setOrganizerEvents([]);
       });
 
     return () => {
       unsubServices();
       unsubBookings();
     };
-  }, [loadData]);
+  }, [loadData, eventIdParam]);
 
   // Approved services only for marketplace view
   const approvedServices = useMemo(() => {
@@ -207,54 +223,79 @@ const OrganizerServicesPage = () => {
   const openHireModal = (service, e) => {
     if (e) e.stopPropagation();
     setHireModalService(service);
-    const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId) || organizerEvents[0];
-    if (selectedEvt) {
+    if (organizerEvents.length > 0) {
+      const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId) || organizerEvents[0];
+      if (selectedEvt) {
+        setHireForm((prev) => ({
+          ...prev,
+          eventId: selectedEvt.id,
+          serviceDate: prev.serviceDate || selectedEvt.date || ''
+        }));
+      }
+    } else {
       setHireForm((prev) => ({
         ...prev,
-        eventId: selectedEvt.id,
-        serviceDate: selectedEvt.date || prev.serviceDate
+        eventId: 'CUSTOM',
+        customEventName: eventNameParam || prev.customEventName || ''
       }));
     }
   };
 
   // Submit Hire Service Form
-  const handleHireSubmit = (e) => {
+  const handleHireSubmit = async (e) => {
     e.preventDefault();
     if (!hireModalService) return;
 
     const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId);
-    const eventName = selectedEvt ? selectedEvt.name : hireForm.customEventName || 'Sự kiện chưa đặt tên';
+    const eventName = selectedEvt ? selectedEvt.name : (hireForm.customEventName || 'Sự kiện chưa đặt tên');
     const eventLocation = selectedEvt ? selectedEvt.venue : 'Địa điểm theo thỏa thuận';
 
     const depositAmount = Math.round((hireModalService.price * (hireModalService.depositRate || 30)) / 100);
 
-    const booking = marketplaceService.bookService({
-      serviceId: hireModalService.id,
-      serviceName: hireModalService.name,
-      vendorId: hireModalService.vendorId,
-      vendorName: hireModalService.vendorName,
-      vendorPhone: hireModalService.vendorPhone,
-      vendorEmail: hireModalService.vendorEmail,
-      organizerId: 'ORG-001',
-      organizerName: 'Công ty Sự kiện Sài Gòn (Saigon Events)',
-      organizerPhone: hireForm.contactPhone,
-      organizerEmail: hireForm.contactEmail,
-      eventId: selectedEvt ? selectedEvt.id : 'CUSTOM',
-      eventName: eventName,
-      eventDate: hireForm.serviceDate,
-      eventLocation: eventLocation,
-      quotedPrice: hireModalService.price,
-      depositAmount: depositAmount,
-      notes: hireForm.specialNotes,
-    });
+    try {
+      const booking = await marketplaceService.bookService({
+        serviceId: hireModalService.id,
+        serviceName: hireModalService.name,
+        vendorId: hireModalService.vendorId,
+        vendorName: hireModalService.vendorName,
+        vendorPhone: hireModalService.vendorPhone,
+        vendorEmail: hireModalService.vendorEmail,
+        organizerId: user?.id || 'ORG-001',
+        organizerName: user?.fullName || 'Nhà tổ chức sự kiện',
+        organizerPhone: hireForm.contactPhone || user?.phone || '',
+        organizerEmail: hireForm.contactEmail || user?.email || '',
+        eventId: selectedEvt ? selectedEvt.id : (eventIdParam || 'CUSTOM'),
+        eventName: eventName,
+        eventDate: hireForm.serviceDate || 'Theo thỏa thuận',
+        eventLocation: eventLocation,
+        quotedPrice: hireModalService.price,
+        depositAmount: depositAmount,
+        notes: hireForm.specialNotes,
+      });
 
-    toast.success(
-      `🎉 Đã gửi yêu cầu thuê gói dịch vụ tới ${hireModalService.vendorName}! Mã đơn: ${booking.id}`,
-      { duration: 4500 }
-    );
-    setHireModalService(null);
-    loadData();
-    setActiveTab('my_bookings');
+      toast.success(
+        `🎉 Đã gửi yêu cầu thuê gói dịch vụ tới ${hireModalService.vendorName}! Mã đơn: ${booking.id}`,
+        { duration: 4500 }
+      );
+      setHireModalService(null);
+      await loadData();
+      setActiveTab('my_bookings');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi gửi yêu cầu thuê dịch vụ');
+    }
+  };
+
+  // Cancel booking request
+  const handleCancelBooking = async (bookingId) => {
+    if (window.confirm('Bạn có chắc muốn hủy yêu cầu đặt gói dịch vụ này?')) {
+      try {
+        await marketplaceService.updateBookingStatus(bookingId, 'CANCELLED');
+        toast.success('Đã hủy yêu cầu thuê gói dịch vụ thành công');
+        await loadData();
+      } catch (err) {
+        toast.error(err?.response?.data?.message || 'Có lỗi khi hủy yêu cầu');
+      }
+    }
   };
 
   // Submit Consultation / Message to Vendor
@@ -306,6 +347,24 @@ const OrganizerServicesPage = () => {
         {/* Decorative circle */}
         <div className="absolute -right-16 -top-16 h-60 w-60 rounded-full bg-blue-400/20 blur-3xl pointer-events-none" />
       </section>
+
+      {/* Event Context Alert if navigated from Event list */}
+      {eventNameParam && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-indigo-50/90 border border-indigo-200/80 rounded-2xl text-indigo-900 shadow-sm animate-fadeIn">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-5 w-5 text-indigo-600 shrink-0" />
+            <span className="text-sm font-semibold">
+              Đang tìm kiếm & thuê gói dịch vụ cho sự kiện: <strong className="font-black text-indigo-700 underline">{eventNameParam}</strong>
+            </span>
+          </div>
+          <button
+            onClick={() => setSearchParams({})}
+            className="text-xs font-bold text-indigo-600 hover:text-indigo-800 underline self-start sm:self-auto cursor-pointer"
+          >
+            Xem tất cả sự kiện
+          </button>
+        </div>
+      )}
 
       {/* 2. Main Navigation Tabs */}
       <div className="flex items-center justify-between border-b border-slate-200">
@@ -698,11 +757,22 @@ const OrganizerServicesPage = () => {
                               name: booking.serviceName
                             });
                           }}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 transition"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100 transition cursor-pointer"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
                           Trao đổi với Vendor
                         </button>
+
+                        {booking.status === 'REQUESTED' && (
+                          <button
+                            onClick={() => handleCancelBooking(booking.id)}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100 transition cursor-pointer"
+                            title="Hủy yêu cầu thuê gói dịch vụ này"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Hủy yêu cầu
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -935,28 +1005,47 @@ const OrganizerServicesPage = () => {
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                     Chọn sự kiện cần cung cấp dịch vụ *
                   </label>
-                  <select
-                    value={hireForm.eventId}
-                    onChange={(e) => {
-                      const selectedEvt = organizerEvents.find((evt) => evt.id === e.target.value);
-                      setHireForm({
-                        ...hireForm,
-                        eventId: e.target.value,
-                        serviceDate: selectedEvt ? selectedEvt.date : hireForm.serviceDate
-                      });
-                    }}
-                    className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
-                  >
-                    {organizerEvents.map((evt) => (
-                      <option key={evt.id} value={evt.id}>
-                        {evt.name} ({evt.date} - {evt.venue})
-                      </option>
-                    ))}
-                    <option value="CUSTOM">+ Nhập tên sự kiện khác...</option>
-                  </select>
+                  {organizerEvents.length > 0 ? (
+                    <select
+                      value={hireForm.eventId}
+                      onChange={(e) => {
+                        const selectedEvt = organizerEvents.find((evt) => evt.id === e.target.value);
+                        setHireForm({
+                          ...hireForm,
+                          eventId: e.target.value,
+                          serviceDate: selectedEvt ? selectedEvt.date : hireForm.serviceDate
+                        });
+                      }}
+                      className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
+                    >
+                      {organizerEvents.map((evt) => (
+                        <option key={evt.id} value={evt.id}>
+                          {evt.name} ({evt.date} - {evt.venue})
+                        </option>
+                      ))}
+                      <option value="CUSTOM">+ Nhập tên sự kiện khác...</option>
+                    </select>
+                  ) : (
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Nhập tên sự kiện của bạn (ví dụ: Hội nghị Công nghệ 2026)..."
+                        value={hireForm.customEventName}
+                        onChange={(e) => setHireForm({ ...hireForm, customEventName: e.target.value, eventId: 'CUSTOM' })}
+                        className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                      />
+                      <p className="text-[11px] text-slate-500">
+                        Chưa có sự kiện trong danh sách? Bạn có thể nhập nhanh tên sự kiện ở trên hoặc{' '}
+                        <a href="/organizer/events" target="_blank" rel="noreferrer" className="text-indigo-600 font-semibold underline">
+                          vào trang Sự kiện để tạo mới
+                        </a>.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
-                {hireForm.eventId === 'CUSTOM' && (
+                {organizerEvents.length > 0 && hireForm.eventId === 'CUSTOM' && (
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                       Tên sự kiện của bạn *
