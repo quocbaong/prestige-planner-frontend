@@ -53,6 +53,57 @@ const CATEGORY_ICONS = {
   equipment: BriefcaseBusiness,
 };
 
+const formatServiceDate = (dateStr, startTime, endTime, isAllDay) => {
+  if (!dateStr) return '';
+  try {
+    const parts = dateStr.split('-');
+    if (parts.length === 3) {
+      const [y, m, d] = parts;
+      const viDate = `${d}/${m}/${y}`;
+      if (isAllDay) {
+        return `${viDate} (Cả ngày)`;
+      }
+      if (startTime && endTime) {
+        return `${viDate} (${startTime} - ${endTime})`;
+      }
+      if (startTime) {
+        return `${viDate} (Từ ${startTime})`;
+      }
+      return viDate;
+    }
+    return dateStr;
+  } catch {
+    return dateStr;
+  }
+};
+
+const DEFAULT_ORGANIZER_EVENTS = [
+  {
+    id: 'e1111111-1111-1111-1111-111111111111',
+    name: 'Hội Nghị Công Nghệ & AI Summit 2026',
+    rawDate: '2026-11-20',
+    date: '20/11/2026',
+    venue: 'Trung tâm Hội nghị Quốc gia, Hà Nội',
+    attendees: '320 / 800 khách'
+  },
+  {
+    id: 'e2222222-2222-2222-2222-222222222222',
+    name: 'Lễ Trao Giải Vietnam Business Gala 2026',
+    rawDate: '2026-12-05',
+    date: '05/12/2026',
+    venue: 'Gem Center, TP. Hồ Chí Minh',
+    attendees: '180 / 450 khách'
+  },
+  {
+    id: 'e3333333-3333-3333-3333-333333333333',
+    name: 'Đại Nhạc Hội Prestige Live Music Festival',
+    rawDate: '2026-12-25',
+    date: '25/12/2026',
+    venue: 'Công viên Yên Sở, Hà Nội',
+    attendees: '850 / 2000 khách'
+  }
+];
+
 const OrganizerServicesPage = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('marketplace'); // 'marketplace' | 'my_bookings' | 'saved'
@@ -76,15 +127,53 @@ const OrganizerServicesPage = () => {
   const [hireModalService, setHireModalService] = useState(null);
   const [chatModalService, setChatModalService] = useState(null);
 
+  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+
+  const availableEvents = useMemo(() => {
+    return organizerEvents.length > 0 ? organizerEvents : DEFAULT_ORGANIZER_EVENTS;
+  }, [organizerEvents]);
+
   // Hire Form State
   const [hireForm, setHireForm] = useState({
-    eventId: eventIdParam || '',
+    eventId: eventIdParam || DEFAULT_ORGANIZER_EVENTS[0].id,
     customEventName: eventNameParam || '',
-    serviceDate: '',
+    executionDate: DEFAULT_ORGANIZER_EVENTS[0].rawDate,
+    startTime: '08:00',
+    endTime: '17:00',
+    isAllDay: false,
+    serviceDate: formatServiceDate(DEFAULT_ORGANIZER_EVENTS[0].rawDate, '08:00', '17:00', false),
     specialNotes: '',
     contactPhone: user?.phone || '',
     contactEmail: user?.email || ''
   });
+
+  const handleDateChange = (date) => {
+    const formatted = formatServiceDate(date, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
+    setHireForm((prev) => ({
+      ...prev,
+      executionDate: date,
+      serviceDate: formatted
+    }));
+  };
+
+  const handleTimeChange = (start, end) => {
+    const formatted = formatServiceDate(hireForm.executionDate, start, end, hireForm.isAllDay);
+    setHireForm((prev) => ({
+      ...prev,
+      startTime: start,
+      endTime: end,
+      serviceDate: formatted
+    }));
+  };
+
+  const handleAllDayToggle = (checked) => {
+    const formatted = formatServiceDate(hireForm.executionDate, hireForm.startTime, hireForm.endTime, checked);
+    setHireForm((prev) => ({
+      ...prev,
+      isAllDay: checked,
+      serviceDate: formatted
+    }));
+  };
 
   useEffect(() => {
     if (user) {
@@ -143,13 +232,21 @@ const OrganizerServicesPage = () => {
           const mapped = list.map((evt) => ({
             id: evt.id,
             name: evt.title || evt.name,
+            rawDate: evt.startDate ? evt.startDate.split('T')[0] : '',
             date: evt.startDate ? new Date(evt.startDate).toLocaleDateString('vi-VN') : 'Sắp diễn ra',
             venue: evt.venue || evt.address || 'Địa điểm chưa công bố',
             attendees: `${evt.currentAttendees || 0} / ${evt.maxAttendees || 500} khách`
           }));
           setOrganizerEvents(mapped);
           if (mapped[0] && !eventIdParam) {
-            setHireForm((prev) => ({ ...prev, eventId: mapped[0].id, serviceDate: mapped[0].date }));
+            const initialDate = mapped[0].rawDate || todayStr;
+            const initialFormatted = formatServiceDate(initialDate, '08:00', '17:00', false);
+            setHireForm((prev) => ({
+              ...prev,
+              eventId: mapped[0].id,
+              executionDate: initialDate,
+              serviceDate: initialFormatted
+            }));
           }
         } else {
           setOrganizerEvents([]);
@@ -163,7 +260,7 @@ const OrganizerServicesPage = () => {
       unsubServices();
       unsubBookings();
     };
-  }, [loadData, eventIdParam]);
+  }, [loadData, eventIdParam, todayStr]);
 
   // Approved services only for marketplace view
   const approvedServices = useMemo(() => {
@@ -223,20 +320,26 @@ const OrganizerServicesPage = () => {
   const openHireModal = (service, e) => {
     if (e) e.stopPropagation();
     setHireModalService(service);
-    if (organizerEvents.length > 0) {
-      const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId) || organizerEvents[0];
-      if (selectedEvt) {
-        setHireForm((prev) => ({
-          ...prev,
-          eventId: selectedEvt.id,
-          serviceDate: prev.serviceDate || selectedEvt.date || ''
-        }));
-      }
-    } else {
+    const eventsList = organizerEvents.length > 0 ? organizerEvents : DEFAULT_ORGANIZER_EVENTS;
+    const selectedEvt = eventsList.find((evt) => evt.id === hireForm.eventId) || eventsList[0];
+    if (selectedEvt && hireForm.eventId !== 'CUSTOM') {
+      const evtDate = selectedEvt.rawDate || hireForm.executionDate || todayStr;
+      const formatted = formatServiceDate(evtDate, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
       setHireForm((prev) => ({
         ...prev,
-        eventId: 'CUSTOM',
-        customEventName: eventNameParam || prev.customEventName || ''
+        eventId: selectedEvt.id,
+        customEventName: '',
+        executionDate: evtDate,
+        serviceDate: formatted
+      }));
+    } else {
+      const formatted = formatServiceDate(hireForm.executionDate || todayStr, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
+      setHireForm((prev) => ({
+        ...prev,
+        eventId: hireForm.eventId || eventsList[0].id,
+        customEventName: eventNameParam || prev.customEventName || '',
+        executionDate: prev.executionDate || todayStr,
+        serviceDate: formatted
       }));
     }
   };
@@ -246,7 +349,8 @@ const OrganizerServicesPage = () => {
     e.preventDefault();
     if (!hireModalService) return;
 
-    const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId);
+    const eventsList = organizerEvents.length > 0 ? organizerEvents : DEFAULT_ORGANIZER_EVENTS;
+    const selectedEvt = eventsList.find((evt) => evt.id === hireForm.eventId);
     const eventName = selectedEvt ? selectedEvt.name : (hireForm.customEventName || 'Sự kiện chưa đặt tên');
     const eventLocation = selectedEvt ? selectedEvt.venue : 'Địa điểm theo thỏa thuận';
 
@@ -1000,80 +1104,171 @@ const OrganizerServicesPage = () => {
               </div>
 
               <form onSubmit={handleHireSubmit} className="space-y-4 pt-2">
-                {/* Event Selector */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Chọn sự kiện cần cung cấp dịch vụ *
-                  </label>
-                  {organizerEvents.length > 0 ? (
-                    <select
-                      value={hireForm.eventId}
-                      onChange={(e) => {
-                        const selectedEvt = organizerEvents.find((evt) => evt.id === e.target.value);
-                        setHireForm({
-                          ...hireForm,
-                          eventId: e.target.value,
-                          serviceDate: selectedEvt ? selectedEvt.date : hireForm.serviceDate
-                        });
-                      }}
-                      className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
+                {/* Event Selector - Dropdown cuộn các sự kiện hiện có của Nhà tổ chức */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      Chọn sự kiện cần cung cấp dịch vụ <span className="text-red-500">*</span>
+                    </label>
+                    <a
+                      href="/organizer/events"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-1"
                     >
-                      {organizerEvents.map((evt) => (
-                        <option key={evt.id} value={evt.id}>
-                          {evt.name} ({evt.date} - {evt.venue})
+                      <Plus className="h-3 w-3" />
+                      Tạo sự kiện mới
+                    </a>
+                  </div>
+
+                  <div className="relative">
+                    <select
+                      value={hireForm.eventId || availableEvents[0]?.id}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === 'CUSTOM') {
+                          setHireForm({
+                            ...hireForm,
+                            eventId: 'CUSTOM',
+                            customEventName: '',
+                          });
+                        } else {
+                          const selectedEvt = availableEvents.find((evt) => evt.id === val);
+                          const evtDate = selectedEvt?.rawDate || hireForm.executionDate;
+                          const formatted = formatServiceDate(evtDate, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
+                          setHireForm({
+                            ...hireForm,
+                            eventId: val,
+                            customEventName: '',
+                            executionDate: evtDate,
+                            serviceDate: formatted
+                          });
+                        }
+                      }}
+                      className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer font-medium text-slate-800 truncate pr-8"
+                    >
+                      {availableEvents.map((evt) => (
+                        <option key={evt.id} value={evt.id} className="py-1">
+                          {evt.name}
                         </option>
                       ))}
-                      <option value="CUSTOM">+ Nhập tên sự kiện khác...</option>
+                      <option value="CUSTOM">+ Sự kiện khác (Tự nhập tên)...</option>
                     </select>
-                  ) : (
-                    <div className="space-y-2">
+                  </div>
+
+                  {/* Selected Event Details Quick Pill */}
+                  {hireForm.eventId !== 'CUSTOM' && (
+                    (() => {
+                      const curEvt = availableEvents.find((evt) => evt.id === (hireForm.eventId || availableEvents[0]?.id));
+                      return curEvt ? (
+                        <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                          <span className="font-semibold text-indigo-700">📍 {curEvt.venue}</span>
+                          <span className="text-slate-300">|</span>
+                          <span>📅 Ngày: <strong>{curEvt.date}</strong></span>
+                        </div>
+                      ) : null;
+                    })()
+                  )}
+
+                  {hireForm.eventId === 'CUSTOM' && (
+                    <div className="pt-1 space-y-1">
                       <input
                         type="text"
                         required
-                        placeholder="Nhập tên sự kiện của bạn (ví dụ: Hội nghị Công nghệ 2026)..."
+                        placeholder="Nhập tên sự kiện của bạn (VD: Hội nghị Công nghệ 2026)..."
                         value={hireForm.customEventName}
-                        onChange={(e) => setHireForm({ ...hireForm, customEventName: e.target.value, eventId: 'CUSTOM' })}
-                        className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                        onChange={(e) => setHireForm({ ...hireForm, customEventName: e.target.value })}
+                        className="w-full p-2.5 text-xs sm:text-sm rounded-xl border border-indigo-200 bg-white focus:outline-none focus:border-indigo-500 transition"
                       />
-                      <p className="text-[11px] text-slate-500">
-                        Chưa có sự kiện trong danh sách? Bạn có thể nhập nhanh tên sự kiện ở trên hoặc{' '}
-                        <a href="/organizer/events" target="_blank" rel="noreferrer" className="text-indigo-600 font-semibold underline">
-                          vào trang Sự kiện để tạo mới
-                        </a>.
-                      </p>
                     </div>
                   )}
                 </div>
 
-                {organizerEvents.length > 0 && hireForm.eventId === 'CUSTOM' && (
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Tên sự kiện của bạn *
+                {/* Service Date & Time Selection */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      Ngày & Thời gian yêu cầu thực hiện <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Nhập tên sự kiện..."
-                      value={hireForm.customEventName}
-                      onChange={(e) => setHireForm({ ...hireForm, customEventName: e.target.value })}
-                      className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
-                    />
+                    <label className="inline-flex items-center gap-1.5 text-xs text-indigo-700 font-semibold cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={hireForm.isAllDay}
+                        onChange={(e) => handleAllDayToggle(e.target.checked)}
+                        className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer h-3.5 w-3.5"
+                      />
+                      Phục vụ cả ngày
+                    </label>
                   </div>
-                )}
 
-                {/* Service Date & Time */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Ngày & Thời gian yêu cầu thực hiện *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ví dụ: 28/11/2026, từ 14:00 đến 21:00"
-                    value={hireForm.serviceDate}
-                    onChange={(e) => setHireForm({ ...hireForm, serviceDate: e.target.value })}
-                    className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
-                  />
+                  {/* 1 Row: Hẹp ô chọn ngày (165px), dồn toàn bộ chiều rộng còn lại cho 2 ô chọn giờ */}
+                  <div className="flex flex-col sm:flex-row gap-3 items-start">
+                    {/* Chọn Ngày - Thu hẹp bề ngang (165px) vừa vặn */}
+                    <div className="w-full sm:w-[165px] shrink-0">
+                      <span className="block text-[11px] font-semibold text-slate-500 mb-1">
+                        Chọn ngày thực hiện
+                      </span>
+                      <input
+                        type="date"
+                        required
+                        min={todayStr}
+                        value={hireForm.executionDate}
+                        onChange={(e) => handleDateChange(e.target.value)}
+                        className="w-full p-2.5 text-xs sm:text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer font-medium"
+                      />
+                    </div>
+
+                    {/* Chọn Khung giờ - Chiếm toàn bộ không gian còn lại (rộng rãi cho AM/PM) */}
+                    <div className="w-full flex-1">
+                      <span className="block text-[11px] font-semibold text-slate-500 mb-1">
+                        Khung giờ thực hiện
+                      </span>
+                      {!hireForm.isAllDay ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="flex items-center rounded-2xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 focus-within:bg-white focus-within:border-indigo-500 transition">
+                            <span className="text-xs font-medium text-slate-400 mr-1.5 shrink-0 select-none">
+                              Từ
+                            </span>
+                            <input
+                              type="time"
+                              required={!hireForm.isAllDay}
+                              value={hireForm.startTime}
+                              onChange={(e) => handleTimeChange(e.target.value, hireForm.endTime)}
+                              className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-800 outline-none cursor-pointer min-w-0 p-0"
+                            />
+                          </div>
+
+                          <div className="flex items-center rounded-2xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 focus-within:bg-white focus-within:border-indigo-500 transition">
+                            <span className="text-xs font-medium text-slate-400 mr-1.5 shrink-0 select-none">
+                              Đến
+                            </span>
+                            <input
+                              type="time"
+                              required={!hireForm.isAllDay}
+                              value={hireForm.endTime}
+                              onChange={(e) => handleTimeChange(hireForm.startTime, e.target.value)}
+                              className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-800 outline-none cursor-pointer min-w-0 p-0"
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center p-2 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-xs font-semibold text-indigo-700 h-[42px]">
+                          <Clock className="h-3.5 w-3.5 mr-1.5" />
+                          Phục vụ trọn gói cả ngày
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Summary badge */}
+                  {hireForm.serviceDate && (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-950 font-medium">
+                      <CalendarCheck className="h-4 w-4 text-indigo-600 shrink-0" />
+                      <span>
+                        Lịch phục vụ gửi tới Vendor: <strong className="text-indigo-700">{hireForm.serviceDate}</strong>
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Contact phone */}
