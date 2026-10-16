@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -26,9 +26,13 @@ import {
   X,
   CreditCard,
   Building,
-  Check
+  Check,
+  RotateCw,
+  Loader2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { marketplaceService } from '../services/marketplaceService';
+import { useAuth } from '../stores/useAuth';
 
 // Danh sách trạng thái đơn hàng dịch vụ trên Sàn
 const ORDER_STATUSES = {
@@ -65,175 +69,191 @@ const ORDER_STATUSES = {
   }
 };
 
-const INITIAL_ORDERS = [
-  {
-    id: 'ORD-2026-881',
-    createdAt: '24/09/2026 14:30',
-    eventName: 'Gala Dinner Kỷ Niệm 10 Năm FPT Telecom',
-    eventType: 'Hội nghị & Gala Doanh Nghiệp',
-    eventDate: '28/09/2026',
-    eventTime: '17:30 - 22:00',
-    location: 'GEM Center, 08 Nguyễn Bỉnh Khiêm, Q.1, TP.HCM',
-    organizer: {
-      name: 'Emma Nguyễn (Phạm Thị Kim)',
-      company: 'FPT Telecom Event Team',
-      phone: '0908 123 456',
-      email: 'emma.nguyen@fpt.vn',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-    },
-    service: {
-      id: 'SRV-001',
-      name: 'Gói âm thanh biểu diễn sân khấu ngoài trời (Quy mô 500 khách)',
-      category: 'Âm thanh & Ánh sáng',
-      imageUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=400&q=80',
-      price: 18500000,
-      priceUnit: 'gói trọn gói'
-    },
-    depositPaid: 5550000, // 30%
-    remainingAmount: 12950000,
-    totalAmount: 18500000,
-    status: 'PENDING',
-    paymentStatus: 'Đã ký quỹ cọc 30% qua Sàn',
-    setupDeadline: '14:30 ngày 28/09 (Trước giờ G 3 tiếng)',
-    note: 'Ban tổ chức yêu cầu có thêm 2 micro dự phòng cho ban giám khảo và 1 line nhạc riêng cho ban nhạc acoustic biểu diễn khai mạc.'
-  },
-  {
-    id: 'ORD-2026-879',
-    createdAt: '22/09/2026 09:15',
-    eventName: 'Lễ Cưới Cổ Tích - Hoàng Long & Mai Anh',
-    eventType: 'Tiệc Cưới Cao Cấp',
-    eventDate: '30/09/2026',
-    eventTime: '11:00 - 15:30',
-    location: 'White Palace Hoàng Văn Thụ, Phú Nhuận, TP.HCM',
-    organizer: {
-      name: 'Linh Trần (Wedding Planner)',
-      company: 'The Bliss Wedding & Event',
-      phone: '0912 888 999',
-      email: 'linhtran@thebliss.vn',
-      avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=200&q=80'
-    },
-    service: {
-      id: 'SRV-002',
-      name: 'Gói trang trí Backdrop & Không gian Check-in Floral Luxury',
-      category: 'Sân khấu & Trang trí',
-      imageUrl: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=400&q=80',
-      price: 24000000,
-      priceUnit: 'gói trọn gói'
-    },
-    depositPaid: 9600000, // 40%
-    remainingAmount: 14400000,
-    totalAmount: 24000000,
-    status: 'CONFIRMED',
-    paymentStatus: 'Đã giữ cọc 40% trên Sàn',
-    setupDeadline: '06:00 ngày 30/09 (Thi công xuyên đêm)',
-    note: 'Tone màu chủ đạo: Trắng & Hồng Pastel. Cần bàn giao chụp ảnh test sáng trước 09:30 sáng.'
-  },
-  {
-    id: 'ORD-2026-865',
-    createdAt: '18/09/2026 16:45',
-    eventName: 'Hội Thảo Công Nghệ AI Summit Vietnam 2026',
-    eventType: 'Hội Thảo Quốc Tế',
-    eventDate: '26/09/2026',
-    eventTime: '08:00 - 17:00',
-    location: 'Trung tâm Hội nghị Quốc gia, Q. Nam Từ Liêm, Hà Nội',
-    organizer: {
-      name: 'Vũ Đức Nam',
-      company: 'Vietnam AI Association',
-      phone: '0934 567 890',
-      email: 'nam.vu@vietnamai.org',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
-    },
-    service: {
-      id: 'SRV-003',
-      name: 'MC Song ngữ Anh - Việt sự kiện Hội nghị Doanh nghiệp & Gala',
-      category: 'MC & Hoạt náo',
-      imageUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=400&q=80',
-      price: 8500000,
-      priceUnit: 'buổi (4 giờ)'
-    },
-    depositPaid: 4250000, // 50%
-    remainingAmount: 4250000,
-    totalAmount: 8500000,
-    status: 'IN_PROGRESS',
-    paymentStatus: 'Đã tạm giữ cọc 50%',
-    setupDeadline: '07:00 ngày 26/09 (Test âm thanh & MC)',
-    note: 'MC dẫn dắt bằng cả 2 thứ tiếng. Kịch bản đã thống nhất ngày 24/09.'
-  },
-  {
-    id: 'ORD-2026-842',
-    createdAt: '10/09/2026 11:20',
-    eventName: 'Lễ Khánh Thành Nhà Máy Dược Phẩm MediCare',
-    eventType: 'Lễ Khai Trương / Khánh Thành',
-    eventDate: '20/09/2026',
-    eventTime: '08:30 - 12:00',
-    location: 'Khu công nghiệp VSIP 2, Tân Uyên, Bình Dương',
-    organizer: {
-      name: 'Nguyễn Văn Hùng',
-      company: 'MediCare Pharma JSC',
-      phone: '0918 234 567',
-      email: 'hung.nguyen@medicare.vn',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80'
-    },
-    service: {
-      id: 'SRV-005',
-      name: 'Tiệc Teabreak bánh ngọt cao cấp & Trà thảo mộc tự nhiên',
-      category: 'Tiệc & Ẩm thực',
-      imageUrl: 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=400&q=80',
-      price: 12750000,
-      priceUnit: '150 suất'
-    },
-    depositPaid: 6375000,
-    remainingAmount: 6375000,
-    totalAmount: 12750000,
-    status: 'COMPLETED',
-    paymentStatus: 'Đã hoàn tất thanh toán 100%',
-    setupDeadline: '07:00 ngày 20/09',
-    note: 'Đã nghiệm thu sạch sẽ, khách khen bánh tươi và decor rất lịch thiệp.'
-  },
-  {
-    id: 'ORD-2026-830',
-    createdAt: '05/09/2026 15:10',
-    eventName: 'Pool Party Khởi Động Mùa Hè 2026',
-    eventType: 'Tiệc Ngoài Trời',
-    eventDate: '15/09/2026',
-    eventTime: '15:00 - 21:00',
-    location: 'Thảo Điền Village, TP. Thủ Đức, TP.HCM',
-    organizer: {
-      name: 'Trần Minh Quân',
-      company: 'GenZ Beats Club',
-      phone: '0977 111 222',
-      email: 'quan.tm@genzbeats.com',
-      avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=200&q=80'
-    },
-    service: {
-      id: 'SRV-006',
-      name: 'Hệ thống ánh sáng Moving Head Beam & Par LED sân khấu',
-      category: 'Âm thanh & Ánh sáng',
-      imageUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?auto=format&fit=crop&w=400&q=80',
-      price: 14500000,
-      priceUnit: 'gói / buổi'
-    },
-    depositPaid: 4350000,
-    remainingAmount: 10150000,
-    totalAmount: 14500000,
-    status: 'CANCELLED',
-    paymentStatus: 'Đã hoàn 100% cọc theo chính sách báo trước 7 ngày',
-    setupDeadline: '13:00 ngày 15/09',
-    note: 'BTC hoãn do dự báo bão đổ bộ khu vực miền Nam.'
+const mapBookingToOrder = (b, servicesMap = {}) => {
+  const svc = servicesMap[b.serviceId] || {};
+
+  // Status mapping
+  let mappedStatus = 'PENDING';
+  const rawStatus = (b.status || 'REQUESTED').toUpperCase();
+  if (rawStatus === 'REQUESTED' || rawStatus === 'PENDING') {
+    mappedStatus = 'PENDING';
+  } else if (rawStatus === 'ACCEPTED' || rawStatus === 'CONFIRMED') {
+    mappedStatus = 'CONFIRMED';
+  } else if (rawStatus === 'IN_PROGRESS') {
+    mappedStatus = 'IN_PROGRESS';
+  } else if (rawStatus === 'COMPLETED') {
+    mappedStatus = 'COMPLETED';
+  } else if (rawStatus === 'CANCELLED') {
+    mappedStatus = 'CANCELLED';
   }
-];
+
+  // Parse event date and time
+  let datePart = b.eventDate || 'Theo thỏa thuận';
+  let timePart = 'Trong ngày';
+  if (b.eventDate && b.eventDate.includes('(')) {
+    const match = b.eventDate.match(/^(.*?)\s*\((.*?)\)$/);
+    if (match) {
+      datePart = match[1].trim();
+      timePart = match[2].trim();
+    }
+  }
+
+  // Format created date
+  let createdStr = 'Vừa tạo';
+  let rawCreatedAt = 0;
+  if (b.createdAt) {
+    try {
+      const d = new Date(b.createdAt);
+      if (!isNaN(d.getTime())) {
+        rawCreatedAt = d.getTime();
+        const pad = (n) => String(n).padStart(2, '0');
+        createdStr = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      } else {
+        createdStr = String(b.createdAt);
+      }
+    } catch {
+      createdStr = String(b.createdAt);
+    }
+  }
+
+  const quotedPrice = Number(b.quotedPrice) || svc.price || 0;
+  const depositPaid = Number(b.depositAmount) || Math.round(quotedPrice * 0.3);
+  const remainingAmount = Math.max(0, quotedPrice - depositPaid);
+
+  let paymentStatus = 'Đã ký quỹ cọc qua Sàn';
+  if (mappedStatus === 'PENDING') {
+    const rate = quotedPrice > 0 ? Math.round((depositPaid / quotedPrice) * 100) : 30;
+    paymentStatus = `Đã ký quỹ cọc ${rate}% qua Sàn`;
+  } else if (mappedStatus === 'CONFIRMED') {
+    paymentStatus = 'Đã xác nhận & đang chuẩn bị vật tư';
+  } else if (mappedStatus === 'IN_PROGRESS') {
+    paymentStatus = 'Đang triển khai dịch vụ';
+  } else if (mappedStatus === 'COMPLETED') {
+    paymentStatus = 'Đã hoàn tất thanh toán & nghiệm thu';
+  } else if (mappedStatus === 'CANCELLED') {
+    paymentStatus = 'Đơn đã hủy theo chính sách Sàn';
+  }
+
+  const fallbackImage =
+    'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=400&q=80';
+
+  return {
+    id: b.id,
+    rawCreatedAt,
+    createdAt: createdStr,
+    eventName: b.eventName || 'Sự kiện doanh nghiệp',
+    eventType: 'Sự kiện & Hội thảo',
+    eventDate: datePart,
+    eventTime: timePart,
+    location: b.eventLocation || 'Địa điểm theo thỏa thuận',
+    organizer: {
+      id: b.organizerId,
+      name: b.organizerName || 'Nhà tổ chức sự kiện',
+      company: 'Prestige Events Partner',
+      phone: b.organizerPhone || '0901234567',
+      email: b.organizerEmail || 'organizer@prestigeplanner.com',
+      avatar:
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+    },
+    service: {
+      id: b.serviceId,
+      name: b.serviceName || svc.name || 'Gói dịch vụ sự kiện',
+      category: svc.categoryName || svc.category || 'Âm thanh & Ánh sáng',
+      imageUrl: svc.imageUrl || fallbackImage,
+      price: quotedPrice,
+      priceUnit: svc.priceUnit || 'gói trọn gói'
+    },
+    depositPaid,
+    remainingAmount,
+    totalAmount: quotedPrice,
+    status: mappedStatus,
+    paymentStatus,
+    setupDeadline: 'Bàn giao trước giờ G 2 tiếng',
+    note: b.notes || ''
+  };
+};
 
 const VendorOrdersPage = () => {
   const navigate = useNavigate();
-  const [orders, setOrders] = useState(INITIAL_ORDERS);
+  const { user } = useAuth();
+  const [orders, setOrders] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
-  const [sortBy, setSortBy] = useState('date_asc');
+  const [sortBy, setSortBy] = useState('newest');
 
   // Modals
   const [selectedDetailOrder, setSelectedDetailOrder] = useState(null);
   const [confirmingOrder, setConfirmingOrder] = useState(null);
+
+  // Load real orders from backend
+  const loadOrders = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      let bookings = [];
+
+      // Query bookings for vendor
+      if (user?.id) {
+        try {
+          bookings = await marketplaceService.getBookings({ vendorId: user.id });
+        } catch (e) {
+          console.warn('Query bookings by vendorId failed:', e);
+        }
+      }
+
+      // If no bookings found for exact vendorId, or no user.id, check all bookings
+      if (!bookings || bookings.length === 0) {
+        const allBookings = await marketplaceService.getBookings();
+        if (user?.id || user?.email) {
+          const filtered = (allBookings || []).filter(
+            (b) => b.vendorId === user?.id || (user?.email && b.vendorEmail === user?.email)
+          );
+          bookings = filtered.length > 0 ? filtered : allBookings;
+        } else {
+          bookings = allBookings || [];
+        }
+      }
+
+      // Query services to enrich image, category, unit
+      const servicesMap = {};
+      try {
+        const services = await marketplaceService.getServices();
+        if (Array.isArray(services)) {
+          services.forEach((s) => {
+            if (s.id) servicesMap[s.id] = s;
+          });
+        }
+      } catch (e) {
+        console.warn('Could not load services for enrichment:', e);
+      }
+
+      const mapped = (bookings || []).map((b) => mapBookingToOrder(b, servicesMap));
+      setOrders(mapped);
+    } catch (err) {
+      console.error('Failed to load vendor orders:', err);
+      toast.error('Không thể tải danh sách đơn đặt');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user?.id, user?.email]);
+
+  useEffect(() => {
+    loadOrders();
+    const unsubscribe = marketplaceService.subscribeBookings(() => {
+      loadOrders();
+    });
+    return () => unsubscribe();
+  }, [loadOrders]);
+
+  // Danh mục ngành hàng tự động từ orders
+  const availableCategories = useMemo(() => {
+    const cats = new Set();
+    orders.forEach((o) => {
+      if (o.service?.category) cats.add(o.service.category);
+    });
+    return Array.from(cats);
+  }, [orders]);
 
   // Filter & Sort logic
   const filteredOrders = useMemo(() => {
@@ -253,7 +273,8 @@ const VendorOrdersPage = () => {
       .sort((a, b) => {
         if (sortBy === 'amount_desc') return b.totalAmount - a.totalAmount;
         if (sortBy === 'amount_asc') return a.totalAmount - b.totalAmount;
-        return 0; // Default order
+        if (sortBy === 'newest') return (b.rawCreatedAt || 0) - (a.rawCreatedAt || 0);
+        return 0;
       });
   }, [orders, selectedStatus, selectedCategory, searchQuery, sortBy]);
 
@@ -269,43 +290,51 @@ const VendorOrdersPage = () => {
     return { total, pending, active, completed, totalRevenue };
   }, [orders]);
 
-  // Xử lý xác nhận nhận đơn đặt
-  const handleConfirmOrder = (orderId) => {
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? { ...o, status: 'CONFIRMED', paymentStatus: 'Đã xác nhận & đang chuẩn bị vật tư' }
-          : o
-      )
-    );
-    toast.success(`Đã tiếp nhận và chốt lịch phục vụ cho đơn hàng: ${orderId}`);
-    setConfirmingOrder(null);
-    if (selectedDetailOrder?.id === orderId) {
-      setSelectedDetailOrder((prev) => ({ ...prev, status: 'CONFIRMED' }));
+  // Xử lý tiếp nhận đơn đặt (Chuyển sang CONFIRMED)
+  const handleConfirmOrder = async (orderId) => {
+    try {
+      await marketplaceService.updateBookingStatus(orderId, 'CONFIRMED');
+      toast.success(`Đã tiếp nhận và chốt lịch phục vụ cho đơn hàng: ${orderId}`);
+      setConfirmingOrder(null);
+      if (selectedDetailOrder?.id === orderId) {
+        setSelectedDetailOrder((prev) => (prev ? { ...prev, status: 'CONFIRMED' } : null));
+      }
+      await loadOrders();
+    } catch (err) {
+      console.error('Lỗi khi tiếp nhận đơn:', err);
+      toast.error(err?.response?.data?.message || 'Có lỗi khi tiếp nhận đơn hàng');
     }
   };
 
   // Cập nhật trạng thái đơn (chuyển sang In Progress hoặc Completed)
-  const handleUpdateStatus = (orderId, newStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-    );
-    const statusLabel = ORDER_STATUSES[newStatus]?.label || newStatus;
-    toast.success(`Đã cập nhật trạng thái đơn ${orderId} sang "${statusLabel}"`);
-    if (selectedDetailOrder?.id === orderId) {
-      setSelectedDetailOrder((prev) => ({ ...prev, status: newStatus }));
+  const handleUpdateStatus = async (orderId, newStatus) => {
+    try {
+      await marketplaceService.updateBookingStatus(orderId, newStatus);
+      const statusLabel = ORDER_STATUSES[newStatus]?.label || newStatus;
+      toast.success(`Đã cập nhật trạng thái đơn ${orderId} sang "${statusLabel}"`);
+      if (selectedDetailOrder?.id === orderId) {
+        setSelectedDetailOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
+      }
+      await loadOrders();
+    } catch (err) {
+      console.error('Lỗi khi cập nhật trạng thái đơn:', err);
+      toast.error(err?.response?.data?.message || 'Có lỗi khi cập nhật trạng thái đơn');
     }
   };
 
   // Từ chối / Hủy đơn
-  const handleCancelOrder = (orderId) => {
+  const handleCancelOrder = async (orderId) => {
     if (window.confirm('Bạn có chắc chắn muốn hủy đơn đặt này theo điều khoản hợp đồng Sàn?')) {
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: 'CANCELLED' } : o))
-      );
-      toast.success(`Đã cập nhật đơn ${orderId} sang trạng thái Hủy.`);
-      if (selectedDetailOrder?.id === orderId) {
-        setSelectedDetailOrder((prev) => ({ ...prev, status: 'CANCELLED' }));
+      try {
+        await marketplaceService.updateBookingStatus(orderId, 'CANCELLED');
+        toast.success(`Đã cập nhật đơn ${orderId} sang trạng thái Hủy.`);
+        if (selectedDetailOrder?.id === orderId) {
+          setSelectedDetailOrder((prev) => (prev ? { ...prev, status: 'CANCELLED' } : null));
+        }
+        await loadOrders();
+      } catch (err) {
+        console.error('Lỗi khi hủy đơn:', err);
+        toast.error(err?.response?.data?.message || 'Có lỗi khi hủy đơn');
       }
     }
   };
@@ -330,8 +359,18 @@ const VendorOrdersPage = () => {
 
           <div className="flex flex-wrap items-center gap-3">
             <button
+              onClick={loadOrders}
+              disabled={isLoading}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/20 px-4 py-3.5 text-sm font-bold text-white backdrop-blur-md transition-all hover:bg-white/30 cursor-pointer disabled:opacity-50"
+              title="Làm mới dữ liệu từ hệ thống"
+            >
+              <RotateCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+              Đồng bộ
+            </button>
+
+            <button
               onClick={() => navigate('/vendor/chat')}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-bold text-primary shadow-lg shadow-blue-950/20 transition-all hover:bg-blue-50 active:translate-y-0"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-bold text-primary shadow-lg shadow-blue-950/20 transition-all hover:bg-blue-50 active:translate-y-0 cursor-pointer"
             >
               <MessageSquare className="h-4 w-4" />
               Chat với Organizer
@@ -419,10 +458,23 @@ const VendorOrdersPage = () => {
               className="bg-transparent text-xs font-semibold text-slate-700 outline-none"
             >
               <option value="ALL">Tất cả ngành hàng</option>
-              <option value="Âm thanh & Ánh sáng">Âm thanh & Ánh sáng</option>
-              <option value="Sân khấu & Trang trí">Sân khấu & Trang trí</option>
-              <option value="MC & Hoạt náo">MC & Hoạt náo</option>
-              <option value="Tiệc & Ẩm thực">Tiệc & Ẩm thực</option>
+              {availableCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+              {!availableCategories.includes('Âm thanh & Ánh sáng') && (
+                <option value="Âm thanh & Ánh sáng">Âm thanh & Ánh sáng</option>
+              )}
+              {!availableCategories.includes('Sân khấu & Trang trí') && (
+                <option value="Sân khấu & Trang trí">Sân khấu & Trang trí</option>
+              )}
+              {!availableCategories.includes('MC & Hoạt náo') && (
+                <option value="MC & Hoạt náo">MC & Hoạt náo</option>
+              )}
+              {!availableCategories.includes('Tiệc & Ẩm thực') && (
+                <option value="Tiệc & Ẩm thực">Tiệc & Ẩm thực</option>
+              )}
             </select>
           </div>
 
@@ -434,7 +486,7 @@ const VendorOrdersPage = () => {
               onChange={(e) => setSortBy(e.target.value)}
               className="bg-transparent text-xs font-semibold text-slate-700 outline-none"
             >
-              <option value="date_asc">Sự kiện gần nhất</option>
+              <option value="newest">Mới nhất</option>
               <option value="amount_desc">Giá trị: Cao đến thấp</option>
               <option value="amount_asc">Giá trị: Thấp đến cao</option>
             </select>
@@ -443,7 +495,14 @@ const VendorOrdersPage = () => {
       </section>
 
       {/* 4. Danh sách các đơn đặt (Order Cards) */}
-      <section className="space-y-4">
+      {isLoading && orders.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-[32px] border border-slate-200 bg-white p-16 text-center shadow-sm">
+          <Loader2 className="h-10 w-10 animate-spin text-primary" />
+          <h3 className="mt-4 text-base font-bold text-slate-800">Đang đồng bộ đơn đặt từ hệ thống...</h3>
+          <p className="mt-1 text-xs text-slate-500">Vui lòng đợi giây lát trong khi chúng tôi tải dữ liệu thực tế.</p>
+        </div>
+      ) : (
+        <section className="space-y-4">
         {filteredOrders.map((order) => {
           const statusInfo = ORDER_STATUSES[order.status] || ORDER_STATUSES.PENDING;
           const isPending = order.status === 'PENDING';
@@ -600,27 +659,34 @@ const VendorOrdersPage = () => {
           );
         })}
       </section>
+      )}
 
       {/* Khi không có đơn nào phù hợp */}
-      {filteredOrders.length === 0 && (
+      {!isLoading && filteredOrders.length === 0 && (
         <div className="rounded-[32px] border border-dashed border-slate-300 bg-white p-12 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
             <ShoppingBag className="h-6 w-6" />
           </div>
-          <h3 className="mt-4 text-base font-bold text-slate-800">Không tìm thấy đơn hàng phù hợp</h3>
+          <h3 className="mt-4 text-base font-bold text-slate-800">
+            {orders.length === 0 ? 'Chưa có đơn đặt dịch vụ nào' : 'Không tìm thấy đơn hàng phù hợp'}
+          </h3>
           <p className="mt-1 text-sm text-slate-500">
-            Thử thay đổi từ khóa hoặc bộ lọc trạng thái để xem các đơn khác.
+            {orders.length === 0
+              ? 'Khi Nhà tổ chức (Organizer) gửi yêu cầu thuê gói dịch vụ của bạn trên Sàn, đơn hàng sẽ hiển thị tại đây.'
+              : 'Thử thay đổi từ khóa hoặc bộ lọc trạng thái để xem các đơn khác.'}
           </p>
-          <button
-            onClick={() => {
-              setSelectedStatus('ALL');
-              setSelectedCategory('ALL');
-              setSearchQuery('');
-            }}
-            className="mt-4 rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
-          >
-            Đặt lại bộ lọc
-          </button>
+          {orders.length > 0 && (
+            <button
+              onClick={() => {
+                setSelectedStatus('ALL');
+                setSelectedCategory('ALL');
+                setSearchQuery('');
+              }}
+              className="mt-4 rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 cursor-pointer"
+            >
+              Đặt lại bộ lọc
+            </button>
+          )}
         </div>
       )}
 
@@ -789,19 +855,23 @@ const VendorOrdersPage = () => {
 
             {/* Footer Cố định */}
             <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/90 px-6 py-4 sm:px-8 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleCancelOrder(selectedDetailOrder.id)}
-                className="text-xs font-bold text-rose-600 hover:text-rose-700"
-              >
-                Hủy đơn đặt này
-              </button>
+              {selectedDetailOrder.status !== 'CANCELLED' && selectedDetailOrder.status !== 'COMPLETED' ? (
+                <button
+                  type="button"
+                  onClick={() => handleCancelOrder(selectedDetailOrder.id)}
+                  className="text-xs font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
+                >
+                  Hủy đơn đặt này
+                </button>
+              ) : (
+                <div />
+              )}
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedDetailOrder(null)}
-                  className="rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                  className="rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                 >
                   Đóng
                 </button>
@@ -810,9 +880,29 @@ const VendorOrdersPage = () => {
                   <button
                     type="button"
                     onClick={() => handleConfirmOrder(selectedDetailOrder.id)}
-                    className="rounded-2xl bg-primary px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition"
+                    className="rounded-2xl bg-primary px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition cursor-pointer"
                   >
                     Tiếp nhận đơn ngay
+                  </button>
+                )}
+
+                {selectedDetailOrder.status === 'CONFIRMED' && (
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateStatus(selectedDetailOrder.id, 'IN_PROGRESS')}
+                    className="rounded-2xl bg-indigo-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
+                  >
+                    Bắt đầu triển khai
+                  </button>
+                )}
+
+                {selectedDetailOrder.status === 'IN_PROGRESS' && (
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateStatus(selectedDetailOrder.id, 'COMPLETED')}
+                    className="rounded-2xl bg-emerald-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition cursor-pointer"
+                  >
+                    Hoàn thành & Nghiệm thu
                   </button>
                 )}
               </div>

@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { marketplaceService } from '../services/marketplaceService';
+import { eventService } from '../services/eventService';
+import { useAuth } from '../stores/useAuth';
 import { createPortal } from 'react-dom';
 import {
   BriefcaseBusiness,
@@ -27,7 +30,8 @@ import {
   Info,
   Check,
   TrendingUp,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Upload
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -42,172 +46,17 @@ const CATEGORIES = [
   { id: 'equipment', name: 'Màn hình LED & Thiết bị', icon: BriefcaseBusiness, count: 0 },
 ];
 
-const INITIAL_SERVICES = [
-  {
-    id: 'SRV-001',
-    name: 'Gói âm thanh biểu diễn sân khấu ngoài trời (Quy mô 500 khách)',
-    categoryId: 'sound_light',
-    categoryName: 'Âm thanh & Ánh sáng',
-    price: 18500000,
-    priceUnit: 'gói / buổi',
-    depositRate: 30,
-    status: 'ACTIVE', // ACTIVE, PENDING, PAUSED, REVISION
-    leadTime: '3 giờ trước sự kiện',
-    capacity: '300 - 600 khách',
-    rating: 4.9,
-    reviewCount: 42,
-    bookingsCount: 78,
-    revenue: '144.3M',
-    imageUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=800&q=80',
-    description: 'Hệ thống âm thanh Line Array RCF chuyên nghiệp chuẩn quốc tế, phù hợp cho lễ hội âm nhạc, gala dinner, hội nghị doanh nghiệp ngoài trời.',
-    includedItems: [
-      '04 Thùng Line Array RCF Active HDL-20A',
-      '02 Subwoofer kép 18-inch công suất lớn',
-      '04 Loa Monitor kiểm âm sân khấu',
-      'Bàn Mixer Digital Behringer X32 kèm iPad điều khiển',
-      '04 Micro không dây Shure ULX-D chuyên dụng vocal',
-      '02 Kỹ thuật viên Sound Engineer phụ trách âm thanh trực tiếp'
-    ],
-    cancellationPolicy: 'Hoàn 100% cọc trước 7 ngày, hoàn 50% trước 3 ngày, không hoàn cọc trong vòng 48h trước sự kiện.',
-    createdAt: '15/08/2026'
-  },
-  {
-    id: 'SRV-002',
-    name: 'Gói trang trí Backdrop & Không gian Check-in Floral Luxury',
-    categoryId: 'stage_decor',
-    categoryName: 'Sân khấu & Trang trí',
-    price: 24000000,
-    priceUnit: 'gói trọn gói',
-    depositRate: 40,
-    status: 'ACTIVE',
-    leadTime: '5 giờ trước sự kiện',
-    capacity: 'Không giới hạn',
-    rating: 5.0,
-    reviewCount: 36,
-    bookingsCount: 52,
-    revenue: '124.8M',
-    imageUrl: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
-    description: 'Thiết kế không gian đón khách và chụp ảnh lưu niệm phong cách hiện đại kết hợp hoa tươi 100%, bảng chữ mica đèn LED neon theo nhận diện thương hiệu.',
-    includedItems: [
-      'Backdrop kích thước 4m x 2.8m kết cấu khung ván định hình cao cấp',
-      'Cụm hoa tươi nghệ thuật phối tone màu thương hiệu',
-      'Logo nổi mica gương phát sáng LED viền Neon flex',
-      '04 Đèn Spotlight chiếu sáng chụp ảnh chuyên nghiệp',
-      'Thảm trải sàn đón khách màu đỏ/xanh/ghi cao cấp 10m',
-      'Đội ngũ thi công và bàn giao trước giờ đón khách 1 giờ'
-    ],
-    cancellationPolicy: 'Hoàn cọc 70% trước 10 ngày do hoa tươi đã đặt trước tại vườn.',
-    createdAt: '10/08/2026'
-  },
-  {
-    id: 'SRV-003',
-    name: 'MC Song ngữ Anh - Việt sự kiện Hội nghị Doanh nghiệp & Gala',
-    categoryId: 'mc_host',
-    categoryName: 'MC & Hoạt náo',
-    price: 8500000,
-    priceUnit: 'buổi (4 giờ)',
-    depositRate: 50,
-    status: 'ACTIVE',
-    leadTime: '1 giờ trước sự kiện',
-    capacity: '100 - 1.000 khách',
-    rating: 4.8,
-    reviewCount: 29,
-    bookingsCount: 64,
-    revenue: '54.4M',
-    imageUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=800&q=80',
-    description: 'MC dẫn dắt chuẩn phong thái truyền hình, khả năng ứng biến linh hoạt, phát âm tiếng Anh chuẩn bản xứ, kinh nghiệm trên 6 năm dẫn dắt hội nghị cấp cao.',
-    includedItems: [
-      'Họp duyệt kịch bản (Run-through) trực tiếp với BTC trước 1 ngày',
-      'Trang phục Vest / Áo dài truyền thống trang trọng theo yêu cầu',
-      'Điều phối minigame / lễ vinh danh / quay số trúng thưởng',
-      'Hỗ trợ phiên dịch ngắn các câu hỏi thảo luận tọa đàm (Q&A)'
-    ],
-    cancellationPolicy: 'Đổi lịch miễn phí trước 5 ngày, hoàn cọc 80% nếu báo trước 7 ngày.',
-    createdAt: '01/09/2026'
-  },
-  {
-    id: 'SRV-004',
-    name: 'Gói chụp ảnh sự kiện phóng sự & Quay Highlight 4K Flycam',
-    categoryId: 'media_photo',
-    categoryName: 'Quay phim & Chụp ảnh',
-    price: 12000000,
-    priceUnit: 'gói 1 ngày',
-    depositRate: 30,
-    status: 'PENDING', // Đang chờ Sàn kiểm duyệt
-    leadTime: '1 giờ trước sự kiện',
-    capacity: 'Toàn bộ sự kiện',
-    rating: 4.9,
-    reviewCount: 18,
-    bookingsCount: 22,
-    revenue: '26.4M',
-    imageUrl: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
-    description: 'Đội ngũ 2 thợ ảnh Sony Alpha A7IV + 1 thợ quay video 4K kèm Flycam DJI Mavic 3 Pro, ghi trọn từng khoảnh khắc cảm xúc và khoảnh khắc quan trọng.',
-    includedItems: [
-      '02 Nhiếp ảnh gia chụp không giới hạn số lượng ảnh',
-      '01 Quay phim chính ghi hình toàn bộ nghi thức & hội nghị',
-      'Flycam trên cao ghi cảnh toàn thể khuôn viên sự kiện',
-      'Trả toàn bộ ảnh gốc ngay sau khi kết thúc sự kiện',
-      'Hậu kỳ 80-120 ảnh xuất sắc nhất trong vòng 24 giờ',
-      '01 Video Clip Highlight thời lượng 3-5 phút Full HD/4K lồng nhạc'
-    ],
-    cancellationPolicy: 'Hoàn 100% nếu sự kiện bị hoãn do thời tiết bất khả kháng hoặc báo trước 7 ngày.',
-    createdAt: '20/09/2026'
-  },
-  {
-    id: 'SRV-005',
-    name: 'Tiệc Teabreak bánh ngọt cao cấp & Trà thảo mộc tự nhiên',
-    categoryId: 'catering',
-    categoryName: 'Tiệc & Ẩm thực',
-    price: 85000,
-    priceUnit: 'người (tối thiểu 50 suất)',
-    depositRate: 50,
-    status: 'ACTIVE',
-    leadTime: '2 giờ trước giờ nghỉ',
-    capacity: '50 - 500 khách',
-    rating: 4.7,
-    reviewCount: 24,
-    bookingsCount: 45,
-    revenue: '38.2M',
-    imageUrl: 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=800&q=80',
-    description: 'Bàn tiệc trà bánh phong cách Âu thanh lịch, 8 món bánh mặn ngọt tươi trong ngày cùng hoa quả tươi theo mùa và trà Earl Grey/nước ép nguyên chất.',
-    includedItems: [
-      '04 Loại bánh mặn (Croissant trứng muối, mini burger, pate chaud...)',
-      '04 Loại bánh ngọt (Tiramisu mini, mousse dâu tây, su kem, tart trái cây)',
-      '03 Loại trái cây tươi gọt sẵn chuẩn bị lạnh',
-      'Trà thảo mộc mật ong, cafe pha máy, nước cam ép tươi',
-      'Dụng cụ tiệc đĩa sứ, nĩa bạc, ly thủy tinh và khăn trải bàn cao cấp',
-      'Nhân viên phục vụ chỉnh trang bàn tiệc xuyên suốt giờ nghỉ'
-    ],
-    cancellationPolicy: 'Chốt số lượng suất ăn trước 48 giờ. Hủy trước 3 ngày hoàn 50% cọc.',
-    createdAt: '12/08/2026'
-  },
-  {
-    id: 'SRV-006',
-    name: 'Hệ thống ánh sáng Moving Head Beam & Par LED sân khấu',
-    categoryId: 'sound_light',
-    categoryName: 'Âm thanh & Ánh sáng',
-    price: 14500000,
-    priceUnit: 'gói / buổi',
-    depositRate: 30,
-    status: 'PAUSED', // Tạm ngưng nhận khách
-    leadTime: '3 giờ trước sự kiện',
-    capacity: 'Sân khấu 60m²',
-    rating: 4.8,
-    reviewCount: 15,
-    bookingsCount: 30,
-    revenue: '43.5M',
-    imageUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?auto=format&fit=crop&w=800&q=80',
-    description: 'Gói hiệu ứng ánh sáng chuyên nghiệp điều khiển qua bàn DMX GrandMA, tạo không khí bùng nổ cho tiết mục nghệ thuật hoặc trang trọng cho lễ trao giải.',
-    includedItems: [
-      '08 Đèn Moving Head Beam 380W cực nét',
-      '16 Đèn Par LED 54 bóng 3W nhuộm màu sân khấu',
-      '04 Đèn Par COB 200W vàng nắng rọi mặt nhân vật',
-      '02 Máy tạo khói Haze 3000W tạo luồng ánh sáng',
-      'Bàn điều khiển DMX chuyên nghiệp lập trình theo nhạc'
-    ],
-    cancellationPolicy: 'Hoàn 100% trước 5 ngày.',
-    createdAt: '05/08/2026'
-  }
+export const STANDARD_PRICE_UNITS = [
+  { value: 'gói trọn gói', label: 'gói trọn gói (Trọn gói dịch vụ)' },
+  { value: 'buổi', label: 'buổi (Theo ca / buổi biểu diễn)' },
+  { value: 'ngày', label: 'ngày (Theo ngày làm việc)' },
+  { value: 'giờ', label: 'giờ (Theo giờ phục vụ)' },
+  { value: 'người', label: 'người (Theo đầu người / khách)' },
+  { value: 'suất', label: 'suất (Theo suất ăn / teabreak)' },
+  { value: 'm²', label: 'm² (Theo mét vuông LED / Sân khấu)' },
+  { value: 'bộ', label: 'bộ (Theo bộ thiết bị)' },
+  { value: 'chiếc', label: 'chiếc (Theo cái / chiếc lẻ)' },
+  { value: 'custom', label: 'Khác... (Nhập tùy chỉnh)' },
 ];
 
 const statusStyles = {
@@ -228,17 +77,45 @@ const statusStyles = {
   },
   REVISION: {
     label: 'Cần bổ sung thông tin',
+    badge: 'bg-orange-50 text-orange-700 border-orange-200',
+    dot: 'bg-orange-500'
+  },
+  REJECTED: {
+    label: 'Từ chối duyệt',
     badge: 'bg-rose-50 text-rose-700 border-rose-200',
     dot: 'bg-rose-500'
   }
 };
 
 const VendorServicesPage = () => {
-  const [services, setServices] = useState(INITIAL_SERVICES);
+  const { user } = useAuth();
+  const [services, setServices] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
+
+  const loadServices = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const list = await marketplaceService.getVendorServices(statusFilter, user?.id);
+      setServices(Array.isArray(list) ? list : []);
+    } catch (err) {
+      console.error('Failed to load vendor services:', err);
+      toast.error('Không thể tải danh sách dịch vụ của bạn');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [statusFilter, user?.id]);
+
+  useEffect(() => {
+    loadServices();
+    const unsubscribe = marketplaceService.subscribe(() => {
+      loadServices();
+    });
+    return () => unsubscribe();
+  }, [loadServices]);
 
   // Modals
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -251,6 +128,7 @@ const VendorServicesPage = () => {
     categoryId: 'sound_light',
     price: '',
     priceUnit: 'gói trọn gói',
+    customPriceUnit: '',
     depositRate: 30,
     leadTime: '2 giờ trước sự kiện',
     capacity: '100 - 300 khách',
@@ -259,6 +137,37 @@ const VendorServicesPage = () => {
     includedItemsInput: '',
     cancellationPolicy: 'Hoàn 100% cọc trước 7 ngày, hoàn 50% trước 3 ngày, không hoàn sau 48h.'
   });
+
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('Vui lòng chỉ chọn tệp hình ảnh (JPG, PNG, WEBP...)');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Dung lượng ảnh không được vượt quá 5MB');
+      return;
+    }
+
+    setImageFile(file);
+    const preview = URL.createObjectURL(file);
+    setImagePreviewUrl(preview);
+  };
+
+  const handleRemoveImage = () => {
+    setImageFile(null);
+    if (imagePreviewUrl && imagePreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    setImagePreviewUrl('');
+  };
 
   // Filtered & Sorted Services
   const filteredServices = useMemo(() => {
@@ -269,16 +178,16 @@ const VendorServicesPage = () => {
         const query = searchQuery.trim().toLowerCase();
         const matchSearch =
           !query ||
-          s.name.toLowerCase().includes(query) ||
-          s.categoryName.toLowerCase().includes(query) ||
-          s.description.toLowerCase().includes(query);
+          s.name?.toLowerCase().includes(query) ||
+          s.categoryName?.toLowerCase().includes(query) ||
+          s.description?.toLowerCase().includes(query);
         return matchCategory && matchStatus && matchSearch;
       })
       .sort((a, b) => {
         if (sortBy === 'price_asc') return a.price - b.price;
         if (sortBy === 'price_desc') return b.price - a.price;
-        if (sortBy === 'bookings') return b.bookingsCount - a.bookingsCount;
-        if (sortBy === 'rating') return b.rating - a.rating;
+        if (sortBy === 'bookings') return (b.bookingsCount || 0) - (a.bookingsCount || 0);
+        if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
         return 0; // default newest
       });
   }, [services, selectedCategory, statusFilter, searchQuery, sortBy]);
@@ -288,39 +197,43 @@ const VendorServicesPage = () => {
     const total = services.length;
     const active = services.filter((s) => s.status === 'ACTIVE').length;
     const pending = services.filter((s) => s.status === 'PENDING').length;
-    const totalBookings = services.reduce((acc, curr) => acc + curr.bookingsCount, 0);
+    const totalBookings = services.reduce((acc, curr) => acc + (curr.bookingsCount || 0), 0);
     return { total, active, pending, totalBookings };
   }, [services]);
 
   // Hành động Bật/Tắt trạng thái nhận khách
-  const handleToggleStatus = (id) => {
-    setServices((prev) =>
-      prev.map((s) => {
-        if (s.id === id) {
-          const nextStatus = s.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
-          toast.success(
-            nextStatus === 'ACTIVE'
-              ? `Đã kích hoạt nhận lịch cho: ${s.name}`
-              : `Đã tạm dừng nhận lịch cho: ${s.name}`
-          );
-          return { ...s, status: nextStatus };
-        }
-        return s;
-      })
-    );
+  const handleToggleStatus = async (id) => {
+    try {
+      const updated = await marketplaceService.toggleStatus(id);
+      if (updated) {
+        toast.success(
+          updated.status === 'ACTIVE'
+            ? `Đã kích hoạt nhận lịch cho: ${updated.name}`
+            : `Đã tạm dừng nhận lịch cho: ${updated.name}`
+        );
+        await loadServices();
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi cập nhật trạng thái');
+    }
   };
 
   // Xóa dịch vụ
-  const handleDeleteService = (id) => {
+  const handleDeleteService = async (id) => {
     if (window.confirm('Bạn có chắc muốn xóa dịch vụ này khỏi danh sách quản lý?')) {
-      setServices((prev) => prev.filter((s) => s.id !== id));
-      toast.success('Đã xóa dịch vụ thành công');
-      if (selectedDetailService?.id === id) setSelectedDetailService(null);
+      try {
+        await marketplaceService.deleteService(id);
+        toast.success('Đã xóa dịch vụ thành công');
+        if (selectedDetailService?.id === id) setSelectedDetailService(null);
+        await loadServices();
+      } catch (err) {
+        toast.error(err?.response?.data?.message || 'Có lỗi khi xóa dịch vụ');
+      }
     }
   };
 
   // Xử lý gửi Form Đăng ký dịch vụ mới (Use Case: Gửi đăng ký dịch vụ)
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.price) {
       toast.error('Vui lòng nhập tên dịch vụ và giá niêm yết!');
@@ -335,60 +248,101 @@ const VendorServicesPage = () => {
           .filter(Boolean)
       : ['Bàn giao đúng giờ', 'Hỗ trợ kỹ thuật trực tiếp'];
 
-    const newService = {
-      id: `SRV-${String(services.length + 1).padStart(3, '0')}`,
-      name: formData.name,
-      categoryId: formData.categoryId,
-      categoryName: categoryObj.name,
-      price: Number(formData.price),
-      priceUnit: formData.priceUnit,
-      depositRate: Number(formData.depositRate),
-      status: 'PENDING', // Mặc định chờ Admin sàn duyệt
-      leadTime: formData.leadTime,
-      capacity: formData.capacity,
-      rating: 5.0,
-      reviewCount: 0,
-      bookingsCount: 0,
-      revenue: '0M',
-      imageUrl:
-        formData.imageUrl ||
-        'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80',
-      description: formData.description || 'Dịch vụ chất lượng cao được cung cấp bởi đối tác uy tín của Prestige Planner.',
-      includedItems: itemsArray,
-      cancellationPolicy: formData.cancellationPolicy,
-      createdAt: 'Hôm nay'
-    };
+    try {
+      setIsUploading(true);
+      let finalImageUrl = '';
 
-    setServices([newService, ...services]);
-    setIsRegisterModalOpen(false);
-    toast.success('🎉 Đã gửi hồ sơ đăng ký dịch vụ lên Ban Quản Trị Sàn để kiểm duyệt!');
+      if (imageFile) {
+        try {
+          const uploadRes = await eventService.uploadEventMedia(imageFile);
+          if (uploadRes?.data?.url) {
+            finalImageUrl = eventService.resolveMediaUrl(uploadRes.data.url);
+          }
+        } catch (uploadErr) {
+          console.warn('Upload to event-media failed, falling back to data URL:', uploadErr);
+          finalImageUrl = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(imageFile);
+          });
+        }
+      }
 
-    // Reset Form
-    setFormData({
-      name: '',
-      categoryId: 'sound_light',
-      price: '',
-      priceUnit: 'gói trọn gói',
-      depositRate: 30,
-      leadTime: '2 giờ trước sự kiện',
-      capacity: '100 - 300 khách',
-      description: '',
-      imageUrl: '',
-      includedItemsInput: '',
-      cancellationPolicy: 'Hoàn 100% cọc trước 7 ngày, hoàn 50% trước 3 ngày, không hoàn sau 48h.'
-    });
+      // Default category fallback image if no image provided
+      if (!finalImageUrl) {
+        const fallbackMap = {
+          sound_light: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=800&q=80',
+          stage_decor: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
+          mc_host: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=800&q=80',
+          media_photo: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+          catering: 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=800&q=80',
+          equipment: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&w=800&q=80',
+        };
+        finalImageUrl = fallbackMap[formData.categoryId] || 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80';
+      }
+
+      const effectivePriceUnit = formData.priceUnit?.trim() || 'gói trọn gói';
+
+      await marketplaceService.createService({
+        name: formData.name,
+        categoryId: formData.categoryId,
+        categoryName: categoryObj.name,
+        price: Number(formData.price),
+        priceUnit: effectivePriceUnit,
+        depositRate: Number(formData.depositRate),
+        leadTime: formData.leadTime,
+        capacity: formData.capacity,
+        imageUrl: finalImageUrl,
+        description: formData.description || 'Dịch vụ chất lượng cao được cung cấp bởi đối tác uy tín của Prestige Planner.',
+        includedItems: itemsArray,
+        cancellationPolicy: formData.cancellationPolicy,
+        vendorId: user?.id,
+        vendorName: user?.fullName || 'Đối Tác Cung Cấp Vendor',
+        vendorEmail: user?.email || 'vendor@prestigeplanner.com',
+        vendorPhone: user?.phone || '0901 234 567',
+      });
+
+      setIsRegisterModalOpen(false);
+      handleRemoveImage();
+      toast.success('🎉 Đã gửi hồ sơ đăng ký dịch vụ lên Ban Quản Trị Sàn để kiểm duyệt!');
+      await loadServices();
+
+      // Reset Form
+      setFormData({
+        name: '',
+        categoryId: 'sound_light',
+        price: '',
+        priceUnit: 'gói trọn gói',
+        customPriceUnit: '',
+        depositRate: 30,
+        leadTime: '2 giờ trước sự kiện',
+        capacity: '100 - 300 khách',
+        description: '',
+        imageUrl: '',
+        includedItemsInput: '',
+        cancellationPolicy: 'Hoàn 100% cọc trước 7 ngày, hoàn 50% trước 3 ngày, không hoàn sau 48h.'
+      });
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi gửi hồ sơ đăng ký');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   // Xử lý cập nhật dịch vụ khi Edit
-  const handleUpdateService = (e) => {
+  const handleUpdateService = async (e) => {
     e.preventDefault();
     if (!editingService) return;
 
-    setServices((prev) =>
-      prev.map((s) => (s.id === editingService.id ? editingService : s))
-    );
-    setEditingService(null);
-    toast.success('Đã cập nhật thông tin dịch vụ thành công!');
+    try {
+      await marketplaceService.updateService(editingService.id, editingService);
+      setEditingService(null);
+      toast.success('Đã cập nhật thông tin dịch vụ thành công!');
+      await loadServices();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi cập nhật dịch vụ');
+    }
   };
 
   return (
@@ -633,6 +587,26 @@ const VendorServicesPage = () => {
                   <span>Lượt đặt: <strong className="text-slate-800">{service.bookingsCount}</strong></span>
                   <span>Doanh thu: <strong className="text-emerald-600">₫{service.revenue}</strong></span>
                 </div>
+
+                {/* Admin Feedback Notice */}
+                {service.revisionReason && (
+                  <div className="mt-3 rounded-xl bg-orange-50 border border-orange-200 p-2.5 text-xs text-orange-800 flex items-start gap-1.5">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-orange-600 mt-0.5" />
+                    <span><strong>Yêu cầu từ Admin:</strong> {service.revisionReason}</span>
+                  </div>
+                )}
+                {service.rejectionReason && (
+                  <div className="mt-3 rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-800 flex items-start gap-1.5">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+                    <span><strong>Lý do từ chối:</strong> {service.rejectionReason}</span>
+                  </div>
+                )}
+                {service.adminNote && service.status === 'ACTIVE' && (
+                  <div className="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 p-2 text-xs text-emerald-800 flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span className="truncate"><strong>Admin duyệt:</strong> {service.adminNote}</span>
+                  </div>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -785,14 +759,55 @@ const VendorServicesPage = () => {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Đơn vị tính</label>
-                    <input
-                      type="text"
-                      placeholder="VD: gói trọn gói, buổi, ngày"
-                      value={formData.priceUnit}
-                      onChange={(e) => setFormData({ ...formData, priceUnit: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
-                    />
+                    <label className="text-xs font-bold text-slate-700">
+                      Đơn vị tính <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={
+                        STANDARD_PRICE_UNITS.some((u) => u.value === formData.priceUnit && u.value !== 'custom')
+                          ? formData.priceUnit
+                          : 'custom'
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === 'custom') {
+                          setFormData((prev) => ({
+                            ...prev,
+                            priceUnit: prev.customPriceUnit || 'gói',
+                          }));
+                        } else {
+                          setFormData((prev) => ({
+                            ...prev,
+                            priceUnit: val,
+                            customPriceUnit: '',
+                          }));
+                        }
+                      }}
+                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 cursor-pointer"
+                    >
+                      {STANDARD_PRICE_UNITS.map((unit) => (
+                        <option key={unit.value} value={unit.value}>
+                          {unit.label}
+                        </option>
+                      ))}
+                    </select>
+                    {(!STANDARD_PRICE_UNITS.some((u) => u.value === formData.priceUnit && u.value !== 'custom') ||
+                      formData.priceUnit === 'custom') && (
+                      <input
+                        type="text"
+                        required
+                        placeholder="Nhập đơn vị tính (VD: chuyến, gian hàng, mét dài...)"
+                        value={formData.customPriceUnit || (formData.priceUnit === 'custom' ? '' : formData.priceUnit)}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            priceUnit: e.target.value,
+                            customPriceUnit: e.target.value,
+                          }))
+                        }
+                        className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                      />
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
@@ -833,15 +848,71 @@ const VendorServicesPage = () => {
                   </div>
                 </div>
 
-                {/* Ảnh minh họa URL */}
+                {/* Chọn file ảnh đại diện dịch vụ */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">URL ảnh đại diện / Portfolio dịch vụ</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-700">
+                      Ảnh đại diện / Portfolio dịch vụ <span className="text-red-500">*</span>
+                    </label>
+                    <span className="text-[11px] text-slate-400">Chọn file JPG, PNG, WEBP (tối đa 5MB)</span>
+                  </div>
+
+                  {imagePreviewUrl ? (
+                    <div className="relative rounded-2xl border border-slate-200 overflow-hidden bg-slate-50 p-2.5 group">
+                      <div className="relative h-48 w-full rounded-xl overflow-hidden bg-slate-900/5">
+                        <img
+                          src={imagePreviewUrl}
+                          alt="Xem trước ảnh dịch vụ"
+                          className="h-full w-full object-cover rounded-xl"
+                        />
+                        <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                          <label
+                            htmlFor="service-image-input"
+                            className="px-4 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold shadow cursor-pointer hover:bg-slate-100 transition flex items-center gap-1.5"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            Đổi ảnh khác
+                          </label>
+                          <button
+                            type="button"
+                            onClick={handleRemoveImage}
+                            className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow hover:bg-rose-700 transition flex items-center gap-1.5"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Xóa ảnh
+                          </button>
+                        </div>
+                      </div>
+                      {imageFile && (
+                        <div className="mt-2 flex items-center justify-between text-xs text-slate-600 px-1">
+                          <span className="truncate max-w-[250px] font-medium">{imageFile.name}</span>
+                          <span className="text-slate-400 font-mono">{(imageFile.size / 1024 / 1024).toFixed(2)} MB</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <label
+                      htmlFor="service-image-input"
+                      className="relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/30 p-6 text-center cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/60 transition group"
+                    >
+                      <div className="rounded-2xl bg-white p-3 text-indigo-600 shadow-sm group-hover:scale-110 transition-transform mb-2">
+                        <Upload className="h-6 w-6" />
+                      </div>
+                      <p className="text-sm font-bold text-slate-800">
+                        Bấm để chọn ảnh từ máy tính hoặc thiết bị
+                      </p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Ảnh chụp thực tế thiết bị, sân khấu, backdrop hoặc tiệc mẫu
+                      </p>
+                    </label>
+                  )}
+
                   <input
-                    type="url"
-                    placeholder="https://images.unsplash.com/..."
-                    value={formData.imageUrl}
-                    onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                    id="service-image-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageFileChange}
+                    className="hidden"
                   />
                 </div>
 
@@ -887,17 +958,30 @@ const VendorServicesPage = () => {
               <div className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/90 px-6 py-4 sm:px-8 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setIsRegisterModalOpen(false)}
+                  onClick={() => {
+                    setIsRegisterModalOpen(false);
+                    handleRemoveImage();
+                  }}
                   className="rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 transition"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-primary px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/95 transition-all"
+                  disabled={isUploading}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-primary px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/95 transition-all disabled:opacity-60"
                 >
-                  <ShieldCheck className="h-4 w-4" />
-                  Gửi duyệt lên Sàn
+                  {isUploading ? (
+                    <>
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      Đang xử lý tải ảnh...
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="h-4 w-4" />
+                      Gửi duyệt lên Sàn
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -1070,12 +1154,38 @@ const VendorServicesPage = () => {
                   </div>
                   <div>
                     <label className="text-xs font-bold text-slate-700">Đơn vị tính</label>
-                    <input
-                      type="text"
-                      value={editingService.priceUnit}
-                      onChange={(e) => setEditingService({ ...editingService, priceUnit: e.target.value })}
-                      className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
-                    />
+                    <select
+                      value={
+                        STANDARD_PRICE_UNITS.some((u) => u.value === editingService.priceUnit && u.value !== 'custom')
+                          ? editingService.priceUnit
+                          : 'custom'
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === 'custom') {
+                          setEditingService({ ...editingService, priceUnit: 'gói' });
+                        } else {
+                          setEditingService({ ...editingService, priceUnit: val });
+                        }
+                      }}
+                      className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary cursor-pointer"
+                    >
+                      {STANDARD_PRICE_UNITS.map((unit) => (
+                        <option key={unit.value} value={unit.value}>
+                          {unit.label}
+                        </option>
+                      ))}
+                    </select>
+                    {(!STANDARD_PRICE_UNITS.some((u) => u.value === editingService.priceUnit && u.value !== 'custom') ||
+                      editingService.priceUnit === 'custom') && (
+                      <input
+                        type="text"
+                        placeholder="Nhập đơn vị tính..."
+                        value={editingService.priceUnit === 'custom' ? '' : editingService.priceUnit}
+                        onChange={(e) => setEditingService({ ...editingService, priceUnit: e.target.value })}
+                        className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-primary"
+                      />
+                    )}
                   </div>
                 </div>
 

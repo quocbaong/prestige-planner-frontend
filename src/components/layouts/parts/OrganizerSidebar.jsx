@@ -9,6 +9,7 @@ const OrganizerSidebar = ({ isCollapsed = false, onToggle }) => {
   const menuItems = [
     { icon: "dashboard", label: "Tổng quan", path: "/organizer/dashboard" },
     { icon: "calendar_month", label: "Sự kiện", path: "/organizer/events" },
+    { icon: "storefront", label: "Chợ dịch vụ", path: "/organizer/services" },
     { icon: "group", label: "Khách mời", path: "/organizer/attendees" },
     { icon: "event_note", label: "Lịch trình", path: "/organizer/schedule" },
     { icon: "timeline", label: "Dòng thời gian", path: "/organizer/timeline" },
@@ -57,6 +58,8 @@ const OrganizerSidebar = ({ isCollapsed = false, onToggle }) => {
         {menuItems.map((item) => {
           const isActive = item.label === "Sự kiện"
             ? location.pathname.startsWith('/organizer/events')
+            : item.label === "Chợ dịch vụ"
+            ? location.pathname.startsWith('/organizer/services')
             : item.label === "Khách mời"
             ? location.pathname.startsWith('/organizer/attendees')
             : item.label === "Lịch trình"

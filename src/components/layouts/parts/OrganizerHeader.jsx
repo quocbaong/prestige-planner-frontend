@@ -54,6 +54,7 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     const items = [
       { path: "/organizer/dashboard", label: "Tổng quan" },
       { path: "/organizer/events", label: "Quản lý Sự kiện" },
+      { path: "/organizer/services", label: "Chợ Dịch Vụ Sự Kiện" },
       { path: "/organizer/attendees", label: "Danh sách Khách mời" },
       { path: "/organizer/schedule", label: "Quản lý Lịch trình" },
       { path: "/organizer/timeline", label: "Quản lý Dòng thời gian" },
