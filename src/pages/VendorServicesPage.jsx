@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { marketplaceService } from '../services/marketplaceService';
 import { createPortal } from 'react-dom';
 import {
   BriefcaseBusiness,
@@ -228,17 +229,31 @@ const statusStyles = {
   },
   REVISION: {
     label: 'Cần bổ sung thông tin',
+    badge: 'bg-orange-50 text-orange-700 border-orange-200',
+    dot: 'bg-orange-500'
+  },
+  REJECTED: {
+    label: 'Từ chối duyệt',
     badge: 'bg-rose-50 text-rose-700 border-rose-200',
     dot: 'bg-rose-500'
   }
 };
 
 const VendorServicesPage = () => {
-  const [services, setServices] = useState(INITIAL_SERVICES);
+  const [services, setServices] = useState(() => marketplaceService.getServices());
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
+
+  useEffect(() => {
+    const list = marketplaceService.getServices();
+    setServices(list);
+    const unsubscribe = marketplaceService.subscribe(() => {
+      setServices(marketplaceService.getServices());
+    });
+    return () => unsubscribe();
+  }, []);
 
   // Modals
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -288,32 +303,28 @@ const VendorServicesPage = () => {
     const total = services.length;
     const active = services.filter((s) => s.status === 'ACTIVE').length;
     const pending = services.filter((s) => s.status === 'PENDING').length;
-    const totalBookings = services.reduce((acc, curr) => acc + curr.bookingsCount, 0);
+    const totalBookings = services.reduce((acc, curr) => acc + (curr.bookingsCount || 0), 0);
     return { total, active, pending, totalBookings };
   }, [services]);
 
   // Hành động Bật/Tắt trạng thái nhận khách
   const handleToggleStatus = (id) => {
-    setServices((prev) =>
-      prev.map((s) => {
-        if (s.id === id) {
-          const nextStatus = s.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
-          toast.success(
-            nextStatus === 'ACTIVE'
-              ? `Đã kích hoạt nhận lịch cho: ${s.name}`
-              : `Đã tạm dừng nhận lịch cho: ${s.name}`
-          );
-          return { ...s, status: nextStatus };
-        }
-        return s;
-      })
-    );
+    const updated = marketplaceService.toggleStatus(id);
+    if (updated) {
+      toast.success(
+        updated.status === 'ACTIVE'
+          ? `Đã kích hoạt nhận lịch cho: ${updated.name}`
+          : `Đã tạm dừng nhận lịch cho: ${updated.name}`
+      );
+      setServices(marketplaceService.getServices());
+    }
   };
 
   // Xóa dịch vụ
   const handleDeleteService = (id) => {
     if (window.confirm('Bạn có chắc muốn xóa dịch vụ này khỏi danh sách quản lý?')) {
-      setServices((prev) => prev.filter((s) => s.id !== id));
+      marketplaceService.deleteService(id);
+      setServices(marketplaceService.getServices());
       toast.success('Đã xóa dịch vụ thành công');
       if (selectedDetailService?.id === id) setSelectedDetailService(null);
     }
@@ -335,31 +346,24 @@ const VendorServicesPage = () => {
           .filter(Boolean)
       : ['Bàn giao đúng giờ', 'Hỗ trợ kỹ thuật trực tiếp'];
 
-    const newService = {
-      id: `SRV-${String(services.length + 1).padStart(3, '0')}`,
+    marketplaceService.createService({
       name: formData.name,
       categoryId: formData.categoryId,
       categoryName: categoryObj.name,
       price: Number(formData.price),
       priceUnit: formData.priceUnit,
       depositRate: Number(formData.depositRate),
-      status: 'PENDING', // Mặc định chờ Admin sàn duyệt
       leadTime: formData.leadTime,
       capacity: formData.capacity,
-      rating: 5.0,
-      reviewCount: 0,
-      bookingsCount: 0,
-      revenue: '0M',
       imageUrl:
         formData.imageUrl ||
         'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80',
       description: formData.description || 'Dịch vụ chất lượng cao được cung cấp bởi đối tác uy tín của Prestige Planner.',
       includedItems: itemsArray,
       cancellationPolicy: formData.cancellationPolicy,
-      createdAt: 'Hôm nay'
-    };
+    });
 
-    setServices([newService, ...services]);
+    setServices(marketplaceService.getServices());
     setIsRegisterModalOpen(false);
     toast.success('🎉 Đã gửi hồ sơ đăng ký dịch vụ lên Ban Quản Trị Sàn để kiểm duyệt!');
 
@@ -384,9 +388,8 @@ const VendorServicesPage = () => {
     e.preventDefault();
     if (!editingService) return;
 
-    setServices((prev) =>
-      prev.map((s) => (s.id === editingService.id ? editingService : s))
-    );
+    marketplaceService.updateService(editingService.id, editingService);
+    setServices(marketplaceService.getServices());
     setEditingService(null);
     toast.success('Đã cập nhật thông tin dịch vụ thành công!');
   };
@@ -633,6 +636,26 @@ const VendorServicesPage = () => {
                   <span>Lượt đặt: <strong className="text-slate-800">{service.bookingsCount}</strong></span>
                   <span>Doanh thu: <strong className="text-emerald-600">₫{service.revenue}</strong></span>
                 </div>
+
+                {/* Admin Feedback Notice */}
+                {service.revisionReason && (
+                  <div className="mt-3 rounded-xl bg-orange-50 border border-orange-200 p-2.5 text-xs text-orange-800 flex items-start gap-1.5">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-orange-600 mt-0.5" />
+                    <span><strong>Yêu cầu từ Admin:</strong> {service.revisionReason}</span>
+                  </div>
+                )}
+                {service.rejectionReason && (
+                  <div className="mt-3 rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-800 flex items-start gap-1.5">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+                    <span><strong>Lý do từ chối:</strong> {service.rejectionReason}</span>
+                  </div>
+                )}
+                {service.adminNote && service.status === 'ACTIVE' && (
+                  <div className="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 p-2 text-xs text-emerald-800 flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span className="truncate"><strong>Admin duyệt:</strong> {service.adminNote}</span>
+                  </div>
+                )}
               </div>
 
               {/* Action Buttons */}

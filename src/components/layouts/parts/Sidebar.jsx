@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Calendar,
+  BriefcaseBusiness,
   Users,
   BarChart3,
   Wallet,
@@ -54,6 +55,7 @@ const Sidebar = ({ isCollapsed = false, onToggle }) => {
   const menuItems = [
     { icon: LayoutDashboard, label: 'Tổng quan', path: '/admin/dashboard' },
     { icon: Calendar, label: 'Sự kiện', path: '/admin/events' },
+    { icon: BriefcaseBusiness, label: 'Duyệt dịch vụ', path: '/admin/services' },
     { icon: Megaphone, label: 'Phát tin', path: '/admin/broadcast' },
     { icon: MessageSquare, label: 'Phản hồi', path: '/admin/feedback' },
     { icon: Users, label: 'Quản lý người dùng', path: '/admin/users' },

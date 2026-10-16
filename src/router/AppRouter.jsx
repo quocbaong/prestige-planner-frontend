@@ -42,6 +42,7 @@ const UserManagementPage = lazyPage(() => import('../pages/UserManagementPage'))
 const GuestsPage = UserManagementPage;
 const AdminReportsPage = lazyPage(() => import('../pages/AdminReportsPage'));
 const AdminFinancePage = lazyPage(() => import('../pages/AdminFinancePage'));
+const AdminServicesPage = lazyPage(() => import('../pages/AdminServicesPage'));
 
 const AttendeeDashboardPage = lazyPage(() => import('../pages/AttendeeDashboardPage'));
 const AttendeeTicketsPage = lazyPage(() => import('../pages/AttendeeTicketsPage'));
@@ -65,6 +66,7 @@ const OrganizerFinancePage = lazyPage(() => import('../pages/OrganizerFinancePag
 const OrganizerEventFinancePage = lazyPage(() => import('../pages/OrganizerEventFinancePage'));
 const OrganizerSettingsPage = lazyPage(() => import('../pages/OrganizerSettingsPage'));
 const CreateEventPage = lazyPage(() => import('../pages/CreateEventPage'));
+const OrganizerServicesPage = lazyPage(() => import('../pages/OrganizerServicesPage'));
 
 const VendorDashboardPage = lazyPage(() => import('../pages/VendorDashboardPage'));
 const VendorServicesPage = lazyPage(() => import('../pages/VendorServicesPage'));
@@ -116,6 +118,7 @@ const AppRouter = () => {
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="events" element={<GlobalEventsPage />} />
+          <Route path="services" element={<AdminServicesPage />} />
           <Route path="broadcast" element={<BroadcastPage />} />
           <Route path="feedback" element={<FeedbackPage />} />
           <Route path="settings" element={<SettingsPage />} />
@@ -149,6 +152,7 @@ const AppRouter = () => {
           <Route path="dashboard" element={<OrganizerDashboardPage />} />
           <Route path="events" element={<OrganizerEventsPage />} />
           <Route path="events/create" element={<CreateEventPage />} />
+          <Route path="services" element={<OrganizerServicesPage />} />
           <Route path="attendees" element={<OrganizerAttendeesPage />} />
           <Route path="events/:id/attendees" element={<OrganizerEventAttendeesPage />} />
           <Route path="schedule" element={<OrganizerSchedulePage />} />
