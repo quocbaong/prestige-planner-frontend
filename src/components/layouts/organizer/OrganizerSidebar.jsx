@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import logo from '@/assets/logo.png';
+import logoIcon from '@/assets/logo-icon.png';
 
 const OrganizerSidebar = ({ isCollapsed = false, onToggle }) => {
   const navigate = useNavigate();
@@ -33,11 +34,11 @@ const OrganizerSidebar = ({ isCollapsed = false, onToggle }) => {
           title="Prestige Planner - Tổng quan"
         >
           {isCollapsed ? (
-            <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-900 flex items-center justify-center border border-slate-200/80 dark:border-slate-800 shadow-sm transition-transform group-hover:scale-105 overflow-hidden">
+            <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-900 flex items-center justify-center border border-slate-200/80 dark:border-slate-800 shadow-sm transition-transform group-hover:scale-105 overflow-hidden p-2">
               <img
-                src={logo}
+                src={logoIcon}
                 alt="Logo"
-                className="h-9 w-auto max-w-none object-cover object-left pl-1"
+                className="w-full h-full object-contain"
               />
             </div>
           ) : (

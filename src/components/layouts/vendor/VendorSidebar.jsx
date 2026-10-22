@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import logo from '@/assets/logo.png';
+import logoIcon from '@/assets/logo-icon.png';
 
 const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, onClick }) => (
   <div className="relative group/vendoritem">
@@ -72,11 +73,11 @@ const VendorSidebar = ({ isCollapsed = false, onToggle }) => {
           className="flex cursor-pointer items-center justify-center rounded-2xl transition hover:opacity-90"
         >
           {isCollapsed ? (
-            <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center border border-slate-200 shadow-sm hover:scale-105 transition-transform overflow-hidden">
+            <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center border border-slate-200 shadow-sm hover:scale-105 transition-transform overflow-hidden p-2">
               <img
-                src={logo}
+                src={logoIcon}
                 alt="Logo"
-                className="h-9 w-auto max-w-none object-cover object-left pl-1"
+                className="w-full h-full object-contain"
               />
             </div>
           ) : (

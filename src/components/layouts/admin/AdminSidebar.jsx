@@ -17,6 +17,7 @@ import { useState, useEffect } from 'react';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 
 import logo from '@/assets/logo.png';
+import logoIcon from '@/assets/logo-icon.png';
 
 const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, badge, onClick }) => (
   <div className="relative group/adminitem">
@@ -118,11 +119,11 @@ const Sidebar = ({ isCollapsed = false, onToggle }) => {
           className="flex cursor-pointer items-center justify-center rounded-2xl transition hover:opacity-90"
         >
           {isCollapsed ? (
-            <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center border border-slate-200 shadow-sm hover:scale-105 transition-transform overflow-hidden">
+            <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center border border-slate-200 shadow-sm hover:scale-105 transition-transform overflow-hidden p-2">
               <img
-                src={logo}
+                src={logoIcon}
                 alt="Logo"
-                className="h-9 w-auto max-w-none object-cover object-left pl-1"
+                className="w-full h-full object-contain"
               />
             </div>
           ) : (

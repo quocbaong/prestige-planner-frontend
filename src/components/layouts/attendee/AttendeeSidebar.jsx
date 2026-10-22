@@ -1,5 +1,6 @@
 import React from 'react';
 import logo from '@/assets/logo.png';
+import logoIcon from '@/assets/logo-icon.png';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -67,11 +68,11 @@ const AttendeeSidebar = ({ isCollapsed = false, onToggle }) => {
           className="cursor-pointer hover:opacity-85 transition-opacity flex justify-center items-center"
         >
           {isCollapsed ? (
-            <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center border border-slate-200 shadow-sm hover:scale-105 transition-transform overflow-hidden">
+            <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center border border-slate-200 shadow-sm hover:scale-105 transition-transform overflow-hidden p-2">
               <img
-                src={logo}
+                src={logoIcon}
                 alt="Prestige Planner"
-                className="h-9 w-auto max-w-none object-cover object-left pl-1"
+                className="w-full h-full object-contain"
               />
             </div>
           ) : (
