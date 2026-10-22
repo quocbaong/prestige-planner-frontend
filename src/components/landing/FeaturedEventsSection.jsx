@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { motion as Motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import eventTech from '../../assets/event_tech.png';
-import eventMusic from '../../assets/event_music.png';
-import eventMarketing from '../../assets/event_marketing.png';
-import { eventService } from '../../services/eventService';
-import { eventPath } from '../../lib/eventPath';
+import eventTech from '@/assets/event_tech.png';
+import eventMusic from '@/assets/event_music.png';
+import eventMarketing from '@/assets/event_marketing.png';
+import { eventService } from '@/services/events/eventService';
+import { eventPath } from '@/lib/eventPath';
 
 const categoryDisplay = {
   MUSIC: { label: 'ÂM NHẠC', image: eventMusic, tagColor: 'text-purple-600 bg-purple-50' },

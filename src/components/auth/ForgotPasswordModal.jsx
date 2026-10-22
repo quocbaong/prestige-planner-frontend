@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { X, Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, KeyRound } from 'lucide-react';
-import { authService } from '../../services/authService';
+import { authService } from '@/services/core/authService';
 import { toast } from 'react-hot-toast';
 
 const ForgotPasswordModal = ({ isOpen, onClose }) => {

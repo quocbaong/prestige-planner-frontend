@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { notificationService } from '../../services/notificationService';
+import { notificationService } from '@/services/core/notificationService';
 import {
   Bell,
   MapPin,

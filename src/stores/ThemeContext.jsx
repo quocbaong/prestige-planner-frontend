@@ -1,6 +1,6 @@
-import React, { useState, useMemo, useCallback } from 'react';
-import { ThemeContext } from './themeContext';
+import React, { createContext, useContext, useState, useMemo, useCallback } from 'react';
 
+export const ThemeContext = createContext(null);
 export const ThemeProviderWrapper = ({ children }) => {
   const [isDarkMode, setIsDarkMode] = useState(false);
 
@@ -19,3 +19,5 @@ export const ThemeProviderWrapper = ({ children }) => {
     </ThemeContext.Provider>
   );
 };
+
+export const useTheme = () => useContext(ThemeContext);

@@ -1,8 +1,8 @@
 import React from 'react';
 import { motion as Motion } from 'framer-motion';
-import inPersonVid from '../../assets/Video/inperson-event.webm';
-import virtualVid from '../../assets/Video/virtual-event.webm';
-import hybridVid from '../../assets/Video/hybrid-event.webm';
+import inPersonVid from '@/assets/Video/inperson-event.webm';
+import virtualVid from '@/assets/Video/virtual-event.webm';
+import hybridVid from '@/assets/Video/hybrid-event.webm';
 
 const ExperienceTypesSection = () => {
   const types = [

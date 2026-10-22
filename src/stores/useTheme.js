@@ -1,4 +1,3 @@
-import { useContext } from 'react';
-import { ThemeContext } from './themeContext';
-
-export const useTheme = () => useContext(ThemeContext);
+export { useTheme, ThemeContext, ThemeProviderWrapper } from './ThemeContext';
+import { useTheme } from './ThemeContext';
+export default useTheme;

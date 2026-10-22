@@ -1,36 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-
-// Gom trang theo nhóm vai trò (Admin / Organizer / Attendee / Vendor) thay vì mỗi
-// trang một chunk, đúng đề xuất trong tracker. Suy ra từ tiền tố tên file theo quy
-// ước đặt tên sẵn có của dự án; trang không theo quy ước thì khai báo tường minh.
-// LandingPage và LoginPage cố ý KHÔNG có mặt: chúng được import tĩnh trong
-// AppRouter, gom nhóm sẽ kéo cả nhóm vào bundle khởi động.
-const ROLE_BY_PREFIX = {
-  Attendee: 'role-attendee',
-  Organizer: 'role-organizer',
-  Vendor: 'role-vendor',
-  Admin: 'role-admin',
-};
-
-const ROLE_EXPLICIT = {
-  DashboardPage: 'role-admin',
-  GlobalEventsPage: 'role-admin',
-  BroadcastPage: 'role-admin',
-  FeedbackPage: 'role-admin',
-  SettingsPage: 'role-admin',
-  GuestsPage: 'role-admin',
-  UserManagementPage: 'role-admin',
-  CreateEventPage: 'role-organizer',
-  SignUpPage: 'role-public',
-  EventsPage: 'role-public',
-  EventDetailPage: 'role-public',
-  InvitationAcceptPage: 'role-public',
-  NotificationPage: 'role-shared',
-  SupportPage: 'role-shared',
-};
-
+import { fileURLToPath, URL } from 'node:url'
+// Gom trang theo nhóm vai trò dựa trực tiếp trên cấu trúc thư mục src/pages/{role}
+// thay vì phải duy trì bảng map tên file thủ công.
+// LandingPage và LoginPage cố ý KHÔNG gom nhóm: chúng được import tĩnh trong
+// AppRouter, gom nhóm sẽ kéo cả nhóm public vào bundle khởi động.
 // Khớp theo đường dẫn package (không phải ID module) để bắt được cả các entry con
 // như react-dom/client — dạng object trước đây bỏ sót react-dom.
 const VENDOR_CHUNKS = [
@@ -99,19 +74,21 @@ const chunkForModule = (id) => {
 
   if (SHARED_UI.test(id)) return 'shared-ui';
 
-  const page = id.match(/[\\/]src[\\/]pages[\\/]([^\\/]+)\.jsx$/);
+  const page = id.match(/[\\/]src[\\/]pages[\\/](admin|organizer|attendee|vendor|public|shared)[\\/](?:.*[\\/])?([^\\/]+)\.jsx$/);
   if (!page) return;
 
-  const name = page[1];
-  if (ROLE_EXPLICIT[name]) return ROLE_EXPLICIT[name];
-  for (const prefix in ROLE_BY_PREFIX) {
-    if (name.startsWith(prefix)) return ROLE_BY_PREFIX[prefix];
-  }
-  return;
+  const [, role, pageName] = page;
+  if (pageName === 'LandingPage' || pageName === 'LoginPage') return;
+  return `role-${role}`;
 };
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
   build: {
     rollupOptions: {
       output: {
