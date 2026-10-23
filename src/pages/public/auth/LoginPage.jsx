@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, Check, Loader2, ShieldCheck, Calendar, Ticket, Store } from 'lucide-react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
 import toast from 'react-hot-toast';
 import { bookingReturnPath } from '@/lib/booking';
@@ -350,12 +350,12 @@ const LoginPage = () => {
 
           <p className="mt-4 text-center text-xs sm:text-sm text-gray-500 font-medium">
             Chưa có tài khoản?{' '}
-            <button
-              onClick={() => navigate('/signup')}
+            <Link
+              to="/signup"
               className="font-bold text-indigo-600 hover:text-indigo-800 underline underline-offset-4 decoration-1 decoration-indigo-200 hover:decoration-indigo-600 transition-all cursor-pointer"
             >
               Tạo tài khoản tổ chức sự kiện
-            </button>
+            </Link>
           </p>
         </div>
       </div>

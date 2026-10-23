@@ -3,7 +3,7 @@ import { Mail, Lock, User, Building2, Eye, EyeOff, Sparkles, LineChart, Check, L
 import { useGoogleLogin } from '@react-oauth/google';
 import toast from 'react-hot-toast';
 import heroIllustration from '@/assets/hero-illustration.png';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/stores/useAuth';
 import logo from '@/assets/logo.png';
 import OTPVerificationModal from '@/components/auth/OTPVerificationModal';
@@ -21,6 +21,15 @@ const SignUpPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
+  const { register, loginWithGoogle } = useAuth();
+  const navigate = useNavigate();
+
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const isGoogleConfigured = Boolean(
+    googleClientId &&
+    !googleClientId.includes('your-google-client-id') &&
+    googleClientId.trim() !== ''
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -369,8 +378,10 @@ const SignUpPage = () => {
           </div>
 
           <p className="text-center text-gray-500 text-sm font-medium">
-            Đã có tài khoản? {' '}
-            <button onClick={() => navigate('/login')} className="font-bold text-indigo-600 hover:text-indigo-800 transition-colors">Đăng nhập</button>
+            Đã có tài khoản?{' '}
+            <Link to="/login" className="font-bold text-indigo-600 hover:text-indigo-800 transition-colors">
+              Đăng nhập
+            </Link>
           </p>
         </div>
       </div>
