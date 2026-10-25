@@ -37,11 +37,19 @@ const formatDate = (dateStr) => {
 
 const formatTime = (dateStr) => {
   if (!dateStr) return '';
-  const date = new Date(dateStr);
-  return date.toLocaleTimeString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+  if (typeof dateStr === 'string' && /^\d{1,2}:\d{2}(:\d{2})?$/.test(dateStr.trim())) {
+    return dateStr.trim().slice(0, 5);
+  }
+  try {
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return String(dateStr);
+    return date.toLocaleTimeString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } catch {
+    return String(dateStr);
+  }
 };
 
 const formatPrice = (price) => {
@@ -210,8 +218,14 @@ const EventDetailPage = () => {
         }
 
         // Fetch schedules
-        const scheduleRes = await eventService.getPublicEventSchedules(eventData.id);
-        setSchedules(scheduleRes.data || []);
+        try {
+          const scheduleRes = await eventService.getPublicEventSchedules(eventData.id);
+          const list = Array.isArray(scheduleRes.data) ? scheduleRes.data : [];
+          setSchedules(list);
+        } catch (scheduleErr) {
+          console.warn('Không thể tải lịch trình sự kiện:', scheduleErr);
+          setSchedules([]);
+        }
 
         if (user?.id) {
           const registrationsRes = await registrationService.getMyRegistrations();
@@ -622,28 +636,51 @@ const EventDetailPage = () => {
               </section>
 
               {/* Schedule */}
-              <section>
-                <h2 className="text-2xl font-black text-slate-900 mb-8 font-headline">Lịch trình chương trình</h2>
+              <section id="event-schedule-section">
+                <div className="flex items-center justify-between mb-8">
+                  <div className="flex items-center gap-3">
+                    <h2 className="text-2xl font-black text-slate-900 font-headline">Lịch trình sự kiện</h2>
+                    {schedules.length > 0 && (
+                      <span className="px-3 py-1 bg-indigo-50 text-indigo-700 text-xs font-black rounded-full border border-indigo-100">
+                        {schedules.length} mốc hoạt động
+                      </span>
+                    )}
+                  </div>
+                </div>
+
                 {schedules.length > 0 ? (
                   <div className="space-y-4">
                     {schedules.map((item, idx) => (
-                      <div key={item.id} className="flex gap-6 group">
+                      <div key={item.id || idx} className="flex gap-4 sm:gap-6 group">
                         <div className="flex flex-col items-center">
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-white shadow-lg bg-indigo-600`}>
-                            <span className="material-symbols-outlined text-[20px]">{item.icon || 'star'}</span>
+                          <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-white shadow-md bg-gradient-to-br from-indigo-600 to-blue-600 group-hover:scale-105 transition-transform">
+                            <span className="material-symbols-outlined text-[22px]">{item.icon || 'schedule'}</span>
                           </div>
-                          {idx !== schedules.length - 1 && <div className="w-[2px] flex-1 bg-slate-100 my-2"></div>}
+                          {idx !== schedules.length - 1 && (
+                            <div className="w-[2px] flex-1 bg-slate-200 my-2"></div>
+                          )}
                         </div>
-                        <div className="flex-1 pb-8 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
-                          <span className="text-slate-400 text-sm font-black mb-1 block uppercase tracking-wider">
-                            {formatTime(item.startTime)} - {formatTime(item.endTime)} {item.location ? `• ${item.location}` : ''}
-                          </span>
-                          <h4 className="font-black text-slate-900 text-lg mb-2">{item.title}</h4>
-                          {item.description && <p className="text-slate-500 text-[15px] mb-3">{item.description}</p>}
+                        <div className="flex-1 pb-6 bg-white p-6 rounded-3xl shadow-sm border border-slate-100 hover:border-indigo-200 hover:shadow-md transition-all">
+                          <div className="flex flex-wrap items-center gap-2 mb-2">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 text-indigo-700 text-xs font-black rounded-xl border border-indigo-100/60">
+                              <span className="material-symbols-outlined text-[14px]">schedule</span>
+                              {formatTime(item.startTime)} - {formatTime(item.endTime)}
+                            </span>
+                            {item.location && (
+                              <span className="inline-flex items-center gap-1 text-slate-600 text-xs font-bold bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-100">
+                                <span className="material-symbols-outlined text-[14px] text-slate-400">location_on</span>
+                                {item.location}
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="font-black text-slate-900 text-lg mb-2 leading-snug">{item.title}</h4>
+                          {item.description && (
+                            <p className="text-slate-600 text-[15px] mb-3 leading-relaxed whitespace-pre-line">{item.description}</p>
+                          )}
                           {item.speaker && (
-                            <div className="flex items-center gap-2 text-indigo-600 text-sm font-bold">
-                              <span className="material-symbols-outlined text-lg">person</span>
-                              Diễn giả: {item.speaker}
+                            <div className="inline-flex items-center gap-1.5 text-indigo-700 bg-indigo-50/50 px-3 py-1 rounded-xl text-xs font-bold border border-indigo-100/40">
+                              <span className="material-symbols-outlined text-[16px]">person</span>
+                              Diễn giả / Phụ trách: <strong className="font-black">{item.speaker}</strong>
                             </div>
                           )}
                         </div>
@@ -651,9 +688,10 @@ const EventDetailPage = () => {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-10 bg-slate-50 border border-dashed rounded-[32px] text-slate-400">
-                    <span className="material-symbols-outlined text-4xl mb-2">calendar_today</span>
-                    <p className="text-sm">Chưa có lịch trình chính thức.</p>
+                  <div className="text-center py-12 bg-slate-50 border-2 border-dashed border-slate-200 rounded-[32px] text-slate-400">
+                    <span className="material-symbols-outlined text-4xl mb-2 text-slate-300">calendar_today</span>
+                    <p className="text-sm font-bold text-slate-600">Chưa có lịch trình chi tiết</p>
+                    <p className="text-xs text-slate-400 mt-1">Ban tổ chức đang cập nhật các mốc thời gian và nội dung làm việc của sự kiện.</p>
                   </div>
                 )}
               </section>
