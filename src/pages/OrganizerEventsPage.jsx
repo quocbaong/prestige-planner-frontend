@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { eventService } from '../services/eventService';
 import { ticketTypeService } from '../services/ticketTypeService';
+import { scheduleService } from '../services/scheduleService';
 import { apiErrorMessage } from '../lib/errorMessages';
 
 const STATUS_MAP = {
@@ -31,6 +32,19 @@ const toLocalISOString = (dateObj) => {
   const offset = d.getTimezoneOffset();
   const localDate = new Date(d.getTime() - (offset * 60 * 1000));
   return localDate.toISOString().slice(0, 16);
+};
+
+const formatScheduleTime = (timeStr) => {
+  if (!timeStr) return '';
+  if (timeStr.includes('T')) {
+    try {
+      const d = new Date(timeStr);
+      return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    } catch {
+      return timeStr;
+    }
+  }
+  return timeStr;
 };
 
 const mapEventFromApi = (event) => {
@@ -192,8 +206,145 @@ const OrganizerEventsPage = () => {
     setThumbnailPreviewUrl(URL.createObjectURL(file));
   };
 
-  const handleEdit = (event) => {
+  const [editTab, setEditTab] = useState('info'); // 'info' | 'schedule'
+  const [eventSchedules, setEventSchedules] = useState([]);
+  const [loadingSchedules, setLoadingSchedules] = useState(false);
+  const [scheduleSubmitting, setScheduleSubmitting] = useState(false);
+  const [newScheduleItem, setNewScheduleItem] = useState({
+    title: '',
+    startTime: '08:00',
+    endTime: '09:00',
+    speaker: '',
+    location: '',
+    description: '',
+    icon: 'schedule',
+  });
+
+  const loadEventSchedules = async (eventId) => {
+    if (!eventId) return;
+    try {
+      setLoadingSchedules(true);
+      const res = await scheduleService.getSchedules(eventId);
+      setEventSchedules(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.error('Không thể tải lịch trình sự kiện:', err);
+      setEventSchedules([]);
+    } finally {
+      setLoadingSchedules(false);
+    }
+  };
+
+  const handleEdit = (event, initialTab = 'info') => {
+    setEditTab(initialTab);
     setModalConfig({ isOpen: true, type: 'edit', event });
+    loadEventSchedules(event.id);
+  };
+
+  const handleAddScheduleItem = async (e) => {
+    e.preventDefault();
+    if (!newScheduleItem.title?.trim()) {
+      showNotification('Vui lòng nhập mục làm việc / tiêu đề', 'error');
+      return;
+    }
+    const event = modalConfig.event;
+    if (!event) return;
+
+    setScheduleSubmitting(true);
+    try {
+      const eventDateStr = event.startDate ? event.startDate.split('T')[0] : new Date().toISOString().split('T')[0];
+
+      let startIso = newScheduleItem.startTime?.includes('T')
+        ? new Date(newScheduleItem.startTime).toISOString()
+        : new Date(`${eventDateStr}T${newScheduleItem.startTime || '08:00'}:00`).toISOString();
+
+      let endIso = newScheduleItem.endTime?.includes('T')
+        ? new Date(newScheduleItem.endTime).toISOString()
+        : new Date(`${eventDateStr}T${newScheduleItem.endTime || '09:00'}:00`).toISOString();
+
+      if (new Date(startIso) >= new Date(endIso)) {
+        endIso = new Date(new Date(startIso).getTime() + 60 * 60 * 1000).toISOString();
+      }
+
+      const payload = {
+        title: newScheduleItem.title.trim(),
+        description: newScheduleItem.description?.trim() || undefined,
+        speaker: newScheduleItem.speaker?.trim() || undefined,
+        location: newScheduleItem.location?.trim() || undefined,
+        icon: newScheduleItem.icon || 'schedule',
+        startTime: startIso,
+        endTime: endIso,
+        sortOrder: eventSchedules.length,
+      };
+
+      const res = await scheduleService.createSchedule(event.id, payload);
+      setEventSchedules(prev => [...prev, res.data]);
+      showNotification('Đã thêm mục lịch trình mới thành công!', 'success');
+      setNewScheduleItem({
+        title: '',
+        startTime: newScheduleItem.endTime || '09:00',
+        endTime: '10:00',
+        speaker: '',
+        location: '',
+        description: '',
+        icon: 'schedule',
+      });
+    } catch (err) {
+      const msg = apiErrorMessage(err, 'Không thể tạo mục lịch trình');
+      showNotification(msg, 'error');
+    } finally {
+      setScheduleSubmitting(false);
+    }
+  };
+
+  const handleDeleteScheduleItem = async (scheduleId) => {
+    const event = modalConfig.event;
+    if (!event || !scheduleId) return;
+    try {
+      await scheduleService.deleteSchedule(event.id, scheduleId);
+      setEventSchedules(prev => prev.filter(s => s.id !== scheduleId));
+      showNotification('Đã xóa mục lịch trình thành công!', 'success');
+    } catch (err) {
+      const msg = apiErrorMessage(err, 'Không thể xóa mục lịch trình');
+      showNotification(msg, 'error');
+    }
+  };
+
+  const handleApplyScheduleTemplate = async () => {
+    const event = modalConfig.event;
+    if (!event) return;
+    const eventDateStr = event.startDate ? event.startDate.split('T')[0] : new Date().toISOString().split('T')[0];
+    const templates = [
+      { startTime: '08:00', endTime: '08:30', title: 'Đón tiếp khách mời & Check-in', speaker: 'Ban tổ chức', location: 'Sảnh chính', icon: 'how_to_reg', description: 'Đón khách, phát thẻ đeo, tài liệu sự kiện và hướng dẫn vị trí chỗ ngồi.' },
+      { startTime: '08:30', endTime: '09:15', title: 'Khai mạc chương trình & Tuyên bố lý do', speaker: 'Đại diện Ban tổ chức', location: 'Hội trường chính', icon: 'campaign', description: 'Phát biểu khai mạc, giới thiệu đại biểu và nội dung chính của chương trình.' },
+      { startTime: '09:15', endTime: '10:30', title: 'Phiên thuyết trình & Thảo luận chuyên đề', speaker: 'Diễn giả khách mời', location: 'Sân khấu A', icon: 'groups', description: 'Trình bày các giải pháp thực tiễn, kinh nghiệm thực chiến và case study.' },
+      { startTime: '10:30', endTime: '11:00', title: 'Tea Break & Giao lưu kết nối (Networking)', speaker: 'Tự do', location: 'Khu vực Tiệc trà', icon: 'coffee', description: 'Thưởng thức tiệc nhẹ, chụp ảnh lưu niệm và mở rộng cơ hội hợp tác.' },
+      { startTime: '11:00', endTime: '11:45', title: 'Tọa đàm Hỏi - Đáp (Q&A) & Bế mạc', speaker: 'Ban điều phối', location: 'Hội trường chính', icon: 'handshake', description: 'Giải đáp thắc mắc từ người tham dự, trao quà lưu niệm và tổng kết sự kiện.' }
+    ];
+
+    setScheduleSubmitting(true);
+    try {
+      for (let i = 0; i < templates.length; i++) {
+        const t = templates[i];
+        const startIso = new Date(`${eventDateStr}T${t.startTime}:00`).toISOString();
+        const endIso = new Date(`${eventDateStr}T${t.endTime}:00`).toISOString();
+        await scheduleService.createSchedule(event.id, {
+          title: t.title,
+          description: t.description,
+          speaker: t.speaker,
+          location: t.location,
+          icon: t.icon,
+          startTime: startIso,
+          endTime: endIso,
+          sortOrder: eventSchedules.length + i,
+        });
+      }
+      await loadEventSchedules(event.id);
+      showNotification('Đã áp dụng lịch trình mẫu thành công!', 'success');
+    } catch (err) {
+      showNotification('Lỗi áp dụng lịch trình mẫu', 'error');
+    } finally {
+      setScheduleSubmitting(false);
+    }
   };
 
   const handleDelete = (event) => {
@@ -588,7 +739,9 @@ const OrganizerEventsPage = () => {
               className={`relative w-full ${
                 modalConfig.type === 'analytics'
                   ? 'max-w-7xl h-[92vh] flex flex-col'
-                  : modalConfig.type === 'create' || modalConfig.type === 'edit' || modalConfig.type === 'setup_tickets'
+                  : modalConfig.type === 'edit'
+                  ? 'max-w-4xl max-h-[90vh] flex flex-col'
+                  : modalConfig.type === 'create' || modalConfig.type === 'setup_tickets'
                   ? 'max-w-3xl max-h-[90vh] flex flex-col'
                   : 'max-w-xl flex flex-col'
               } bg-white rounded-[2.5rem] shadow-2xl overflow-hidden transition-all duration-300`}
@@ -615,6 +768,41 @@ const OrganizerEventsPage = () => {
                   <span className="material-symbols-outlined text-slate-400">close</span>
                 </button>
               </div>
+
+              {/* Modal Tabs for Edit */}
+              {modalConfig.type === 'edit' && (
+                <div className="flex border-b border-slate-100 px-8 bg-slate-50/40 gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditTab('info')}
+                    className={`py-3 px-5 font-bold text-xs uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 ${
+                      editTab === 'info'
+                        ? 'border-primary text-primary bg-white shadow-sm rounded-t-2xl'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[18px]">edit_note</span>
+                    Thông tin sự kiện
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditTab('schedule')}
+                    className={`py-3 px-5 font-bold text-xs uppercase tracking-wider border-b-2 transition-all flex items-center gap-2 ${
+                      editTab === 'schedule'
+                        ? 'border-primary text-primary bg-white shadow-sm rounded-t-2xl'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[18px]">calendar_month</span>
+                    Lịch trình sự kiện (Timeline & Agenda)
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      editTab === 'schedule' ? 'bg-primary text-white' : 'bg-slate-200 text-slate-700'
+                    }`}>
+                      {eventSchedules.length}
+                    </span>
+                  </button>
+                </div>
+              )}
 
               {/* Modal Body */}
               <div className="p-8 flex-1 overflow-y-auto">
@@ -793,7 +981,7 @@ const OrganizerEventsPage = () => {
                 )}
 
                 {/* EDIT Modal */}
-                {modalConfig.type === 'edit' && (
+                {modalConfig.type === 'edit' && editTab === 'info' && (
                   <form onSubmit={saveEdit} className="space-y-6">
                     <div className="grid grid-cols-2 gap-6">
                       <div className="space-y-2 col-span-2">
@@ -856,6 +1044,251 @@ const OrganizerEventsPage = () => {
                       <button type="submit" className="px-10 py-3 rounded-2xl bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all">Lưu thay đổi</button>
                     </div>
                   </form>
+                )}
+
+                {/* EDIT Modal - Tab 2: Event Schedules & Timeline */}
+                {modalConfig.type === 'edit' && editTab === 'schedule' && (
+                  <div className="space-y-6">
+                    {/* Header info & quick template action */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100/80">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+                          <span className="material-symbols-outlined">schedule</span>
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-black text-slate-800">
+                            Lịch trình & Mục làm việc ({eventSchedules.length} mốc thời gian)
+                          </h4>
+                          <p className="text-xs text-slate-500">
+                            Các mốc thời gian này sẽ hiển thị trực tiếp cho Guest và Khách tham dự trên trang chi tiết sự kiện.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleApplyScheduleTemplate}
+                        disabled={scheduleSubmitting}
+                        className="px-4 py-2 rounded-xl bg-white text-primary border border-primary/20 text-xs font-black shadow-sm hover:bg-primary hover:text-white transition-all flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+                      >
+                        <span className="material-symbols-outlined text-sm">auto_fix_high</span>
+                        Áp dụng lịch trình mẫu
+                      </button>
+                    </div>
+
+                    {/* Schedule List */}
+                    <div className="space-y-3">
+                      <h5 className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+                        Danh sách các mốc thời gian đã tạo
+                      </h5>
+
+                      {loadingSchedules ? (
+                        <div className="py-12 flex flex-col justify-center items-center text-slate-400 gap-2">
+                          <span className="material-symbols-outlined text-3xl animate-spin">progress_activity</span>
+                          <span className="text-xs font-bold">Đang tải lịch trình...</span>
+                        </div>
+                      ) : eventSchedules.length === 0 ? (
+                        <div className="py-10 text-center bg-slate-50/80 rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 text-xs font-bold flex flex-col items-center gap-2">
+                          <span className="material-symbols-outlined text-3xl text-slate-300">calendar_today</span>
+                          Chưa có mốc lịch trình nào được thiết lập cho sự kiện này.
+                          <button
+                            type="button"
+                            onClick={handleApplyScheduleTemplate}
+                            className="mt-2 text-primary font-bold hover:underline inline-flex items-center gap-1 text-xs"
+                          >
+                            <span className="material-symbols-outlined text-sm">add_circle</span>
+                            Áp dụng ngay lịch trình 5 bước chuẩn
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-3 max-h-[280px] overflow-y-auto pr-1">
+                          {eventSchedules.map((item, idx) => (
+                            <div
+                              key={item.id || idx}
+                              className="p-4 rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md hover:border-slate-200 transition-all flex items-start justify-between gap-4 group"
+                            >
+                              <div className="flex items-start gap-3 flex-1 min-w-0">
+                                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-50 to-indigo-100 text-primary border border-indigo-200/50 flex items-center justify-center shrink-0 mt-0.5">
+                                  <span className="material-symbols-outlined text-[20px]">
+                                    {item.icon || 'schedule'}
+                                  </span>
+                                </div>
+                                <div className="space-y-1 flex-1 min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-black">
+                                      {formatScheduleTime(item.startTime)} - {formatScheduleTime(item.endTime)}
+                                    </span>
+                                    <h6 className="font-bold text-slate-900 text-sm truncate">
+                                      {item.title}
+                                    </h6>
+                                  </div>
+                                  {item.description && (
+                                    <p className="text-xs text-slate-500 line-clamp-2">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                  <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-bold text-slate-400">
+                                    {item.speaker && (
+                                      <span className="flex items-center gap-1 text-indigo-600 bg-indigo-50/50 px-2 py-0.5 rounded-md">
+                                        <span className="material-symbols-outlined text-[14px]">person</span>
+                                        {item.speaker}
+                                      </span>
+                                    )}
+                                    {item.location && (
+                                      <span className="flex items-center gap-1 text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                                        <span className="material-symbols-outlined text-[14px]">location_on</span>
+                                        {item.location}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteScheduleItem(item.id)}
+                                className="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors shrink-0"
+                                title="Xóa mốc lịch trình"
+                              >
+                                <span className="material-symbols-outlined text-[18px]">delete</span>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Add Schedule Form */}
+                    <form onSubmit={handleAddScheduleItem} className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h5 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-base text-primary">add_task</span>
+                          Thêm mốc thời gian & mục làm việc mới
+                        </h5>
+                        <span className="text-[10px] font-bold text-slate-400">Điền thông tin và bấm "Thêm vào lịch trình"</span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">Giờ bắt đầu *</label>
+                          <input
+                            type="time"
+                            required
+                            value={newScheduleItem.startTime}
+                            onChange={(e) => setNewScheduleItem(p => ({ ...p, startTime: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">Giờ kết thúc *</label>
+                          <input
+                            type="time"
+                            required
+                            value={newScheduleItem.endTime}
+                            onChange={(e) => setNewScheduleItem(p => ({ ...p, endTime: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                          />
+                        </div>
+                        <div className="space-y-1 sm:col-span-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">Mục làm việc / Tiêu đề *</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Vd: Check-in, Khai mạc, Thuyết trình..."
+                            value={newScheduleItem.title}
+                            onChange={(e) => setNewScheduleItem(p => ({ ...p, title: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">Diễn giả / Người phụ trách</label>
+                          <input
+                            type="text"
+                            placeholder="Vd: TS. Nguyễn Văn A, Ban tổ chức..."
+                            value={newScheduleItem.speaker}
+                            onChange={(e) => setNewScheduleItem(p => ({ ...p, speaker: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Địa điểm / Phòng / Sân khấu</label>
+                          <input
+                            type="text"
+                            placeholder="Vd: Hội trường lớn, Sảnh A..."
+                            value={newScheduleItem.location}
+                            onChange={(e) => setNewScheduleItem(p => ({ ...p, location: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Icon selector pills */}
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">Biểu tượng gợi ý</label>
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            { id: 'schedule', label: 'Chung' },
+                            { id: 'how_to_reg', label: 'Check-in' },
+                            { id: 'campaign', label: 'Khai mạc' },
+                            { id: 'groups', label: 'Thuyết trình' },
+                            { id: 'coffee', label: 'Tiệc trà' },
+                            { id: 'restaurant', label: 'Ăn trưa' },
+                            { id: 'handshake', label: 'Giao lưu' },
+                            { id: 'mic', label: 'Diễn giả' },
+                            { id: 'military_tech', label: 'Trao giải' },
+                            { id: 'celebration', label: 'Bế mạc' }
+                          ].map(ic => (
+                            <button
+                              key={ic.id}
+                              type="button"
+                              onClick={() => setNewScheduleItem(p => ({ ...p, icon: ic.id }))}
+                              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all ${
+                                newScheduleItem.icon === ic.id
+                                  ? 'bg-primary text-white shadow-sm'
+                                  : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
+                              }`}
+                            >
+                              <span className="material-symbols-outlined text-[15px]">{ic.id}</span>
+                              {ic.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">Mô tả chi tiết / Ghi chú</label>
+                        <textarea
+                          rows={2}
+                          placeholder="Mô tả nội dung công việc diễn ra trong mốc thời gian này..."
+                          value={newScheduleItem.description}
+                          onChange={(e) => setNewScheduleItem(p => ({ ...p, description: e.target.value }))}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none"
+                        />
+                      </div>
+
+                      <div className="flex justify-end pt-2">
+                        <button
+                          type="submit"
+                          disabled={scheduleSubmitting}
+                          className="px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-black shadow-md hover:brightness-110 active:scale-95 transition-all flex items-center gap-2 disabled:opacity-50"
+                        >
+                          <span className="material-symbols-outlined text-[16px]">add</span>
+                          Thêm vào lịch trình
+                        </button>
+                      </div>
+                    </form>
+
+                    <div className="flex justify-end pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={closeModal}
+                        className="px-8 py-2.5 rounded-xl bg-slate-900 text-white font-black text-xs hover:bg-slate-800 transition-all"
+                      >
+                        Hoàn tất & Đóng
+                      </button>
+                    </div>
+                  </div>
                 )}
 
                 {/* SETUP TICKETS Modal */}
@@ -1490,9 +1923,16 @@ const OrganizerEventsPage = () => {
                         <button
                           onClick={() => handleEdit(event)}
                           className="w-9 h-9 flex items-center justify-center bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-xl transition-all shadow-sm hover:shadow-md active:scale-90"
-                          title="Chỉnh sửa"
+                          title="Chỉnh sửa thông tin"
                         >
                           <span className="material-symbols-outlined text-[18px]">edit</span>
+                        </button>
+                        <button
+                          onClick={() => handleEdit(event, 'schedule')}
+                          className="w-9 h-9 flex items-center justify-center bg-teal-50 text-teal-600 hover:bg-teal-600 hover:text-white rounded-xl transition-all shadow-sm hover:shadow-md active:scale-90"
+                          title="Lịch trình sự kiện (Timeline & Agenda)"
+                        >
+                          <span className="material-symbols-outlined text-[18px]">calendar_month</span>
                         </button>
                         <button
                           onClick={() => handleAnalytics(event)}

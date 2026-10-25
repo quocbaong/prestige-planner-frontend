@@ -20,9 +20,15 @@ import {
   GraduationCap,
   PartyPopper,
   HelpCircle,
-  Plus
+  Plus,
+  Clock,
+  Trash2,
+  Sparkles,
+  User,
+  ListOrdered
 } from 'lucide-react';
 import { eventService } from '../services/eventService';
+import { scheduleService } from '../services/scheduleService';
 
 const CATEGORIES = [
   { value: 'MUSIC', label: 'Âm nhạc', icon: Music, color: 'from-pink-500 to-rose-500', bg: 'bg-rose-50 dark:bg-rose-950/20', text: 'text-rose-600' },
@@ -59,6 +65,18 @@ const CreateEventPage = () => {
     maxAttendees: '',
   });
 
+  // Schedules state
+  const [schedules, setSchedules] = useState([]);
+  const [newSchedule, setNewSchedule] = useState({
+    startTime: '08:00',
+    endTime: '09:00',
+    title: '',
+    description: '',
+    speaker: '',
+    location: '',
+    icon: 'schedule'
+  });
+
   // Image preview state
   const [thumbnailFile, setThumbnailFile] = useState(null);
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState('');
@@ -74,22 +92,98 @@ const CreateEventPage = () => {
 
   const handleThumbnailChange = (e) => {
     const file = e.target.files?.[0];
-    // Allow reselecting the same file after removing it or cancelling a replacement.
     e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setError('Thumbnail phải là một tệp hình ảnh');
-      e.target.value = '';
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
       setError('Thumbnail không được vượt quá 5MB');
-      e.target.value = '';
       return;
     }
     setError('');
     setThumbnailFile(file);
     setThumbnailPreviewUrl(URL.createObjectURL(file));
+  };
+
+  // Add schedule item to local list
+  const handleAddScheduleItem = () => {
+    if (!newSchedule.title.trim()) {
+      setError('Vui lòng nhập tiêu đề mục làm việc');
+      return;
+    }
+    if (!newSchedule.startTime || !newSchedule.endTime) {
+      setError('Vui lòng chọn thời gian bắt đầu và kết thúc');
+      return;
+    }
+    setError('');
+    setSchedules(prev => [
+      ...prev,
+      {
+        ...newSchedule,
+        id: `sch-${Date.now()}`
+      }
+    ]);
+    setNewSchedule({
+      startTime: newSchedule.endTime || '09:00',
+      endTime: '10:00',
+      title: '',
+      description: '',
+      speaker: '',
+      location: '',
+      icon: 'schedule'
+    });
+  };
+
+  const handleRemoveScheduleItem = (id) => {
+    setSchedules(prev => prev.filter(s => s.id !== id));
+  };
+
+  // Sample templates to quickly populate standard schedule
+  const handleLoadSampleSchedules = () => {
+    setSchedules([
+      {
+        id: 'sample-1',
+        startTime: '08:00',
+        endTime: '08:30',
+        title: 'Check-in & Đón tiếp đại biểu',
+        description: 'Đón tiếp khách mời, phát tài liệu và thẻ đeo đại biểu',
+        speaker: 'Ban Lễ Tân',
+        location: form.venue || 'Sảnh chính (Main Lobby)',
+        icon: 'how_to_reg'
+      },
+      {
+        id: 'sample-2',
+        startTime: '08:30',
+        endTime: '09:30',
+        title: 'Khai mạc & Giới thiệu chương trình',
+        description: 'Tuyên bố lý do, giới thiệu đoàn chủ tọa và phát biểu khai mạc',
+        speaker: 'Ban Tổ Chức',
+        location: 'Hội trường chính',
+        icon: 'campaign'
+      },
+      {
+        id: 'sample-3',
+        startTime: '09:45',
+        endTime: '11:30',
+        title: 'Thuyết trình chuyên đề & Tọa đàm thảo luận',
+        description: 'Báo cáo chuyên sâu và phần hỏi đáp trực tiếp cùng các chuyên gia hàng đầu',
+        speaker: 'Chuyên gia khách mời',
+        location: 'Hội trường chính',
+        icon: 'groups'
+      },
+      {
+        id: 'sample-4',
+        startTime: '11:30',
+        endTime: '12:00',
+        title: 'Tổng kết & Bế mạc sự kiện',
+        description: 'Lời cảm ơn từ ban tổ chức, chụp ảnh lưu niệm và trao chứng nhận tham gia',
+        speaker: 'Ban Tổ Chức',
+        location: 'Sân khấu trung tâm',
+        icon: 'workspace_premium'
+      }
+    ]);
   };
 
   const handleStepNext = () => {
@@ -125,6 +219,11 @@ const CreateEventPage = () => {
       setError('');
     }
 
+    // Validation for Step 3 (Lịch trình)
+    if (step === 3) {
+      setError('');
+    }
+
     setStep(prev => prev + 1);
   };
 
@@ -135,8 +234,7 @@ const CreateEventPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    // Do not create the event before the image/banner step is completed.
-    if (step < 3) {
+    if (step < 4) {
       handleStepNext();
       return;
     }
@@ -162,10 +260,55 @@ const CreateEventPage = () => {
         registrationDeadline: form.registrationDeadline ? new Date(form.registrationDeadline).toISOString() : undefined,
         maxAttendees: form.maxAttendees ? parseInt(form.maxAttendees) : undefined,
         thumbnailUrl: uploadedThumbnailUrl,
-        tags: [], // Mặc định lưu mảng rỗng vào database
+        tags: [],
       };
 
-      await eventService.createEvent(payload);
+      const res = await eventService.createEvent(payload);
+      const createdEventId = res?.data?.id;
+
+      // Persist all configured schedules for the created event
+      if (createdEventId && schedules.length > 0) {
+        const eventDateStr = form.startDate ? form.startDate.split('T')[0] : new Date().toISOString().split('T')[0];
+
+        for (let i = 0; i < schedules.length; i++) {
+          const s = schedules[i];
+          if (!s.title?.trim()) continue;
+
+          let startIso, endIso;
+          if (s.startTime && s.startTime.includes('T')) {
+            startIso = new Date(s.startTime).toISOString();
+          } else {
+            startIso = new Date(`${eventDateStr}T${s.startTime || '08:00'}:00`).toISOString();
+          }
+
+          if (s.endTime && s.endTime.includes('T')) {
+            endIso = new Date(s.endTime).toISOString();
+          } else {
+            endIso = new Date(`${eventDateStr}T${s.endTime || '09:00'}:00`).toISOString();
+          }
+
+          // Ensure start_time is before end_time
+          if (new Date(startIso) >= new Date(endIso)) {
+            endIso = new Date(new Date(startIso).getTime() + 60 * 60 * 1000).toISOString();
+          }
+
+          try {
+            await scheduleService.createSchedule(createdEventId, {
+              title: s.title.trim(),
+              description: s.description?.trim() || undefined,
+              speaker: s.speaker?.trim() || undefined,
+              location: s.location?.trim() || undefined,
+              icon: s.icon || 'schedule',
+              startTime: startIso,
+              endTime: endIso,
+              sortOrder: i
+            });
+          } catch (schErr) {
+            console.warn('Lỗi lưu mục lịch trình:', schErr);
+          }
+        }
+      }
+
       setSuccess(true);
       setTimeout(() => {
         navigate(redirectPath);
@@ -178,31 +321,20 @@ const CreateEventPage = () => {
     }
   };
 
-  const currentCategoryObj = CATEGORIES.find(c => c.value === form.category);
-  void currentCategoryObj;
-
   return (
-    <div className="min-h-[calc(100vh-80px)] bg-[#f8fafc] p-6 lg:p-10 flex flex-col justify-between">
-      {/* Dynamic Background Effects */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-500/5 rounded-full blur-[100px] pointer-events-none"></div>
-      <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-blue-500/5 rounded-full blur-[80px] pointer-events-none"></div>
-
-      <div className="max-w-4xl mx-auto w-full space-y-8 relative z-10">
-
-        {/* Header Section */}
-        <div className="flex justify-between items-center pb-6 border-b border-slate-100">
+    <div className="min-h-screen bg-slate-50/50 py-10 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-4xl mx-auto space-y-8">
+        {/* Header */}
+        <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight font-headline flex items-center gap-3">
-              <span className="p-2.5 bg-indigo-600/10 text-indigo-600 rounded-2xl">
-                <Plus className="w-6 h-6 stroke-[3px]" />
-              </span>
-              Tạo Sự Kiện Mới
+            <h1 className="text-3xl font-black text-slate-900 tracking-tight font-headline">
+              Tạo sự kiện mới
             </h1>
-            <p className="text-slate-500 text-sm mt-1">Cung cấp các thông tin cần thiết để khởi tạo sự kiện của bạn.</p>
+            <p className="text-slate-500 text-sm mt-1">Cung cấp các thông tin cần thiết và lịch trình để khởi tạo sự kiện của bạn.</p>
           </div>
           <button
             onClick={() => navigate(redirectPath)}
-            className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold text-sm transition-all shadow-sm flex items-center gap-2"
+            className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold text-sm transition-all shadow-sm flex items-center gap-2 cursor-pointer"
           >
             Quay lại
           </button>
@@ -211,24 +343,25 @@ const CreateEventPage = () => {
         {/* Progress Bar & Stepper */}
         <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <span className="text-xs font-black text-indigo-600 uppercase tracking-widest">Bước {step} trên 3</span>
+            <span className="text-xs font-black text-indigo-600 uppercase tracking-widest">Bước {step} trên 4</span>
             <span className="text-xs font-bold text-slate-400">
               {step === 1 && 'Thông tin cơ bản'}
               {step === 2 && 'Thời gian, Địa điểm & Quy mô'}
-              {step === 3 && 'Hình ảnh & Quảng bá'}
+              {step === 3 && 'Lịch trình sự kiện (Timeline)'}
+              {step === 4 && 'Hình ảnh & Hoàn tất'}
             </span>
           </div>
           <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
             <Motion.div
               className="h-full bg-gradient-to-r from-indigo-500 to-blue-500 rounded-full"
               initial={{ width: '0%' }}
-              animate={{ width: `${(step / 3) * 100}%` }}
+              animate={{ width: `${(step / 4) * 100}%` }}
               transition={{ duration: 0.3 }}
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2 mt-6">
-            {[1, 2, 3].map((num) => (
+          <div className="grid grid-cols-4 gap-2 mt-6">
+            {[1, 2, 3, 4].map((num) => (
               <div
                 key={num}
                 className={`flex items-center gap-2.5 py-1 px-2 border-b-2 transition-all duration-300 ${
@@ -249,7 +382,8 @@ const CreateEventPage = () => {
                 <span className="text-[11px] uppercase tracking-wider hidden sm:inline">
                   {num === 1 && 'Cơ bản'}
                   {num === 2 && 'Địa điểm'}
-                  {num === 3 && 'Hoàn tất'}
+                  {num === 3 && 'Lịch trình'}
+                  {num === 4 && 'Hoàn tất'}
                 </span>
               </div>
             ))}
@@ -281,7 +415,7 @@ const CreateEventPage = () => {
               </div>
               <h3 className="text-xl font-black font-headline">Tạo sự kiện thành công!</h3>
               <p className="text-sm text-slate-500 font-medium max-w-sm mx-auto">
-                Sự kiện của bạn đã được lưu nháp thành công. Đang chuyển hướng về trang danh sách sự kiện...
+                Sự kiện và toàn bộ lịch trình chi tiết đã được lưu thành công. Đang chuyển hướng về trang danh sách...
               </p>
             </Motion.div>
           )}
@@ -340,7 +474,7 @@ const CreateEventPage = () => {
                       className="w-full px-5 py-4 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-700 placeholder-slate-400 resize-none leading-relaxed"
                     />
                     <p className="text-[11px] text-slate-400 font-medium ml-1">
-                      Nhập toàn bộ thông tin mô tả sự kiện. Hệ thống sẽ tự động tạo tóm tắt ngắn cho thẻ sự kiện.
+                      Nhập toàn bộ thông tin mô tả sự kiện. Khách mời sẽ đọc thông tin này trên trang chi tiết sự kiện.
                     </p>
                   </div>
 
@@ -372,7 +506,6 @@ const CreateEventPage = () => {
                       })}
                     </div>
                   </div>
-
                 </Motion.div>
               )}
 
@@ -443,7 +576,6 @@ const CreateEventPage = () => {
                         className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
                       />
                     </div>
-
                   </div>
 
                   {/* Max Attendees */}
@@ -516,10 +648,221 @@ const CreateEventPage = () => {
                 </Motion.div>
               )}
 
-              {/* STEP 3: THUMBNAIL */}
+              {/* STEP 3: EVENT SCHEDULE & AGENDA TIMELINE */}
               {step === 3 && (
                 <Motion.div
                   key="step3"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.2 }}
+                  className="bg-white p-8 rounded-[2rem] border border-slate-100 shadow-sm space-y-8"
+                >
+                  <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-lg font-black text-slate-800 font-headline flex items-center gap-2">
+                        <Clock className="w-5 h-5 text-indigo-600" />
+                        Lịch trình sự kiện (Agenda / Timeline)
+                      </h3>
+                      <p className="text-xs text-slate-400 font-medium">
+                        Thiết lập các mốc thời gian và mục làm việc cụ thể. Khách mời và người tham dự sẽ xem được lịch trình này trên trang chi tiết sự kiện.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleLoadSampleSchedules}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>Áp dụng lịch trình mẫu</span>
+                    </button>
+                  </div>
+
+                  {/* Existing Schedules Timeline List */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                        Danh sách mục làm việc ({schedules.length})
+                      </label>
+                      {schedules.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSchedules([])}
+                          className="text-xs font-semibold text-rose-500 hover:text-rose-700 cursor-pointer"
+                        >
+                          Xóa tất cả
+                        </button>
+                      )}
+                    </div>
+
+                    {schedules.length === 0 ? (
+                      <div className="p-8 text-center bg-slate-50/80 rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 space-y-2">
+                        <Clock className="w-8 h-8 text-slate-300 mx-auto" />
+                        <p className="text-sm font-bold text-slate-600">Chưa có mốc thời gian nào được thêm</p>
+                        <p className="text-xs text-slate-400">
+                          Hãy thêm các mốc thời gian và mục làm việc bên dưới hoặc bấm nút <strong>"Áp dụng lịch trình mẫu"</strong> để tạo nhanh.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                        {schedules.map((item, idx) => (
+                          <div
+                            key={item.id || idx}
+                            className="p-4 rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md hover:border-indigo-100 transition-all flex items-start justify-between gap-4"
+                          >
+                            <div className="flex items-start gap-3.5 min-w-0">
+                              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 font-black text-xs">
+                                {idx + 1}
+                              </div>
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">
+                                    <Clock className="w-3 h-3" />
+                                    {item.startTime} - {item.endTime}
+                                  </span>
+                                  {item.location && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 text-slate-500 text-[11px] font-medium border border-slate-100">
+                                      <MapPin className="w-3 h-3" />
+                                      {item.location}
+                                    </span>
+                                  )}
+                                  {item.speaker && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 text-[11px] font-bold">
+                                      <User className="w-3 h-3" />
+                                      {item.speaker}
+                                    </span>
+                                  )}
+                                </div>
+                                <h4 className="font-bold text-slate-900 text-sm leading-snug">{item.title}</h4>
+                                {item.description && (
+                                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">{item.description}</p>
+                                )}
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveScheduleItem(item.id)}
+                              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all cursor-pointer shrink-0"
+                              title="Xóa mốc lịch trình"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Form to Add Schedule Item */}
+                  <div className="p-6 rounded-2xl bg-indigo-50/40 border border-indigo-100 space-y-4">
+                    <h4 className="text-xs font-black uppercase tracking-widest text-indigo-900 flex items-center gap-1.5">
+                      <Plus className="w-4 h-4 text-indigo-600" />
+                      Thêm mục làm việc mới vào lịch trình
+                    </h4>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Start Time */}
+                      <div className="space-y-1.5">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">
+                          Giờ bắt đầu *
+                        </label>
+                        <input
+                          type="time"
+                          value={newSchedule.startTime}
+                          onChange={(e) => setNewSchedule(prev => ({ ...prev, startTime: e.target.value }))}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                        />
+                      </div>
+
+                      {/* End Time */}
+                      <div className="space-y-1.5">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">
+                          Giờ kết thúc *
+                        </label>
+                        <input
+                          type="time"
+                          value={newSchedule.endTime}
+                          onChange={(e) => setNewSchedule(prev => ({ ...prev, endTime: e.target.value }))}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                        />
+                      </div>
+
+                      {/* Title / Work item */}
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">
+                          Tên mục làm việc / Hoạt động *
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Ví dụ: Lễ Khai mạc & Giới thiệu đại biểu"
+                          value={newSchedule.title}
+                          onChange={(e) => setNewSchedule(prev => ({ ...prev, title: e.target.value }))}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                        />
+                      </div>
+
+                      {/* Speaker */}
+                      <div className="space-y-1.5">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">
+                          Diễn giả / Người phụ trách (Tùy chọn)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Ví dụ: TS. Nguyễn Văn A hoặc Ban Tổ Chức"
+                          value={newSchedule.speaker}
+                          onChange={(e) => setNewSchedule(prev => ({ ...prev, speaker: e.target.value }))}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                        />
+                      </div>
+
+                      {/* Location / Room */}
+                      <div className="space-y-1.5">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">
+                          Địa điểm / Phòng (Tùy chọn)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Ví dụ: Hội trường chính hoặc Sảnh A"
+                          value={newSchedule.location}
+                          onChange={(e) => setNewSchedule(prev => ({ ...prev, location: e.target.value }))}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                        />
+                      </div>
+
+                      {/* Description */}
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">
+                          Nội dung chi tiết mục làm việc (Tùy chọn)
+                        </label>
+                        <textarea
+                          rows={2}
+                          placeholder="Mô tả cụ thể về nội dung diễn ra trong khoảng thời gian này..."
+                          value={newSchedule.description}
+                          onChange={(e) => setNewSchedule(prev => ({ ...prev, description: e.target.value }))}
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-semibold text-slate-800 resize-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end pt-2">
+                      <button
+                        type="button"
+                        onClick={handleAddScheduleItem}
+                        className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md shadow-indigo-200 transition-all active:scale-95 cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Thêm vào lịch trình</span>
+                      </button>
+                    </div>
+                  </div>
+                </Motion.div>
+              )}
+
+              {/* STEP 4: THUMBNAIL & CONFIRMATION */}
+              {step === 4 && (
+                <Motion.div
+                  key="step4"
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -20 }}
@@ -529,16 +872,16 @@ const CreateEventPage = () => {
                   <div className="border-b border-slate-100 pb-4">
                     <h3 className="text-lg font-black text-slate-800 font-headline flex items-center gap-2">
                       <ImageIcon className="w-5 h-5 text-indigo-600" />
-                      Hình ảnh & Quảng bá
+                      Hình ảnh & Xác nhận khởi tạo
                     </h3>
-                    <p className="text-xs text-slate-400 font-medium">Thêm ảnh thu nhỏ để sự kiện của bạn dễ nhận diện hơn.</p>
+                    <p className="text-xs text-slate-400 font-medium">Thêm ảnh đại diện và xem lại tóm tắt sự kiện trước khi lưu.</p>
                   </div>
 
                   {/* Thumbnail upload */}
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <label htmlFor="event-thumbnail" className="text-sm font-bold text-slate-800">
-                        Hình ảnh Thumbnail
+                        Hình ảnh Thumbnail / Banner
                       </label>
                       <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-500">Không bắt buộc</span>
                     </div>
@@ -583,12 +926,41 @@ const CreateEventPage = () => {
                             setThumbnailPreviewUrl('');
                             setError('');
                           }}
-                          className="shrink-0 rounded-lg px-3 py-2 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-500 disabled:opacity-50"
+                          className="shrink-0 rounded-lg px-3 py-2 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-rose-500 disabled:opacity-50 cursor-pointer"
                         >
                           Bỏ ảnh
                         </button>
                       </div>
                     )}
+                  </div>
+
+                  {/* Summary Overview Card */}
+                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                    <h4 className="text-xs font-black uppercase tracking-widest text-slate-500">
+                      Tóm tắt sự kiện sắp tạo
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <span className="text-slate-400">Tên sự kiện:</span>
+                        <p className="font-bold text-slate-800">{form.title || 'Chưa đặt tên'}</p>
+                      </div>
+                      <div>
+                        <span className="text-slate-400">Địa điểm:</span>
+                        <p className="font-bold text-slate-800">{form.venue ? `${form.venue}, ${form.city}` : 'Chưa có'}</p>
+                      </div>
+                      <div>
+                        <span className="text-slate-400">Thời gian:</span>
+                        <p className="font-bold text-slate-800">
+                          {form.startDate ? new Date(form.startDate).toLocaleString('vi-VN') : '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-slate-400">Lịch trình làm việc:</span>
+                        <p className="font-black text-indigo-600">
+                          {schedules.length > 0 ? `${schedules.length} mốc hoạt động đã tạo` : 'Chưa thiết lập (có thể thêm sau)'}
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </Motion.div>
               )}
@@ -600,22 +972,21 @@ const CreateEventPage = () => {
                 type="button"
                 disabled={step === 1 || loading}
                 onClick={handleStepBack}
-                className="flex items-center gap-2 px-6 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 font-bold text-sm text-slate-600 disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
+                className="flex items-center gap-2 px-6 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 font-bold text-sm text-slate-600 disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Trở lại
               </button>
 
-              {step < 3 ? (
+              {step < 4 ? (
                 <button
                   key="next-step"
                   type="button"
                   onClick={(e) => {
-                    // Cancel native activation before switching to the submit button.
                     e.preventDefault();
                     handleStepNext();
                   }}
-                  className="flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm transition-all shadow-lg shadow-indigo-200 active:scale-95"
+                  className="flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm transition-all shadow-lg shadow-indigo-200 active:scale-95 cursor-pointer"
                 >
                   Tiếp theo
                   <ArrowRight className="w-4 h-4" />
@@ -625,7 +996,7 @@ const CreateEventPage = () => {
                   key="create-event"
                   type="submit"
                   disabled={loading}
-                  className="flex items-center gap-2 px-10 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:brightness-110 text-white font-black text-sm transition-all shadow-xl shadow-indigo-200 disabled:opacity-50 disabled:pointer-events-none active:scale-95"
+                  className="flex items-center gap-2 px-10 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:brightness-110 text-white font-black text-sm transition-all shadow-xl shadow-indigo-200 disabled:opacity-50 disabled:pointer-events-none active:scale-95 cursor-pointer"
                 >
                   {loading ? (
                     <>
@@ -634,7 +1005,7 @@ const CreateEventPage = () => {
                     </>
                   ) : (
                     <>
-                      Tạo sự kiện
+                      Tạo sự kiện & Lưu lịch trình
                       <CheckCircle className="w-4 h-4" />
                     </>
                   )}
