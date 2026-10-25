@@ -7,7 +7,6 @@ import {
   MessageSquareText,
   Bot,
   BarChart3,
-  Settings,
   HelpCircle,
   Sparkles,
 } from 'lucide-react';
@@ -56,7 +55,6 @@ const VendorSidebar = ({ isCollapsed = false, onToggle }) => {
     { icon: MessageSquareText, label: 'Chat', path: '/vendor/chat' },
     { icon: Bot, label: 'AI hỗ trợ', path: '/vendor/ai' },
     { icon: BarChart3, label: 'Báo cáo', path: '/vendor/reports' },
-    { icon: Settings, label: 'Cài đặt', path: '/vendor/settings' },
     { icon: HelpCircle, label: 'Hỗ trợ', path: '/vendor/help' },
   ];
 

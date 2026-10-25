@@ -16,7 +16,6 @@ const OrganizerSidebar = ({ isCollapsed = false, onToggle }) => {
     { icon: "timeline", label: "Dòng thời gian", path: "/organizer/timeline" },
     { icon: "analytics", label: "Báo cáo", path: "/organizer/reports" },
     { icon: "payments", label: "Tài chính", path: "/organizer/finance" },
-    { icon: "settings", label: "Cài đặt", path: "/organizer/settings" },
     { icon: "help", label: "Hỗ trợ", path: "/organizer/help" },
   ];
 
@@ -71,8 +70,6 @@ const OrganizerSidebar = ({ isCollapsed = false, onToggle }) => {
             ? location.pathname.startsWith('/organizer/reports')
             : item.label === "Tài chính"
             ? location.pathname.startsWith('/organizer/finance')
-            : item.label === "Cài đặt"
-            ? location.pathname.startsWith('/organizer/settings')
             : item.label === "Hỗ trợ"
             ? location.pathname.startsWith('/organizer/help')
             : location.pathname === item.path || (item.path === '/organizer/dashboard' && location.pathname === '/organizer');
