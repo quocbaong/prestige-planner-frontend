@@ -144,8 +144,11 @@ const Header = ({ onToggleSidebar, isSidebarOpen = true }) => {
           {/* Icons */}
           <div className="flex items-center gap-2 relative">
             <button
+              type="button"
+              data-notification-trigger="true"
               onClick={() => setIsNotifOpen(!isNotifOpen)}
               className={`relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition cursor-pointer ${isNotifOpen ? 'bg-primary/10 text-primary border-primary/20' : ''}`}
+              title="Thông báo"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (

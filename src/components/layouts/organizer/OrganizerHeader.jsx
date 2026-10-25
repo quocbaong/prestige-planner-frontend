@@ -125,8 +125,11 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 relative">
               <button
+                type="button"
+                data-notification-trigger="true"
                 onClick={() => setIsNotifOpen(!isNotifOpen)}
-                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all relative"
+                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all relative cursor-pointer"
+                title="Thông báo"
               >
                 <span className="material-symbols-outlined">notifications</span>
                 {unreadCount > 0 && (

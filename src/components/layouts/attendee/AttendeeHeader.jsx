@@ -100,8 +100,11 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
           {/* Notification Icon */}
           <div className="relative">
             <button
+              type="button"
+              data-notification-trigger="true"
               onClick={() => setIsNotifOpen(!isNotifOpen)}
-              className={`p-2 rounded-xl transition-all relative ${isNotifOpen ? 'text-indigo-600 bg-indigo-50' : 'text-slate-400 hover:bg-slate-50'}`}
+              className={`p-2 rounded-xl transition-all relative cursor-pointer ${isNotifOpen ? 'text-indigo-600 bg-indigo-50' : 'text-slate-400 hover:bg-slate-50'}`}
+              title="Thông báo"
             >
               <Bell className="w-6 h-6" />
               {unreadCount > 0 && (

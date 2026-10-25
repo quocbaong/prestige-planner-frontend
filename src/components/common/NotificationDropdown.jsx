@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { notificationService } from '@/services/core/notificationService';
 import {
@@ -14,6 +14,7 @@ import {
 const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const dropdownRef = useRef(null);
   const [selectedNotif, setSelectedNotif] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -35,6 +36,55 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
       fetchNotifications();
     }
   }, [isOpen]);
+
+  // Click outside and escape key handling
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleClickOutside = (event) => {
+      // If modal detail is currently displayed, do not close dropdown
+      if (selectedNotif) return;
+
+      // If clicking inside the dropdown, do nothing
+      if (dropdownRef.current && dropdownRef.current.contains(event.target)) {
+        return;
+      }
+
+      // If clicking on a trigger button that controls this dropdown, let the button handle it
+      if (event.target.closest('[data-notification-trigger]')) {
+        return;
+      }
+
+      onClose?.();
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        if (selectedNotif) {
+          setSelectedNotif(null);
+        } else {
+          onClose?.();
+        }
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose, selectedNotif]);
+
+  // Auto close dropdown on route navigation
+  useEffect(() => {
+    if (isOpen) {
+      onClose?.();
+    }
+  }, [location.pathname]);
 
   if (!isOpen) return null;
 
@@ -135,13 +185,15 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
   };
 
   const handleViewAll = () => {
-    onClose();
+    onClose?.();
     if (location.pathname.startsWith('/admin')) {
       navigate('/admin/notifications');
     } else if (location.pathname.startsWith('/attendee')) {
       navigate('/attendee/notifications');
     } else if (location.pathname.startsWith('/organizer')) {
       navigate('/organizer/notifications');
+    } else if (location.pathname.startsWith('/vendor')) {
+      navigate('/vendor/notifications');
     } else {
       navigate('/attendee/notifications');
     }
@@ -149,7 +201,11 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
 
   return (
     <>
-      <div aria-busy={loading} className="absolute top-[calc(100%+12px)] -right-12 w-[400px] bg-white rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.1)] border border-slate-100 overflow-hidden animate-in fade-in zoom-in slide-in-from-top-2 duration-300 z-[101]">
+      <div
+        ref={dropdownRef}
+        aria-busy={loading}
+        className="absolute top-[calc(100%+12px)] -right-12 w-[400px] bg-white rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.1)] border border-slate-100 overflow-hidden animate-in fade-in zoom-in slide-in-from-top-2 duration-300 z-[101]"
+      >
         {/* Arrow */}
         <div className="absolute -top-2 right-16 w-4 h-4 bg-white border-l border-t border-slate-100 rotate-45"></div>
 
@@ -161,7 +217,23 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
                {getNotificationsList().filter(n => n.unread).length} MỚI
              </span>
           </div>
-          <button className="text-slate-400 hover:text-primary transition-colors">
+          <button
+            type="button"
+            onClick={() => {
+              onClose?.();
+              if (location.pathname.startsWith('/admin')) {
+                navigate('/admin/settings');
+              } else if (location.pathname.startsWith('/attendee')) {
+                navigate('/attendee/settings');
+              } else if (location.pathname.startsWith('/organizer')) {
+                navigate('/organizer/settings');
+              } else if (location.pathname.startsWith('/vendor')) {
+                navigate('/vendor/settings');
+              }
+            }}
+            title="Cài đặt"
+            className="text-slate-400 hover:text-primary transition-colors cursor-pointer"
+          >
              <Settings className="w-4 h-4" />
           </button>
         </div>
@@ -215,7 +287,12 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
 
       {/* Detail Modal Overlay */}
       {selectedNotif && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedNotif(null);
+          }}
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300"
+        >
           <div className="bg-white w-full max-w-lg rounded-[32px] p-8 border border-slate-100 shadow-[0_30px_60px_rgba(0,0,0,0.15)] flex flex-col gap-6 animate-in zoom-in-95 slide-in-from-bottom-4 duration-300">
 
             {/* Header */}

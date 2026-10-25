@@ -178,6 +178,7 @@ const AppRouter = () => {
           <Route path="reports" element={<VendorReportsPage />} />
           <Route path="settings" element={<VendorSettingsPage />} />
           <Route path="help" element={<SupportPage />} />
+          <Route path="notifications" element={<NotificationPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
