@@ -20,7 +20,7 @@ import {
   Loader2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useAuth } from '../../stores/useAuth';
+import { useAuth } from '@/stores/useAuth';
 
 const UserProfileModal = ({ isOpen, onClose, role }) => {
   const { user, updateUser } = useAuth();

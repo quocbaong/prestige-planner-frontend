@@ -1,5 +1,5 @@
 import React from 'react';
-import landingPageImg from '../../assets/lading_page.png';
+import landingPageImg from '@/assets/lading_page.png';
 
 const DashboardMockupSection = () => {
   return (

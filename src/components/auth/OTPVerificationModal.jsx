@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { X, ShieldCheck, Mail, RefreshCw, ArrowRight } from 'lucide-react';
-import { authService } from '../../services/authService';
+import { authService } from '@/services/core/authService';
 import { toast } from 'react-hot-toast';
 
 const OTPVerificationModal = ({ isOpen, email, onClose, onVerified }) => {

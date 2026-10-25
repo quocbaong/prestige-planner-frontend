@@ -9,8 +9,8 @@ import {
   ChevronRight,
   Check
 } from 'lucide-react';
-import logo from '../../assets/logo.png';
-import { useAuth } from '../../stores/useAuth';
+import logo from '@/assets/logo.png';
+import { useAuth } from '@/stores/useAuth';
 import UserProfileModal from '../modals/UserProfileModal';
 
 const LandingNavbar = () => {

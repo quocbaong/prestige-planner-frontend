@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { authService, clearSession } from '../services/authService';
-import { userService } from '../services/userService';
-import { refreshAccessToken, setAccessToken } from '../lib/axios';
-import { AuthContext } from './authContext';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { authService, clearSession } from '@/services/core/authService';
+import { userService } from '@/services/core/userService';
+import { refreshAccessToken, setAccessToken } from '@/lib/axios';
+
+export const AuthContext = createContext(null);
 
 const sanitizeUser = (userData) => {
   if (!userData) return userData;
@@ -175,4 +176,9 @@ export const AuthProvider = ({ children }) => {
       {children}
     </AuthContext.Provider>
   );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  return context;
 };
