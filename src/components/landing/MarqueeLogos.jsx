@@ -1,8 +1,8 @@
-import amazonLogo from '../../assets/marqueel_logo/amazon.svg';
-import businessNzLogo from '../../assets/marqueel_logo/business-nz.png';
-import levisLogo from '../../assets/marqueel_logo/levis.svg';
-import itpMediaLogo from '../../assets/marqueel_logo/itp-media.png';
-import razorpayLogo from '../../assets/marqueel_logo/razorpay.svg';
+import amazonLogo from '@/assets/marqueel_logo/amazon.svg';
+import businessNzLogo from '@/assets/marqueel_logo/business-nz.png';
+import levisLogo from '@/assets/marqueel_logo/levis.svg';
+import itpMediaLogo from '@/assets/marqueel_logo/itp-media.png';
+import razorpayLogo from '@/assets/marqueel_logo/razorpay.svg';
 
 const MarqueeLogos = () => {
   const logos = [

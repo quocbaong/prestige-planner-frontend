@@ -1,4 +1,3 @@
-import { useContext } from 'react';
-import { AuthContext } from './authContext';
-
-export const useAuth = () => useContext(AuthContext);
+export { useAuth, AuthContext, AuthProvider } from './AuthContext';
+import { useAuth } from './AuthContext';
+export default useAuth;
