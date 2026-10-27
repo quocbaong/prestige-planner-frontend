@@ -32,6 +32,8 @@ const SignUpPage = lazyPage(() => import('@/pages/public/auth/SignUpPage'));
 const EventsPage = lazyPage(() => import('@/pages/public/events/EventsPage'));
 const EventDetailPage = lazyPage(() => import('@/pages/public/events/EventDetailPage'));
 const InvitationAcceptPage = lazyPage(() => import('@/pages/public/invitations/InvitationAcceptPage'));
+const PaymentResultPage = lazyPage(() => import('@/pages/public/payment/PaymentResultPage'));
+const CheckoutPage = lazyPage(() => import('@/pages/public/payment/CheckoutPage'));
 
 const DashboardPage = lazyPage(() => import('@/pages/admin/dashboard/DashboardPage'));
 const GlobalEventsPage = lazyPage(() => import('@/pages/admin/events/GlobalEventsPage'));
@@ -112,6 +114,8 @@ const AppRouter = () => {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/invitations/:token" element={<InvitationAcceptPage />} />
+        <Route path="/payment-result" element={<PaymentResultPage />} />
+        <Route path="/checkout/:registrationId" element={<CheckoutPage />} />
 
         {/* Organizer Protected Routes - With Sidebar/Header */}
         <Route path="/admin" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminLayout /></ProtectedRoute>}>

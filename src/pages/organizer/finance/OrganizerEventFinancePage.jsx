@@ -113,9 +113,28 @@ const OrganizerEventFinancePage = () => {
           </p>
         </div>
         <div className="flex gap-3">
-          <button className="px-5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-medium transition-all shadow-sm flex items-center gap-2 text-sm">
+          <button
+            onClick={async () => {
+              try {
+                const res = await financeService.exportFinancialReport('excel');
+                const blob = new Blob([res.data]);
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `BaoCao_TaiChinh_${id}.xlsx`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+              } catch (e) {
+                console.error('Export error', e);
+                alert('Không thể tải xuất tệp báo cáo tài chính.');
+              }
+            }}
+            className="px-5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-medium transition-all shadow-sm flex items-center gap-2 text-sm"
+          >
             <span className="material-symbols-outlined text-xl">download</span>
-            Xuất báo cáo
+            Xuất báo cáo Excel
           </button>
         </div>
       </div>

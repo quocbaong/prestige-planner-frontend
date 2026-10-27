@@ -17,7 +17,8 @@ import {
   ChevronRight,
   ChevronLeft,
   Layers,
-  Printer
+  Printer,
+  XCircle
 } from 'lucide-react';
 import { registrationService } from '@/services/attendee/registrationService';
 import { eventPath } from '@/lib/eventPath';
@@ -59,6 +60,98 @@ const formatPrice = (price) => {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
 };
 
+const getTicketStatusBadge = (status) => {
+  switch (status) {
+    case 'ACTIVE':
+      return (
+        <div className="bg-emerald-100/80 text-emerald-800 px-2.5 py-0.5 rounded-full flex items-center gap-1 text-[10px] font-black uppercase">
+          <CheckCircle2 className="w-3 h-3 text-emerald-700" />
+          <span>Hợp lệ</span>
+        </div>
+      );
+    case 'USED':
+      return (
+        <div className="bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300 px-2.5 py-0.5 rounded-full flex items-center gap-1 text-[10px] font-black uppercase">
+          <Clock className="w-3 h-3 text-slate-600" />
+          <span>Đã check-in</span>
+        </div>
+      );
+    case 'CANCELLED':
+      return (
+        <div className="bg-rose-100 text-rose-800 px-2.5 py-0.5 rounded-full flex items-center gap-1 text-[10px] font-black uppercase">
+          <XCircle className="w-3 h-3 text-rose-700" />
+          <span>Đã hủy</span>
+        </div>
+      );
+    case 'REFUNDED':
+      return (
+        <div className="bg-purple-100 text-purple-800 px-2.5 py-0.5 rounded-full flex items-center gap-1 text-[10px] font-black uppercase">
+          <AlertCircle className="w-3 h-3 text-purple-700" />
+          <span>Đã hoàn</span>
+        </div>
+      );
+    default:
+      return (
+        <div className="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full flex items-center gap-1 text-[10px] font-black uppercase">
+          <Clock className="w-3 h-3 text-amber-700" />
+          <span>{status || 'Chờ kích hoạt'}</span>
+        </div>
+      );
+  }
+};
+
+const renderTicketQrDisplay = (ticket, isSingle = true) => {
+  const isPending = ticket.status === 'PENDING' || !ticket.qrCodeToken;
+  const isUsed = ticket.status === 'USED';
+  const isInvalid = ticket.status === 'CANCELLED' || ticket.status === 'REFUNDED';
+  const qrValue = ticket.qrCodeToken;
+
+  if (isInvalid) {
+    return (
+      <div className={`flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-800 rounded-3xl border border-slate-200/80 p-4 text-center shrink-0 ${isSingle ? 'w-44 h-44 sm:w-52 sm:h-52' : 'w-24 h-24'}`}>
+        <XCircle className={`text-rose-500 mb-1.5 ${isSingle ? 'w-8 h-8' : 'w-5 h-5'}`} />
+        <span className="text-[11px] font-black text-rose-600 leading-tight">
+          {ticket.status === 'CANCELLED' ? 'Vé đã bị hủy' : 'Vé đã hoàn tiền'}
+        </span>
+        <span className="text-[9px] text-slate-400 mt-1">Không thể sử dụng check-in</span>
+      </div>
+    );
+  }
+
+  if (isPending) {
+    return (
+      <div className={`flex flex-col items-center justify-center bg-amber-50/70 dark:bg-amber-950/30 rounded-3xl border border-amber-200/80 p-4 text-center shrink-0 ${isSingle ? 'w-44 h-44 sm:w-52 sm:h-52' : 'w-24 h-24'}`}>
+        <div className="w-8 h-8 border-2 border-amber-500/20 border-t-amber-500 rounded-full animate-spin mb-2"></div>
+        <span className="text-[11px] font-black text-amber-800 dark:text-amber-200 leading-tight">
+          Vé đang được phát
+        </span>
+        <span className="text-[9px] text-amber-600/80 dark:text-amber-400 mt-1">Hệ thống đang tạo mã QR...</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex items-center justify-center shrink-0">
+      <div className={`bg-white p-3.5 rounded-3xl shadow-md shadow-indigo-100/40 border border-slate-100 flex items-center justify-center transition ${isUsed ? 'opacity-30 grayscale filter' : ''}`}>
+        <QRCodeSVG
+          value={qrValue}
+          title="QR Code Check-in"
+          marginSize={2}
+          className={`${isSingle ? 'w-40 h-40 sm:w-48 sm:h-48' : 'w-20 h-20 sm:w-24 sm:h-24'} object-contain`}
+        />
+      </div>
+      {isUsed && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <span className="bg-slate-900/85 text-white font-black text-[10px] uppercase px-3.5 py-1.5 rounded-full shadow-lg tracking-wider border border-white/20">
+            Đã check-in
+          </span>
+        </div>
+      )}
+    </div>
+  );
+};
+
+
 const AttendeeTicketsPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -69,6 +162,30 @@ const AttendeeTicketsPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTicketIndex, setActiveTicketIndex] = useState(0);
   const [ticketViewMode, setTicketViewMode] = useState('single');
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+
+  const handleContinuePayment = (reg) => {
+    if (!reg?.id) return;
+    navigate(`/checkout/${reg.id}`);
+  };
+
+  const handleCancelReg = async (reg) => {
+    if (!reg?.id || !window.confirm('Bạn có chắc chắn muốn hủy đơn đăng ký vé này không?')) return;
+    try {
+      setIsProcessingPayment(true);
+      await registrationService.cancelRegistration(reg.eventId, reg.id);
+      const response = await registrationService.getMyRegistrations();
+      const data = response.data || [];
+      setRegistrations(data);
+      const updated = data.find(r => r.id === reg.id);
+      setSelectedReg(updated || (data.length > 0 ? data[0] : null));
+    } catch (err) {
+      console.error('Failed to cancel registration:', err);
+      alert('Không thể hủy đơn đăng ký. Vui lòng thử lại sau.');
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
 
   useEffect(() => {
     const fetchRegistrations = async () => {
@@ -236,11 +353,22 @@ const AttendeeTicketsPage = () => {
                   >
                     <div className="flex justify-between items-center gap-2 mb-2.5">
                       <div className="flex items-center gap-2">
-                        <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-lg uppercase tracking-wider ${reg.status === 'CONFIRMED'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                        <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-lg uppercase tracking-wider ${
+                          reg.status === 'CONFIRMED'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : reg.status === 'CANCELLED'
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : reg.status === 'REFUNDED'
+                            ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                            : 'bg-amber-50 text-amber-700 border border-amber-200'
                           }`}>
-                          {reg.status === 'CONFIRMED' ? 'Đã xác thực' : 'Đang xử lý'}
+                          {reg.status === 'CONFIRMED'
+                            ? 'Đã xác thực'
+                            : reg.status === 'CANCELLED'
+                            ? 'Đã hủy'
+                            : reg.status === 'REFUNDED'
+                            ? 'Đã hoàn tiền'
+                            : 'Chờ thanh toán'}
                         </span>
                         <div className="flex items-center gap-1.5">
                           <span className={`w-2 h-2 rounded-full bg-gradient-to-r ${regCat.color}`} />
@@ -357,24 +485,63 @@ const AttendeeTicketsPage = () => {
             {/* 4. QR Codes / Tickets Listing inside */}
             <div className="p-6 pt-4 flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col bg-white">
 
-              {activeReg.status !== 'CONFIRMED' && (
+              {activeReg.status === 'PENDING' && (
                 <div className="p-6 bg-gradient-to-br from-amber-50/80 to-orange-50/30 border border-amber-300 rounded-3xl flex items-start gap-4 shadow-sm shadow-amber-100/40">
                   <AlertCircle className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
                   <div className="space-y-3.5 flex-1">
                     <div className="space-y-1">
-                      <h5 className="font-black text-amber-900 text-sm tracking-tight">Giao dịch chưa hoàn tất</h5>
+                      <h5 className="font-black text-amber-900 text-sm tracking-tight">Giao dịch chờ thanh toán</h5>
                       <p className="text-amber-800/80 text-xs leading-relaxed font-semibold">
-                        Đăng ký của bạn chưa được thanh toán thành công. Hãy hoàn tất thanh toán để nhận vé tham gia.
+                        Đăng ký của bạn chưa hoàn tất thanh toán qua PayOS. Vui lòng tiếp tục thanh toán để nhận vé điện tử và mã QR check-in.
                       </p>
                     </div>
+                    <div className="flex flex-wrap gap-2.5">
+                      <button
+                        disabled={isProcessingPayment}
+                        onClick={() => handleContinuePayment(activeReg)}
+                        className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl font-black text-xs transition-all shadow-md shadow-emerald-200/65 inline-flex items-center gap-1.5"
+                      >
+                        <Wallet className="w-3.5 h-3.5" />
+                        {isProcessingPayment ? 'Đang chuyển hướng...' : 'Thanh toán qua PayOS'}
+                      </button>
+                      <button
+                        disabled={isProcessingPayment}
+                        onClick={() => handleCancelReg(activeReg)}
+                        className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl font-bold text-xs transition"
+                      >
+                        Hủy đơn
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeReg.status === 'CANCELLED' && (
+                <div className="p-6 bg-rose-50 border border-rose-200 rounded-3xl flex items-start gap-4">
+                  <AlertCircle className="w-6 h-6 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="space-y-3 flex-1">
+                    <h5 className="font-black text-rose-900 text-sm">Đơn đăng ký đã hủy</h5>
+                    <p className="text-rose-700 text-xs font-medium">
+                      Đơn hàng này đã bị hủy hoặc phiên thanh toán đã hết hạn. Vé giữ chỗ đã được giải phóng lại kho vé.
+                    </p>
                     <button
-                      onClick={() => navigate(eventPath({ id: activeReg.eventId, slug: activeReg.eventSlug }), {
-                        state: { pendingRegistrationId: activeReg.id }
-                      })}
-                      className="bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white px-6 py-2.5 rounded-xl font-black text-xs transition-all shadow-md shadow-indigo-200/65 inline-flex items-center gap-1.5"
+                      onClick={() => navigate(eventPath({ id: activeReg.eventId, slug: activeReg.eventSlug }))}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-black text-xs transition shadow-sm"
                     >
-                      Thanh toán ngay
+                      Đặt vé lại
                     </button>
+                  </div>
+                </div>
+              )}
+
+              {activeReg.status === 'REFUNDED' && (
+                <div className="p-6 bg-purple-50 border border-purple-200 rounded-3xl flex items-start gap-4">
+                  <CheckCircle2 className="w-6 h-6 text-purple-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1 flex-1">
+                    <h5 className="font-black text-purple-900 text-sm">Đã hoàn tiền</h5>
+                    <p className="text-purple-700 text-xs font-medium">
+                      Khoản thanh toán cho đơn vé này đã được hệ thống hoàn tiền thành công.
+                    </p>
                   </div>
                 </div>
               )}
@@ -386,14 +553,7 @@ const AttendeeTicketsPage = () => {
                     return (
                       <div className="flex-1 flex flex-col items-center justify-between p-6 bg-gradient-to-b from-slate-50/80 to-indigo-50/20 rounded-3xl border border-slate-200/70 shadow-sm min-h-0">
                         {/* QR Code container */}
-                        <div className="bg-white p-4 rounded-3xl shadow-md shadow-indigo-100/40 border border-slate-100 flex items-center justify-center shrink-0">
-                          <QRCodeSVG
-                            value={currentTicket.qrCodeToken || currentTicket.ticketCode}
-                            title="QR Code Check-in"
-                            marginSize={2}
-                            className="w-40 h-40 sm:w-48 sm:h-48 object-contain"
-                          />
-                        </div>
+                        {renderTicketQrDisplay(currentTicket, true)}
 
                         {/* Ticket Details */}
                         <div className="text-center space-y-1.5 my-2">
@@ -408,10 +568,7 @@ const AttendeeTicketsPage = () => {
                             <span className="inline-block px-3 py-1 bg-indigo-100/80 text-indigo-800 text-[11px] font-black rounded-xl uppercase tracking-wider">
                               {currentTicket.ticketTypeName}
                             </span>
-                            <div className="bg-emerald-100/80 text-emerald-800 px-3 py-1 rounded-full flex items-center gap-1.5">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-                              <span className="text-[10px] font-black uppercase tracking-wider">Hợp lệ</span>
-                            </div>
+                            {getTicketStatusBadge(currentTicket.status)}
                           </div>
                         </div>
 
@@ -462,24 +619,14 @@ const AttendeeTicketsPage = () => {
                         key={t.id || idx}
                         className="flex flex-col sm:flex-row items-center gap-5 p-5 bg-slate-50/80 border border-slate-200/80 rounded-2xl shrink-0 shadow-sm hover:border-indigo-200 transition"
                       >
-                        <div className="bg-white p-2.5 rounded-xl border border-slate-200/60 shadow-sm shrink-0">
-                          <QRCodeSVG
-                            value={t.qrCodeToken || t.ticketCode}
-                            title="QR Code"
-                            marginSize={2}
-                            className="w-24 h-24 object-contain"
-                          />
-                        </div>
+                        {renderTicketQrDisplay(t, false)}
 
                         <div className="text-center sm:text-left space-y-2 flex-1 min-w-0">
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
                               Vé #{idx + 1}
                             </span>
-                            <div className="bg-emerald-100/80 text-emerald-800 px-2.5 py-0.5 rounded-full flex items-center gap-1 text-[9px] font-black uppercase">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-700" />
-                              Hợp lệ
-                            </div>
+                            {getTicketStatusBadge(t.status)}
                           </div>
                           <p className="text-lg font-black text-indigo-700 tracking-tight font-mono">
                             #{t.ticketCode}

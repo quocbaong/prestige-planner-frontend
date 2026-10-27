@@ -1,12 +1,30 @@
 import api from '@/lib/axios';
+
 export const financeService = {
+  // Organizer endpoints
   getOverview: () => api.get('/organizer/finance/overview'),
   getTransactions: () => api.get('/organizer/finance/transactions'),
   createWithdrawal: (data) => api.post('/organizer/finance/withdrawals', data),
   getWithdrawals: () => api.get('/organizer/finance/withdrawals'),
+  getDashboardFinance: () => api.get('/organizer/dashboard/finance'),
+  getRevenueMetrics: (groupBy = 'month') => api.get(`/organizer/dashboard/revenue?groupBy=${groupBy}`),
+  exportFinancialReport: (format = 'excel') =>
+    api.get(`/organizer/reports/financial?format=${format}`, { responseType: 'blob' }),
+
+  // Admin finance & Payout
   getAdminOverview: () => api.get('/admin/finance/overview'),
   getAdminTransactions: () => api.get('/admin/finance/transactions'),
   getAdminWithdrawals: () => api.get('/admin/finance/withdrawals'),
   processWithdrawal: (id, data) => api.post(`/admin/finance/withdrawals/${id}/process`, data),
+  releaseEscrow: (holdId, data = { reason: 'Event completed' }) =>
+    api.post(`/admin/finance/escrow/${holdId}/release`, data),
   exportAdmin: () => api.get('/admin/finance/export', { responseType: 'blob' }),
+
+  // Admin Payment Settings
+  getPaymentSettings: () => api.get('/admin/settings/payment'),
+  updatePaymentSettings: (data) => api.post('/admin/settings/payment', data),
+
+  // Admin Refunds (Order service)
+  getAdminRefunds: (status = 'REQUIRED') => api.get(`/admin/refunds?status=${status}`),
+  resolveRefund: (id, data = {}) => api.post(`/admin/refunds/${id}/resolve`, data),
 };

@@ -109,7 +109,7 @@ const AttendeeQRPage = () => {
     });
   };
 
-  const qrDataValue = currentTicket?.qrCodeToken || currentTicket?.ticketCode || '';
+  const qrDataValue = currentTicket?.qrCodeToken || '';
 
   return (
     <div className={`transition-colors duration-300 ${isHighContrast ? 'bg-white' : 'bg-[#fbfcff]'} min-h-screen pb-20`}>
