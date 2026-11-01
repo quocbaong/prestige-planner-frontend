@@ -69,9 +69,8 @@ const PaymentResultPage = () => {
       setPollAttempt(attempts);
 
       try {
-        const response = await registrationService.getMyRegistrations();
-        const list = Array.isArray(response.data) ? response.data : [];
-        const found = list.find(r => String(r.id) === String(targetId));
+        const response = await registrationService.getMyRegistrationDetail(targetId);
+        const found = response.data;
 
         if (found) {
           setRegistration(found);

@@ -123,9 +123,8 @@ const CheckoutPage = () => {
         return;
       }
       try {
-        const response = await registrationService.getMyRegistrations();
-        const list = Array.isArray(response.data) ? response.data : [];
-        const found = list.find((r) => String(r.id) === String(targetId));
+        const response = await registrationService.getMyRegistrationDetail(targetId);
+        const found = response.data;
 
         if (found) {
           setRegistration(found);
@@ -193,9 +192,8 @@ const CheckoutPage = () => {
         setError('');
 
         // 1. Fetch registration detail
-        const myRegsRes = await registrationService.getMyRegistrations();
-        const list = Array.isArray(myRegsRes.data) ? myRegsRes.data : [];
-        const found = list.find((r) => String(r.id) === String(registrationId));
+        const myRegsRes = await registrationService.getMyRegistrationDetail(registrationId);
+        const found = myRegsRes.data;
 
         if (!found) {
           setError('Không tìm thấy thông tin đơn đăng ký.');

@@ -13,5 +13,6 @@ export const registrationService = {
   getRegistrations: (eventId) => api.get(`/organizer/events/${eventId}/registrations`),
   getRegistrationDetail: (eventId, id) => api.get(`/organizer/events/${eventId}/registrations/${id}`),
   getMyRegistrations: () => api.get('/attendee/registrations'),
+  getMyRegistrationDetail: (registrationId) => api.get(`/attendee/registrations/${registrationId}`),
   createPaymentLink: (registrationId) => api.post(`/attendee/registrations/${registrationId}/payment-link`),
 };
