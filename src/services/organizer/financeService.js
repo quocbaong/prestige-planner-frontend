@@ -10,6 +10,8 @@ export const financeService = {
   getRevenueMetrics: (groupBy = 'month') => api.get(`/organizer/dashboard/revenue?groupBy=${groupBy}`),
   exportFinancialReport: (format = 'excel') =>
     api.get(`/organizer/reports/financial?format=${format}`, { responseType: 'blob' }),
+  getEventOrderMetrics: (eventId) => api.get(`/organizer/events/${eventId}/order-metrics`),
+  getEventOrderReport: (eventId) => api.get(`/organizer/events/${eventId}/order-report`),
 
   // Admin finance & Payout
   getAdminOverview: () => api.get('/admin/finance/overview'),

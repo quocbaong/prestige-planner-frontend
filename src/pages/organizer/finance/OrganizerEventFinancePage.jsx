@@ -14,28 +14,46 @@ const OrganizerEventFinancePage = () => {
   const [event, setEvent] = useState({ name: 'Đang tải...', date: '---', status: '---', revenue: 0, ticketsSold: 0, maxTickets: 0 });
   const [ticketSales, setTicketSales] = useState([]);
   const [transactions, setTransactions] = useState([]);
+  const [trafficMetrics, setTrafficMetrics] = useState({ pageViews: 0, completedCount: 0 });
   const [loading, setLoading] = useState(true);
-
   useEffect(() => {
     const fetchEventFinance = async () => {
       setLoading(true);
       try {
-        const [eventRes, transRes] = await Promise.all([
+        const [eventRes, transRes, orderMetricsRes, trafficRes, orderReportRes] = await Promise.allSettled([
           eventService.getEvent(id),
-          financeService.getTransactions()
+          financeService.getTransactions(),
+          financeService.getEventOrderMetrics(id),
+          eventService.getEventTrafficMetrics(id),
+          financeService.getEventOrderReport(id)
         ]);
 
-        const ev = eventRes.data;
+        const ev = eventRes.status === 'fulfilled' ? eventRes.value.data : {};
         const tTypes = ev.ticketTypes || [];
-        let totalRev = 0;
+        const orderMetrics = orderMetricsRes.status === 'fulfilled' ? orderMetricsRes.value.data : null;
+        const traffic = trafficRes.status === 'fulfilled' ? trafficRes.value.data : null;
+        const orderReport = orderReportRes.status === 'fulfilled' ? orderReportRes.value.data : null;
+
+        // Breakdown mapping from confirmed order items
+        const itemMap = new Map();
+        if (Array.isArray(orderReport?.itemBreakdown)) {
+          orderReport.itemBreakdown.forEach(item => {
+            if (item?.ticketTypeId) {
+              itemMap.set(String(item.ticketTypeId), item);
+            }
+          });
+        }
+
+        let fallbackRev = 0;
         let totalSold = 0;
         let totalMax = 0;
 
         const mappedTicketSales = tTypes.map(t => {
-          const sold = t.soldQuantity || 0;
+          const reportItem = itemMap.get(String(t.id));
+          const sold = reportItem ? Number(reportItem.quantity || 0) : (t.soldQuantity || 0);
           const price = t.price || 0;
-          const rev = sold * price;
-          totalRev += rev;
+          const rev = reportItem ? Number(reportItem.amount || 0) : (sold * price);
+          fallbackRev += rev;
           totalSold += sold;
           totalMax += (t.totalQuantity || 0);
 
@@ -46,19 +64,36 @@ const OrganizerEventFinancePage = () => {
           };
         });
 
+        const actualRevenue = orderMetrics?.completedAmount != null
+          ? Number(orderMetrics.completedAmount)
+          : fallbackRev;
+
+        const actualTicketsSold = orderMetrics?.ticketQuantity != null
+          ? Number(orderMetrics.ticketQuantity)
+          : (totalSold || ev.currentAttendees || 0);
+
         setEvent({
           name: ev.title || 'Sự kiện không xác định',
           date: ev.startDate ? new Date(ev.startDate).toLocaleDateString('vi-VN') : '--/--/----',
           status: ev.status === 'PUBLISHED' || ev.status === 'ON_SALE' ? 'Đang mở bán' : ev.status === 'DRAFT' ? 'Sắp diễn ra' : 'Hoàn thành',
-          revenue: totalRev,
-          ticketsSold: totalSold || ev.currentAttendees || 0,
+          revenue: actualRevenue,
+          ticketsSold: actualTicketsSold,
           maxTickets: totalMax || ev.maxAttendees || 0
         });
 
         setTicketSales(mappedTicketSales);
 
-        const evTransactions = transRes.data
-          .filter(t => t.eventId === id)
+        const pageViews = traffic?.pageViews != null ? Number(traffic.pageViews) : 0;
+        const completedCount = traffic?.completedCount != null
+          ? Number(traffic.completedCount)
+          : (orderMetrics?.confirmedCount != null ? Number(orderMetrics.confirmedCount) : 0);
+        setTrafficMetrics({ pageViews, completedCount });
+
+        const transData = transRes.status === 'fulfilled' && Array.isArray(transRes.value?.data)
+          ? transRes.value.data
+          : [];
+        const evTransactions = transData
+          .filter(t => String(t.eventId) === String(id))
           .map(t => ({
             id: t.id,
             user: t.userName || t.userEmail || 'Khách hàng',
@@ -170,11 +205,13 @@ const OrganizerEventFinancePage = () => {
             <span className="material-symbols-outlined text-emerald-500">visibility</span>
           </div>
           <div className="text-3xl font-bold text-slate-900 dark:text-white">
-            {loading ? '...' : (event.ticketsSold * 12 + 150).toLocaleString()}
+            {loading ? '...' : (trafficMetrics.pageViews || 0).toLocaleString()}
           </div>
           <div className="text-emerald-500 text-sm font-medium mt-2 flex items-center gap-1">
             <span className="material-symbols-outlined text-base">trending_up</span>
-            Tỷ lệ chuyển đổi {event.ticketsSold > 0 ? '8.8%' : '0%'}
+            Tỷ lệ chuyển đổi {trafficMetrics.pageViews > 0
+              ? `${((trafficMetrics.completedCount / trafficMetrics.pageViews) * 100).toFixed(1)}%`
+              : '0%'}
           </div>
         </div>
 
