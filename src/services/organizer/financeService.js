@@ -20,6 +20,7 @@ export const financeService = {
   processWithdrawal: (id, data) => api.post(`/admin/finance/withdrawals/${id}/process`, data),
   releaseEscrow: (holdId, data = { reason: 'Event completed' }) =>
     api.post(`/admin/finance/escrow/${holdId}/release`, data),
+  getEscrowHolds: (status = 'HELD') => api.get(`/admin/finance/escrow/holds?status=${status}`),
   exportAdmin: () => api.get('/admin/finance/export', { responseType: 'blob' }),
 
   // Admin Payment Settings
