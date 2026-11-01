@@ -443,9 +443,16 @@ const EventDetailPage = () => {
       sessionStorage.setItem('pendingRegistrationId', String(regDetail.id));
       sessionStorage.setItem('pendingEventId', String(regDetail.eventId || event.id));
 
-      // 1. Paid registration -> navigate to dedicated internal Checkout Page!
+      // 1. Paid registration -> persist pending state and navigate to Checkout Page
       if (Number(regDetail.finalAmount) > 0) {
-        navigate(`/checkout/${regDetail.id}`);
+        if (pendingRegistrationStorageKey) {
+          localStorage.setItem(pendingRegistrationStorageKey, String(regDetail.id));
+        }
+        setStoredPendingRegistrationId(String(regDetail.id));
+        setFlowState('payment_pending');
+        navigate(`/checkout/${regDetail.id}`, {
+          state: { pendingRegistrationId: String(regDetail.id) }
+        });
         return;
       }
 
@@ -471,19 +478,6 @@ const EventDetailPage = () => {
         }
       }
 
-      // 3. Paid event without initial paymentUrl -> fetch link
-      if (Number(regDetail.finalAmount) > 0) {
-        try {
-          const linkRes = await registrationService.createPaymentLink(regDetail.id);
-          if (linkRes.data?.paymentUrl) {
-            window.location.assign(linkRes.data.paymentUrl);
-            return;
-          }
-        } catch (linkErr) {
-          console.error('Failed to create payment link', linkErr);
-        }
-      }
-
       if (pendingRegistrationStorageKey) {
         localStorage.setItem(pendingRegistrationStorageKey, String(regDetail.id));
       }
@@ -498,7 +492,12 @@ const EventDetailPage = () => {
 
   const handlePayNow = () => {
     if (!activeRegistration) return;
-    navigate(`/checkout/${activeRegistration.id}`);
+    if (pendingRegistrationStorageKey) {
+      localStorage.setItem(pendingRegistrationStorageKey, String(activeRegistration.id));
+    }
+    navigate(`/checkout/${activeRegistration.id}`, {
+      state: { pendingRegistrationId: String(activeRegistration.id) }
+    });
   };
 
   const handleConfirmFreeRegistration = async () => {
