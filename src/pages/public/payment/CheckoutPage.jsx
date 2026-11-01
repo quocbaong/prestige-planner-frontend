@@ -554,7 +554,7 @@ const CheckoutPage = () => {
                 {reviewMessage || 'Giao dịch của bạn đang được bộ phận tài chính kiểm tra đối soát thủ công.'}
               </p>
               <p className="text-[11px] text-slate-400">
-                Vui lòng liên hệ bộ phận hỗ trợ kèm mã đơn đăng ký #{String(registration?.id).substring(0, 8).toUpperCase()} để được trợ giúp.
+                Vui lòng liên hệ bộ phận hỗ trợ kèm mã đơn đăng ký {registration?.orderNumber || `#${String(registration?.id).substring(0, 8).toUpperCase()}`} để được trợ giúp.
               </p>
             </div>
             <div className="flex flex-col gap-2.5 pt-1">
@@ -633,7 +633,7 @@ const CheckoutPage = () => {
                   <div className="flex justify-between text-slate-500">
                     <span>Mã đơn đăng ký:</span>
                     <span className="font-mono font-bold text-indigo-600">
-                      #{String(registration?.id).substring(0, 8).toUpperCase()}
+                      {registration?.orderNumber || `#${String(registration?.id).substring(0, 8).toUpperCase()}`}
                     </span>
                   </div>
                   <div className="flex justify-between items-center pt-2 border-t border-slate-200 dark:border-slate-700">

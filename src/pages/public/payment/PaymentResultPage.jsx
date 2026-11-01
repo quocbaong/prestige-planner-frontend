@@ -51,11 +51,19 @@ const PaymentResultPage = () => {
 
   useEffect(() => {
     isUnmountedRef.current = false;
+    const queryRegId = searchParams.get('registrationId');
+    const queryEventId = searchParams.get('eventId');
+    if (queryRegId) {
+      sessionStorage.setItem('pendingRegistrationId', queryRegId);
+    }
+    if (queryEventId) {
+      sessionStorage.setItem('pendingEventId', queryEventId);
+    }
     return () => {
       isUnmountedRef.current = true;
       clearTimeout(pollTimerRef.current);
     };
-  }, []);
+  }, [searchParams]);
 
   const startPolling = useCallback(async (targetId) => {
     clearTimeout(pollTimerRef.current);
@@ -333,7 +341,7 @@ const PaymentResultPage = () => {
                     <div>
                       <span className="text-slate-400 block font-medium">Mã đăng ký</span>
                       <span className="font-bold text-slate-900 dark:text-slate-200 font-mono">
-                        #{String(registration.id).substring(0, 8).toUpperCase()}
+                        {registration.orderNumber || `#${String(registration.id).substring(0, 8).toUpperCase()}`}
                       </span>
                     </div>
                     <div>
@@ -552,7 +560,7 @@ const PaymentResultPage = () => {
                   <div className="flex justify-between items-center">
                     <span className="text-slate-400">Mã đơn:</span>
                     <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-                      #{String(registration.id).substring(0, 8).toUpperCase()}
+                      {registration.orderNumber || `#${String(registration.id).substring(0, 8).toUpperCase()}`}
                     </span>
                   </div>
                   <div className="flex justify-between items-center pt-2 border-t border-slate-200/60 dark:border-slate-700">

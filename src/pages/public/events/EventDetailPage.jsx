@@ -976,7 +976,7 @@ const EventDetailPage = () => {
                           </div>
                           <div className="flex justify-between">
                             <span>Mã đăng ký:</span>
-                            <span className="text-indigo-600 font-black">#{activeRegistration.id.toString().substring(0, 8).toUpperCase()}</span>
+                            <span className="text-indigo-600 font-black">{activeRegistration.orderNumber || `#${activeRegistration.id.toString().substring(0, 8).toUpperCase()}`}</span>
                           </div>
                           <div className="flex justify-between pt-3 border-t border-slate-200/50">
                             <span>Thành tiền:</span>
