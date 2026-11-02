@@ -9,7 +9,6 @@ import {
   QrCode,
   Star,
   Heart,
-  Settings,
   HelpCircle
 } from 'lucide-react';
 const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, onClick }) => (
@@ -124,13 +123,6 @@ const AttendeeSidebar = ({ isCollapsed = false, onToggle }) => {
           active={isActive('/attendee/favorites')}
           isCollapsed={isCollapsed}
           onClick={() => navigate('/attendee/favorites')}
-        />
-        <SidebarItem
-          icon={Settings}
-          label="Cài đặt"
-          active={isActive('/attendee/settings')}
-          isCollapsed={isCollapsed}
-          onClick={() => navigate('/attendee/settings')}
         />
         <SidebarItem
           icon={HelpCircle}

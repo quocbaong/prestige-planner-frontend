@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  MessageSquare,
   Search,
   Settings,
   ChevronRight,
@@ -26,15 +27,39 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
+import NotificationDropdown from '../../common/NotificationDropdown';
+import { notificationService } from '@/services/core/notificationService';
 
 const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isEditAccountModalOpen, setIsEditAccountModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState('profile'); // 'profile' | 'security'
   const [showPassword, setShowPassword] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout, updateUser } = useAuth();
+
+  const fetchNotifications = async () => {
+    try {
+      const response = await notificationService.list();
+      setNotifications(response.data || []);
+    } catch (error) {
+      console.error('Lỗi khi tải thông báo:', error);
+    }
+  };
+
+  useEffect(() => {
+    const initialLoad = setTimeout(fetchNotifications, 0);
+    const interval = setInterval(fetchNotifications, 30000);
+    return () => {
+      clearTimeout(initialLoad);
+      clearInterval(interval);
+    };
+  }, []);
+
+  const unreadCount = notifications.filter(n => n.unread).length;
 
   // State form chỉnh sửa tài khoản
   const [accountForm, setAccountForm] = useState({
@@ -168,9 +193,43 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               />
             </div>
 
-            <button className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100">
-              <Bell className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-2">
+              {/* Chat Button - Opens Full Screen Chat */}
+              <button
+                type="button"
+                onClick={() => navigate('/vendor/chat')}
+                className="relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition cursor-pointer hover:text-primary hover:border-primary/30"
+                title="Tin nhắn & Trao đổi với Ban Tổ Chức"
+              >
+                <MessageSquare className="h-4 w-4" />
+                <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border-2 border-white">
+                  2
+                </span>
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  data-notification-trigger="true"
+                  onClick={() => setIsNotifOpen(!isNotifOpen)}
+                  className={`relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition cursor-pointer ${isNotifOpen ? 'bg-primary/10 text-primary border-primary/20' : ''}`}
+                  title="Thông báo"
+                >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border-2 border-white animate-pulse">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              <NotificationDropdown
+                isOpen={isNotifOpen}
+                onClose={() => setIsNotifOpen(false)}
+                onNotificationStateChanged={fetchNotifications}
+              />
+            </div>
+          </div>
 
 
 

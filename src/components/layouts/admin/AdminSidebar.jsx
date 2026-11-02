@@ -7,7 +7,6 @@ import {
   Users,
   BarChart3,
   Wallet,
-  Settings,
   HelpCircle,
   Megaphone,
   MessageSquare,
@@ -101,7 +100,6 @@ const Sidebar = ({ isCollapsed = false, onToggle }) => {
     { icon: Users, label: 'Quản lý người dùng', path: '/admin/users' },
     { icon: BarChart3, label: 'Báo cáo', path: '/admin/reports' },
     { icon: Wallet, label: 'Tài chính', path: '/admin/finance' },
-    { icon: Settings, label: 'Cài đặt', path: '/admin/settings' },
     { icon: HelpCircle, label: 'Hỗ trợ', path: '/admin/help' },
   ];
 

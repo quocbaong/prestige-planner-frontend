@@ -407,11 +407,14 @@ const OrganizerServicesPage = () => {
     e.preventDefault();
     if (!chatMessage.trim() || !chatModalService) return;
 
+    const targetService = chatModalService;
+    const initialMsg = chatMessage.trim();
     toast.success(
-      `Đã gửi tin nhắn trao đổi tới nhà cung cấp ${chatModalService.vendorName}! Đối tác sẽ phản hồi trong 15-30 phút.`
+      `Đã gửi tin nhắn trao đổi tới nhà cung cấp ${targetService.vendorName}! Đang mở trang Tin nhắn...`
     );
     setChatMessage('');
     setChatModalService(null);
+    navigate('/organizer/chat', { state: { service: targetService, initialMessage: initialMsg } });
   };
 
   const formatVND = (num) => {
@@ -1406,21 +1409,36 @@ const OrganizerServicesPage = () => {
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => setChatModalService(null)}
-                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-100 transition"
+                    onClick={() => {
+                      const targetService = chatModalService;
+                      setChatModalService(null);
+                      navigate('/organizer/chat', { state: { service: targetService } });
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer"
                   >
-                    Đóng
+                    <span>Mở trang Chat đầy đủ</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
                   </button>
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shadow-md transition"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    Gửi tin nhắn trao đổi
-                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setChatModalService(null)}
+                      className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-100 transition"
+                    >
+                      Đóng
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shadow-md transition"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Gửi tin nhắn trao đổi
+                    </button>
+                  </div>
                 </div>
               </form>
             </div>

@@ -617,7 +617,7 @@ const VendorOrdersPage = () => {
                   </button>
 
                   <button
-                    onClick={() => navigate('/vendor/chat')}
+                    onClick={() => navigate('/vendor/chat', { state: { order } })}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
@@ -760,8 +760,9 @@ const VendorOrdersPage = () => {
                     </a>
                     <button
                       onClick={() => {
+                        const targetOrder = selectedDetailOrder;
                         setSelectedDetailOrder(null);
-                        navigate('/vendor/chat');
+                        navigate('/vendor/chat', { state: { order: targetOrder } });
                       }}
                       className="inline-flex items-center gap-1 rounded-xl bg-primary/10 px-3 py-2 font-bold text-primary hover:bg-primary/20"
                     >
