@@ -180,6 +180,12 @@ const SettingsPage = () => {
         setSaving(false);
         return;
       } else if (activeTab === 'finance') {
+        const rate = parseFloat(commissionRate);
+        if (isNaN(rate) || rate < 0 || rate > 100) {
+          showToast('Tỷ lệ hoa hồng phải là số từ 0% đến 100%!', 'error');
+          setSaving(false);
+          return;
+        }
         const saved = await settingsService.savePayment({
           'finance.currency': currency,
           'finance.commissionRate': String(commissionRate),
@@ -618,63 +624,113 @@ const SettingsPage = () => {
             {activeTab === 'finance' && (
               <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900">Cấu hình Tài chính & Hoa hồng sàn</h3>
+                  <h3 className="text-lg font-bold text-slate-900">Cấu hình Tài chính & Phí sàn</h3>
                   <p className="text-xs text-slate-500 mt-0.5">Thiết lập các mức giá, tỷ lệ chiết khấu giao dịch và tiền tệ mặc định trên hệ thống.</p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                <div className="flex flex-wrap items-start gap-10 sm:gap-16 lg:gap-20">
+                  <div className="w-52">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5 whitespace-nowrap">
                       Tiền tệ hiển thị mặc định
                     </label>
-                    <select
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
-                    >
-                      <option>VNĐ - Việt Nam Đồng</option>
-                      <option>USD - Đô la Mỹ</option>
-                      <option>EUR - Đồng Euro</option>
-                    </select>
+                    <div className="relative">
+                      <select
+                        value={currency}
+                        onChange={(e) => setCurrency(e.target.value)}
+                        className="w-full rounded-[8px] border border-slate-200 bg-white px-3.5 pr-8 py-2 text-sm font-medium text-slate-800 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none appearance-none cursor-pointer transition shadow-2xs hover:border-slate-300"
+                      >
+                        <option>VNĐ - Việt Nam Đồng</option>
+                        <option>USD - Đô la Mỹ</option>
+                        <option>EUR - Đồng Euro</option>
+                      </select>
+                      <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 rotate-90 pointer-events-none" />
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  <div className="w-40">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5 whitespace-nowrap">
                       Tỷ lệ hoa hồng sàn (%)
                     </label>
-                    <input
-                      type="number"
-                      value={commissionRate}
-                      onChange={(e) => setCommissionRate(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
-                    />
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        value={commissionRate}
+                        onChange={(e) => setCommissionRate(e.target.value)}
+                        placeholder="0"
+                        className="w-full rounded-[8px] border border-slate-200 bg-white px-3.5 pr-8 py-2 text-sm font-semibold font-mono text-slate-800 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none transition shadow-2xs hover:border-slate-300"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 pointer-events-none">
+                        %
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Gateway Integration Card */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[10px] border border-slate-200/80 bg-slate-50/50">
+                  <div className="flex items-center gap-4 min-w-0 flex-1">
+                    <img src="/images/payos/payos-logo.svg" alt="payOS" className="h-9 sm:h-10 w-auto object-contain shrink-0" />
+                    <div className="border-l border-slate-200 pl-4 space-y-2 min-w-0">
+                      <div className="text-sm font-bold text-slate-800 flex items-center gap-2.5 flex-wrap">
+                        <span className="whitespace-nowrap">Cổng thanh toán chính PayOS</span>
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 rounded-md whitespace-nowrap shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          Đang kết nối
+                        </span>
+                      </div>
+                      <p className="text-[13px] text-slate-500 leading-relaxed">Tự động tạo mã QR VietQR Napas 24/7, xác thực giao dịch thời gian thực.</p>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right sm:self-center">
+                    <span className="inline-flex items-center whitespace-nowrap text-[13px] font-semibold text-slate-500 bg-white border border-slate-200 px-3.5 py-1.5 rounded-[8px] shadow-2xs">
+                      Mặc định hệ thống
+                    </span>
                   </div>
                 </div>
 
                 <div className="space-y-3 pt-2">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Gói tài khoản đơn vị tổ chức (Platform Subscription)
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      Gói tài khoản đơn vị tổ chức (Platform Subscription)
+                    </label>
+                    <span className="text-xs text-slate-400">Chọn gói áp dụng cho Organizer</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                     {[
-                      { plan: 'CƠ BẢN', price: '2.0 triệu / tháng', quota: 'Tối đa 500 vé / sự kiện' },
-                      { plan: 'NÂNG CAO', price: '5.0 triệu / tháng', quota: 'Tối đa 5.000 vé / sự kiện' },
-                      { plan: 'DOANH NGHIỆP', price: 'Thỏa thuận riêng', quota: 'Không giới hạn quy mô' },
-                    ].map((item) => (
-                      <div
-                        key={item.plan}
-                        onClick={() => setSubscriptionPlan(item.plan)}
-                        className={`cursor-pointer rounded-2xl border-2 p-4 text-center transition-all ${
-                          subscriptionPlan === item.plan
-                            ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
-                            : 'border-slate-100 hover:border-slate-200 bg-slate-50/50'
-                        }`}
-                      >
-                        <span className="block text-[10px] font-black uppercase text-slate-400 tracking-wider mb-1">{item.plan}</span>
-                        <span className="block text-base font-black text-slate-800">{item.price}</span>
-                        <span className="block text-[11px] text-slate-500 mt-1">{item.quota}</span>
-                      </div>
-                    ))}
+                      { plan: 'CƠ BẢN', price: '2.0 triệu', period: '/ tháng', quota: 'Tối đa 500 vé / sự kiện' },
+                      { plan: 'NÂNG CAO', price: '5.0 triệu', period: '/ tháng', quota: 'Tối đa 5.000 vé / sự kiện' },
+                      { plan: 'DOANH NGHIỆP', price: 'Thỏa thuận riêng', period: '', quota: 'Không giới hạn quy mô' },
+                    ].map((item) => {
+                      const isSelected = subscriptionPlan === item.plan;
+                      return (
+                        <div
+                          key={item.plan}
+                          onClick={() => setSubscriptionPlan(item.plan)}
+                          className={`relative cursor-pointer rounded-[10px] border-2 p-4 text-center transition-all ${
+                            isSelected
+                              ? 'border-primary bg-primary/5 ring-1 ring-primary/20 shadow-xs'
+                              : 'border-slate-100 hover:border-slate-200 bg-slate-50/50 hover:bg-slate-50'
+                          }`}
+                        >
+                          {isSelected && (
+                            <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shadow-xs">
+                              <Check className="w-3 h-3 stroke-[3]" />
+                            </div>
+                          )}
+                          <span className={`block text-[10px] font-black uppercase tracking-wider mb-1 ${isSelected ? 'text-primary' : 'text-slate-400'}`}>
+                            {item.plan}
+                          </span>
+                          <div className="flex items-baseline justify-center gap-1">
+                            <span className="text-lg font-black text-slate-800">{item.price}</span>
+                            {item.period && <span className="text-xs font-semibold text-slate-500">{item.period}</span>}
+                          </div>
+                          <span className="block text-xs text-slate-500 mt-1">{item.quota}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -682,7 +738,7 @@ const SettingsPage = () => {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-primary-dark transition disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-[8px] bg-primary px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-primary-hover transition disabled:opacity-50 cursor-pointer"
                   >
                     {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                     Lưu cấu hình tài chính

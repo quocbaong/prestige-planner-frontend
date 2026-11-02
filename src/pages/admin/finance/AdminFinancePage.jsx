@@ -20,9 +20,7 @@ import {
   AlertCircle,
   RefreshCw,
   Layers,
-  Settings,
   ShieldCheck,
-  Check,
   HelpCircle,
   Send
 } from 'lucide-react';
@@ -46,7 +44,7 @@ const formatDate = (dateStr) => {
 };
 
 const AdminFinancePage = () => {
-  const [activeTab, setActiveTab] = useState('payouts'); // 'payouts' | 'refunds' | 'transactions' | 'settings' | 'escrow'
+  const [activeTab, setActiveTab] = useState('payouts'); // 'payouts' | 'refunds' | 'transactions' | 'escrow'
   const [loading, setLoading] = useState(true);
 
   // Overview metrics
@@ -61,7 +59,6 @@ const AdminFinancePage = () => {
   const [withdrawals, setWithdrawals] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [refunds, setRefunds] = useState([]);
-  const [settings, setSettings] = useState({});
 
   // Filters & Search
   const [payoutFilter, setPayoutFilter] = useState('ALL');
@@ -93,8 +90,6 @@ const AdminFinancePage = () => {
   const [detailError, setDetailError] = useState('');
   const [selectedEscrowHold, setSelectedEscrowHold] = useState(null);
   const [escrowReasonInput, setEscrowReasonInput] = useState('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
-  // Commission Settings state
-  const [commissionRateInput, setCommissionRateInput] = useState('10');
   const [toast, setToast] = useState({ message: '', type: 'success', visible: false });
 
   const showToast = (message, type = 'success') => {
@@ -105,12 +100,11 @@ const AdminFinancePage = () => {
   const fetchAllData = useCallback(async () => {
     try {
       setLoading(true);
-      const [overviewRes, withdrawalsRes, transRes, refundsRes, settingsRes, escrowRes] = await Promise.all([
+      const [overviewRes, withdrawalsRes, transRes, refundsRes, escrowRes] = await Promise.all([
         financeService.getAdminOverview().catch(() => ({ data: {} })),
         financeService.getAdminWithdrawals().catch(() => ({ data: [] })),
         financeService.getAdminTransactions().catch(() => ({ data: [] })),
         financeService.getAdminRefunds(refundFilter).catch(() => ({ data: [] })),
-        financeService.getPaymentSettings().catch(() => ({ data: {} })),
         financeService.getEscrowEvents(escrowFilter, escrowPage).then(res => { setEscrowError(''); return res; }).catch(() => { setEscrowError('Không thể tải danh sách ký quỹ. Vui lòng thử lại.'); return { data: {} }; })
       ]);
 
@@ -120,11 +114,6 @@ const AdminFinancePage = () => {
       setRefunds(Array.isArray(refundsRes.data) ? refundsRes.data : []);
       setEscrowHolds(Array.isArray(escrowRes.data?.content) ? escrowRes.data.content : []);
       setEscrowTotalPages(escrowRes.data?.totalPages || 0);
-      const currentSettings = settingsRes.data || {};
-      setSettings(currentSettings);
-      if (currentSettings['finance.commissionRate']) {
-        setCommissionRateInput(currentSettings['finance.commissionRate']);
-      }
     } catch (err) {
       console.error('Failed to load admin finance data:', err);
       showToast('Không thể tải dữ liệu tài chính từ máy chủ', 'error');
@@ -271,28 +260,6 @@ const AdminFinancePage = () => {
     } catch (err) {
       console.error('Release escrow error:', err);
       showToast(err.response?.data?.message || 'Không thể giải phóng Escrow này hoặc đã được giải phóng trước đó', 'error');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  // Handle Update Commission Rate Setting
-  const handleSaveCommissionRate = async () => {
-    const rate = parseFloat(commissionRateInput);
-    if (isNaN(rate) || rate < 0 || rate > 100) {
-      showToast('Tỷ lệ hoa hồng phải là số từ 0% đến 100%!', 'error');
-      return;
-    }
-    try {
-      setActionLoading(true);
-      await financeService.updatePaymentSettings({
-        'finance.commissionRate': String(rate)
-      });
-      showToast(`Cập nhật tỷ lệ hoa hồng nền tảng thành ${rate}% thành công!`);
-      fetchAllData();
-    } catch (err) {
-      console.error('Update settings error:', err);
-      showToast(err.response?.data?.message || 'Không thể lưu cài đặt hoa hồng', 'error');
     } finally {
       setActionLoading(false);
     }
@@ -492,18 +459,6 @@ const AdminFinancePage = () => {
             )}
           </button>
 
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
-              activeTab === 'settings' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
-            }`}
-          >
-            <Settings className="w-4 h-4" />
-            Cấu hình Phí sàn
-            {activeTab === 'settings' && (
-              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
-            )}
-          </button>
         </div>
 
         {/* TAB 1: PAYOUT MANAGEMENT */}
@@ -1016,70 +971,6 @@ const AdminFinancePage = () => {
           </div>
         )}
 
-        {/* TAB 5: COMMISSION SETTINGS */}
-        {activeTab === 'settings' && (
-          <div className="p-8 max-w-xl mx-auto space-y-6">
-            <div className="text-center space-y-1.5">
-              <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mx-auto">
-                <Settings className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-black text-slate-900 dark:text-white">
-                Cấu hình Phí sàn & Hoa hồng
-              </h3>
-              <p className="text-slate-500 text-xs">
-                Tỷ lệ chiết khấu thu từ các đơn bán vé khi Admin giải phóng Escrow
-              </p>
-            </div>
-
-            <div className="bg-slate-50 dark:bg-slate-800/50 p-6 rounded-3xl border border-slate-200 dark:border-slate-700 space-y-5">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Tỷ lệ hoa hồng nền tảng (% chiết khấu)
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.5"
-                    value={commissionRateInput}
-                    onChange={(e) => setCommissionRateInput(e.target.value)}
-                    className="w-full pl-4 pr-12 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-base font-bold font-mono outline-none"
-                  />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 font-black text-slate-400">%</span>
-                </div>
-                <p className="text-[11px] text-slate-400">
-                  Ví dụ: 10% đồng nghĩa với việc đơn 1.000.000đ khi release sẽ thu 100.000đ hoa hồng và 900.000đ về ví Organizer.
-                </p>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500">
-                <div className="flex justify-between">
-                  <span>Đơn vị tiền tệ:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">
-                    {settings['finance.currency'] || 'VND'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Cổng thanh toán chính:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">
-                    PayOS Gateway
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={handleSaveCommissionRate}
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black text-xs rounded-2xl transition shadow-lg shadow-indigo-100 dark:shadow-none flex items-center justify-center gap-2"
-              >
-                <Check className="w-4 h-4" />
-                {actionLoading ? 'Đang lưu...' : 'Lưu cấu hình phí sàn'}
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
             {typeof document !== 'undefined' && createPortal(
