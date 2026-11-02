@@ -52,7 +52,6 @@ const VendorSidebar = ({ isCollapsed = false, onToggle }) => {
     { icon: LayoutDashboard, label: 'Tổng quan', path: '/vendor/dashboard' },
     { icon: BriefcaseBusiness, label: 'Dịch vụ', path: '/vendor/services' },
     { icon: ShoppingBag, label: 'Đơn hàng', path: '/vendor/orders' },
-    { icon: MessageSquareText, label: 'Chat', path: '/vendor/chat' },
     { icon: Bot, label: 'AI hỗ trợ', path: '/vendor/ai' },
     { icon: BarChart3, label: 'Báo cáo', path: '/vendor/reports' },
     { icon: HelpCircle, label: 'Hỗ trợ', path: '/vendor/help' },

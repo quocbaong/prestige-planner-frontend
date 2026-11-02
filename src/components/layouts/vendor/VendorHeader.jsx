@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  MessageSquare,
   Search,
   Settings,
   ChevronRight,
@@ -192,14 +193,28 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               />
             </div>
 
-            <div className="flex items-center gap-2 relative">
+            <div className="flex items-center gap-2">
+              {/* Chat Button - Opens Full Screen Chat */}
               <button
                 type="button"
-                data-notification-trigger="true"
-                onClick={() => setIsNotifOpen(!isNotifOpen)}
-                className={`relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition cursor-pointer ${isNotifOpen ? 'bg-primary/10 text-primary border-primary/20' : ''}`}
-                title="Thông báo"
+                onClick={() => navigate('/vendor/chat')}
+                className="relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition cursor-pointer hover:text-primary hover:border-primary/30"
+                title="Tin nhắn & Trao đổi với Ban Tổ Chức"
               >
+                <MessageSquare className="h-4 w-4" />
+                <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border-2 border-white">
+                  2
+                </span>
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  data-notification-trigger="true"
+                  onClick={() => setIsNotifOpen(!isNotifOpen)}
+                  className={`relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition cursor-pointer ${isNotifOpen ? 'bg-primary/10 text-primary border-primary/20' : ''}`}
+                  title="Thông báo"
+                >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
                   <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border-2 border-white animate-pulse">
@@ -214,6 +229,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                 onNotificationStateChanged={fetchNotifications}
               />
             </div>
+          </div>
 
 
 

@@ -28,7 +28,7 @@ const OrganizerLayout = () => {
           width: isSidebarOpen ? 'calc(100% - 256px)' : 'calc(100% - 80px)'
         }}
         transition={{ type: 'spring', damping: 26, stiffness: 240 }}
-        className="flex-1 flex flex-col min-h-screen relative"
+        className="flex-1 flex flex-col min-h-screen relative min-w-0 max-w-full overflow-x-hidden"
       >
         <div className="sticky top-0 z-50 w-full">
           <OrganizerHeader
@@ -36,7 +36,7 @@ const OrganizerLayout = () => {
             isSidebarOpen={isSidebarOpen}
           />
         </div>
-        <main className="flex-1 w-full relative">
+        <main className="flex-1 w-full relative min-w-0">
           <Outlet />
         </main>
       </Motion.div>

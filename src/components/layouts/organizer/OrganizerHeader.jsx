@@ -55,6 +55,7 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
       { path: "/organizer/dashboard", label: "Tổng quan" },
       { path: "/organizer/events", label: "Quản lý Sự kiện" },
       { path: "/organizer/services", label: "Chợ Dịch Vụ Sự Kiện" },
+      { path: "/organizer/chat", label: "Tin nhắn & Trao đổi với Vendor" },
       { path: "/organizer/attendees", label: "Danh sách Khách mời" },
       { path: "/organizer/schedule", label: "Quản lý Lịch trình" },
       { path: "/organizer/timeline", label: "Quản lý Dòng thời gian" },
@@ -122,7 +123,20 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            {/* Chat Icon Button - Opens Full Screen Chat */}
+            <button
+              type="button"
+              onClick={() => navigate('/organizer/chat')}
+              className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all relative cursor-pointer"
+              title="Tin nhắn & Trao đổi với Vendor"
+            >
+              <span className="material-symbols-outlined">chat</span>
+              <span className="absolute -top-0.5 -right-0.5 bg-indigo-600 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border border-white">
+                3
+              </span>
+            </button>
+
             <div className="flex items-center gap-2 relative">
               <button
                 type="button"

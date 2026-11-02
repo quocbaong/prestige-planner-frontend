@@ -73,6 +73,8 @@ const VendorServicesPage = lazyPage(() => import('@/pages/vendor/services/Vendor
 const VendorOrdersPage = lazyPage(() => import('@/pages/vendor/orders/VendorOrdersPage'));
 const VendorReportsPage = lazyPage(() => import('@/pages/vendor/reports/VendorReportsPage'));
 const VendorSettingsPage = lazyPage(() => import('@/pages/vendor/settings/VendorSettingsPage'));
+const VendorChatPage = lazyPage(() => import('@/pages/vendor/chat/VendorChatPage'));
+const OrganizerChatPage = lazyPage(() => import('@/pages/organizer/chat/OrganizerChatPage'));
 
 const NotificationPage = lazyPage(() => import('@/pages/shared/NotificationPage'));
 const SupportPage = lazyPage(() => import('@/pages/shared/SupportPage'));
@@ -173,13 +175,30 @@ const AppRouter = () => {
           <Route path="dashboard" element={<VendorDashboardPage />} />
           <Route path="services" element={<VendorServicesPage />} />
           <Route path="orders" element={<VendorOrdersPage />} />
-          <Route path="chat" element={<VendorDashboardPage />} />
           <Route path="ai" element={<VendorDashboardPage />} />
           <Route path="reports" element={<VendorReportsPage />} />
           <Route path="settings" element={<VendorSettingsPage />} />
           <Route path="help" element={<SupportPage />} />
           <Route path="notifications" element={<NotificationPage />} />
         </Route>
+
+        {/* Full Screen Standalone Chat Routes - Pure Chat View, no sidebars */}
+        <Route
+          path="/organizer/chat"
+          element={
+            <ProtectedRoute allowedRoles={['ORGANIZER']}>
+              <OrganizerChatPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/vendor/chat"
+          element={
+            <ProtectedRoute allowedRoles={['VENDOR']}>
+              <VendorChatPage />
+            </ProtectedRoute>
+          }
+        />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

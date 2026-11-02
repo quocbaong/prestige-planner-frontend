@@ -60,6 +60,8 @@ const OrganizerSidebar = ({ isCollapsed = false, onToggle }) => {
             ? location.pathname.startsWith('/organizer/events')
             : item.label === "Chợ dịch vụ"
             ? location.pathname.startsWith('/organizer/services')
+            : item.label === "Tin nhắn & Chat"
+            ? location.pathname.startsWith('/organizer/chat')
             : item.label === "Khách mời"
             ? location.pathname.startsWith('/organizer/attendees')
             : item.label === "Lịch trình"
