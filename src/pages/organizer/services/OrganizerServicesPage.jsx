@@ -407,12 +407,14 @@ const OrganizerServicesPage = () => {
     e.preventDefault();
     if (!chatMessage.trim() || !chatModalService) return;
 
+    const targetService = chatModalService;
+    const initialMsg = chatMessage.trim();
     toast.success(
-      `Đã gửi tin nhắn trao đổi tới nhà cung cấp ${chatModalService.vendorName}! Đang mở trang Tin nhắn...`
+      `Đã gửi tin nhắn trao đổi tới nhà cung cấp ${targetService.vendorName}! Đang mở trang Tin nhắn...`
     );
     setChatMessage('');
     setChatModalService(null);
-    navigate('/organizer/chat');
+    navigate('/organizer/chat', { state: { service: targetService, initialMessage: initialMsg } });
   };
 
   const formatVND = (num) => {
@@ -1411,8 +1413,9 @@ const OrganizerServicesPage = () => {
                   <button
                     type="button"
                     onClick={() => {
+                      const targetService = chatModalService;
                       setChatModalService(null);
-                      navigate('/organizer/chat');
+                      navigate('/organizer/chat', { state: { service: targetService } });
                     }}
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer"
                   >
