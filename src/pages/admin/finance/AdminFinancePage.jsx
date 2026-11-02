@@ -83,6 +83,14 @@ const AdminFinancePage = () => {
   // Escrow Management state
   const [escrowHolds, setEscrowHolds] = useState([]);
   const [escrowFilter, setEscrowFilter] = useState('HELD');
+  const [escrowPage, setEscrowPage] = useState(0);
+  const [escrowTotalPages, setEscrowTotalPages] = useState(0);
+  const [escrowError, setEscrowError] = useState('');
+  const [detailEvent, setDetailEvent] = useState(null);
+  const [detailHolds, setDetailHolds] = useState([]);
+  const [detailPage, setDetailPage] = useState(0);
+  const [detailTotalPages, setDetailTotalPages] = useState(0);
+  const [detailError, setDetailError] = useState('');
   const [selectedEscrowHold, setSelectedEscrowHold] = useState(null);
   const [escrowReasonInput, setEscrowReasonInput] = useState('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
   // Commission Settings state
@@ -103,14 +111,15 @@ const AdminFinancePage = () => {
         financeService.getAdminTransactions().catch(() => ({ data: [] })),
         financeService.getAdminRefunds(refundFilter).catch(() => ({ data: [] })),
         financeService.getPaymentSettings().catch(() => ({ data: {} })),
-        financeService.getEscrowHolds(escrowFilter).catch(() => ({ data: [] }))
+        financeService.getEscrowEvents(escrowFilter, escrowPage).then(res => { setEscrowError(''); return res; }).catch(() => { setEscrowError('Không thể tải danh sách ký quỹ. Vui lòng thử lại.'); return { data: {} }; })
       ]);
 
       setOverview(overviewRes.data || {});
       setWithdrawals(Array.isArray(withdrawalsRes.data) ? withdrawalsRes.data : []);
       setTransactions(Array.isArray(transRes.data) ? transRes.data : []);
       setRefunds(Array.isArray(refundsRes.data) ? refundsRes.data : []);
-      setEscrowHolds(Array.isArray(escrowRes.data) ? escrowRes.data : []);
+      setEscrowHolds(Array.isArray(escrowRes.data?.content) ? escrowRes.data.content : []);
+      setEscrowTotalPages(escrowRes.data?.totalPages || 0);
       const currentSettings = settingsRes.data || {};
       setSettings(currentSettings);
       if (currentSettings['finance.commissionRate']) {
@@ -122,11 +131,21 @@ const AdminFinancePage = () => {
     } finally {
       setLoading(false);
     }
-  }, [refundFilter, escrowFilter]);
+  }, [refundFilter, escrowFilter, escrowPage]);
 
   useEffect(() => {
     fetchAllData();
   }, [fetchAllData]);
+
+  useEffect(() => {
+    if (!detailEvent) return undefined;
+    let active = true;
+    setDetailError('');
+    financeService.getEscrowEventHolds(detailEvent.eventId, escrowFilter, detailPage)
+      .then(({ data }) => { if (active) { setDetailHolds(data.content || []); setDetailTotalPages(data.totalPages || 0); } })
+      .catch(() => { if (active) { setDetailHolds([]); setDetailError('Không thể tải chi tiết ký quỹ.'); } });
+    return () => { active = false; };
+  }, [detailEvent, detailPage, escrowFilter]);
 
   // Handle Export CSV
   const handleExportCSV = async () => {
@@ -235,19 +254,6 @@ const AdminFinancePage = () => {
     }
   };
 
-  const escrowGroups = Object.values(escrowHolds.reduce((groups, hold) => {
-    const key = hold.eventId || `unknown-${hold.id}`;
-    if (!groups[key]) groups[key] = { ...hold, count: 0, amount: 0, feeAmount: 0, netAmount: 0, releaseEligible: true };
-    const group = groups[key];
-    group.count += 1;
-    group.amount += Number(hold.amount || 0);
-    group.feeAmount += Number(hold.feeAmount || 0);
-    group.netAmount += Number(hold.netAmount || 0);
-    group.releaseEligible = group.releaseEligible && hold.releaseEligible;
-    group.releaseBlockedReason ||= hold.releaseBlockedReason;
-    return groups;
-  }, {}));
-
   // Handle Escrow Release
   const handleReleaseEscrow = async () => {
     if (!selectedEscrowHold?.eventId) return;
@@ -258,8 +264,10 @@ const AdminFinancePage = () => {
       });
       showToast(`Đã giải phóng ${Array.isArray(res.data) ? res.data.length : 0} khoản ký quỹ.`);
       setSelectedEscrowHold(null);
+      setDetailEvent(null);
       setEscrowReasonInput('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
-      fetchAllData();
+      if (escrowPage > 0 && escrowHolds.length === 1) setEscrowPage(escrowPage - 1);
+      else fetchAllData();
     } catch (err) {
       console.error('Release escrow error:', err);
       showToast(err.response?.data?.message || 'Không thể giải phóng Escrow này hoặc đã được giải phóng trước đó', 'error');
@@ -784,7 +792,7 @@ const AdminFinancePage = () => {
                 ].map((tab) => (
                   <button
                     key={tab.key}
-                    onClick={() => setEscrowFilter(tab.key)}
+                    onClick={() => { setEscrowPage(0); setDetailEvent(null); setEscrowFilter(tab.key); }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
                       escrowFilter === tab.key
                         ? 'bg-indigo-600 text-white shadow-sm'
@@ -817,12 +825,12 @@ const AdminFinancePage = () => {
                     <tr>
                       <td colSpan={8} className="py-12 text-center text-slate-400 font-medium">
                         <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-slate-300 opacity-60" />
-                        Không có khoản tiền ký quỹ nào trong danh mục này.
+                        {escrowError || 'Không có khoản tiền ký quỹ nào trong danh mục này.'}
                       </td>
                     </tr>
                   ) : (
-                    escrowGroups.map((h) => (
-                      <tr key={h.eventId || h.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
+                    escrowHolds.map((h) => (
+                      <tr key={h.eventId || 'unidentified'} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
                         <td className="py-3.5 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">
                           {h.eventTitle || (h.eventId ? `#${String(h.eventId).substring(0, 8).toUpperCase()}` : 'Không xác định')}
                         </td>
@@ -853,6 +861,7 @@ const AdminFinancePage = () => {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
+                          <button className="mr-2 text-indigo-600 font-bold" onClick={() => { setDetailHolds([]); setDetailPage(0); setDetailEvent(h); }}>Chi tiết</button>
                           {h.status === 'HELD' && h.releaseEligible ? (
                             <button
                               onClick={() => {
@@ -874,6 +883,26 @@ const AdminFinancePage = () => {
                 </tbody>
               </table>
             </div>
+            <div className="flex justify-end items-center gap-3 text-xs">
+              <button disabled={escrowPage === 0 || loading} onClick={() => setEscrowPage(p => p - 1)} className="disabled:opacity-40">Trang trước</button>
+              <span>Trang {escrowPage + 1} / {Math.max(1, escrowTotalPages)}</span>
+              <button disabled={loading || escrowPage + 1 >= escrowTotalPages} onClick={() => setEscrowPage(p => p + 1)} className="disabled:opacity-40">Trang sau</button>
+            </div>
+            {detailEvent && (
+              <section className="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                <div className="flex justify-between gap-3 text-sm font-bold">
+                  <span>Chi tiết: {detailEvent.eventTitle || detailEvent.eventId || 'Chưa xác định sự kiện'}</span>
+                  <button onClick={() => setDetailEvent(null)}>Đóng</button>
+                </div>
+                {detailError && <p className="text-rose-600 text-xs">{detailError}</p>}
+                <div className="overflow-x-auto"><table className="w-full text-left text-xs">
+                  <thead><tr><th className="p-2">Mã ký quỹ</th><th className="p-2">Mã đăng ký</th><th className="p-2">Số tiền</th><th className="p-2">Phí</th><th className="p-2">Thực nhận</th><th className="p-2">Ngày tạm giữ</th></tr></thead>
+                  <tbody>{detailHolds.map(h => <tr key={h.id} className="border-t border-slate-100 dark:border-slate-700"><td className="p-2 font-mono">{h.id}</td><td className="p-2 font-mono">{h.registrationId}</td><td className="p-2">{formatCurrency(h.amount)}</td><td className="p-2">{formatCurrency(h.feeAmount)}</td><td className="p-2">{formatCurrency(h.netAmount)}</td><td className="p-2">{formatDate(h.heldAt)}</td></tr>)}</tbody>
+                </table></div>
+                {!detailHolds.length && !detailError && <p className="text-xs text-slate-500">Không có khoản ký quỹ trên trang này.</p>}
+                <div className="flex justify-end gap-3 text-xs"><button disabled={detailPage === 0} onClick={() => setDetailPage(p => p - 1)} className="disabled:opacity-40">Trang trước</button><span>Trang {detailPage + 1} / {Math.max(1, detailTotalPages)}</span><button disabled={detailPage + 1 >= detailTotalPages} onClick={() => setDetailPage(p => p + 1)} className="disabled:opacity-40">Trang sau</button></div>
+              </section>
+            )}
           </div>
         )}
 

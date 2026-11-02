@@ -24,6 +24,8 @@ export const financeService = {
     api.post(`/admin/finance/escrow/${holdId}/release`, data),
   releaseEventEscrow: (eventId, data) => api.post(`/admin/finance/escrow/events/${eventId}/release`, data),
   getEscrowHolds: (status = 'HELD') => api.get(`/admin/finance/escrow/holds?status=${status}`),
+  getEscrowEvents: (status, page) => api.get('/admin/finance/escrow/events', { params: { status, page, size: 20 } }),
+  getEscrowEventHolds: (eventId, status, page) => api.get(`/admin/finance/escrow/events/${eventId || 'unidentified'}/holds`, { params: { status, page, size: 20 } }),
   exportAdmin: () => api.get('/admin/finance/export', { responseType: 'blob' }),
 
   // Admin Payment Settings
