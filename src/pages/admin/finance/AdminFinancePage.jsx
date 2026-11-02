@@ -234,15 +234,28 @@ const AdminFinancePage = () => {
     }
   };
 
+  const escrowGroups = Object.values(escrowHolds.reduce((groups, hold) => {
+    const key = hold.eventId || `unknown-${hold.id}`;
+    if (!groups[key]) groups[key] = { ...hold, count: 0, amount: 0, feeAmount: 0, netAmount: 0, releaseEligible: true };
+    const group = groups[key];
+    group.count += 1;
+    group.amount += Number(hold.amount || 0);
+    group.feeAmount += Number(hold.feeAmount || 0);
+    group.netAmount += Number(hold.netAmount || 0);
+    group.releaseEligible = group.releaseEligible && hold.releaseEligible;
+    group.releaseBlockedReason ||= hold.releaseBlockedReason;
+    return groups;
+  }, {}));
+
   // Handle Escrow Release
   const handleReleaseEscrow = async () => {
-    if (!selectedEscrowHold?.id) return;
+    if (!selectedEscrowHold?.eventId) return;
     try {
       setActionLoading(true);
-      const res = await financeService.releaseEscrow(selectedEscrowHold.id, {
+      const res = await financeService.releaseEventEscrow(selectedEscrowHold.eventId, {
         reason: escrowReasonInput.trim() || 'Sự kiện kết thúc thành công, giải phóng tiền cho Organizer'
       });
-      showToast(`Giải phóng Escrow thành công! Net về ví: ${formatCurrency(res.data?.net)}, Phí sàn: ${formatCurrency(res.data?.fee)}`);
+      showToast(`Đã giải phóng ${Array.isArray(res.data) ? res.data.length : 0} khoản ký quỹ.`);
       setSelectedEscrowHold(null);
       setEscrowReasonInput('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
       fetchAllData();
@@ -785,12 +798,12 @@ const AdminFinancePage = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800">
                   <tr>
-                    <th className="py-3 px-4">Mã Escrow Hold</th>
-                    <th className="py-3 px-4">Mã đơn đăng ký</th>
+                    <th className="py-3 px-4">Sự kiện</th>
+                    <th className="py-3 px-4">Số khoản ký quỹ</th>
                     <th className="py-3 px-4">Số tiền tạm giữ</th>
                     <th className="py-3 px-4">Phí sàn (ước tính)</th>
                     <th className="py-3 px-4">Net về ví BTC</th>
-                    <th className="py-3 px-4">Thời gian</th>
+                    <th className="py-3 px-4">Sự kiện kết thúc</th>
                     <th className="py-3 px-4">Trạng thái</th>
                     <th className="py-3 px-4 text-right">Thao tác</th>
                   </tr>
@@ -804,13 +817,13 @@ const AdminFinancePage = () => {
                       </td>
                     </tr>
                   ) : (
-                    escrowHolds.map((h) => (
-                      <tr key={h.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
+                    escrowGroups.map((h) => (
+                      <tr key={h.eventId || h.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
                         <td className="py-3.5 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                          #{String(h.id).substring(0, 8).toUpperCase()}
+                          {h.eventTitle || (h.eventId ? `#${String(h.eventId).substring(0, 8).toUpperCase()}` : 'Không xác định')}
                         </td>
                         <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-300">
-                          #{String(h.registrationId).substring(0, 8).toUpperCase()}
+                          {h.count}
                         </td>
                         <td className="py-3.5 px-4 font-mono font-black text-slate-900 dark:text-white text-sm">
                           {formatCurrency(h.amount)}
@@ -822,7 +835,7 @@ const AdminFinancePage = () => {
                           {formatCurrency(h.netAmount)}
                         </td>
                         <td className="py-3.5 px-4 text-slate-500 font-medium">
-                          {formatDate(h.heldAt || h.updatedAt)}
+                          {h.eventEndDate ? formatDate(h.eventEndDate) : 'Chưa rõ'}
                         </td>
                         <td className="py-3.5 px-4">
                           <span
@@ -836,7 +849,7 @@ const AdminFinancePage = () => {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
-                          {h.status === 'HELD' ? (
+                          {h.status === 'HELD' && h.releaseEligible ? (
                             <button
                               onClick={() => {
                                 setSelectedEscrowHold(h);
@@ -845,10 +858,10 @@ const AdminFinancePage = () => {
                               className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm inline-flex items-center gap-1.5"
                             >
                               <ShieldCheck className="w-3.5 h-3.5" />
-                              Giải phóng 1 chạm
+                              Giải phóng theo sự kiện
                             </button>
                           ) : (
-                            <span className="text-slate-400 font-medium text-xs">Đã hạch toán</span>
+                            <span className="text-slate-400 font-medium text-xs">{h.status === 'HELD' ? (h.releaseBlockedReason || 'Chưa đủ điều kiện') : 'Đã hạch toán'}</span>
                           )}
                         </td>
                       </tr>
@@ -1304,15 +1317,15 @@ const AdminFinancePage = () => {
 
               <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl text-xs space-y-2.5">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Mã Escrow:</span>
+                  <span className="text-slate-400">Sự kiện:</span>
                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    #{String(selectedEscrowHold.id).substring(0, 8).toUpperCase()}
+                    {selectedEscrowHold.eventTitle || selectedEscrowHold.eventId}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Mã đơn đăng ký:</span>
+                  <span className="text-slate-400">Số khoản ký quỹ:</span>
                   <span className="font-mono text-slate-700 dark:text-slate-300">
-                    #{String(selectedEscrowHold.registrationId).substring(0, 8).toUpperCase()}
+                    {selectedEscrowHold.count}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-slate-200/50 dark:border-slate-700 pt-2">
