@@ -14,6 +14,10 @@ export function bookingAvailability(event, ticketId, quantity, now = Date.now())
 }
 
 export function bookingReturnPath(from) {
-  return typeof from === 'string' && /^\/(?:attendee\/)?events\/[^/?#]+(?:[?#].*)?$/.test(from)
-    ? from : null;
+  if (typeof from !== 'string') return null;
+  if (/^\/(?:attendee\/)?events\/[^/?#]+(?:[?#].*)?$/.test(from)) return from;
+  if (/^\/checkout\/[^/?#]+(?:[?#].*)?$/.test(from)) return from;
+  if (/^\/payment-result(?:[?#].*)?$/.test(from)) return from;
+  if (/^\/attendee\/tickets(?:[?#].*)?$/.test(from)) return from;
+  return null;
 }

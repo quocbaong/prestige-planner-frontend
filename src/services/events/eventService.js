@@ -36,6 +36,8 @@ export const eventService = {
   toggleSales: (id) => api.patch(`/organizer/events/${id}/toggle-sales`),
 
   getTimelines: (eventId) => api.get(`/organizer/events/${eventId}/timelines`),
+  getEventTrafficMetrics: (eventId) => api.get(`/organizer/events/${eventId}/metrics`),
+
 
   // Public Endpoints for Attendees
   getPublicEvents: (params) => api.get('/events', { params }),

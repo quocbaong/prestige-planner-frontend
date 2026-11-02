@@ -47,7 +47,9 @@ const LoginPage = () => {
   };
 
   const handlePostLoginRedirect = (loggedUser) => {
-    const returnTo = bookingReturnPath(location.state?.from);
+    const queryRedirect = new URLSearchParams(location.search).get('redirect');
+    const rawTarget = location.state?.from || queryRedirect;
+    const returnTo = bookingReturnPath(rawTarget);
     if (returnTo && (!returnTo.startsWith('/attendee/') || loggedUser.role === 'ATTENDEE')) {
       navigate(returnTo, { replace: true, state: { booking: location.state?.booking } });
     } else if (loggedUser.role === 'ADMIN') {

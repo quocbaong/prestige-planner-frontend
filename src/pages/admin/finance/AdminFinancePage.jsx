@@ -1,9 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar, Cell
-} from 'recharts';
 import {
   Wallet,
   Download,
@@ -19,498 +15,1118 @@ import {
   Building,
   User,
   CreditCard,
-  Check,
   FileSpreadsheet,
-  AlertCircle
+  AlertCircle,
+  RefreshCw,
+  Layers,
+  Settings,
+  ShieldCheck,
+  Check,
+  HelpCircle,
+  Send
 } from 'lucide-react';
-import StatCard from '@/components/ui/StatCard';
+import { financeService } from '@/services/organizer/financeService';
+
+const formatCurrency = (val) => {
+  if (val === undefined || val === null) return '0 ₫';
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+};
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '--';
+  const d = new Date(dateStr);
+  return d.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+};
 
 const AdminFinancePage = () => {
-  const [activeFilter, setActiveFilter] = useState('all');
+  const [activeTab, setActiveTab] = useState('payouts'); // 'payouts' | 'refunds' | 'transactions' | 'settings' | 'escrow'
+  const [loading, setLoading] = useState(true);
+
+  // Overview metrics
+  const [overview, setOverview] = useState({
+    totalRevenue: 0,
+    platformFee: 0,
+    pendingWithdrawals: 0,
+    transactionCount: 0
+  });
+
+  // Data lists
+  const [withdrawals, setWithdrawals] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+  const [refunds, setRefunds] = useState([]);
+  const [settings, setSettings] = useState({});
+
+  // Filters & Search
+  const [payoutFilter, setPayoutFilter] = useState('ALL');
+  const [refundFilter, setRefundFilter] = useState('REQUIRED');
+  const [trxFilter, setTrxFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Modals state
   const [selectedPayout, setSelectedPayout] = useState(null);
-  const [rejectReason, setRejectReason] = useState('');
-  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [payoutModalAction, setPayoutModalAction] = useState(null); // 'COMPLETE' | 'REJECT' | 'START'
+  const [transferRefInput, setTransferRefInput] = useState('');
+  const [adminNoteInput, setAdminNoteInput] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+
+  // Refund Modal state
+  const [selectedRefund, setSelectedRefund] = useState(null);
+  const [refundNoteInput, setRefundNoteInput] = useState('');
+
+  // Escrow Management state
+  const [escrowHolds, setEscrowHolds] = useState([]);
+  const [escrowFilter, setEscrowFilter] = useState('HELD');
+  const [selectedEscrowHold, setSelectedEscrowHold] = useState(null);
+  const [escrowReasonInput, setEscrowReasonInput] = useState('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
+  // Commission Settings state
+  const [commissionRateInput, setCommissionRateInput] = useState('10');
   const [toast, setToast] = useState({ message: '', type: 'success', visible: false });
 
-  // Custom Toast trigger
   const showToast = (message, type = 'success') => {
     setToast({ message, type, visible: true });
-    setTimeout(() => setToast(prev => ({ ...prev, visible: false })), 3000);
+    setTimeout(() => setToast(prev => ({ ...prev, visible: false })), 4000);
   };
 
-  // ─── Mock Data for Admin Finance Ledger ───────────────────────────────────
+  const fetchAllData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [overviewRes, withdrawalsRes, transRes, refundsRes, settingsRes, escrowRes] = await Promise.all([
+        financeService.getAdminOverview().catch(() => ({ data: {} })),
+        financeService.getAdminWithdrawals().catch(() => ({ data: [] })),
+        financeService.getAdminTransactions().catch(() => ({ data: [] })),
+        financeService.getAdminRefunds(refundFilter).catch(() => ({ data: [] })),
+        financeService.getPaymentSettings().catch(() => ({ data: {} })),
+        financeService.getEscrowHolds(escrowFilter).catch(() => ({ data: [] }))
+      ]);
 
-  // Platform Monthly Gross Cash Flow
-  const monthlyCashflow = [
-    { month: 'Tháng 12', grossVolume: 1800, netCommission: 180 },
-    { month: 'Tháng 1', grossVolume: 2400, netCommission: 240 },
-    { month: 'Tháng 2', grossVolume: 3100, netCommission: 310 },
-    { month: 'Tháng 3', grossVolume: 2900, netCommission: 290 },
-    { month: 'Tháng 4', grossVolume: 4200, netCommission: 420 },
-    { month: 'Tháng 5', grossVolume: 5100, netCommission: 510 },
-  ];
+      setOverview(overviewRes.data || {});
+      setWithdrawals(Array.isArray(withdrawalsRes.data) ? withdrawalsRes.data : []);
+      setTransactions(Array.isArray(transRes.data) ? transRes.data : []);
+      setRefunds(Array.isArray(refundsRes.data) ? refundsRes.data : []);
+      setEscrowHolds(Array.isArray(escrowRes.data) ? escrowRes.data : []);
+      const currentSettings = settingsRes.data || {};
+      setSettings(currentSettings);
+      if (currentSettings['finance.commissionRate']) {
+        setCommissionRateInput(currentSettings['finance.commissionRate']);
+      }
+    } catch (err) {
+      console.error('Failed to load admin finance data:', err);
+      showToast('Không thể tải dữ liệu tài chính từ máy chủ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [refundFilter, escrowFilter]);
 
-  // Organizer Payout/Withdrawal Requests
-  const [payoutRequests, setPayoutRequests] = useState([
-    { id: 'PAY-801', organizer: 'Công ty Cổ phần Sự kiện FPT', eventName: 'FPT Tech Day 2026', amount: 320000000, bankName: 'Vietcombank', bankAccount: '1023940129', bankOwner: 'CONG TY CP SK FPT', requestDate: '18/05/2026', status: 'Chờ duyệt' },
-    { id: 'PAY-802', organizer: 'Học viện Âm nhạc Quốc gia', eventName: 'Live Concert: Giai điệu Mùa hạ', amount: 155000000, bankName: 'BIDV', bankAccount: '2151000293041', bankOwner: 'HOC VIEN AM NHAC QG', requestDate: '17/05/2026', status: 'Chờ duyệt' },
-    { id: 'PAY-803', organizer: 'VTI Academy', eventName: 'VTI Job Fair & Tech Show', amount: 84000000, bankName: 'Techcombank', bankAccount: '19034901293012', bankOwner: 'VTI ACADEMY GROUP', requestDate: '16/05/2026', status: 'Chờ duyệt' },
-    { id: 'PAY-804', organizer: 'Startup Sài Gòn Club', eventName: 'Giao lưu Khởi nghiệp 2026', amount: 19500000, bankName: 'TPBank', bankAccount: '03940123901', bankOwner: 'NGUYEN ANH QUAN', requestDate: '14/05/2026', status: 'Đã thanh toán' },
-    { id: 'PAY-805', organizer: 'Graffiti Club Sài Gòn', eventName: 'Triển lãm Vẽ tranh đường phố', amount: 12000000, bankName: 'MB Bank', bankAccount: '990123901293', bankOwner: 'TRAN HOANG NAM', requestDate: '12/05/2026', status: 'Từ chối', reason: 'Sự kiện bị khách hàng phản ánh lừa đảo, đang điều tra.' }
-  ]);
+  useEffect(() => {
+    fetchAllData();
+  }, [fetchAllData]);
 
-  // Global Platform Financial Transactions Log
-  const globalTransactions = [
-    { trxId: 'TX-9001', type: 'ticket_sale', amount: 1500000, fee: 150000, event: 'Live Concert: Giai điệu Mùa hạ', time: '18/05/2026 15:20', status: 'Thành công' },
-    { trxId: 'TX-9002', type: 'ticket_sale', amount: 450000, fee: 45000, event: 'VTI Job Fair & Tech Show', time: '18/05/2026 14:45', status: 'Thành công' },
-    { trxId: 'TX-9003', type: 'payout', amount: -19500000, fee: 0, event: 'Giao lưu Khởi nghiệp 2026', time: '18/05/2026 12:10', status: 'Thành công' },
-    { trxId: 'TX-9004', type: 'refund', amount: -500000, fee: -50000, event: 'FPT Tech Day 2026', time: '18/05/2026 11:30', status: 'Thành công' },
-    { trxId: 'TX-9005', type: 'ticket_sale', amount: 3200000, fee: 320000, event: 'FPT Tech Day 2026', time: '17/05/2026 19:15', status: 'Thành công' },
-    { trxId: 'TX-9006', type: 'ticket_sale', amount: 850000, fee: 85000, event: 'Live Concert: Giai điệu Mùa hạ', time: '17/05/2026 16:40', status: 'Thành công' },
-    { trxId: 'TX-9007', type: 'ticket_sale', amount: 2500000, fee: 250000, event: 'VTI Job Fair & Tech Show', time: '17/05/2026 10:12', status: 'Thất bại' }
-  ];
-
-  // Action Handlers
-  const handleExportCSV = () => {
-    showToast('Đang kết xuất tệp tin sao lưu sổ cái tài chính...', 'info');
-    setTimeout(() => {
-      showToast('Đã tải xuống Sổ cái tài chính hệ thống (CSV) thành công!', 'success');
-    }, 1500);
+  // Handle Export CSV
+  const handleExportCSV = async () => {
+    try {
+      showToast('Đang tạo và kết xuất tệp CSV sổ cái...', 'info');
+      const response = await financeService.exportAdmin();
+      const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `PrestigePlanner_Ledger_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      showToast('Tải xuống tệp CSV thành công!', 'success');
+    } catch (err) {
+      console.error('Export error:', err);
+      showToast('Lỗi khi tải xuất tệp sao kê CSV', 'error');
+    }
   };
 
-  const handleApprovePayout = (payout) => {
-    setSelectedPayout(payout);
+  // Handle Payout Actions
+  const handleStartProcessingPayout = async (withdrawalId) => {
+    try {
+      setActionLoading(true);
+      await financeService.processWithdrawal(withdrawalId, {
+        status: 'PROCESSING',
+        adminNote: 'Admin đang tiến hành kiểm tra và chuyển khoản ngân hàng'
+      });
+      showToast('Đã chuyển trạng thái lệnh rút sang Đang xử lý (PROCESSING)');
+      fetchAllData();
+    } catch (err) {
+      console.error('Start processing error:', err);
+      showToast(err.response?.data?.message || 'Không thể cập nhật trạng thái', 'error');
+    } finally {
+      setActionLoading(false);
+    }
   };
 
-  const confirmPayoutApproval = () => {
-    setPayoutRequests(prev => prev.map(req =>
-      req.id === selectedPayout.id ? { ...req, status: 'Đã thanh toán' } : req
-    ));
-    showToast(`Đã phê duyệt và chuyển khoản ${selectedPayout.amount.toLocaleString()}đ cho đối tác!`, 'success');
-    setSelectedPayout(null);
+  const handleCompletePayout = async () => {
+    if (!selectedPayout) return;
+    try {
+      setActionLoading(true);
+      await financeService.processWithdrawal(selectedPayout.id, {
+        status: 'COMPLETED',
+        transferReference: transferRefInput.trim(),
+        adminNote: adminNoteInput.trim() || 'Đã chuyển khoản thành công qua ngân hàng'
+      });
+      showToast(`Đã duyệt thành công lệnh rút ${formatCurrency(selectedPayout.amount)}!`);
+      setSelectedPayout(null);
+      setPayoutModalAction(null);
+      setTransferRefInput('');
+      setAdminNoteInput('');
+      fetchAllData();
+    } catch (err) {
+      console.error('Complete payout error:', err);
+      showToast(err.response?.data?.message || 'Không thể duyệt chuyển khoản', 'error');
+    } finally {
+      setActionLoading(false);
+    }
   };
 
-  const handleRejectPayout = (payout) => {
-    setSelectedPayout(payout);
-    setShowRejectModal(true);
-  };
-
-  const confirmPayoutRejection = () => {
-    if (!rejectReason.trim()) {
-      showToast('Vui lòng nhập lý do từ chối yêu cầu rút tiền!', 'error');
+  const handleRejectPayout = async () => {
+    if (!selectedPayout) return;
+    if (!adminNoteInput.trim()) {
+      showToast('Vui lòng nhập lý do từ chối lệnh rút!', 'error');
       return;
     }
-    setPayoutRequests(prev => prev.map(req =>
-      req.id === selectedPayout.id ? { ...req, status: 'Từ chối', reason: rejectReason } : req
-    ));
-    showToast(`Đã từ chối yêu cầu giải ngân của ${selectedPayout.organizer}!`, 'error');
-    setSelectedPayout(null);
-    setRejectReason('');
-    setShowRejectModal(false);
+    try {
+      setActionLoading(true);
+      await financeService.processWithdrawal(selectedPayout.id, {
+        status: 'REJECTED',
+        adminNote: adminNoteInput.trim()
+      });
+      showToast(`Đã từ chối lệnh rút của đối tác. Tiền đã được hoàn lại ví.`);
+      setSelectedPayout(null);
+      setPayoutModalAction(null);
+      setAdminNoteInput('');
+      fetchAllData();
+    } catch (err) {
+      console.error('Reject payout error:', err);
+      showToast(err.response?.data?.message || 'Không thể từ chối lệnh rút', 'error');
+    } finally {
+      setActionLoading(false);
+    }
   };
 
-  // Dynamic filtering
-  const filteredTransactions = globalTransactions.filter(trx => {
-    const matchesSearch = trx.event.toLowerCase().includes(searchTerm.toLowerCase()) || trx.trxId.toLowerCase().includes(searchTerm.toLowerCase());
-    if (activeFilter === 'all') return matchesSearch;
-    if (activeFilter === 'sale') return matchesSearch && trx.type === 'ticket_sale';
-    if (activeFilter === 'payout') return matchesSearch && trx.type === 'payout';
-    if (activeFilter === 'refund') return matchesSearch && trx.type === 'refund';
-    return matchesSearch;
+  // Handle Refund Action
+  const handleResolveRefund = async () => {
+    if (!selectedRefund) return;
+    try {
+      setActionLoading(true);
+      await financeService.resolveRefund(selectedRefund.id, {
+        note: refundNoteInput.trim() || 'Admin đã đối soát và hoàn tất hoàn tiền'
+      });
+      showToast(`Đã xác nhận giải quyết hoàn tiền #${selectedRefund.id.slice(0, 8)} thành công!`);
+      setSelectedRefund(null);
+      setRefundNoteInput('');
+      fetchAllData();
+    } catch (err) {
+      console.error('Resolve refund error:', err);
+      showToast(err.response?.data?.message || 'Không thể giải quyết hoàn tiền', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Handle Escrow Release
+  const handleReleaseEscrow = async () => {
+    if (!selectedEscrowHold?.id) return;
+    try {
+      setActionLoading(true);
+      const res = await financeService.releaseEscrow(selectedEscrowHold.id, {
+        reason: escrowReasonInput.trim() || 'Sự kiện kết thúc thành công, giải phóng tiền cho Organizer'
+      });
+      showToast(`Giải phóng Escrow thành công! Net về ví: ${formatCurrency(res.data?.net)}, Phí sàn: ${formatCurrency(res.data?.fee)}`);
+      setSelectedEscrowHold(null);
+      setEscrowReasonInput('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
+      fetchAllData();
+    } catch (err) {
+      console.error('Release escrow error:', err);
+      showToast(err.response?.data?.message || 'Không thể giải phóng Escrow này hoặc đã được giải phóng trước đó', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Handle Update Commission Rate Setting
+  const handleSaveCommissionRate = async () => {
+    const rate = parseFloat(commissionRateInput);
+    if (isNaN(rate) || rate < 0 || rate > 100) {
+      showToast('Tỷ lệ hoa hồng phải là số từ 0% đến 100%!', 'error');
+      return;
+    }
+    try {
+      setActionLoading(true);
+      await financeService.updatePaymentSettings({
+        'finance.commissionRate': String(rate)
+      });
+      showToast(`Cập nhật tỷ lệ hoa hồng nền tảng thành ${rate}% thành công!`);
+      fetchAllData();
+    } catch (err) {
+      console.error('Update settings error:', err);
+      showToast(err.response?.data?.message || 'Không thể lưu cài đặt hoa hồng', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Filtered withdrawals
+  const filteredWithdrawals = withdrawals.filter(w => {
+    if (payoutFilter !== 'ALL' && w.status !== payoutFilter) return false;
+    if (!searchTerm) return true;
+    const term = searchTerm.toLowerCase();
+    return (
+      (w.bankAccount && w.bankAccount.toLowerCase().includes(term)) ||
+      (w.accountOwner && w.accountOwner.toLowerCase().includes(term)) ||
+      (w.bankName && w.bankName.toLowerCase().includes(term)) ||
+      (w.id && w.id.toLowerCase().includes(term))
+    );
+  });
+
+  // Filtered transactions
+  const filteredTransactions = transactions.filter(t => {
+    if (trxFilter !== 'ALL' && t.type !== trxFilter) return false;
+    if (!searchTerm) return true;
+    const term = searchTerm.toLowerCase();
+    return (
+      (t.description && t.description.toLowerCase().includes(term)) ||
+      (t.id && t.id.toLowerCase().includes(term)) ||
+      (t.eventTitle && t.eventTitle.toLowerCase().includes(term))
+    );
   });
 
   return (
-    <div className="p-8 max-w-[1600px] mx-auto animate-in fade-in duration-700">
-
-      {/* ── Page Header ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-        <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-2">Quản trị Tài chính & Dòng tiền</h1>
-          <p className="text-slate-500 max-w-2xl font-medium">Theo dõi tổng doanh thu bán vé toàn sàn, quản lý luồng tiền đối tác, và phê duyệt giải ngân tự động nhanh chóng.</p>
-        </div>
-
-        {/* CSV Export Button (Beautiful Green/Blue layout) */}
-        <button
-          onClick={handleExportCSV}
-          className="flex items-center gap-2 bg-emerald-600 text-white px-7 py-3.5 rounded-full font-bold border-none shadow-lg shadow-emerald-600/20 hover:bg-emerald-700 hover:shadow-xl hover:shadow-emerald-600/30 transition-all active:scale-95 duration-200 cursor-pointer whitespace-nowrap"
-        >
-          <FileSpreadsheet className="w-5 h-5 text-white" />
-          Xuất Báo cáo Tài chính (CSV)
-        </button>
-      </div>
-
-      {/* ── Platform Financial KPIs ── */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <StatCard
-          title="Tổng dòng tiền giao dịch"
-          value="12.8 Tỷ đ"
-          subtext="doanh thu bán vé toàn sàn"
-          trend="up"
-          trendValue="+24.5%"
-          icon={Wallet}
-          iconBg="bg-indigo-50"
-          iconColor="text-indigo-600"
-        />
-        <StatCard
-          title="Doanh thu hoa hồng (10%)"
-          value="1.28 Tỷ đ"
-          subtext="phần lợi nhuận của hệ thống"
-          trend="up"
-          trendValue="+18.2%"
-          icon={DollarSign}
-          iconBg="bg-emerald-50"
-          iconColor="text-emerald-600"
-        />
-        <StatCard
-          title="Yêu cầu giải ngân chờ"
-          value={`${payoutRequests.filter(r => r.status === 'Chờ duyệt').length} yêu cầu`}
-          subtext="cần kiểm duyệt và thanh toán"
-          trend="up"
-          trendValue="+2"
-          icon={Clock}
-          iconBg="bg-amber-50"
-          iconColor="text-amber-600"
-        />
-        <StatCard
-          title="Tỷ lệ hoàn vé"
-          value="1.4%"
-          subtext="thấp hơn 0.5% so với tháng trước"
-          trend="down"
-          trendValue="-12%"
-          icon={XCircle}
-          iconBg="bg-rose-50"
-          iconColor="text-rose-600"
-        />
-      </div>
-
-      {/* ── Cash Flow Chart & Payout Approvals Grid ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-
-        {/* Gross Volume Chart */}
-        <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
-          <div className="mb-6 flex justify-between items-center">
-            <div>
-              <h3 className="text-lg font-bold text-slate-950">Biểu đồ Luồng tiền & Phí hoa hồng thu về</h3>
-              <p className="text-xs text-slate-400 font-semibold mt-0.5">So sánh dòng tiền bán vé thô và phí dịch vụ 10% giữ lại nền tảng theo tháng</p>
-            </div>
-            <div className="flex items-center gap-4 text-xs font-bold">
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-indigo-600" />
-                <span className="text-slate-500">Tổng dòng tiền giao dịch</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-emerald-500" />
-                <span className="text-slate-500">Phí hoa hồng thu về</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={monthlyCashflow} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorGross" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.2}/>
-                    <stop offset="95%" stopColor="#4f46e5" stopOpacity={0}/>
-                  </linearGradient>
-                  <linearGradient id="colorNet" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.2}/>
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 'bold' }} />
-                <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} unit="M" />
-                <Tooltip />
-                <Area type="monotone" dataKey="grossVolume" name="Tổng tiền giao dịch" stroke="#4f46e5" strokeWidth={3} fillOpacity={1} fill="url(#colorGross)" />
-                <Area type="monotone" dataKey="netCommission" name="Hoa hồng hệ thống" stroke="#10b981" strokeWidth={3} fillOpacity={1} fill="url(#colorNet)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Payout Approval Quick panel */}
-        <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-950">Giải ngân chờ duyệt</h3>
-              <span className="bg-amber-50 text-amber-700 px-3 py-1 rounded-xl font-bold text-xs">
-                {payoutRequests.filter(r => r.status === 'Chờ duyệt').length} yêu cầu
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 font-semibold mb-6">Xét duyệt rút tiền cho các nhà tổ chức sự kiện đã hoàn thành chương trình</p>
-          </div>
-
-          <div className="flex-1 overflow-y-auto space-y-4 max-h-[300px] pr-1">
-            {payoutRequests.filter(r => r.status === 'Chờ duyệt').length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center p-6 bg-slate-50 rounded-2xl">
-                <CheckCircle2 className="w-10 h-10 text-emerald-500 mb-2" />
-                <p className="text-sm font-bold text-slate-700">Tất cả yêu cầu rút tiền đã được xử lý xong!</p>
-              </div>
-            ) : (
-              payoutRequests.filter(r => r.status === 'Chờ duyệt').map(req => (
-                <div key={req.id} className="p-4 bg-slate-50 border border-slate-100 rounded-2xl flex flex-col gap-3 hover:shadow-md transition-all duration-300">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="font-bold text-slate-900 text-sm leading-tight">{req.organizer}</p>
-                      <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Sự kiện: {req.eventName}</p>
-                    </div>
-                    <span className="text-indigo-600 font-black text-sm whitespace-nowrap">{req.amount.toLocaleString()}đ</span>
-                  </div>
-
-                  <div className="h-px bg-slate-200/50" />
-
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      onClick={() => handleRejectPayout(req)}
-                      className="flex-1 bg-white hover:bg-rose-50 text-rose-600 text-xs font-bold py-2 rounded-xl border border-slate-200 transition-all cursor-pointer"
-                    >
-                      Từ chối
-                    </button>
-                    <button
-                      onClick={() => handleApprovePayout(req)}
-                      className="flex-1 bg-primary hover:bg-primary-hover text-white text-xs font-bold py-2 rounded-xl transition-all cursor-pointer shadow-md shadow-primary/20"
-                    >
-                      Duyệt giải ngân
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Platform Transaction History Log ── */}
-      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-
-        {/* Table header and filters */}
-        <div className="p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50/50">
-          <div>
-            <h3 className="text-lg font-bold text-slate-950">Nhật ký Giao dịch Hệ thống</h3>
-            <p className="text-xs text-slate-400 font-semibold mt-0.5">Lịch sử chi tiết toàn bộ các luồng tiền phát sinh trên toàn bộ nền tảng</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Search Input */}
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Tìm mã GD, tên sự kiện..."
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                className="bg-white border border-slate-200 rounded-full py-2.5 pl-10 pr-4 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all w-60"
-              />
-            </div>
-
-            {/* Filter tags */}
-            <div className="flex bg-slate-100 p-1 rounded-full">
-              {[
-                { id: 'all', label: 'Tất cả' },
-                { id: 'sale', label: 'Bán vé' },
-                { id: 'payout', label: 'Giải ngân' },
-                { id: 'refund', label: 'Hoàn tiền' }
-              ].map(filter => (
-                <button
-                  key={filter.id}
-                  onClick={() => setActiveFilter(filter.id)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-200
-                    ${activeFilter === filter.id
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-500 hover:text-slate-900'}`}
-                >
-                  {filter.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Transaction Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-100">
-                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">Mã Giao dịch</th>
-                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">Loại giao dịch</th>
-                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">Sự kiện phát sinh</th>
-                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">Tổng số tiền</th>
-                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">Phí hệ thống (10%)</th>
-                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">Thời gian</th>
-                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {filteredTransactions.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-slate-400 font-semibold">
-                    Không tìm thấy giao dịch nào phù hợp với bộ lọc!
-                  </td>
-                </tr>
-              ) : (
-                filteredTransactions.map(trx => (
-                  <tr key={trx.trxId} className="hover:bg-slate-50/40 transition-colors">
-                    <td className="px-6 py-4 font-black text-xs text-slate-900">{trx.trxId}</td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-bold
-                        ${trx.type === 'ticket_sale' ? 'bg-emerald-50 text-emerald-600' : trx.type === 'payout' ? 'bg-indigo-50 text-indigo-600' : 'bg-rose-50 text-rose-600'}`}>
-                        {trx.type === 'ticket_sale' ? (
-                          <>
-                            <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                            Thu nhập vé
-                          </>
-                        ) : trx.type === 'payout' ? (
-                          <>
-                            <ArrowUpRight className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                            Giải ngân đối tác
-                          </>
-                        ) : (
-                          <>
-                            <XCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                            Hoàn trả vé
-                          </>
-                        )}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 font-bold text-slate-700 text-sm">{trx.event}</td>
-                    <td className={`px-6 py-4 font-black text-sm ${trx.amount > 0 ? 'text-emerald-600' : 'text-slate-800'}`}>
-                      {trx.amount > 0 ? `+${trx.amount.toLocaleString()}đ` : `${trx.amount.toLocaleString()}đ`}
-                    </td>
-                    <td className="px-6 py-4 font-bold text-slate-500 text-xs">
-                      {trx.fee !== 0 ? `${trx.fee.toLocaleString()}đ` : '-'}
-                    </td>
-                    <td className="px-6 py-4 text-xs font-semibold text-slate-400">{trx.time}</td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold
-                        ${trx.status === 'Thành công' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${trx.status === 'Thành công' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                        {trx.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* ── Toasts Alert ── */}
+    <div className="p-8 max-w-7xl mx-auto space-y-8 animate-fade-in pb-24 font-sans text-slate-800 dark:text-slate-100">
+      {/* Toast Notification */}
       <AnimatePresence>
         {toast.visible && (
           <Motion.div
-            initial={{ opacity: 0, y: 20, x: 20 }}
-            animate={{ opacity: 1, y: 0, x: 0 }}
-            exit={{ opacity: 0, scale: 0.8, x: 20 }}
-            className="fixed bottom-10 right-10 z-[300] flex items-center gap-3 px-6 py-4 bg-slate-900 text-white rounded-2xl shadow-2xl min-w-[320px] border border-slate-800"
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className={`fixed top-6 right-6 z-[9999] px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-bold text-white ${
+              toast.type === 'error' ? 'bg-rose-600' : toast.type === 'info' ? 'bg-indigo-600' : 'bg-emerald-600'
+            }`}
           >
-            <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${toast.type === 'success' ? 'bg-emerald-500' : toast.type === 'error' ? 'bg-rose-500' : 'bg-indigo-500'}`}>
-              {toast.type === 'success' ? (
-                <Check className="w-4 h-4 text-white" />
-              ) : toast.type === 'error' ? (
-                <XCircle className="w-4 h-4 text-white" />
-              ) : (
-                <FileSpreadsheet className="w-4 h-4 text-white" />
-              )}
-            </div>
-            <p className="text-sm font-black tracking-tight">{toast.message}</p>
+            {toast.type === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+            <span>{toast.message}</span>
           </Motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── Approval Bank Transfer Receipt Modal ── */}
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            Quản trị Tài chính & Dòng tiền
+          </h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">
+            Kiểm soát sổ cái kế toán kép, duyệt giải ngân cho Organizer và xử lý hoàn tiền
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={fetchAllData}
+            disabled={loading}
+            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-2"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            Làm mới
+          </button>
+          <button
+            onClick={handleExportCSV}
+            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition shadow-lg shadow-indigo-100 dark:shadow-none flex items-center gap-2"
+          >
+            <Download className="w-4 h-4" />
+            Xuất Sổ cái (CSV)
+          </button>
+        </div>
+      </div>
+
+      {/* 4 Financial KPI Cards (Real Data from Ledger) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Tổng doanh thu nền tảng
+            </span>
+            <span className="p-2 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-xl">
+              <DollarSign className="w-5 h-5" />
+            </span>
+          </div>
+          <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+            {formatCurrency(overview.totalRevenue)}
+          </h3>
+          <p className="text-[11px] text-slate-400 mt-2 font-medium">Tổng tiền vé đã qua cổng PayOS</p>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-emerald-200 dark:border-emerald-950/60">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Hoa hồng sàn đã thu
+            </span>
+            <span className="p-2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-xl">
+              <ShieldCheck className="w-5 h-5" />
+            </span>
+          </div>
+          <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">
+            {formatCurrency(overview.platformFee)}
+          </h3>
+          <p className="text-[11px] text-slate-400 mt-2 font-medium">Doanh thu phí nền tảng giữ lại</p>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Yêu cầu rút chờ duyệt
+            </span>
+            <span className="p-2 bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl">
+              <Clock className="w-5 h-5" />
+            </span>
+          </div>
+          <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 font-mono tracking-tight">
+            {formatCurrency(overview.pendingWithdrawals)}
+          </h3>
+          <p className="text-[11px] text-slate-400 mt-2 font-medium">Các lệnh cần xử lý chuyển tiền</p>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Tổng số giao dịch
+            </span>
+            <span className="p-2 bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 rounded-xl">
+              <Layers className="w-5 h-5" />
+            </span>
+          </div>
+          <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+            {overview.transactionCount || 0}
+          </h3>
+          <p className="text-[11px] text-slate-400 mt-2 font-medium">Bút toán ghi nhận trong sổ cái</p>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div className="flex flex-wrap items-center border-b border-slate-100 dark:border-slate-800 px-6 pt-4 gap-4">
+          <button
+            onClick={() => setActiveTab('payouts')}
+            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+              activeTab === 'payouts' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            <Wallet className="w-4 h-4" />
+            Duyệt Rút Tiền ({withdrawals.filter(w => w.status === 'PENDING').length} chờ duyệt)
+            {activeTab === 'payouts' && (
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('refunds')}
+            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+              activeTab === 'refunds' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            <AlertCircle className="w-4 h-4" />
+            Hàng đợi Hoàn Tiền ({refunds.length})
+            {activeTab === 'refunds' && (
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('escrow')}
+            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+              activeTab === 'escrow' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            Giải phóng Ký Quỹ (Escrow)
+            {activeTab === 'escrow' && (
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('transactions')}
+            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+              activeTab === 'transactions' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            Sổ cái Giao dịch ({transactions.length})
+            {activeTab === 'transactions' && (
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+              activeTab === 'settings' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            <Settings className="w-4 h-4" />
+            Cấu hình Phí sàn
+            {activeTab === 'settings' && (
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+            )}
+          </button>
+        </div>
+
+        {/* TAB 1: PAYOUT MANAGEMENT */}
+        {activeTab === 'payouts' && (
+          <div className="p-6 space-y-5">
+            {/* Filter Buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex gap-2">
+                {['ALL', 'PENDING', 'PROCESSING', 'COMPLETED', 'REJECTED'].map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setPayoutFilter(st)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
+                      payoutFilter === st
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {st === 'ALL'
+                      ? 'Tất cả'
+                      : st === 'PENDING'
+                      ? 'Chờ duyệt'
+                      : st === 'PROCESSING'
+                      ? 'Đang chuyển'
+                      : st === 'COMPLETED'
+                      ? 'Đã chuyển'
+                      : 'Đã từ chối'}
+                  </button>
+                ))}
+              </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Tìm tài khoản, số TK, mã..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none focus:border-indigo-500 font-medium"
+                />
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              </div>
+            </div>
+
+            {/* Payouts Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Mã yêu cầu</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Thời gian</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Tài khoản nhận</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-right">Số tiền rút</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center">Trạng thái</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center">Hành động</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredWithdrawals.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-slate-400 italic">
+                        Không có yêu cầu rút tiền nào phù hợp.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredWithdrawals.map((w) => (
+                      <tr key={w.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                          #{String(w.id).substring(0, 8).toUpperCase()}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-500 font-medium">
+                          {formatDate(w.requestedAt)}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <p className="font-bold text-slate-900 dark:text-white">{w.bankName}</p>
+                          <p className="text-[11px] text-slate-400 font-mono">
+                            {w.bankAccount} · <span className="uppercase">{w.accountOwner}</span>
+                          </p>
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-black font-mono text-slate-900 dark:text-white text-sm">
+                          {formatCurrency(w.amount)}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                              w.status === 'COMPLETED'
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                : w.status === 'PROCESSING'
+                                ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                                : w.status === 'REJECTED'
+                                ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                                : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                            }`}
+                          >
+                            {w.status === 'COMPLETED'
+                              ? 'Đã chuyển'
+                              : w.status === 'PROCESSING'
+                              ? 'Đang chuyển'
+                              : w.status === 'REJECTED'
+                              ? 'Từ chối'
+                              : 'Chờ duyệt'}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          {w.status === 'PENDING' && (
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => handleStartProcessingPayout(w.id)}
+                                className="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 rounded-lg font-bold text-[11px] transition"
+                              >
+                                Nhận xử lý
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setSelectedPayout(w);
+                                  setPayoutModalAction('COMPLETE');
+                                }}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition"
+                              >
+                                Duyệt chuyển
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setSelectedPayout(w);
+                                  setPayoutModalAction('REJECT');
+                                }}
+                                className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg font-bold text-[11px] transition"
+                              >
+                                Từ chối
+                              </button>
+                            </div>
+                          )}
+                          {w.status === 'PROCESSING' && (
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => {
+                                  setSelectedPayout(w);
+                                  setPayoutModalAction('COMPLETE');
+                                }}
+                                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition shadow-sm"
+                              >
+                                Hoàn tất chuyển
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setSelectedPayout(w);
+                                  setPayoutModalAction('REJECT');
+                                }}
+                                className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg font-bold text-[11px] transition"
+                              >
+                                Từ chối
+                              </button>
+                            </div>
+                          )}
+                          {w.status === 'COMPLETED' && (
+                            <span className="text-[11px] text-slate-500 font-mono">
+                              FT: {w.transferReference || '--'}
+                            </span>
+                          )}
+                          {w.status === 'REJECTED' && (
+                            <span className="text-[11px] text-rose-500 italic max-w-[150px] truncate block mx-auto">
+                              {w.adminNote || 'Từ chối'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: REFUND QUEUE */}
+        {activeTab === 'refunds' && (
+          <div className="p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <div className="flex gap-2">
+                {['REQUIRED', 'RESOLVED', 'ALL'].map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setRefundFilter(st)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
+                      refundFilter === st
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {st === 'REQUIRED' ? 'Cần hoàn tiền' : st === 'RESOLVED' ? 'Đã giải quyết' : 'Tất cả'}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-slate-400">
+                Các khoản tiền phát sinh sau khi đơn huỷ hoặc bị lệch số tiền
+              </p>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Mã Refund</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Khách hàng</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Lý do phát sinh</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-right">Số tiền hoàn</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center">Trạng thái</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center">Hành động</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {refunds.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-slate-400 italic">
+                        Không có yêu cầu hoàn tiền nào trong danh sách.
+                      </td>
+                    </tr>
+                  ) : (
+                    refunds.map((r) => (
+                      <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-4 font-mono font-bold text-purple-600 dark:text-purple-400">
+                          #{String(r.id).substring(0, 8).toUpperCase()}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <p className="font-bold text-slate-900 dark:text-white">{r.attendeeName || 'Khách hàng'}</p>
+                          <p className="text-[11px] text-slate-400">{r.attendeeEmail}</p>
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 max-w-xs leading-relaxed">
+                          {r.reason}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-black font-mono text-purple-600 dark:text-purple-400 text-sm">
+                          {formatCurrency(r.amount)}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                              r.status === 'RESOLVED'
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                            }`}
+                          >
+                            {r.status === 'RESOLVED' ? 'Đã giải quyết' : 'Cần xử lý'}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          {r.status === 'REQUIRED' ? (
+                            <button
+                              onClick={() => setSelectedRefund(r)}
+                              className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold text-[11px] transition shadow-sm"
+                            >
+                              Xác nhận hoàn
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 font-medium">
+                              {r.resolvedAt ? formatDate(r.resolvedAt) : 'Đã duyệt'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: ESCROW HOLDS MANAGEMENT */}
+        {activeTab === 'escrow' && (
+          <div className="p-6 space-y-5">
+            {/* Header / Stats & Filters */}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-indigo-600" />
+                  Danh sách tiền ký quỹ Escrow
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Quỹ tiền tạm giữ của các đơn vé đã thanh toán. Admin giải phóng khi sự kiện kết thúc thành công để chuyển số dư về ví Ban tổ chức.
+                </p>
+              </div>
+
+              {/* Status Filters */}
+              <div className="flex gap-2">
+                {[
+                  { key: 'HELD', label: 'Đang tạm giữ' },
+                  { key: 'RELEASED', label: 'Đã giải phóng' }
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    onClick={() => setEscrowFilter(tab.key)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
+                      escrowFilter === tab.key
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-800">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800">
+                  <tr>
+                    <th className="py-3 px-4">Mã Escrow Hold</th>
+                    <th className="py-3 px-4">Mã đơn đăng ký</th>
+                    <th className="py-3 px-4">Số tiền tạm giữ</th>
+                    <th className="py-3 px-4">Phí sàn (ước tính)</th>
+                    <th className="py-3 px-4">Net về ví BTC</th>
+                    <th className="py-3 px-4">Thời gian</th>
+                    <th className="py-3 px-4">Trạng thái</th>
+                    <th className="py-3 px-4 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {escrowHolds.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 text-center text-slate-400 font-medium">
+                        <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-slate-300 opacity-60" />
+                        Không có khoản tiền ký quỹ nào trong danh mục này.
+                      </td>
+                    </tr>
+                  ) : (
+                    escrowHolds.map((h) => (
+                      <tr key={h.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
+                        <td className="py-3.5 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                          #{String(h.id).substring(0, 8).toUpperCase()}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-300">
+                          #{String(h.registrationId).substring(0, 8).toUpperCase()}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono font-black text-slate-900 dark:text-white text-sm">
+                          {formatCurrency(h.amount)}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono font-bold text-amber-600 dark:text-amber-400">
+                          {formatCurrency(h.feeAmount)}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
+                          {formatCurrency(h.netAmount)}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-500 font-medium">
+                          {formatDate(h.heldAt || h.updatedAt)}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
+                              h.status === 'RELEASED'
+                                ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                : 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'
+                            }`}
+                          >
+                            {h.status === 'RELEASED' ? 'Đã giải phóng' : 'Đang tạm giữ'}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          {h.status === 'HELD' ? (
+                            <button
+                              onClick={() => {
+                                setSelectedEscrowHold(h);
+                                setEscrowReasonInput('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
+                              }}
+                              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm inline-flex items-center gap-1.5"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              Giải phóng 1 chạm
+                            </button>
+                          ) : (
+                            <span className="text-slate-400 font-medium text-xs">Đã hạch toán</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: TRANSACTIONS (LEDGER) */}
+        {activeTab === 'transactions' && (
+          <div className="p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex gap-2">
+                {['ALL', 'TICKET_SALE', 'PLATFORM_FEE', 'WITHDRAWAL', 'REFUND'].map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setTrxFilter(st)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
+                      trxFilter === st
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {st === 'ALL'
+                      ? 'Tất cả'
+                      : st === 'TICKET_SALE'
+                      ? 'Bán vé'
+                      : st === 'PLATFORM_FEE'
+                      ? 'Hoa hồng sàn'
+                      : st === 'WITHDRAWAL'
+                      ? 'Rút tiền'
+                      : 'Hoàn tiền'}
+                  </button>
+                ))}
+              </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Tìm giao dịch, sự kiện..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none focus:border-indigo-500 font-medium"
+                />
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Mã bút toán</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Thời gian</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Loại giao dịch</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Nội dung</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-right">Số tiền</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredTransactions.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-slate-400 italic">
+                        Không có giao dịch nào phù hợp.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredTransactions.map((t) => (
+                      <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-4 font-mono font-bold text-slate-700 dark:text-slate-300">
+                          #{String(t.id).substring(0, 8).toUpperCase()}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-500 font-medium">
+                          {formatDate(t.createdAt)}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase ${
+                              t.type === 'TICKET_SALE'
+                                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300'
+                                : t.type === 'PLATFORM_FEE'
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                : t.type === 'WITHDRAWAL'
+                                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                                : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                            }`}
+                          >
+                            {t.type}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 max-w-xs truncate text-slate-800 dark:text-slate-200">
+                          {t.description || t.eventTitle || 'Giao dịch hệ thống'}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-black font-mono text-sm">
+                          <span
+                            className={
+                              t.type === 'WITHDRAWAL' || t.type === 'REFUND'
+                                ? 'text-rose-600'
+                                : 'text-emerald-600'
+                            }
+                          >
+                            {formatCurrency(t.amount)}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
+                            {t.status || 'SUCCESS'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: COMMISSION SETTINGS */}
+        {activeTab === 'settings' && (
+          <div className="p-8 max-w-xl mx-auto space-y-6">
+            <div className="text-center space-y-1.5">
+              <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mx-auto">
+                <Settings className="w-6 h-6" />
+              </div>
+              <h3 className="text-xl font-black text-slate-900 dark:text-white">
+                Cấu hình Phí sàn & Hoa hồng
+              </h3>
+              <p className="text-slate-500 text-xs">
+                Tỷ lệ chiết khấu thu từ các đơn bán vé khi Admin giải phóng Escrow
+              </p>
+            </div>
+
+            <div className="bg-slate-50 dark:bg-slate-800/50 p-6 rounded-3xl border border-slate-200 dark:border-slate-700 space-y-5">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Tỷ lệ hoa hồng nền tảng (% chiết khấu)
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.5"
+                    value={commissionRateInput}
+                    onChange={(e) => setCommissionRateInput(e.target.value)}
+                    className="w-full pl-4 pr-12 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-base font-bold font-mono outline-none"
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 font-black text-slate-400">%</span>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Ví dụ: 10% đồng nghĩa với việc đơn 1.000.000đ khi release sẽ thu 100.000đ hoa hồng và 900.000đ về ví Organizer.
+                </p>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500">
+                <div className="flex justify-between">
+                  <span>Đơn vị tiền tệ:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">
+                    {settings['finance.currency'] || 'VND'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Cổng thanh toán chính:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">
+                    PayOS Gateway
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={handleSaveCommissionRate}
+                className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black text-xs rounded-2xl transition shadow-lg shadow-indigo-100 dark:shadow-none flex items-center justify-center gap-2"
+              >
+                <Check className="w-4 h-4" />
+                {actionLoading ? 'Đang lưu...' : 'Lưu cấu hình phí sàn'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* MODAL: DUYỆT CHUYỂN KHOẢN (COMPLETE PAYOUT) */}
       <AnimatePresence>
-        {selectedPayout && !showRejectModal && (
-          <div className="fixed inset-0 z-[150] flex items-center justify-center p-4">
-            <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelectedPayout(null)} className="absolute inset-0 bg-slate-950/60 backdrop-blur-md" />
+        {selectedPayout && payoutModalAction === 'COMPLETE' && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
             <Motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative w-full max-w-xl bg-white rounded-[2.5rem] shadow-2xl overflow-hidden"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 space-y-5"
             >
-              <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                <div className="flex items-center gap-3">
-                  <CreditCard className="w-6 h-6 text-primary animate-pulse" />
-                  <div>
-                    <h2 className="text-xl font-black text-slate-900 tracking-tight">Chi tiết chuyển khoản giải ngân</h2>
-                    <p className="text-[11px] text-slate-400 font-bold uppercase tracking-widest">Giao dịch: {selectedPayout.id}</p>
-                  </div>
-                </div>
-                <button onClick={() => setSelectedPayout(null)} className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 text-slate-400 transition-all font-black">✕</button>
-              </div>
-
-              <div className="p-8 space-y-6">
-
-                {/* Bank account details card */}
-                <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-xl relative overflow-hidden">
-                  <div className="absolute right-0 top-0 translate-y-2 -translate-x-2 opacity-5">
-                    <Building className="w-32 h-32 text-white" />
-                  </div>
-
-                  <div className="flex justify-between items-start mb-6">
-                    <div>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Ngân hàng thụ hưởng</p>
-                      <h4 className="text-lg font-black text-emerald-400">{selectedPayout.bankName}</h4>
-                    </div>
-                    <span className="bg-white/10 text-slate-200 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">
-                      Napas 24/7
-                    </span>
-                  </div>
-
-                  <div className="space-y-4">
-                    <div>
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Số tài khoản</p>
-                      <div className="flex items-center gap-2">
-                        <span className="text-2xl font-black tracking-widest text-white">{selectedPayout.bankAccount}</span>
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(selectedPayout.bankAccount);
-                            showToast('Đã sao chép Số tài khoản thành công!');
-                          }}
-                          className="bg-white/10 hover:bg-white/20 text-white text-[10px] px-2.5 py-1 rounded-lg transition-all"
-                        >
-                          Sao chép
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4 pt-2">
-                      <div>
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Tên người nhận</p>
-                        <p className="text-sm font-bold uppercase text-white">{selectedPayout.bankOwner}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Số tiền chuyển</p>
-                        <p className="text-base font-black text-emerald-400">{selectedPayout.amount.toLocaleString()}đ</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Terms notification */}
-                <div className="flex gap-3 items-start p-4 bg-amber-50 border border-amber-100 rounded-2xl text-xs font-semibold text-amber-800">
-                  <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-                  <p className="leading-relaxed">
-                    **Lưu ý:** Vui lòng thực hiện chuyển tiền qua ứng dụng ngân hàng của bạn bằng thông tin thụ hưởng trên. Sau khi đã chuyển khoản thành công, nhấn **"Xác nhận đã chuyển"** để đóng yêu cầu rút tiền này.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-8 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 className="font-black text-slate-900 dark:text-white text-base flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                  Xác nhận chuyển khoản ngân hàng
+                </h3>
                 <button
-                  onClick={() => setSelectedPayout(null)}
-                  className="px-6 py-3.5 bg-white border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-100 transition-all rounded-xl cursor-pointer"
+                  onClick={() => {
+                    setSelectedPayout(null);
+                    setPayoutModalAction(null);
+                  }}
+                  className="p-1 hover:bg-slate-100 rounded-lg text-slate-400"
                 >
-                  Quay lại
+                  <XCircle className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl text-xs space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Số tiền giải ngân:</span>
+                  <span className="font-black text-emerald-600 font-mono text-sm">
+                    {formatCurrency(selectedPayout.amount)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Ngân hàng:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200">{selectedPayout.bankName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Số tài khoản:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">{selectedPayout.bankAccount}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Chủ tài khoản:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 uppercase">{selectedPayout.accountOwner}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Mã tham chiếu ngân hàng (FT Code)
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: FT26051890123"
+                  value={transferRefInput}
+                  onChange={(e) => setTransferRefInput(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold outline-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Ghi chú kế toán
+                </label>
+                <input
+                  type="text"
+                  placeholder="Đã chuyển thành công qua Internet Banking"
+                  value={adminNoteInput}
+                  onChange={(e) => setAdminNoteInput(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedPayout(null);
+                    setPayoutModalAction(null);
+                  }}
+                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition"
+                >
+                  Hủy
                 </button>
                 <button
-                  onClick={confirmPayoutApproval}
-                  className="px-8 py-3.5 bg-primary text-white font-black text-sm rounded-xl hover:bg-primary-hover transition-all shadow-xl shadow-primary/20 cursor-pointer"
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={handleCompletePayout}
+                  className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition shadow-sm"
                 >
-                  Xác nhận đã chuyển tiền
+                  {actionLoading ? 'Đang hạch toán...' : 'Xác nhận hoàn tất'}
                 </button>
               </div>
             </Motion.div>
@@ -518,57 +1134,236 @@ const AdminFinancePage = () => {
         )}
       </AnimatePresence>
 
-      {/* ── Rejection Explanation Modal ── */}
+      {/* MODAL: TỪ CHỐI RÚT TIỀN (REJECT PAYOUT) */}
       <AnimatePresence>
-        {selectedPayout && showRejectModal && (
-          <div className="fixed inset-0 z-[150] flex items-center justify-center p-4">
-            <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { setSelectedPayout(null); setShowRejectModal(false); }} className="absolute inset-0 bg-slate-950/60 backdrop-blur-md" />
+        {selectedPayout && payoutModalAction === 'REJECT' && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
             <Motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative w-full max-w-xl bg-white rounded-[2.5rem] shadow-2xl overflow-hidden"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 space-y-5"
             >
-              <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                <div className="flex items-center gap-3">
-                  <XCircle className="w-6 h-6 text-rose-600 animate-pulse" />
-                  <div>
-                    <h2 className="text-xl font-black text-slate-900 tracking-tight">Từ chối giải ngân đối tác</h2>
-                    <p className="text-[11px] text-slate-400 font-bold uppercase tracking-widest">Đơn vị: {selectedPayout.organizer}</p>
-                  </div>
-                </div>
-                <button onClick={() => { setSelectedPayout(null); setShowRejectModal(false); }} className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 text-slate-400 transition-all font-black">✕</button>
-              </div>
-
-              <div className="p-8 space-y-6">
-                <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-xs font-semibold text-rose-800">
-                  Hành động này sẽ hủy yêu cầu giải ngân của đối tác và gửi thông báo trực tiếp đến họ. Số tiền tạm giữ của sự kiện sẽ vẫn nằm trong tài khoản ký quỹ của hệ thống.
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Lý do từ chối (Gửi đến Nhà tổ chức)</label>
-                  <textarea
-                    rows={4}
-                    value={rejectReason}
-                    onChange={e => setRejectReason(e.target.value)}
-                    placeholder="Nhập lý do chi tiết (ví dụ: Sự kiện bị người dùng báo cáo vi phạm quy chế hoặc hóa đơn tài chính của sự kiện chưa hoàn tất...)"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3.5 px-5 text-sm font-bold text-slate-900 focus:bg-white focus:ring-4 focus:ring-rose-500/10 focus:border-rose-600 transition-all outline-none resize-none"
-                  />
-                </div>
-              </div>
-
-              <div className="p-8 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 className="font-black text-rose-600 text-base flex items-center gap-2">
+                  <XCircle className="w-5 h-5" />
+                  Từ chối lệnh rút tiền
+                </h3>
                 <button
-                  onClick={() => { setSelectedPayout(null); setShowRejectModal(false); }}
-                  className="px-6 py-3.5 bg-white border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-100 transition-all rounded-xl cursor-pointer"
+                  onClick={() => {
+                    setSelectedPayout(null);
+                    setPayoutModalAction(null);
+                  }}
+                  className="p-1 hover:bg-slate-100 rounded-lg text-slate-400"
                 >
-                  Quay lại
+                  <XCircle className="w-5 h-5" />
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Khi từ chối, số tiền <strong>{formatCurrency(selectedPayout.amount)}</strong> sẽ được tự động hoàn lại số dư khả dụng của Organizer.
+              </p>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Lý do từ chối giải ngân <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  rows="3"
+                  placeholder="Nhập lý do cụ thể (VD: Sai số tài khoản ngân hàng, tên không khớp...)"
+                  value={adminNoteInput}
+                  onChange={(e) => setAdminNoteInput(e.target.value)}
+                  className="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedPayout(null);
+                    setPayoutModalAction(null);
+                  }}
+                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition"
+                >
+                  Hủy
                 </button>
                 <button
-                  onClick={confirmPayoutRejection}
-                  className="px-8 py-3.5 bg-rose-600 text-white font-black text-sm rounded-xl hover:bg-rose-700 transition-all shadow-xl shadow-rose-100 cursor-pointer"
+                  type="button"
+                  disabled={actionLoading || !adminNoteInput.trim()}
+                  onClick={handleRejectPayout}
+                  className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition shadow-sm"
                 >
-                  Xác nhận Từ chối
+                  {actionLoading ? 'Đang từ chối...' : 'Xác nhận từ chối'}
+                </button>
+              </div>
+            </Motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL: XÁC NHẬN HOÀN TIỀN (RESOLVE REFUND) */}
+      <AnimatePresence>
+        {selectedRefund && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <Motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 space-y-5"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 className="font-black text-slate-900 dark:text-white text-base flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-purple-600" />
+                  Xác nhận hoàn tiền cho khách
+                </h3>
+                <button
+                  onClick={() => setSelectedRefund(null)}
+                  className="p-1 hover:bg-slate-100 rounded-lg text-slate-400"
+                >
+                  <XCircle className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl text-xs space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Khách hàng:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200">{selectedRefund.attendeeName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Email:</span>
+                  <span className="font-mono text-slate-700 dark:text-slate-300">{selectedRefund.attendeeEmail}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Số tiền hoàn:</span>
+                  <span className="font-black text-purple-600 font-mono text-sm">{formatCurrency(selectedRefund.amount)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Lý do:</span>
+                  <span className="text-slate-700 dark:text-slate-300 italic">{selectedRefund.reason}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Ghi chú hoàn tất (Mã giao dịch hoàn PayOS / Ngân hàng)
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: Đã chuyển khoản hoàn tiền ngày 27/10/2026..."
+                  value={refundNoteInput}
+                  onChange={(e) => setRefundNoteInput(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedRefund(null)}
+                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={handleResolveRefund}
+                  className="flex-1 py-3 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition shadow-sm"
+                >
+                  {actionLoading ? 'Đang lưu...' : 'Xác nhận hoàn tất'}
+                </button>
+              </div>
+            </Motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL: GIẢI PHÓNG TIỀN KÝ QUỸ ESCROW (1 CHẠM) */}
+      <AnimatePresence>
+        {selectedEscrowHold && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <Motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 dark:border-slate-800 space-y-5"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 className="font-black text-slate-900 dark:text-white text-base flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-indigo-600" />
+                  Xác nhận giải phóng tiền ký quỹ
+                </h3>
+                <button
+                  onClick={() => setSelectedEscrowHold(null)}
+                  className="p-1 hover:bg-slate-100 rounded-lg text-slate-400"
+                >
+                  <XCircle className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl text-xs space-y-2.5">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Mã Escrow:</span>
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                    #{String(selectedEscrowHold.id).substring(0, 8).toUpperCase()}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Mã đơn đăng ký:</span>
+                  <span className="font-mono text-slate-700 dark:text-slate-300">
+                    #{String(selectedEscrowHold.registrationId).substring(0, 8).toUpperCase()}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-slate-200/50 dark:border-slate-700 pt-2">
+                  <span className="text-slate-400">Tổng tiền ký quỹ:</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white text-sm">
+                    {formatCurrency(selectedEscrowHold.amount)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Khấu trừ phí sàn:</span>
+                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                    -{formatCurrency(selectedEscrowHold.feeAmount)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-slate-200/50 dark:border-slate-700 pt-2">
+                  <span className="text-slate-900 dark:text-white font-bold">Thực chuyển ví BTC (Net):</span>
+                  <span className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-base">
+                    {formatCurrency(selectedEscrowHold.netAmount)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Lý do giải phóng ký quỹ <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: Sự kiện đã diễn ra thành công, không có khiếu nại"
+                  value={escrowReasonInput}
+                  onChange={(e) => setEscrowReasonInput(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none font-medium"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedEscrowHold(null)}
+                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading || !escrowReasonInput.trim()}
+                  onClick={handleReleaseEscrow}
+                  className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  {actionLoading ? 'Đang hạch toán...' : 'Xác nhận giải phóng'}
                 </button>
               </div>
             </Motion.div>

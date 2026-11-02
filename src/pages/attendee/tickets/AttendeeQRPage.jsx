@@ -109,7 +109,7 @@ const AttendeeQRPage = () => {
     });
   };
 
-  const qrDataValue = currentTicket?.qrCodeToken || currentTicket?.ticketCode || '';
+  const qrDataValue = currentTicket?.qrCodeToken || '';
 
   return (
     <div className={`transition-colors duration-300 ${isHighContrast ? 'bg-white' : 'bg-[#fbfcff]'} min-h-screen pb-20`}>
@@ -242,7 +242,7 @@ const AttendeeQRPage = () => {
             </div>
             <div>
               <p className="text-[10px] font-black text-slate-455 uppercase tracking-widest mb-0.5">Mã đăng ký</p>
-              <p className="text-xs font-black text-slate-800">#{activeReg.id.toString().substring(0, 8).toUpperCase()}</p>
+              <p className="text-xs font-black text-slate-800">{activeReg.orderNumber || `#${activeReg.id.toString().substring(0, 8).toUpperCase()}`}</p>
             </div>
             <div>
               <p className="text-[10px] font-black text-slate-455 uppercase tracking-widest mb-0.5">Thời gian diễn ra</p>

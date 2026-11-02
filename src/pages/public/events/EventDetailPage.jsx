@@ -439,21 +439,50 @@ const EventDetailPage = () => {
       const regDetail = response.data;
       setActiveRegistration(regDetail);
 
-      if (hasCompleteRegistration(regDetail, ticketQuantity)) {
-        clearPendingRegistration();
-        setFlowState('success');
-        setIdempotencyKey(crypto.randomUUID());
-        refreshEventData();
-      } else {
+      // Save IDs for /payment-result tracking
+      sessionStorage.setItem('pendingRegistrationId', String(regDetail.id));
+      sessionStorage.setItem('pendingEventId', String(regDetail.eventId || event.id));
+
+      // 1. Paid registration -> persist pending state and navigate to Checkout Page
+      if (Number(regDetail.finalAmount) > 0) {
         if (pendingRegistrationStorageKey) {
           localStorage.setItem(pendingRegistrationStorageKey, String(regDetail.id));
         }
         setStoredPendingRegistrationId(String(regDetail.id));
-        if (Number(regDetail.finalAmount) === 0) {
-          setRegError('Đăng ký miễn phí đang được xử lý. Vui lòng hoàn tất để nhận vé.');
-        }
         setFlowState('payment_pending');
+        navigate(`/checkout/${regDetail.id}`, {
+          state: { pendingRegistrationId: String(regDetail.id) }
+        });
+        return;
       }
+
+      // 2. Free event or already confirmed
+      if (Number(regDetail.finalAmount) === 0 || regDetail.status === 'CONFIRMED') {
+        if (hasCompleteRegistration(regDetail, ticketQuantity)) {
+          clearPendingRegistration();
+          setFlowState('success');
+          setIdempotencyKey(crypto.randomUUID());
+          refreshEventData();
+          return;
+        }
+        try {
+          const confRes = await registrationService.confirmRegistration(event.id, regDetail.id);
+          setActiveRegistration(confRes.data);
+          clearPendingRegistration();
+          setFlowState('success');
+          setIdempotencyKey(crypto.randomUUID());
+          refreshEventData();
+          return;
+        } catch (confErr) {
+          console.warn('Auto confirm free registration retry required', confErr);
+        }
+      }
+
+      if (pendingRegistrationStorageKey) {
+        localStorage.setItem(pendingRegistrationStorageKey, String(regDetail.id));
+      }
+      setStoredPendingRegistrationId(String(regDetail.id));
+      setFlowState('payment_pending');
     } catch (err) {
       console.error('Registration failed:', err);
       setRegError(apiErrorMessage(err, 'Có lỗi xảy ra khi đăng ký vé.'));
@@ -461,7 +490,17 @@ const EventDetailPage = () => {
     }
   };
 
-  const handleConfirmPayment = async () => {
+  const handlePayNow = () => {
+    if (!activeRegistration) return;
+    if (pendingRegistrationStorageKey) {
+      localStorage.setItem(pendingRegistrationStorageKey, String(activeRegistration.id));
+    }
+    navigate(`/checkout/${activeRegistration.id}`, {
+      state: { pendingRegistrationId: String(activeRegistration.id) }
+    });
+  };
+
+  const handleConfirmFreeRegistration = async () => {
     if (!activeRegistration) return;
     try {
       setFlowState('confirming');
@@ -473,16 +512,12 @@ const EventDetailPage = () => {
         setFlowState('success');
         refreshEventData();
       } else {
-        if (pendingRegistrationStorageKey) {
-          localStorage.setItem(pendingRegistrationStorageKey, String(response.data.id));
-        }
-        setStoredPendingRegistrationId(String(response.data.id));
         setRegError('Đăng ký chưa hoàn tất: vé hoặc mã QR chưa sẵn sàng. Vui lòng thử lại.');
         setFlowState('payment_pending');
       }
     } catch (err) {
       console.error('Payment confirmation failed:', err);
-      setRegError(apiErrorMessage(err, 'Không thể xác nhận thanh toán.'));
+      setRegError(apiErrorMessage(err, 'Không thể xác nhận đăng ký miễn phí.'));
       setFlowState('payment_pending');
     }
   };
@@ -923,11 +958,15 @@ const EventDetailPage = () => {
                         className="space-y-6"
                       >
                         <div className="text-center pb-4 border-b border-slate-100">
-                          <span className="inline-flex p-3 bg-amber-50 rounded-2xl text-amber-500 mb-3">
+                          <span className="inline-flex p-3 bg-indigo-50 rounded-2xl text-indigo-500 mb-3">
                             <span className="material-symbols-outlined text-3xl">payment</span>
                           </span>
-                          <h3 className="text-xl font-black text-slate-900">Thanh toán</h3>
-                          <p className="text-slate-400 text-xs mt-1">Giao dịch mua vé thử nghiệm (Mock payment)</p>
+                          <h3 className="text-xl font-black text-slate-900">Xác nhận thanh toán</h3>
+                          <p className="text-slate-400 text-xs mt-1">
+                            {Number(activeRegistration.finalAmount) === 0
+                              ? 'Xác nhận để nhận vé điện tử miễn phí'
+                              : 'Vui lòng hoàn tất thanh toán an toàn qua cổng PayOS'}
+                          </p>
                         </div>
 
                         <div className="space-y-4 bg-slate-50 p-6 rounded-3xl border border-slate-100 text-sm font-bold text-slate-600">
@@ -937,7 +976,7 @@ const EventDetailPage = () => {
                           </div>
                           <div className="flex justify-between">
                             <span>Mã đăng ký:</span>
-                            <span className="text-indigo-600 font-black">#{activeRegistration.id.toString().substring(0, 8).toUpperCase()}</span>
+                            <span className="text-indigo-600 font-black">{activeRegistration.orderNumber || `#${activeRegistration.id.toString().substring(0, 8).toUpperCase()}`}</span>
                           </div>
                           <div className="flex justify-between pt-3 border-t border-slate-200/50">
                             <span>Thành tiền:</span>
@@ -948,18 +987,29 @@ const EventDetailPage = () => {
                         {regError && <div className="text-red-500 text-xs font-bold">{regError}</div>}
 
                         <div className="flex flex-col gap-3">
-                          <button
-                            onClick={handleConfirmPayment}
-                            className="w-full bg-emerald-600 text-white py-4 rounded-2xl font-black text-lg hover:bg-emerald-700 transition shadow-lg shadow-emerald-100"
-                          >
-                            Xác nhận thanh toán (Mock Success)
-                          </button>
+                          {Number(activeRegistration.finalAmount) === 0 ? (
+                            <button
+                              onClick={handleConfirmFreeRegistration}
+                              className="w-full bg-indigo-600 text-white py-4 rounded-2xl font-black text-lg hover:bg-indigo-700 transition shadow-lg shadow-indigo-100 flex items-center justify-center gap-2"
+                            >
+                              <span className="material-symbols-outlined text-xl">check_circle</span>
+                              Xác nhận nhận vé
+                            </button>
+                          ) : (
+                            <button
+                              onClick={handlePayNow}
+                              className="w-full bg-emerald-600 text-white py-4 rounded-2xl font-black text-lg hover:bg-emerald-700 transition shadow-lg shadow-emerald-100 flex items-center justify-center gap-2"
+                            >
+                              <span className="material-symbols-outlined text-xl">payments</span>
+                              Thanh toán qua PayOS ({formatPrice(activeRegistration.finalAmount)})
+                            </button>
+                          )}
                           <button
                             onClick={handleCancelRegistration}
                             disabled={isCancelling}
                             className="w-full bg-slate-100 text-slate-600 py-3 rounded-2xl font-black text-sm hover:bg-slate-200 transition"
                           >
-                            {isCancelling ? 'Đang hủy đăng ký...' : 'Quay lại'}
+                            {isCancelling ? 'Đang hủy đăng ký...' : 'Hủy đơn hàng'}
                           </button>
                         </div>
                       </Motion.div>

@@ -1,497 +1,671 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion } from 'framer-motion';
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
+import {
+  Wallet,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  Building2,
+  Calendar,
+  Layers,
+  History,
+  FileSpreadsheet
+} from 'lucide-react';
 import { financeService } from '@/services/organizer/financeService';
 import { eventService } from '@/services/events/eventService';
 import { dashboardService } from '@/services/admin/dashboardService';
 import TransactionHistoryModal from './components/TransactionHistoryModal';
 import WithdrawalModal from './components/WithdrawalModal';
 
-const mockRevenueData = [
-  { month: 'T1', revenue: 4000, expenses: 2400 },
-  { month: 'T2', revenue: 3000, expenses: 1398 },
-  { month: 'T3', revenue: 2000, expenses: 9800 },
-  { month: 'T4', revenue: 2780, expenses: 3908 },
-  { month: 'T5', revenue: 1890, expenses: 4800 },
-  { month: 'T6', revenue: 2390, expenses: 3800 },
-  { month: 'T7', revenue: 3490, expenses: 4300 },
-];
-void mockRevenueData;
+const formatCurrency = (value) => {
+  if (value === undefined || value === null) return '0 ₫';
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+};
 
-const mockEventsSummary = [
-  { id: 1, name: 'Lễ hội Âm nhạc Mùa Hè', date: '2026-06-15', revenue: 150000000, tickets: 1200, status: 'Hoàn thành' },
-  { id: 2, name: 'Hội thảo Công nghệ Tech Summit', date: '2026-07-20', revenue: 85000000, tickets: 500, status: 'Đang mở bán' },
-  { id: 3, name: 'Triển lãm Nghệ thuật Đương đại', date: '2026-08-10', revenue: 32000000, tickets: 300, status: 'Đang mở bán' },
-  { id: 4, name: 'Giải chạy Marathon City', date: '2026-09-05', revenue: 0, tickets: 0, status: 'Sắp diễn ra' }
-];
-void mockEventsSummary;
-
-const mockRecentTransactions = [
-  { id: 'TRX-101', type: 'Thu nhập', amount: 500000, date: '2026-05-03 10:30', description: 'Bán vé VIP (Tech Summit)' },
-  { id: 'TRX-102', type: 'Rút tiền', amount: -20000000, date: '2026-05-02 15:45', description: 'Rút tiền về ngân hàng' },
-  { id: 'TRX-103', type: 'Hoàn tiền', amount: -250000, date: '2026-05-01 09:12', description: 'Hoàn vé (Lễ hội Âm nhạc)' },
-  { id: 'TRX-104', type: 'Thu nhập', amount: 1200000, date: '2026-04-30 14:20', description: 'Bán vé nhóm (Lễ hội Âm nhạc)' },
-  { id: 'TRX-105', type: 'Thu nhập', amount: 750000, date: '2026-04-29 11:10', description: 'Bán vé Regular (Tech Summit)' },
-  { id: 'TRX-106', type: 'Thu nhập', amount: 3000000, date: '2026-04-28 16:45', description: 'Tài trợ kim cương (Marathon)' },
-  { id: 'TRX-107', type: 'Rút tiền', amount: -5000000, date: '2026-04-27 08:30', description: 'Phí quảng cáo Facebook' },
-  { id: 'TRX-108', type: 'Thu nhập', amount: 450000, date: '2026-04-26 13:20', description: 'Bán vé Early Bird (Art Expo)' },
-];
-void mockRecentTransactions;
+const formatDate = (dateStr) => {
+  if (!dateStr) return '--';
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+};
 
 const OrganizerFinancePage = () => {
   const navigate = useNavigate();
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [isWithdrawalModalOpen, setIsWithdrawalModalOpen] = useState(false);
   const [transactions, setTransactions] = useState([]);
+  const [withdrawals, setWithdrawals] = useState([]);
   const [eventsSummary, setEventsSummary] = useState([]);
   const [revenueData, setRevenueData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [chartLoading, setChartLoading] = useState(true);
   const [activeChartTab, setActiveChartTab] = useState('revenue');
+  const [activeBottomTab, setActiveBottomTab] = useState('events'); // 'events' | 'withdrawals'
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [timeRange, setTimeRange] = useState('yearly'); // 'yearly' or 'monthly'
 
-  const [overview, setOverview] = useState({ totalRevenue: 0, availableBalance: 0, totalTicketsSold: 0 });
+  const [overview, setOverview] = useState({
+    totalRevenue: 0,
+    availableBalance: 0,
+    pendingWithdrawals: 0,
+    platformFee: 0,
+    totalTicketsSold: 0
+  });
 
-  useEffect(() => {
-    const fetchFinanceData = async () => {
-      setChartLoading(true);
-      setEventsLoading(true);
-      setLoading(true);
-      try {
-        const [overviewRes, transRes, eventsRes, revRes] = await Promise.all([
-          financeService.getOverview(),
-          financeService.getTransactions(),
-          eventService.getEvents(),
-          dashboardService.getRevenue(timeRange === 'yearly' ? 'month' : 'day')
-        ]);
+  const fetchFinanceData = useCallback(async () => {
+    setChartLoading(true);
+    setEventsLoading(true);
+    setLoading(true);
+    try {
+      const [overviewRes, transRes, withdrawalsRes, eventsRes, revRes] = await Promise.all([
+        financeService.getOverview().catch(() => ({ data: {} })),
+        financeService.getTransactions().catch(() => ({ data: [] })),
+        financeService.getWithdrawals().catch(() => ({ data: [] })),
+        eventService.getEvents().catch(() => ({ data: [] })),
+        dashboardService.getRevenue(timeRange === 'yearly' ? 'month' : 'day').catch(() => ({ data: [] }))
+      ]);
 
-        const mappedEvents = eventsRes.data.map(e => {
-            // getEvents trả về EventSummaryResponse chứa sẵn trường revenue đã được Backend tính toán
-            const rev = e.revenue || 0;
-            return {
-                id: e.id,
-                name: e.title,
-                date: e.startDate ? new Date(e.startDate).toLocaleDateString('vi-VN') : '--',
-                revenue: rev,
-                tickets: e.currentAttendees || 0,
-                status: e.status === 'PUBLISHED' || e.status === 'ON_SALE' ? 'Đang mở bán' : e.status === 'DRAFT' ? 'Sắp diễn ra' : 'Hoàn thành'
-            };
-        });
-        setEventsSummary(mappedEvents);
+      const eventsList = Array.isArray(eventsRes.data) ? eventsRes.data : [];
+      const mappedEvents = eventsList.map((e) => {
+        const rev = e.revenue || 0;
+        return {
+          id: e.id,
+          name: e.title,
+          date: e.startDate ? formatDate(e.startDate) : '--',
+          revenue: rev,
+          tickets: e.currentAttendees || 0,
+          status:
+            e.status === 'PUBLISHED' || e.status === 'ON_SALE'
+              ? 'Đang mở bán'
+              : e.status === 'DRAFT'
+              ? 'Sắp diễn ra'
+              : 'Hoàn thành'
+        };
+      });
+      setEventsSummary(mappedEvents);
 
-        setOverview({
-          totalRevenue: overviewRes.data?.totalRevenue || 0,
-          availableBalance: overviewRes.data?.availableBalance || 0,
-          totalTicketsSold: mappedEvents.reduce((sum, e) => sum + e.tickets, 0)
-        });
+      const rawOverview = overviewRes.data || {};
+      setOverview({
+        totalRevenue: rawOverview.totalRevenue || 0,
+        availableBalance: rawOverview.availableBalance || 0,
+        pendingWithdrawals: rawOverview.pendingWithdrawals || 0,
+        platformFee: rawOverview.platformFee || 0,
+        totalTicketsSold: mappedEvents.reduce((sum, e) => sum + e.tickets, 0)
+      });
 
-        setTransactions(transRes.data.map(t => ({
-           id: t.id,
-           type: t.type === 'INCOME' ? 'Thu nhập' : t.type === 'WITHDRAWAL' ? 'Rút tiền' : 'Hoàn tiền',
-           amount: t.type === 'WITHDRAWAL' || t.type === 'REFUND' ? -Math.abs(t.amount) : t.amount,
-           date: t.createdAt ? new Date(t.createdAt).toLocaleString('vi-VN') : '--',
-           description: t.description || (t.eventTitle ? `Giao dịch - ${t.eventTitle}` : 'Giao dịch')
-        })));
+      const transList = Array.isArray(transRes.data) ? transRes.data : [];
+      setTransactions(
+        transList.map((t) => ({
+          id: t.id,
+          type:
+            t.type === 'TICKET_SALE' || t.type === 'INCOME'
+              ? 'Thu nhập'
+              : t.type === 'WITHDRAWAL'
+              ? 'Rút tiền'
+              : t.type === 'PLATFORM_FEE'
+              ? 'Phí sàn'
+              : 'Hoàn tiền',
+          amount:
+            t.type === 'WITHDRAWAL' || t.type === 'REFUND' || t.type === 'PLATFORM_FEE'
+              ? -Math.abs(t.amount)
+              : t.amount,
+          date: t.createdAt ? new Date(t.createdAt).toLocaleString('vi-VN') : '--',
+          description: t.description || (t.eventTitle ? `Giao dịch - ${t.eventTitle}` : 'Giao dịch')
+        }))
+      );
 
-        let chartData = [];
-        if (timeRange === 'yearly') {
-          for (let i = 1; i <= 12; i++) {
-            const monthStr = `${selectedYear}-${String(i).padStart(2, '0')}`;
-            const matchRev = revRes.data.find(r => r.groupLabel === monthStr);
-            const rev = matchRev ? matchRev.revenue : 0;
+      const withdrawalList = Array.isArray(withdrawalsRes.data) ? withdrawalsRes.data : [];
+      setWithdrawals(withdrawalList);
 
-            const monthTrans = transRes.data.filter(t => {
-              if (!t.createdAt) return false;
-              const td = new Date(t.createdAt);
-              return td.getFullYear() === selectedYear && (td.getMonth() + 1) === i;
-            });
-            let exp = monthTrans
-              .filter(t => t.type === 'PLATFORM_FEE' || t.type === 'REFUND' || t.type === 'WITHDRAWAL')
-              .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+      // Build real chart data without fabricating numbers
+      const revList = Array.isArray(revRes.data) ? revRes.data : [];
+      let chartData = [];
+      if (timeRange === 'yearly') {
+        for (let i = 1; i <= 12; i++) {
+          const monthStr = `${selectedYear}-${String(i).padStart(2, '0')}`;
+          const matchRev = revList.find((r) => r.groupLabel === monthStr);
+          const rev = matchRev ? matchRev.revenue : 0;
 
-            // Nếu chưa có dữ liệu chi phí thực tế từ DB, tạo fake data hợp lý
-            if (exp === 0) {
-              if (rev > 0) {
-                // Chi phí vận hành, marketing, nhân sự chiếm khoảng 25% - 35% doanh thu
-                const ratio = 0.25 + ((i % 3) * 0.05);
-                exp = Math.round(rev * ratio);
-              } else {
-                // Chi phí cố định duy trì hệ thống và quảng cáo khi chưa có doanh thu (3M - 8.5M)
-                exp = 3000000 + (i * 500000);
-              }
-            }
+          const monthTrans = transList.filter((t) => {
+            if (!t.createdAt) return false;
+            const td = new Date(t.createdAt);
+            return td.getFullYear() === selectedYear && td.getMonth() + 1 === i;
+          });
+          const exp = monthTrans
+            .filter((t) => t.type === 'PLATFORM_FEE' || t.type === 'REFUND' || t.type === 'WITHDRAWAL')
+            .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
-            chartData.push({
-              name: monthStr,
-              revenue: rev,
-              expenses: exp
-            });
-          }
-        } else {
-          const today = new Date();
-          for (let i = 29; i >= 0; i--) {
-            const d = new Date();
-            d.setDate(today.getDate() - i);
-            const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-            const matchRev = revRes.data.find(r => r.groupLabel === dateStr);
-            const rev = matchRev ? matchRev.revenue : 0;
-
-            const dayTrans = transRes.data.filter(t => {
-              if (!t.createdAt) return false;
-              const td = new Date(t.createdAt);
-              return td.getFullYear() === d.getFullYear() && td.getMonth() === d.getMonth() && td.getDate() === d.getDate();
-            });
-            let exp = dayTrans
-              .filter(t => t.type === 'PLATFORM_FEE' || t.type === 'REFUND' || t.type === 'WITHDRAWAL')
-              .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
-            // Nếu chưa có dữ liệu chi phí thực tế ngày từ DB, tạo fake data hợp lý
-            if (exp === 0) {
-              if (rev > 0) {
-                const ratio = 0.2 + ((i % 4) * 0.05);
-                exp = Math.round(rev * ratio);
-              } else {
-                // Chi phí chạy ads/vận hành hàng ngày (200k - 800k)
-                exp = 200000 + ((i % 5) * 150000);
-              }
-            }
-
-            chartData.push({
-              name: dateStr,
-              revenue: rev,
-              expenses: exp
-            });
-          }
+          chartData.push({
+            name: `T${i}`,
+            revenue: rev,
+            expenses: exp
+          });
         }
-        setRevenueData(chartData);
-      } catch (error) {
-        console.error("Error fetching finance data:", error);
-      } finally {
-        setLoading(false);
-        setEventsLoading(false);
-        setChartLoading(false);
-      }
-    };
+      } else {
+        const today = new Date();
+        for (let i = 29; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(today.getDate() - i);
+          const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+            d.getDate()
+          ).padStart(2, '0')}`;
 
-    fetchFinanceData();
+          const matchRev = revList.find((r) => r.groupLabel === dateStr);
+          const rev = matchRev ? matchRev.revenue : 0;
+
+          const dayTrans = transList.filter((t) => {
+            if (!t.createdAt) return false;
+            const td = new Date(t.createdAt);
+            return (
+              td.getFullYear() === d.getFullYear() &&
+              td.getMonth() === d.getMonth() &&
+              td.getDate() === d.getDate()
+            );
+          });
+          const exp = dayTrans
+            .filter((t) => t.type === 'PLATFORM_FEE' || t.type === 'REFUND' || t.type === 'WITHDRAWAL')
+            .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+
+          chartData.push({
+            name: `${d.getDate()}/${d.getMonth() + 1}`,
+            revenue: rev,
+            expenses: exp
+          });
+        }
+      }
+      setRevenueData(chartData);
+    } catch (error) {
+      console.error('Error fetching finance data:', error);
+    } finally {
+      setLoading(false);
+      setEventsLoading(false);
+      setChartLoading(false);
+    }
   }, [selectedYear, timeRange]);
 
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-  };
-
-  const renderTrend = (value) => {
-    const isPositive = value >= 0;
-    return (
-      <span className={`text-xs font-bold px-2 py-1 rounded-full ${isPositive ? 'bg-green-50 text-green-600' : 'bg-rose-50 text-rose-600'}`}>
-        {isPositive ? '+' : ''}{value}%
-      </span>
-    );
-  };
+  useEffect(() => {
+    fetchFinanceData();
+  }, [fetchFinanceData]);
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8 animate-fade-in pb-24">
+    <div className="p-8 max-w-7xl mx-auto space-y-8 animate-fade-in pb-24 font-sans text-slate-800 dark:text-slate-100">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
             Tài chính Tổng quan
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">
-            Quản lý và theo dõi doanh thu tất cả các sự kiện
+          <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">
+            Quản lý doanh thu, quỹ Escrow bảo chứng và số dư khả dụng có thể rút
           </p>
         </div>
-        <button
-          onClick={() => setIsWithdrawalModalOpen(true)}
-          className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-medium transition-all shadow-lg shadow-indigo-200 dark:shadow-indigo-900/20 flex items-center gap-2"
-        >
-          <span className="material-symbols-outlined text-xl">account_balance</span>
-          Rút tiền
-        </button>
-      </div>
-
-      {/* Overview Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {[
-          { label: 'Tổng Doanh Thu', value: formatCurrency(overview.totalRevenue || 0), trend: 15.3, icon: 'account_balance_wallet', color: 'indigo', bg: 'bg-indigo-50', text: 'text-indigo-600' },
-          { label: 'Số Dư Khả Dụng', value: formatCurrency(overview.availableBalance || 0), subtitle: 'Sẵn sàng để rút', icon: 'payments', color: 'emerald', bg: 'bg-emerald-50', text: 'text-emerald-600' },
-          { label: 'Tổng Vé Bán Ra', value: overview.totalTicketsSold?.toLocaleString() || '0', trend: 5, icon: 'local_activity', color: 'amber', bg: 'bg-amber-50', text: 'text-amber-600' },
-        ].map((stat, index) => (
-          <Motion.div
-            key={index}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-            className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 group hover:shadow-md transition-all duration-300"
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setIsTransactionModalOpen(true)}
+            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-2"
           >
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-xl ${stat.bg} ${stat.text}`}>
-                  <span className="material-symbols-outlined">
-                    {stat.icon}
-                  </span>
-                </div>
-                <p className="text-slate-500 dark:text-slate-400 text-sm font-medium uppercase tracking-wider">{stat.label}</p>
-              </div>
-              {stat.trend !== undefined ? renderTrend(stat.trend) : (
-                <span className="text-[10px] font-bold px-2 py-1 bg-slate-50 dark:bg-slate-800 text-slate-600 rounded-full uppercase">
-                  {stat.subtitle}
-                </span>
-              )}
-            </div>
-            <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white mt-1">{stat.value}</h3>
-          </Motion.div>
-        ))}
+            <History className="w-4 h-4" />
+            Lịch sử giao dịch
+          </button>
+          <button
+            onClick={() => setIsWithdrawalModalOpen(true)}
+            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition shadow-lg shadow-indigo-100 dark:shadow-none flex items-center gap-2"
+          >
+            <Wallet className="w-4 h-4" />
+            Yêu cầu rút tiền
+          </button>
+        </div>
       </div>
 
-      {/* Chart & Transactions */}
+      {/* 4 Financial Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {/* 1. Số dư khả dụng (Có thể rút) */}
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-emerald-200 dark:border-emerald-950/60 relative overflow-hidden group hover:shadow-md transition">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Số dư khả dụng
+            </span>
+            <span className="p-2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-xl">
+              <CheckCircle2 className="w-5 h-5" />
+            </span>
+          </div>
+          <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">
+            {formatCurrency(overview.availableBalance)}
+          </h3>
+          <p className="text-[11px] text-slate-400 mt-2 font-medium">
+            Có thể tạo lệnh rút về ngân hàng ngay
+          </p>
+        </div>
+
+        {/* 2. Tổng doanh thu (Escrow) */}
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 relative overflow-hidden group hover:shadow-md transition">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Tổng doanh thu bán vé
+            </span>
+            <span className="p-2 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-xl">
+              <Wallet className="w-5 h-5" />
+            </span>
+          </div>
+          <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+            {formatCurrency(overview.totalRevenue)}
+          </h3>
+          <p className="text-[11px] text-slate-400 mt-2 font-medium">
+            Bảo chứng trong Escrow, giải phóng sau sự kiện
+          </p>
+        </div>
+
+        {/* 3. Tiền đang chờ rút */}
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 relative overflow-hidden group hover:shadow-md transition">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Đang chờ giải ngân
+            </span>
+            <span className="p-2 bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl">
+              <Clock className="w-5 h-5" />
+            </span>
+          </div>
+          <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 font-mono tracking-tight">
+            {formatCurrency(overview.pendingWithdrawals)}
+          </h3>
+          <p className="text-[11px] text-slate-400 mt-2 font-medium">
+            Các lệnh rút đang được Admin xử lý
+          </p>
+        </div>
+
+        {/* 4. Tổng vé đã bán */}
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 relative overflow-hidden group hover:shadow-md transition">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              Tổng vé bán ra
+            </span>
+            <span className="p-2 bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 rounded-xl">
+              <Layers className="w-5 h-5" />
+            </span>
+          </div>
+          <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+            {overview.totalTicketsSold?.toLocaleString() || '0'}
+          </h3>
+          <p className="text-[11px] text-slate-400 mt-2 font-medium">
+            Tổng số vé qua tất cả các sự kiện
+          </p>
+        </div>
+      </div>
+
+      {/* Chart & Quick Transactions Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Chart */}
-        <div className="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-            <div className="flex items-center gap-4">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Thống kê tài chính</h2>
-              <div className="relative group">
-                <select
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-                  className="appearance-none bg-slate-50 dark:bg-slate-800 border-none rounded-lg py-1 pl-3 pr-8 text-xs font-bold text-slate-600 dark:text-slate-400 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer outline-none"
-                >
-                  {[2023, 2024, 2025, 2026].map(year => (
-                    <option key={year} value={year}>Năm {year}</option>
-                  ))}
-                </select>
-                <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">expand_more</span>
-              </div>
+        <div className="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                Biểu đồ Dòng tiền
+              </h2>
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                className="bg-slate-100 dark:bg-slate-800 border-none rounded-lg py-1 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 outline-none cursor-pointer"
+              >
+                {[2024, 2025, 2026].map((y) => (
+                  <option key={y} value={y}>
+                    Năm {y}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                <select
-                  value={timeRange}
-                  onChange={(e) => setTimeRange(e.target.value)}
-                  className="bg-transparent border-none text-xs font-bold text-slate-600 dark:text-slate-400 focus:ring-0 cursor-pointer outline-none px-2"
-                >
-                  <option value="yearly">Xem theo năm</option>
-                  <option value="monthly">Tháng này (30 ngày)</option>
-                </select>
-              </div>
+
+            <div className="flex items-center gap-2">
+              <select
+                value={timeRange}
+                onChange={(e) => setTimeRange(e.target.value)}
+                className="bg-slate-100 dark:bg-slate-800 border-none rounded-xl py-1.5 px-3 text-xs font-bold text-slate-700 dark:text-slate-300 outline-none cursor-pointer"
+              >
+                <option value="yearly">Theo 12 tháng</option>
+                <option value="monthly">30 ngày gần nhất</option>
+              </select>
               <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
                 <button
                   onClick={() => setActiveChartTab('revenue')}
-                className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${activeChartTab === 'revenue' ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-              >
-                Doanh thu
-              </button>
-              <button
-                onClick={() => setActiveChartTab('expenses')}
-                className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${activeChartTab === 'expenses' ? 'bg-white dark:bg-slate-700 text-rose-600 shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-              >
-                Chi phí
-              </button>
-            </div>
+                  className={`px-3 py-1 text-xs font-black rounded-lg transition ${
+                    activeChartTab === 'revenue'
+                      ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  Doanh thu
+                </button>
+                <button
+                  onClick={() => setActiveChartTab('expenses')}
+                  className={`px-3 py-1 text-xs font-black rounded-lg transition ${
+                    activeChartTab === 'expenses'
+                      ? 'bg-white dark:bg-slate-700 text-rose-600 shadow-sm'
+                      : 'text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  Phí / Đã rút
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="h-[300px] w-full relative">
+          <div className="h-[280px] w-full relative">
             {chartLoading ? (
-              <div className="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-slate-900/50 backdrop-blur-[2px] z-10 rounded-xl">
-                <div className="flex flex-col items-center gap-3">
-                  <div className="w-10 h-10 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin"></div>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Đang tải dữ liệu...</p>
-                </div>
+              <div className="absolute inset-0 flex items-center justify-center bg-white/60 dark:bg-slate-900/60 backdrop-blur-[2px] z-10 rounded-2xl">
+                <div className="w-8 h-8 border-3 border-indigo-500/20 border-t-indigo-600 rounded-full animate-spin"></div>
               </div>
             ) : null}
 
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={activeChartTab === 'revenue' ? '#6366f1' : '#f43f5e'} stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor={activeChartTab === 'revenue' ? '#6366f1' : '#f43f5e'} stopOpacity={0}/>
+                  <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="5%"
+                      stopColor={activeChartTab === 'revenue' ? '#6366f1' : '#f43f5e'}
+                      stopOpacity={0.3}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor={activeChartTab === 'revenue' ? '#6366f1' : '#f43f5e'}
+                      stopOpacity={0}
+                    />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" strokeOpacity={0.5} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" strokeOpacity={0.6} />
                 <XAxis
                   dataKey="name"
                   axisLine={false}
                   tickLine={false}
-                  tick={{fill: '#94a3b8', fontSize: 10, fontWeight: 600}}
-                  dy={10}
-                  interval={timeRange === 'monthly' ? 4 : 0}
+                  tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 700 }}
                 />
                 <YAxis
                   axisLine={false}
                   tickLine={false}
-                  tick={{fill: '#94a3b8', fontSize: 12, fontWeight: 600}}
-                  width={80}
-                  tickFormatter={(val) => val >= 1000000000 ? (val / 1000000000) + 'B' : val >= 1000000 ? (val / 1000000) + 'M' : val >= 1000 ? (val / 1000) + 'k' : val}
+                  tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 700 }}
+                  tickFormatter={(val) => `${(val / 1000000).toFixed(0)}M`}
                 />
                 <Tooltip
-                  cursor={{ stroke: '#6366f1', strokeWidth: 1, strokeDasharray: '5 5' }}
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      const nameStr = payload[0].payload.name;
-                      const label = timeRange === 'yearly' ? `Tháng ${nameStr.split('-')[1]}/${nameStr.split('-')[0]}` : `Ngày ${nameStr.split('-')[2]}/${nameStr.split('-')[1]}`;
-                      return (
-                        <div className="bg-white dark:bg-slate-800 p-3 shadow-xl border border-slate-100 dark:border-slate-700 rounded-xl">
-                          <p className="text-[10px] font-black text-slate-400 uppercase mb-1">
-                            {label}
-                          </p>
-                          <p className={`text-sm font-black ${activeChartTab === 'revenue' ? 'text-indigo-600' : 'text-rose-600'}`}>
-                            {formatCurrency(payload[0].value)}
-                          </p>
-                        </div>
-                      );
-                    }
-                    return null;
+                  formatter={(val) => [formatCurrency(val), activeChartTab === 'revenue' ? 'Doanh thu' : 'Chi phí/Rút']}
+                  contentStyle={{
+                    backgroundColor: '#1e293b',
+                    border: 'none',
+                    borderRadius: '16px',
+                    color: '#fff',
+                    fontSize: '12px',
+                    fontWeight: 'bold'
                   }}
                 />
                 <Area
                   type="monotone"
-                  dataKey={activeChartTab === 'revenue' ? 'revenue' : 'expenses'}
+                  dataKey={activeChartTab}
                   stroke={activeChartTab === 'revenue' ? '#6366f1' : '#f43f5e'}
-                  strokeWidth={4}
+                  strokeWidth={3}
                   fillOpacity={1}
-                  fill="url(#colorValue)"
-                  dot={{ r: 4, fill: activeChartTab === 'revenue' ? '#6366f1' : '#f43f5e', strokeWidth: 2, stroke: '#fff' }}
-                  activeDot={{ r: 6, strokeWidth: 0 }}
+                  fill="url(#colorVal)"
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Recent Transactions */}
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Giao dịch gần đây</h2>
+        {/* Recent Transactions List */}
+        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              Biến động gần đây
+            </h2>
             <button
               onClick={() => setIsTransactionModalOpen(true)}
-              className="text-indigo-600 dark:text-indigo-400 text-sm font-medium hover:underline"
+              className="text-xs font-bold text-indigo-600 hover:text-indigo-700"
             >
               Xem tất cả
             </button>
           </div>
-          <div className="space-y-4">
-            {loading ? (
-              // Skeleton Loader
-              [...Array(4)].map((_, i) => (
-                <div key={i} className="flex items-center justify-between p-3 animate-pulse">
-                  <div className="flex gap-3">
-                    <div className="w-10 h-10 bg-slate-100 dark:bg-slate-800 rounded-xl"></div>
-                    <div className="space-y-2">
-                      <div className="h-4 w-32 bg-slate-100 dark:bg-slate-800 rounded"></div>
-                      <div className="h-3 w-20 bg-slate-100 dark:bg-slate-800 rounded"></div>
-                    </div>
-                  </div>
-                  <div className="h-4 w-16 bg-slate-100 dark:bg-slate-800 rounded"></div>
-                </div>
-              ))
-            ) : (
-              transactions.slice(0, 4).map((trx, index) => (
-                <div key={index} className="flex items-center justify-between p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl transition-colors">
-                  <div className="flex items-center gap-3">
-                    <div>
-                      <div className="font-semibold text-slate-900 dark:text-white text-sm">{trx.description}</div>
-                      <div className="text-xs text-slate-500">{trx.date}</div>
-                    </div>
-                  </div>
-                  <div className={`font-bold text-sm ${trx.amount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}`}>
-                    {trx.amount > 0 ? '+' : ''}{formatCurrency(trx.amount)}
+
+          <div className="space-y-3 flex-1 overflow-y-auto max-h-[300px] pr-1">
+            {transactions.slice(0, 5).map((t, idx) => (
+              <div
+                key={t.id || idx}
+                className="flex items-center justify-between p-3 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition border border-slate-100 dark:border-slate-800"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`p-2 rounded-xl text-xs ${
+                      t.amount >= 0
+                        ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40'
+                        : 'bg-rose-50 text-rose-600 dark:bg-rose-950/40'
+                    }`}
+                  >
+                    {t.amount >= 0 ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownLeft className="w-4 h-4" />}
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold text-slate-800 dark:text-slate-200 max-w-[140px] truncate">
+                      {t.description}
+                    </p>
+                    <p className="text-[10px] text-slate-400 font-medium">{t.date}</p>
                   </div>
                 </div>
-              ))
-            )}
-            {!loading && transactions.length === 0 && (
-              <div className="text-center py-8 text-slate-400 text-sm italic">
-                Chưa có giao dịch nào
+                <span
+                  className={`text-xs font-black font-mono ${
+                    t.amount >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {t.amount >= 0 ? `+${formatCurrency(t.amount)}` : formatCurrency(t.amount)}
+                </span>
+              </div>
+            ))}
+            {transactions.length === 0 && !loading && (
+              <div className="text-center py-12 text-slate-400 text-xs italic">
+                Chưa có giao dịch phát sinh nào.
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Events List */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Chi tiết theo sự kiện</h2>
+      {/* Bottom Switcher: Chi tiết Sự kiện OR Lịch sử Yêu cầu Rút tiền */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+        {/* Switcher Navigation */}
+        <div className="flex items-center border-b border-slate-100 dark:border-slate-800 px-6 pt-4 gap-4">
+          <button
+            onClick={() => setActiveBottomTab('events')}
+            className={`pb-4 px-2 text-sm font-black transition relative ${
+              activeBottomTab === 'events'
+                ? 'text-indigo-600 dark:text-indigo-400'
+                : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            Chi tiết theo sự kiện ({eventsSummary.length})
+            {activeBottomTab === 'events' && (
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+            )}
+          </button>
+          <button
+            onClick={() => setActiveBottomTab('withdrawals')}
+            className={`pb-4 px-2 text-sm font-black transition relative ${
+              activeBottomTab === 'withdrawals'
+                ? 'text-indigo-600 dark:text-indigo-400'
+                : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            Lịch sử yêu cầu rút tiền ({withdrawals.length})
+            {activeBottomTab === 'withdrawals' && (
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+            )}
+          </button>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800">
-                <th className="py-4 px-4 font-semibold text-sm text-slate-500 uppercase">Tên Sự kiện</th>
-                <th className="py-4 px-4 font-semibold text-sm text-slate-500 uppercase">Trạng thái</th>
-                <th className="py-4 px-4 font-semibold text-sm text-slate-500 uppercase">Vé đã bán</th>
-                <th className="py-4 px-4 font-semibold text-sm text-slate-500 uppercase text-right">Doanh thu</th>
-                <th className="py-4 px-4 font-semibold text-sm text-slate-500 uppercase text-center">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {eventsLoading ? (
-                // Skeleton Rows
-                [...Array(4)].map((_, i) => (
-                  <tr key={i} className="border-b border-slate-100 dark:border-slate-800/50 animate-pulse">
-                    <td className="py-4 px-4">
-                      <div className="h-4 w-48 bg-slate-100 dark:bg-slate-800 rounded mb-2"></div>
-                      <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800 rounded"></div>
-                    </td>
-                    <td className="py-4 px-4">
-                      <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-full"></div>
-                    </td>
-                    <td className="py-4 px-4">
-                      <div className="h-4 w-12 bg-slate-100 dark:bg-slate-800 rounded"></div>
-                    </td>
-                    <td className="py-4 px-4">
-                      <div className="h-4 w-24 bg-slate-100 dark:bg-slate-800 rounded ml-auto"></div>
-                    </td>
-                    <td className="py-4 px-4">
-                      <div className="h-8 w-20 bg-slate-100 dark:bg-slate-800 rounded-lg mx-auto"></div>
+
+        {/* Tab 1: Events Table */}
+        {activeBottomTab === 'events' && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Sự kiện</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Trạng thái</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase text-center">Vé đã bán</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase text-right">Doanh thu</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase text-center">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {eventsLoading ? (
+                  [...Array(3)].map((_, i) => (
+                    <tr key={i} className="animate-pulse">
+                      <td className="py-4 px-6">
+                        <div className="h-4 w-40 bg-slate-100 dark:bg-slate-800 rounded"></div>
+                      </td>
+                      <td className="py-4 px-6">
+                        <div className="h-4 w-20 bg-slate-100 dark:bg-slate-800 rounded"></div>
+                      </td>
+                      <td className="py-4 px-6">
+                        <div className="h-4 w-12 bg-slate-100 dark:bg-slate-800 rounded mx-auto"></div>
+                      </td>
+                      <td className="py-4 px-6">
+                        <div className="h-4 w-24 bg-slate-100 dark:bg-slate-800 rounded ml-auto"></div>
+                      </td>
+                      <td className="py-4 px-6">
+                        <div className="h-4 w-16 bg-slate-100 dark:bg-slate-800 rounded mx-auto"></div>
+                      </td>
+                    </tr>
+                  ))
+                ) : eventsSummary.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-slate-400 italic">
+                      Bạn chưa tạo sự kiện nào.
                     </td>
                   </tr>
-                ))
-              ) : (
-                eventsSummary.map((event) => (
-                  <tr key={event.id} className="border-b border-slate-100 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="py-4 px-4">
-                      <div className="font-medium text-slate-900 dark:text-white">{event.name}</div>
-                      <div className="text-xs text-slate-500">{event.date}</div>
-                    </td>
-                    <td className="py-4 px-4">
-                      <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                        event.status === 'Hoàn thành' ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                        : event.status === 'Đang mở bán' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                        : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                      }`}>
-                        {event.status}
-                      </span>
-                    </td>
-                    <td className="py-4 px-4 text-slate-900 dark:text-white font-medium">
-                      {event.tickets}
-                    </td>
-                    <td className="py-4 px-4 text-right font-bold text-slate-900 dark:text-white">
-                      {formatCurrency(event.revenue)}
-                    </td>
-                    <td className="py-4 px-4 text-center">
-                      <button
-                        onClick={() => navigate(`/organizer/finance/${event.id}`)}
-                        className="px-4 py-2 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-400 dark:hover:bg-indigo-900/50 rounded-lg text-sm font-medium transition-colors"
-                      >
-                        Chi tiết
-                      </button>
+                ) : (
+                  eventsSummary.map((ev) => (
+                    <tr
+                      key={ev.id}
+                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                    >
+                      <td className="py-4 px-6">
+                        <p className="font-extrabold text-slate-900 dark:text-white">{ev.name}</p>
+                        <p className="text-[11px] text-slate-400 font-medium">{ev.date}</p>
+                      </td>
+                      <td className="py-4 px-6">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                            ev.status === 'Đang mở bán'
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800'
+                          }`}
+                        >
+                          {ev.status}
+                        </span>
+                      </td>
+                      <td className="py-4 px-6 text-center font-bold font-mono">{ev.tickets}</td>
+                      <td className="py-4 px-6 text-right font-black font-mono text-slate-900 dark:text-white">
+                        {formatCurrency(ev.revenue)}
+                      </td>
+                      <td className="py-4 px-6 text-center">
+                        <button
+                          onClick={() => navigate(`/organizer/finance/${ev.id}`)}
+                          className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 rounded-lg text-xs font-bold transition"
+                        >
+                          Chi tiết
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Tab 2: Withdrawals Table */}
+        {activeBottomTab === 'withdrawals' && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Mã lệnh</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Ngày tạo</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Tài khoản nhận</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase text-right">Số tiền rút</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase text-center">Trạng thái</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {withdrawals.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-slate-400 italic">
+                      Bạn chưa tạo lệnh rút tiền nào.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  withdrawals.map((w) => (
+                    <tr
+                      key={w.id}
+                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                    >
+                      <td className="py-4 px-6 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                        #{String(w.id).substring(0, 8).toUpperCase()}
+                      </td>
+                      <td className="py-4 px-6 text-slate-500 font-medium">
+                        {w.requestedAt ? new Date(w.requestedAt).toLocaleString('vi-VN') : '--'}
+                      </td>
+                      <td className="py-4 px-6">
+                        <p className="font-bold text-slate-800 dark:text-slate-200">{w.bankName}</p>
+                        <p className="text-[11px] text-slate-400 font-mono">
+                          {w.bankAccount} · <span className="uppercase">{w.accountOwner}</span>
+                        </p>
+                      </td>
+                      <td className="py-4 px-6 text-right font-black font-mono text-slate-900 dark:text-white">
+                        {formatCurrency(w.amount)}
+                      </td>
+                      <td className="py-4 px-6 text-center">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                            w.status === 'COMPLETED'
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                              : w.status === 'PROCESSING'
+                              ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                              : w.status === 'REJECTED'
+                              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                              : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                          }`}
+                        >
+                          {w.status === 'COMPLETED'
+                            ? 'Đã chuyển'
+                            : w.status === 'PROCESSING'
+                            ? 'Đang chuyển'
+                            : w.status === 'REJECTED'
+                            ? 'Bị từ chối'
+                            : 'Chờ duyệt'}
+                        </span>
+                      </td>
+                      <td className="py-4 px-6 text-[11px] text-slate-500 max-w-[200px] truncate">
+                        {w.transferReference ? (
+                          <span className="font-mono text-slate-700 dark:text-slate-300">
+                            Mã FT: {w.transferReference}
+                          </span>
+                        ) : (
+                          w.adminNote || '--'
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Transaction History Modal */}
@@ -500,11 +674,13 @@ const OrganizerFinancePage = () => {
         onClose={() => setIsTransactionModalOpen(false)}
         transactions={transactions}
       />
-      {/* Withdrawal Modal */}
+
+      {/* Real Withdrawal Modal */}
       <WithdrawalModal
         isOpen={isWithdrawalModalOpen}
         onClose={() => setIsWithdrawalModalOpen(false)}
         availableBalance={overview.availableBalance || 0}
+        onSuccess={() => fetchFinanceData()}
       />
     </div>
   );
