@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Wallet,
@@ -317,7 +318,8 @@ const AdminFinancePage = () => {
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8 animate-fade-in pb-24 font-sans text-slate-800 dark:text-slate-100">
       {/* Toast Notification */}
-      <AnimatePresence>
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
         {toast.visible && (
           <Motion.div
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
@@ -331,7 +333,9 @@ const AdminFinancePage = () => {
             <span>{toast.message}</span>
           </Motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+        document.body
+      )}
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1049,7 +1053,9 @@ const AdminFinancePage = () => {
         )}
       </div>
 
-      {/* MODAL: DUYỆT CHUYỂN KHOẢN (COMPLETE PAYOUT) */}
+            {typeof document !== 'undefined' && createPortal(
+        <>
+          {/* MODAL: DUYỆT CHUYỂN KHOẢN (COMPLETE PAYOUT) */}
       <AnimatePresence>
         {selectedPayout && payoutModalAction === 'COMPLETE' && (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
@@ -1383,6 +1389,9 @@ const AdminFinancePage = () => {
           </div>
         )}
       </AnimatePresence>
+        </>,
+        document.body
+      )}
     </div>
   );
 };

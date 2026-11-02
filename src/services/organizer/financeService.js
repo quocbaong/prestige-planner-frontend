@@ -6,6 +6,8 @@ export const financeService = {
   getTransactions: () => api.get('/organizer/finance/transactions'),
   createWithdrawal: (data) => api.post('/organizer/finance/withdrawals', data),
   getWithdrawals: () => api.get('/organizer/finance/withdrawals'),
+  getBankAccount: () => api.get('/users/me/bank-account'),
+  updateBankAccount: (data) => api.put('/users/me/bank-account', data),
   getDashboardFinance: () => api.get('/organizer/dashboard/finance'),
   getRevenueMetrics: (groupBy = 'month') => api.get(`/organizer/dashboard/revenue?groupBy=${groupBy}`),
   exportFinancialReport: (format = 'excel') =>
