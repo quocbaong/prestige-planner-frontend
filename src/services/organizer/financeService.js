@@ -6,6 +6,8 @@ export const financeService = {
   getTransactions: () => api.get('/organizer/finance/transactions'),
   createWithdrawal: (data) => api.post('/organizer/finance/withdrawals', data),
   getWithdrawals: () => api.get('/organizer/finance/withdrawals'),
+  getWithdrawalProof: (id) => api.get(`/organizer/finance/withdrawals/${id}/proof`, { responseType: 'blob' }),
+  getOrganizerWithdrawalProof: (id) => api.get(`/organizer/finance/withdrawals/${id}/proof`, { responseType: 'blob' }),
   getBankAccount: () => api.get('/users/me/bank-account'),
   updateBankAccount: (data) => api.put('/users/me/bank-account', data),
   getDashboardFinance: () => api.get('/organizer/dashboard/finance'),
@@ -20,6 +22,12 @@ export const financeService = {
   getAdminTransactions: () => api.get('/admin/finance/transactions'),
   getAdminWithdrawals: () => api.get('/admin/finance/withdrawals'),
   processWithdrawal: (id, data) => api.post(`/admin/finance/withdrawals/${id}/process`, data),
+  uploadWithdrawalProof: (id, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post(`/admin/finance/withdrawals/${id}/proof`, form, { headers: { 'Content-Type': undefined } });
+  },
+  getAdminWithdrawalProof: (id) => api.get(`/admin/finance/withdrawals/${id}/proof`, { responseType: 'blob' }),
   releaseEscrow: (holdId, data = { reason: 'Event completed' }) =>
     api.post(`/admin/finance/escrow/${holdId}/release`, data),
   releaseEventEscrow: (eventId, data) => api.post(`/admin/finance/escrow/events/${eventId}/release`, data),

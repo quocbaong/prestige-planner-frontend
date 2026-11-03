@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion as Motion } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
@@ -16,8 +16,12 @@ import {
   Calendar,
   Layers,
   History,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Download,
+  Loader2,
+  Eye
 } from 'lucide-react';
+import WithdrawalDetailModal from '@/components/modals/WithdrawalDetailModal';
 import { financeService } from '@/services/organizer/financeService';
 import { eventService } from '@/services/events/eventService';
 import { dashboardService } from '@/services/admin/dashboardService';
@@ -49,6 +53,37 @@ const OrganizerFinancePage = () => {
   const [revenueData, setRevenueData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [eventsLoading, setEventsLoading] = useState(true);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [selectedWithdrawalDetail, setSelectedWithdrawalDetail] = useState(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [toast, setToast] = useState({ message: '', type: 'success', visible: false });
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type, visible: true });
+    setTimeout(() => setToast((prev) => ({ ...prev, visible: false })), 4000);
+  };
+
+  const handleDownloadProof = async (withdrawalId) => {
+    try {
+      setDownloadingId(withdrawalId);
+      const response = await financeService.getWithdrawalProof(withdrawalId);
+      const type = response.headers?.['content-type'] || '';
+      const extension = type.includes('png') ? 'png' : type.includes('jpeg') ? 'jpg' : 'pdf';
+      const url = window.URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `chung-tu-rut-tien-${String(withdrawalId).slice(0, 8)}.${extension}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Download proof error:', err);
+      showToast(err.apiError?.message || err.response?.data?.message || 'Không thể tải chứng từ. Vui lòng thử lại.', 'error');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
   const [chartLoading, setChartLoading] = useState(true);
   const [activeChartTab, setActiveChartTab] = useState('revenue');
   const [activeBottomTab, setActiveBottomTab] = useState('events'); // 'events' | 'withdrawals'
@@ -598,7 +633,7 @@ const OrganizerFinancePage = () => {
                   <th className="py-4 px-6 font-bold text-slate-400 uppercase">Tài khoản nhận</th>
                   <th className="py-4 px-6 font-bold text-slate-400 uppercase text-right">Số tiền rút</th>
                   <th className="py-4 px-6 font-bold text-slate-400 uppercase text-center">Trạng thái</th>
-                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Ghi chú</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Ghi chú & Minh chứng</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -614,8 +649,19 @@ const OrganizerFinancePage = () => {
                       key={w.id}
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                     >
-                      <td className="py-4 px-6 font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                        #{String(w.id).substring(0, 8).toUpperCase()}
+                      <td className="py-4 px-6 font-mono font-bold">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedWithdrawalDetail(w);
+                            setIsDetailModalOpen(true);
+                          }}
+                          className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hover:underline inline-flex items-center gap-1.5 cursor-pointer font-bold transition text-left"
+                          title="Xem chi tiết lệnh rút"
+                        >
+                          #{String(w.id).substring(0, 8).toUpperCase()}
+                          <Eye className="w-3.5 h-3.5 opacity-60 hover:opacity-100" />
+                        </button>
                       </td>
                       <td className="py-4 px-6 text-slate-500 font-medium">
                         {w.requestedAt ? new Date(w.requestedAt).toLocaleString('vi-VN') : '--'}
@@ -650,13 +696,83 @@ const OrganizerFinancePage = () => {
                             : 'Chờ duyệt'}
                         </span>
                       </td>
-                      <td className="py-4 px-6 text-[11px] text-slate-500 max-w-[200px] truncate">
-                        {w.transferReference ? (
-                          <span className="font-mono text-slate-700 dark:text-slate-300">
-                            Mã FT: {w.transferReference}
-                          </span>
+                      <td className="py-4 px-6 text-[11px] min-w-[220px]">
+                        {w.status === 'COMPLETED' ? (
+                          <div className="space-y-1">
+                            {w.transferReference && (
+                              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                                <span className="text-slate-400 font-normal">Mã FT:</span>
+                                <span className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                                  {w.transferReference}
+                                </span>
+                              </div>
+                            )}
+                            {(w.note || w.adminNote) && (
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2" title={w.note || w.adminNote}>
+                                {w.note || w.adminNote}
+                              </p>
+                            )}
+                            <div className="flex items-center gap-3 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedWithdrawalDetail(w);
+                                  setIsDetailModalOpen(true);
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition hover:underline cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                {w.hasProof ? 'Xem chứng từ' : 'Xem chi tiết'}
+                              </button>
+                              {w.hasProof && (
+                                <button
+                                  type="button"
+                                  disabled={downloadingId === w.id}
+                                  onClick={() => handleDownloadProof(w.id)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition hover:underline cursor-pointer disabled:opacity-50"
+                                  title="Tải tệp chứng từ về máy"
+                                >
+                                  {downloadingId === w.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Download className="w-3.5 h-3.5" />
+                                  )}
+                                  Tải về
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ) : w.status === 'REJECTED' ? (
+                          <div
+                            onClick={() => {
+                              setSelectedWithdrawalDetail(w);
+                              setIsDetailModalOpen(true);
+                            }}
+                            className="space-y-0.5 cursor-pointer group"
+                            title="Bấm để xem chi tiết lý do từ chối"
+                          >
+                            <span className="text-[10px] font-bold text-rose-500 uppercase tracking-wide flex items-center gap-1">
+                              Lý do từ chối:
+                              <Eye className="w-3 h-3 opacity-0 group-hover:opacity-100 transition" />
+                            </span>
+                            <p className="text-[11px] text-rose-600 dark:text-rose-400 italic group-hover:underline">
+                              {w.note || w.adminNote || 'Yêu cầu rút tiền bị từ chối'}
+                            </p>
+                          </div>
                         ) : (
-                          w.adminNote || '--'
+                          <div
+                            onClick={() => {
+                              setSelectedWithdrawalDetail(w);
+                              setIsDetailModalOpen(true);
+                            }}
+                            className="space-y-0.5 cursor-pointer group"
+                            title="Bấm để xem chi tiết lệnh rút"
+                          >
+                            <span className="text-[11px] text-slate-400 italic group-hover:text-slate-600 dark:group-hover:text-slate-200 transition flex items-center gap-1">
+                              {w.note || w.adminNote || (w.status === 'PROCESSING' ? 'Đang thực hiện chuyển tiền...' : 'Chờ kế toán phê duyệt')}
+                              <Eye className="w-3 h-3 opacity-0 group-hover:opacity-100 transition" />
+                            </span>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -682,6 +798,34 @@ const OrganizerFinancePage = () => {
         availableBalance={overview.availableBalance || 0}
         onSuccess={() => fetchFinanceData()}
       />
+
+      {/* Withdrawal Detail & Proof Modal */}
+      <WithdrawalDetailModal
+        isOpen={isDetailModalOpen}
+        onClose={() => {
+          setIsDetailModalOpen(false);
+          setSelectedWithdrawalDetail(null);
+        }}
+        withdrawal={selectedWithdrawalDetail}
+        role="organizer"
+      />
+
+      {/* Toast Notification */}
+      <AnimatePresence>
+        {toast.visible && (
+          <Motion.div
+            initial={{ opacity: 0, y: 20, x: 20 }}
+            animate={{ opacity: 1, y: 0, x: 0 }}
+            exit={{ opacity: 0, scale: 0.8, x: 20 }}
+            className="fixed bottom-10 right-10 z-[300] flex items-center gap-3 px-6 py-4 bg-slate-900 text-white rounded-2xl shadow-2xl min-w-[320px] border border-slate-800"
+          >
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${toast.type === 'error' ? 'bg-rose-500' : 'bg-emerald-500'}`}>
+              {toast.type === 'error' ? <AlertCircle className="w-4 h-4 text-white" /> : <CheckCircle2 className="w-4 h-4 text-white" />}
+            </div>
+            <p className="text-sm font-bold tracking-tight">{toast.message}</p>
+          </Motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
