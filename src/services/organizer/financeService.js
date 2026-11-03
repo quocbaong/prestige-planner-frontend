@@ -27,6 +27,17 @@ export const financeService = {
     form.append('file', file);
     return api.post(`/admin/finance/withdrawals/${id}/proof`, form, { headers: { 'Content-Type': undefined } });
   },
+  replaceWithdrawalProof: (id, { file, reason, expectedVersion }) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.put(`/admin/finance/withdrawals/${id}/proof`, form, {
+      params: { reason, expectedVersion },
+      headers: { 'Content-Type': undefined }
+    });
+  },
+  getWithdrawalProofVersions: (id) => api.get(`/admin/finance/withdrawals/${id}/proof/versions`),
+  getWithdrawalProofVersion: (id, version) =>
+    api.get(`/admin/finance/withdrawals/${id}/proof/versions/${version}`, { responseType: 'blob' }),
   getAdminWithdrawalProof: (id) => api.get(`/admin/finance/withdrawals/${id}/proof`, { responseType: 'blob' }),
   releaseEscrow: (holdId, data = { reason: 'Event completed' }) =>
     api.post(`/admin/finance/escrow/${holdId}/release`, data),

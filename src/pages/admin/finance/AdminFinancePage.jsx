@@ -186,6 +186,12 @@ const AdminFinancePage = () => {
     }
     if (status === 400) {
       const message = err.apiError?.message || err.response?.data?.message || '';
+      if (message.toLowerCase().includes('transfer proof')) {
+        setSelectedPayout(prev => prev ? { ...prev, hasProof: false } : prev);
+        setWithdrawals(prev => prev.map(w => w.id === selectedPayout?.id ? { ...w, hasProof: false } : w));
+        showToast('Lệnh rút chưa có chứng từ. Vui lòng tải chứng từ trước khi hoàn tất.', 'error');
+        return;
+      }
       showToast(message.toLowerCase().includes('transfer reference')
         ? 'Vui lòng nhập mã tham chiếu ngân hàng hợp lệ.'
         : 'Thông tin xử lý lệnh rút không hợp lệ. Vui lòng kiểm tra lại.', 'error');
@@ -267,29 +273,65 @@ const AdminFinancePage = () => {
   const handleCompletePayout = async () => {
     if (!selectedPayout) return;
     if (!transferRefInput.trim()) {
-      showToast('Vui lòng nhập mã tham chiếu ngân hàng.', 'error');
+      showToast('Vui lòng nhập mã tham chiếu ngân hàng (FT Code).', 'error');
+      return;
+    }
+    // Backend bắt buộc phải có chứng từ mới được hoàn tất lệnh rút
+    if (!selectedPayout.hasProof && !proofFile) {
+      showToast('Vui lòng chọn tệp chứng từ chuyển khoản (bắt buộc).', 'error');
       return;
     }
     if (proofFile && !validProof(proofFile)) return;
+
     try {
       setActionLoading(true);
+
+      // Bước 1: Tải chứng từ lên backend trước nếu có chọn file
+      if (proofFile) {
+        try {
+          await financeService.uploadWithdrawalProof(selectedPayout.id, proofFile);
+          setSelectedPayout(prev => prev?.id === selectedPayout.id ? { ...prev, hasProof: true } : prev);
+          setWithdrawals(prev => prev.map(w => w.id === selectedPayout.id ? { ...w, hasProof: true } : w));
+          setProofFile(null);
+        } catch (uploadErr) {
+          console.error('Upload withdrawal proof error:', uploadErr);
+          try {
+            const response = await financeService.getAdminWithdrawals();
+            if (!Array.isArray(response.data)) throw new Error('Invalid withdrawal list');
+            setWithdrawals(response.data);
+            const latest = response.data.find(w => w.id === selectedPayout.id);
+            if (!latest || !['PENDING', 'PROCESSING'].includes(latest.status)) {
+              setSelectedPayout(null);
+              setPayoutModalAction(null);
+              setProofFile(null);
+              showToast('Lệnh rút không còn chờ xử lý. Danh sách đã được cập nhật.', 'error');
+            } else if (latest.hasProof) {
+              setSelectedPayout(latest);
+              setProofFile(null);
+              showToast('Lệnh đã có chứng từ. Vui lòng kiểm tra chứng từ trước khi hoàn tất.', 'info');
+            } else {
+              setSelectedPayout(latest);
+              showToast('Chưa lưu được chứng từ. Vui lòng kiểm tra tệp và thử tải lại.', 'error');
+            }
+          } catch (refreshErr) {
+            console.error('Refresh withdrawal after upload error:', refreshErr);
+            showToast('Không xác định được trạng thái chứng từ. Vui lòng tải lại danh sách trước khi thử tiếp.', 'error');
+            setSelectedPayout(null);
+            setPayoutModalAction(null);
+            setProofFile(null);
+          }
+          return;
+        }
+      }
+
+      // Bước 2: Hoàn tất lệnh chuyển khoản sau khi chứng từ đã tồn tại trong database
       await financeService.processWithdrawal(selectedPayout.id, {
         status: 'COMPLETED',
         transferReference: transferRefInput.trim(),
         adminNote: adminNoteInput.trim() || 'Đã chuyển khoản thành công qua ngân hàng'
       });
-      let proofFailed = false;
-      if (proofFile) {
-        try {
-          await financeService.uploadWithdrawalProof(selectedPayout.id, proofFile);
-        } catch (err) {
-          console.error('Upload withdrawal proof error:', err);
-          proofFailed = true;
-        }
-      }
-      showToast(proofFailed
-        ? 'Lệnh rút đã hoàn tất nhưng chưa tải được chứng từ. Hãy tải lại trong danh sách.'
-        : `Đã duyệt thành công lệnh rút ${formatCurrency(selectedPayout.amount)}!`, proofFailed ? 'error' : 'success');
+
+      showToast(`Đã duyệt thành công lệnh rút ${formatCurrency(selectedPayout.amount)}!`, 'success');
       setSelectedPayout(null);
       setPayoutModalAction(null);
       setTransferRefInput('');
@@ -1213,16 +1255,30 @@ const AdminFinancePage = () => {
 
               <div className="space-y-1.5">
                 <label htmlFor="withdrawal-proof" className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Chứng từ chuyển khoản (không bắt buộc)
+                  Chứng từ chuyển khoản {selectedPayout.hasProof ? '' : <span className="text-rose-500">*</span>}
                 </label>
                 {selectedPayout.hasProof ? (
-                  <p className="text-xs text-emerald-600">Lệnh này đã có chứng từ.</p>
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Lệnh này đã có chứng từ xác nhận chuyển khoản.</span>
+                    <button type="button" onClick={() => handleDownloadProof(selectedPayout.id)}
+                      className="font-bold underline text-emerald-700 dark:text-emerald-300 shrink-0">
+                      Tải để kiểm tra
+                    </button>
+                  </div>
                 ) : (
                   <>
-                    <input id="withdrawal-proof" type="file" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
-                      disabled={actionLoading} onChange={(event) => setProofFile(event.target.files?.[0] || null)}
-                      className="block w-full text-xs text-slate-600 dark:text-slate-300" />
-                    <p className="text-[11px] text-slate-400">PNG, JPEG hoặc PDF; tối đa 5 MB. Mỗi lệnh chỉ được tải một chứng từ.</p>
+                    <input
+                      id="withdrawal-proof"
+                      type="file"
+                      accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+                      disabled={actionLoading}
+                      onChange={(event) => setProofFile(event.target.files?.[0] || null)}
+                      className="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+                    />
+                    <p className="text-[11px] text-slate-400">
+                      Bắt buộc tải lên ảnh chụp GD hoặc ủy nhiệm chi PDF (tối đa 5 MB).
+                    </p>
                   </>
                 )}
               </div>
@@ -1241,9 +1297,9 @@ const AdminFinancePage = () => {
                 </button>
                 <button
                   type="button"
-                  disabled={actionLoading || !transferRefInput.trim()}
+                  disabled={actionLoading || !transferRefInput.trim() || (!selectedPayout.hasProof && !proofFile)}
                   onClick={handleCompletePayout}
-                  className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition shadow-sm"
+                  className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition shadow-sm cursor-pointer disabled:cursor-not-allowed"
                 >
                   {actionLoading ? 'Đang hạch toán...' : 'Xác nhận hoàn tất'}
                 </button>
