@@ -42,13 +42,14 @@ const formatDate = (dateStr) => {
   });
 };
 
-const mapTransactions = (list) => list.map((t) => ({
+const mapTransactions = (list) => list.filter((t) => t.status === 'SUCCESS').map((t) => ({
   id: t.id,
   type: t.type === 'TICKET_SALE' || t.type === 'INCOME' ? 'Thu nhập'
     : t.type === 'WITHDRAWAL' ? 'Rút tiền'
     : t.type === 'PLATFORM_FEE' ? 'Phí sàn' : 'Hoàn tiền',
   amount: ['WITHDRAWAL', 'REFUND', 'PLATFORM_FEE'].includes(t.type) ? -Math.abs(t.amount) : t.amount,
   date: t.createdAt ? new Date(t.createdAt).toLocaleString('vi-VN') : '--',
+  paymentStatus: t.status,
   description: t.type === 'WITHDRAWAL' ? 'Rút tiền về tài khoản ngân hàng'
     : t.description || (t.eventTitle ? `Giao dịch - ${t.eventTitle}` : 'Giao dịch')
 }));
@@ -61,7 +62,6 @@ const OrganizerFinancePage = () => {
   const [withdrawals, setWithdrawals] = useState([]);
   const [transactionsError, setTransactionsError] = useState(false);
   const [withdrawalsError, setWithdrawalsError] = useState(false);
-  const [refreshingRecords, setRefreshingRecords] = useState(false);
   const recordsRequestRef = useRef(0);
   const [withdrawalFilter, setWithdrawalFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'REJECTED'
   const [withdrawalSearchTerm, setWithdrawalSearchTerm] = useState('');
@@ -128,7 +128,6 @@ const OrganizerFinancePage = () => {
 
   const fetchFinanceData = useCallback(async () => {
     const requestId = ++recordsRequestRef.current;
-    setRefreshingRecords(false);
     setChartLoading(true);
     setEventsLoading(true);
     setLoading(true);
@@ -170,7 +169,7 @@ const OrganizerFinancePage = () => {
         totalTicketsSold: mappedEvents.reduce((sum, e) => sum + e.tickets, 0)
       }));
 
-      const transList = Array.isArray(transRes?.data) ? transRes.data : [];
+      const transList = Array.isArray(transRes?.data) ? transRes.data.filter((t) => t.status === 'SUCCESS') : [];
       if (requestId === recordsRequestRef.current) {
         setTransactionsError(!transRes);
         setWithdrawalsError(!withdrawalsRes);
@@ -246,7 +245,6 @@ const OrganizerFinancePage = () => {
 
   const refreshRecords = useCallback(async () => {
     const requestId = ++recordsRequestRef.current;
-    setRefreshingRecords(true);
     const [transResult, withdrawalResult, overviewResult] = await Promise.allSettled([
       financeService.getTransactions(),
       financeService.getWithdrawals(),
@@ -266,7 +264,6 @@ const OrganizerFinancePage = () => {
       setOverview((previous) => ({ ...previous, totalRevenue: data.totalRevenue || 0,
         availableBalance: data.availableBalance || 0, pendingWithdrawals: data.pendingWithdrawals || 0 }));
     }
-    setRefreshingRecords(false);
   }, []);
 
   useEffect(() => {
@@ -515,20 +512,15 @@ const OrganizerFinancePage = () => {
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
               Biến động gần đây
             </h2>
-            <div className="flex items-center gap-3">
-            <button type="button" onClick={refreshRecords} disabled={refreshingRecords} className="text-xs font-bold text-indigo-600 disabled:opacity-50">
-              {refreshingRecords ? 'Đang tải...' : 'Làm mới'}
-            </button>
             <button
               onClick={() => setIsTransactionModalOpen(true)}
               className="text-xs font-bold text-indigo-600 hover:text-indigo-700"
             >
               Xem tất cả
             </button>
-            </div>
           </div>
 
-          <div className="space-y-3 flex-1 overflow-y-auto max-h-[300px] pr-1">
+          <div className="space-y-3 flex-1">
             {transactionsError && <p role="alert" className="text-xs text-rose-600">Không thể tải lịch sử giao dịch. Dữ liệu cũ có thể chưa được cập nhật. <button type="button" onClick={refreshRecords} className="underline">Thử lại</button></p>}
             {transactions.slice(0, 5).map((t, idx) => (
               <div

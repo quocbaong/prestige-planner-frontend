@@ -2,6 +2,13 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Search, Download } from 'lucide-react';
 
+const statusLabels = {
+  SUCCESS: 'Thành công',
+  PENDING: 'Đang chờ',
+  FAILED: 'Thất bại',
+  CANCELLED: 'Đã hủy'
+};
+
 const TransactionHistoryModal = ({ isOpen, onClose, transactions, loadError, onRetry }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeType, setActiveType] = useState('all'); // 'all', 'Thu nhập', 'Rút tiền', 'Hoàn tiền'
@@ -153,8 +160,8 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions, loadError, onR
                     </div>
                   </td>
                   <td className="py-5 px-2 text-center">
-                    <span className="px-3 py-1 bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400 text-[11px] font-bold rounded-full">
-                      Thành công
+                    <span className={`px-3 py-1 text-[11px] font-bold rounded-full ${trx.paymentStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+                      {statusLabels[trx.paymentStatus] || trx.paymentStatus || 'Không xác định'}
                     </span>
                   </td>
                 </tr>
