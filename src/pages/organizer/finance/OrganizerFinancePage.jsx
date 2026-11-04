@@ -19,7 +19,8 @@ import {
   FileSpreadsheet,
   Download,
   Loader2,
-  Eye
+  Eye,
+  Search
 } from 'lucide-react';
 import WithdrawalDetailModal from '@/components/modals/WithdrawalDetailModal';
 import { financeService } from '@/services/organizer/financeService';
@@ -36,10 +37,12 @@ const formatCurrency = (value) => {
 const formatDate = (dateStr) => {
   if (!dateStr) return '--';
   const d = new Date(dateStr);
-  return d.toLocaleDateString('vi-VN', {
+  return d.toLocaleString('vi-VN', {
     day: '2-digit',
     month: '2-digit',
-    year: 'numeric'
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
   });
 };
 
@@ -49,6 +52,8 @@ const OrganizerFinancePage = () => {
   const [isWithdrawalModalOpen, setIsWithdrawalModalOpen] = useState(false);
   const [transactions, setTransactions] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
+  const [withdrawalFilter, setWithdrawalFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'REJECTED'
+  const [withdrawalSearchTerm, setWithdrawalSearchTerm] = useState('');
   const [eventsSummary, setEventsSummary] = useState([]);
   const [revenueData, setRevenueData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -57,6 +62,19 @@ const OrganizerFinancePage = () => {
   const [selectedWithdrawalDetail, setSelectedWithdrawalDetail] = useState(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [toast, setToast] = useState({ message: '', type: 'success', visible: false });
+
+  const filteredWithdrawals = withdrawals.filter((w) => {
+    const matchesFilter = withdrawalFilter === 'ALL' || w.status === withdrawalFilter;
+    const term = withdrawalSearchTerm.toLowerCase().trim();
+    const matchesSearch =
+      !term ||
+      (w.id && String(w.id).toLowerCase().includes(term)) ||
+      (w.bankName && w.bankName.toLowerCase().includes(term)) ||
+      (w.bankAccount && w.bankAccount.toLowerCase().includes(term)) ||
+      (w.accountOwner && w.accountOwner.toLowerCase().includes(term)) ||
+      (w.transferReference && w.transferReference.toLowerCase().includes(term));
+    return matchesFilter && matchesSearch;
+  });
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type, visible: true });
@@ -624,162 +642,151 @@ const OrganizerFinancePage = () => {
 
         {/* Tab 2: Withdrawals Table */}
         {activeBottomTab === 'withdrawals' && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Mã lệnh</th>
-                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Ngày tạo</th>
-                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Tài khoản nhận</th>
-                  <th className="py-4 px-6 font-bold text-slate-400 uppercase text-right">Số tiền rút</th>
-                  <th className="py-4 px-6 font-bold text-slate-400 uppercase text-center">Trạng thái</th>
-                  <th className="py-4 px-6 font-bold text-slate-400 uppercase">Ghi chú & Minh chứng</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {withdrawals.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-400 italic">
-                      Bạn chưa tạo lệnh rút tiền nào.
-                    </td>
+          <div className="p-6 space-y-4">
+            {/* Filter Buttons & Search */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex gap-2">
+                {['ALL', 'PENDING', 'PROCESSING', 'COMPLETED', 'REJECTED'].map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setWithdrawalFilter(st)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
+                      withdrawalFilter === st
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {st === 'ALL'
+                      ? 'Tất cả'
+                      : st === 'PENDING'
+                      ? 'Chờ duyệt'
+                      : st === 'PROCESSING'
+                      ? 'Đang chuyển'
+                      : st === 'COMPLETED'
+                      ? 'Đã chuyển'
+                      : 'Đã từ chối'}
+                  </button>
+                ))}
+              </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Tìm tài khoản, số TK, mã..."
+                  value={withdrawalSearchTerm}
+                  onChange={(e) => setWithdrawalSearchTerm(e.target.value)}
+                  className="pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none focus:border-indigo-500 font-medium"
+                />
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              </div>
+            </div>
+
+            {/* Withdrawals Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[12%]">Mã yêu cầu</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[14%]">Thời gian</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[25%]">Tài khoản nhận</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[15%]">Số tiền rút</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[14%]">Trạng thái</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[20%]">Thao tác</th>
                   </tr>
-                ) : (
-                  withdrawals.map((w) => (
-                    <tr
-                      key={w.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="py-4 px-6 font-mono font-bold">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedWithdrawalDetail(w);
-                            setIsDetailModalOpen(true);
-                          }}
-                          className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hover:underline inline-flex items-center gap-1.5 cursor-pointer font-bold transition text-left"
-                          title="Xem chi tiết lệnh rút"
-                        >
-                          #{String(w.id).substring(0, 8).toUpperCase()}
-                          <Eye className="w-3.5 h-3.5 opacity-60 hover:opacity-100" />
-                        </button>
-                      </td>
-                      <td className="py-4 px-6 text-slate-500 font-medium">
-                        {w.requestedAt ? new Date(w.requestedAt).toLocaleString('vi-VN') : '--'}
-                      </td>
-                      <td className="py-4 px-6">
-                        <p className="font-bold text-slate-800 dark:text-slate-200">{w.bankName}</p>
-                        <p className="text-[11px] text-slate-400 font-mono">
-                          {w.bankAccount} · <span className="uppercase">{w.accountOwner}</span>
-                        </p>
-                      </td>
-                      <td className="py-4 px-6 text-right font-black font-mono text-slate-900 dark:text-white">
-                        {formatCurrency(w.amount)}
-                      </td>
-                      <td className="py-4 px-6 text-center">
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
-                            w.status === 'COMPLETED'
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                              : w.status === 'PROCESSING'
-                              ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
-                              : w.status === 'REJECTED'
-                              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                              : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-                          }`}
-                        >
-                          {w.status === 'COMPLETED'
-                            ? 'Đã chuyển'
-                            : w.status === 'PROCESSING'
-                            ? 'Đang chuyển'
-                            : w.status === 'REJECTED'
-                            ? 'Bị từ chối'
-                            : 'Chờ duyệt'}
-                        </span>
-                      </td>
-                      <td className="py-4 px-6 text-[11px] min-w-[220px]">
-                        {w.status === 'COMPLETED' ? (
-                          <div className="space-y-1">
-                            {w.transferReference && (
-                              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                                <span className="text-slate-400 font-normal">Mã FT:</span>
-                                <span className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                                  {w.transferReference}
-                                </span>
-                              </div>
-                            )}
-                            {(w.note || w.adminNote) && (
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2" title={w.note || w.adminNote}>
-                                {w.note || w.adminNote}
-                              </p>
-                            )}
-                            <div className="flex items-center gap-3 pt-0.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedWithdrawalDetail(w);
-                                  setIsDetailModalOpen(true);
-                                }}
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition hover:underline cursor-pointer"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                {w.hasProof ? 'Xem chứng từ' : 'Xem chi tiết'}
-                              </button>
-                              {w.hasProof && (
-                                <button
-                                  type="button"
-                                  disabled={downloadingId === w.id}
-                                  onClick={() => handleDownloadProof(w.id)}
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition hover:underline cursor-pointer disabled:opacity-50"
-                                  title="Tải tệp chứng từ về máy"
-                                >
-                                  {downloadingId === w.id ? (
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  ) : (
-                                    <Download className="w-3.5 h-3.5" />
-                                  )}
-                                  Tải về
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ) : w.status === 'REJECTED' ? (
-                          <div
-                            onClick={() => {
-                              setSelectedWithdrawalDetail(w);
-                              setIsDetailModalOpen(true);
-                            }}
-                            className="space-y-0.5 cursor-pointer group"
-                            title="Bấm để xem chi tiết lý do từ chối"
-                          >
-                            <span className="text-[10px] font-bold text-rose-500 uppercase tracking-wide flex items-center gap-1">
-                              Lý do từ chối:
-                              <Eye className="w-3 h-3 opacity-0 group-hover:opacity-100 transition" />
-                            </span>
-                            <p className="text-[11px] text-rose-600 dark:text-rose-400 italic group-hover:underline">
-                              {w.note || w.adminNote || 'Yêu cầu rút tiền bị từ chối'}
-                            </p>
-                          </div>
-                        ) : (
-                          <div
-                            onClick={() => {
-                              setSelectedWithdrawalDetail(w);
-                              setIsDetailModalOpen(true);
-                            }}
-                            className="space-y-0.5 cursor-pointer group"
-                            title="Bấm để xem chi tiết lệnh rút"
-                          >
-                            <span className="text-[11px] text-slate-400 italic group-hover:text-slate-600 dark:group-hover:text-slate-200 transition flex items-center gap-1">
-                              {w.note || w.adminNote || (w.status === 'PROCESSING' ? 'Đang thực hiện chuyển tiền...' : 'Chờ kế toán phê duyệt')}
-                              <Eye className="w-3 h-3 opacity-0 group-hover:opacity-100 transition" />
-                            </span>
-                          </div>
-                        )}
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredWithdrawals.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-slate-400 italic">
+                        {withdrawals.length === 0 ? 'Bạn chưa tạo lệnh rút tiền nào.' : 'Không có yêu cầu rút tiền nào phù hợp.'}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    filteredWithdrawals.map((w) => (
+                      <tr key={w.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-4 font-mono font-bold">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedWithdrawalDetail(w);
+                              setIsDetailModalOpen(true);
+                            }}
+                            className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hover:underline cursor-pointer font-bold transition text-left"
+                            title="Xem chi tiết lệnh rút"
+                          >
+                            #{String(w.id).substring(0, 8).toUpperCase()}
+                          </button>
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-500 font-medium">
+                          {formatDate(w.requestedAt)}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <p className="font-bold text-slate-900 dark:text-white">{w.bankName}</p>
+                          <p className="text-[11px] text-slate-400 font-mono">
+                            {w.bankAccount} · <span className="uppercase">{w.accountOwner}</span>
+                          </p>
+                        </td>
+                        <td className="py-3.5 px-4 text-center font-black font-mono text-slate-900 dark:text-white text-sm">
+                          {formatCurrency(w.amount)}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                              w.status === 'COMPLETED'
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                : w.status === 'PROCESSING'
+                                ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                                : w.status === 'REJECTED'
+                                ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                                : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                            }`}
+                          >
+                            {w.status === 'COMPLETED'
+                              ? 'Đã chuyển'
+                              : w.status === 'PROCESSING'
+                              ? 'Đang chuyển'
+                              : w.status === 'REJECTED'
+                              ? 'Từ chối'
+                              : 'Chờ duyệt'}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <div className="flex items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedWithdrawalDetail(w);
+                                setIsDetailModalOpen(true);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 font-bold text-xs transition cursor-pointer shadow-xs"
+                              title="Xem chi tiết lệnh rút"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Xem chi tiết
+                            </button>
+                            {w.hasProof && (
+                              <button
+                                type="button"
+                                disabled={downloadingId === w.id}
+                                onClick={() => handleDownloadProof(w.id)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                                title="Tải tệp chứng từ về máy"
+                              >
+                                {downloadingId === w.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Download className="w-3.5 h-3.5" />
+                                )}
+                                Tải về
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>

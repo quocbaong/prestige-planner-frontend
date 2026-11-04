@@ -63,6 +63,7 @@ const WithdrawalDetailModal = ({
   // Version management & history
   const [versions, setVersions] = useState([]);
   const [loadingVersions, setLoadingVersions] = useState(false);
+  const [versionsError, setVersionsError] = useState('');
   const [selectedVersion, setSelectedVersion] = useState(null); // null means current / latest
 
   // Replace proof modal state
@@ -74,19 +75,30 @@ const WithdrawalDetailModal = ({
 
   // Ref to hold blob URL for safe revocation without triggering effect re-runs
   const proofUrlRef = useRef(null);
+  const proofRequestRef = useRef(0);
+  const versionsRequestRef = useRef(0);
 
-  // Fetch proof versions list (Admin only)
+  // Only administrators can access historical versions.
   const loadVersions = useCallback(async (withdrawalId) => {
     if (!withdrawalId || role !== 'admin') return;
+    const requestId = ++versionsRequestRef.current;
     try {
       setLoadingVersions(true);
+      setVersionsError('');
+      setVersions([]);
       const res = await financeService.getWithdrawalProofVersions(withdrawalId);
-      const list = Array.isArray(res.data) ? res.data : [];
+      if (requestId !== versionsRequestRef.current) return;
+      if (!Array.isArray(res.data) || !res.data.some(v => v.current && Number.isInteger(v.version) && v.version > 0)) {
+        throw new Error('Invalid proof versions');
+      }
+      const list = res.data;
       setVersions(list);
     } catch (err) {
+      if (requestId !== versionsRequestRef.current) return;
       setVersions([]);
+      setVersionsError('Không thể tải lịch sử chứng từ. Vui lòng thử lại.');
     } finally {
-      setLoadingVersions(false);
+      if (requestId === versionsRequestRef.current) setLoadingVersions(false);
     }
   }, [role]);
 
@@ -94,12 +106,19 @@ const WithdrawalDetailModal = ({
   const loadProof = useCallback(async (targetId, targetVersion = null) => {
     const idToLoad = targetId || withdrawal?.id;
     if (!idToLoad) return;
+    const requestId = ++proofRequestRef.current;
     try {
       setLoadingProof(true);
       setProofError('');
+      setSelectedVersion(targetVersion);
+      if (proofUrlRef.current) window.URL.revokeObjectURL(proofUrlRef.current);
+      proofUrlRef.current = null;
+      setProofUrl(null);
+      setProofType('');
 
       let fetchPromise;
       if (targetVersion) {
+        if (role !== 'admin') return;
         fetchPromise = financeService.getWithdrawalProofVersion(idToLoad, targetVersion);
       } else {
         fetchPromise = role === 'organizer'
@@ -108,6 +127,7 @@ const WithdrawalDetailModal = ({
       }
 
       const response = await fetchPromise;
+      if (requestId !== proofRequestRef.current) return;
       const rawType = response.headers?.['content-type'] 
         || response.headers?.get?.('content-type') 
         || response.data?.type 
@@ -129,10 +149,11 @@ const WithdrawalDetailModal = ({
       setProofUrl(url);
       setSelectedVersion(targetVersion);
     } catch (err) {
+      if (requestId !== proofRequestRef.current) return;
       console.error('Failed to load proof:', err);
       setProofError('Không thể tải chứng từ để xem trước.');
     } finally {
-      setLoadingProof(false);
+      if (requestId === proofRequestRef.current) setLoadingProof(false);
     }
   }, [role, withdrawal?.id]);
 
@@ -141,9 +162,7 @@ const WithdrawalDetailModal = ({
       setSelectedVersion(null);
       setActiveTab('preview');
       loadProof(withdrawal.id, null);
-      if (role === 'admin') {
-        loadVersions(withdrawal.id);
-      }
+      loadVersions(withdrawal.id);
     } else {
       if (proofUrlRef.current) {
         window.URL.revokeObjectURL(proofUrlRef.current);
@@ -154,6 +173,8 @@ const WithdrawalDetailModal = ({
       setProofError('');
       setLoadingProof(false);
       setVersions([]);
+      setVersionsError('');
+      setLoadingVersions(false);
       setSelectedVersion(null);
       setActiveTab('preview');
       setIsReplaceModalOpen(false);
@@ -163,6 +184,8 @@ const WithdrawalDetailModal = ({
     }
 
     return () => {
+      proofRequestRef.current += 1;
+      versionsRequestRef.current += 1;
       if (proofUrlRef.current) {
         window.URL.revokeObjectURL(proofUrlRef.current);
         proofUrlRef.current = null;
@@ -187,7 +210,7 @@ const WithdrawalDetailModal = ({
 
   if (!isOpen || !withdrawal) return null;
 
-  const currentVersion = versions.find((v) => v.current)?.version || (versions.length > 0 ? versions[0].version : 1);
+  const currentVersion = versions.find((v) => v.current)?.version ?? null;
   const isViewingPastVersion = selectedVersion !== null && selectedVersion !== currentVersion;
 
   const handleDownloadProof = (targetVersion = null) => {
@@ -195,7 +218,9 @@ const WithdrawalDetailModal = ({
     const activeUrl = proofUrlRef.current || proofUrl;
 
     if (targetVersion && targetVersion !== selectedVersion) {
-      financeService.getWithdrawalProofVersion(withdrawal.id, targetVersion)
+      if (role !== 'admin') return;
+      const fetchVersionPromise = financeService.getWithdrawalProofVersion(withdrawal.id, targetVersion);
+      fetchVersionPromise
         .then((res) => {
           const type = res.headers?.['content-type'] || '';
           const ext = type.includes('png') ? 'png' : type.includes('jpeg') ? 'jpg' : 'pdf';
@@ -219,7 +244,7 @@ const WithdrawalDetailModal = ({
     const extension = proofType.includes('png') ? 'png' : proofType.includes('jpeg') ? 'jpg' : 'pdf';
     const link = document.createElement('a');
     link.href = activeUrl;
-    link.download = `chung-tu-${String(withdrawal.id).substring(0, 8)}-v${ver}.${extension}`;
+    link.download = `chung-tu-${String(withdrawal.id).substring(0, 8)}${ver ? `-v${ver}` : ''}.${extension}`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -265,6 +290,10 @@ const WithdrawalDetailModal = ({
       setReplaceError('Vui lòng nhập lý do thay thế chứng từ.');
       return;
     }
+    if (loadingVersions || versionsError || currentVersion === null) {
+      setReplaceError('Vui lòng tải phiên bản hiện tại trước khi thay chứng từ.');
+      return;
+    }
 
     const expectedVersion = currentVersion;
 
@@ -293,7 +322,7 @@ const WithdrawalDetailModal = ({
       console.error('Failed to replace proof:', err);
       const status = err.apiError?.status || err.response?.status;
       if (status === 409) {
-        setReplaceError('Chứng từ đã được cập nhật bởi quản trị viên khác trước đó. Hệ thống đã tự động làm mới phiên bản.');
+        setReplaceError('Chứng từ có thể đã thay đổi. Vui lòng kiểm tra phiên bản mới trước khi thử lại.');
         await loadVersions(withdrawal.id);
         await loadProof(withdrawal.id, null);
       } else {
@@ -333,7 +362,7 @@ const WithdrawalDetailModal = ({
                     Chi tiết Lệnh Rút Tiền
                   </h3>
                   <span
-                    className={`inline-flex items-center px-3 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${
+                    className={`inline-flex items-center px-3 py-1 rounded text-[11px] font-bold ${
                       withdrawal.status === 'COMPLETED'
                         ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60'
                         : withdrawal.status === 'PROCESSING'
@@ -533,7 +562,7 @@ const WithdrawalDetailModal = ({
                     <span>Minh chứng</span>
                   </button>
 
-                  {role === 'admin' && versions.length > 0 && (
+                  {role === 'admin' && withdrawal.hasProof && (
                     <button
                       type="button"
                       onClick={() => setActiveTab('history')}
@@ -554,13 +583,14 @@ const WithdrawalDetailModal = ({
                   {role === 'admin' && withdrawal.status !== 'REJECTED' && withdrawal.hasProof && (
                     <button
                       type="button"
+                      disabled={loadingVersions || !!versionsError || currentVersion === null}
                       onClick={() => {
                         setReplaceFile(null);
                         setReplaceReason('');
                         setReplaceError('');
                         setIsReplaceModalOpen(true);
                       }}
-                      className="h-8 px-3.5 inline-flex items-center justify-center gap-1.5 rounded text-[13px] font-bold leading-none border border-amber-200 dark:border-amber-800/70 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 transition shadow-xs cursor-pointer shrink-0"
+                      className="h-8 px-3.5 inline-flex items-center justify-center gap-1.5 rounded text-[13px] font-bold leading-none border border-amber-200 dark:border-amber-800/70 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 transition shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                       title="Thay thế chứng từ hiện tại bằng tệp mới"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -581,6 +611,15 @@ const WithdrawalDetailModal = ({
                   )}
                 </div>
               </div>
+
+              {role === 'admin' && withdrawal.hasProof && versionsError && (
+                <div className="flex items-center gap-2 text-xs text-rose-600" role="alert">
+                  <span>{versionsError}</span>
+                  <button type="button" onClick={() => loadVersions(withdrawal.id)} className="font-bold underline">
+                    Thử lại
+                  </button>
+                </div>
+              )}
 
               {/* TAB 1: PROOF PREVIEW CANVAS */}
               {activeTab === 'preview' && (
@@ -605,10 +644,10 @@ const WithdrawalDetailModal = ({
                   )}
 
                   {/* Main Display Frame */}
-                  <div className="flex-1 min-h-[420px] flex flex-col items-center justify-center relative overflow-hidden">
+                  <div className="flex-1 flex flex-col items-center justify-start relative">
                     {withdrawal.hasProof ? (
                       loadingProof ? (
-                        <div className="flex flex-col items-center justify-center p-8 text-center space-y-3">
+                        <div className="flex flex-col items-center justify-center p-8 text-center space-y-3 my-auto min-h-[280px]">
                           <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
                           <p className="text-[13px] font-bold text-slate-500">
                             {selectedVersion
@@ -617,7 +656,7 @@ const WithdrawalDetailModal = ({
                           </p>
                         </div>
                       ) : proofError ? (
-                        <div className="flex flex-col items-center justify-center p-8 text-center space-y-3 bg-white dark:bg-slate-800/80 rounded-md border border-slate-200 dark:border-slate-700 w-full">
+                        <div className="flex flex-col items-center justify-center p-8 text-center space-y-3 bg-white dark:bg-slate-800/80 rounded-md border border-slate-200 dark:border-slate-700 w-full my-auto">
                           <div className="w-12 h-12 rounded bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center text-rose-500">
                             <AlertCircle className="w-6 h-6" />
                           </div>
@@ -634,10 +673,10 @@ const WithdrawalDetailModal = ({
                         <iframe
                           src={proofUrl}
                           title="Chứng từ PDF"
-                          className="w-full h-full min-h-[480px] rounded border border-slate-200 dark:border-slate-800 bg-white"
+                          className="w-full h-[500px] min-h-[440px] rounded border border-slate-200 dark:border-slate-800 bg-white"
                         />
                       ) : isImage ? (
-                        <div className="w-full h-full flex items-center justify-center p-1">
+                        <div className="w-full flex items-center justify-center p-1">
                           <img
                             src={proofUrl}
                             alt="Minh chứng chuyển khoản"
@@ -647,7 +686,7 @@ const WithdrawalDetailModal = ({
                           />
                         </div>
                       ) : (
-                        <div className="text-center p-8 space-y-3 bg-white dark:bg-slate-800/80 rounded-md border border-slate-200 dark:border-slate-700 w-full">
+                        <div className="text-center p-8 space-y-3 bg-white dark:bg-slate-800/80 rounded-md border border-slate-200 dark:border-slate-700 w-full my-auto">
                           <FileText className="w-12 h-12 text-indigo-600 mx-auto" />
                           <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
                             Chứng từ định dạng tệp đính kèm
@@ -664,7 +703,7 @@ const WithdrawalDetailModal = ({
                       )
                     ) : (
                       // No Proof Attached
-                      <div className="flex flex-col items-center justify-center p-8 text-center space-y-3 max-w-sm bg-white dark:bg-slate-800/80 rounded-md border border-slate-200 dark:border-slate-700 w-full">
+                      <div className="flex flex-col items-center justify-center p-8 text-center space-y-3 max-w-sm bg-white dark:bg-slate-800/80 rounded-md border border-slate-200 dark:border-slate-700 w-full my-auto">
                         <div className="w-14 h-14 rounded bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
                           <FileText className="w-7 h-7" />
                         </div>
@@ -719,20 +758,15 @@ const WithdrawalDetailModal = ({
               )}
 
               {/* TAB 2: VERSION HISTORY LIST */}
-              {activeTab === 'history' && (
+              {role === 'admin' && activeTab === 'history' && (
                 <div className="flex-1 bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-4 space-y-3 flex flex-col shadow-xs min-h-[460px]">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                    <div>
-                      <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                        Lịch sử thay đổi & Thay thế chứng từ
-                      </h4>
-                      <p className="text-[13px] text-slate-400 mt-0.5">
-                        Tất cả các phiên bản chứng từ đã từng được tải lên được lưu giữ đầy đủ để kiểm toán.
-                      </p>
-                    </div>
-                    <span className="px-2.5 py-1 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold text-[13px]">
-                      {versions.length} phiên bản
-                    </span>
+                  <div className="pb-2 border-b border-slate-100 dark:border-slate-800">
+                    <h4 className="font-bold text-slate-900 dark:text-white text-sm">
+                      Lịch sử thay đổi & Thay thế chứng từ
+                    </h4>
+                    <p className="text-[13px] text-slate-400 mt-0.5">
+                      Tất cả các phiên bản chứng từ đã từng được tải lên được lưu giữ đầy đủ để kiểm toán.
+                    </p>
                   </div>
 
                   <div className="flex-1 overflow-y-auto no-scrollbar space-y-2.5 pr-1">
@@ -942,7 +976,7 @@ const WithdrawalDetailModal = ({
                 </button>
                 <button
                   type="button"
-                  disabled={replaceLoading || !replaceFile || !replaceReason.trim()}
+                  disabled={replaceLoading || loadingVersions || !!versionsError || currentVersion === null || !replaceFile || !replaceReason.trim()}
                   onClick={handleReplaceProof}
                   className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded text-[13px] font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
