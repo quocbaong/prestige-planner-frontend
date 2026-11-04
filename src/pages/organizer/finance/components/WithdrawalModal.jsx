@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -11,20 +11,22 @@ import {
   User,
   CreditCard,
   Info,
-  Clock
+  Clock,
+  Loader2
 } from 'lucide-react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { financeService } from '@/services/organizer/financeService';
 
 const POPULAR_BANKS = [
-  { id: 'VCB', name: 'Vietcombank (Ngoại thương Việt Nam)' },
-  { id: 'MB', name: 'MB Bank (Quân đội)' },
-  { id: 'TCB', name: 'Techcombank (Kỹ thương)' },
-  { id: 'BIDV', name: 'BIDV (Đầu tư và Phát triển VN)' },
-  { id: 'VPB', name: 'VPBank (Việt Nam Thịnh Vượng)' },
-  { id: 'ACB', name: 'ACB (Á Châu)' },
-  { id: 'TPB', name: 'TPBank (Tiên Phong)' },
-  { id: 'AGR', name: 'Agribank (Nông nghiệp & PTNT)' },
+  'Vietcombank - Ngân hàng Ngoại thương Việt Nam',
+  'MB Bank - Ngân hàng Quân Đội',
+  'Techcombank - Ngân hàng Kỹ Thương',
+  'ACB - Ngân hàng Á Châu',
+  'BIDV - Ngân hàng Đầu tư và Phát triển',
+  'VietinBank - Ngân hàng Công Thương',
+  'VPBank - Ngân hàng Việt Nam Thịnh Vượng',
+  'TPBank - Ngân hàng Tiên Phong',
+  'Agribank - Ngân hàng Nông nghiệp & PTNT',
 ];
 
 const formatCurrency = (value) => {
@@ -35,17 +37,77 @@ const formatCurrency = (value) => {
 const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) => {
   const [step, setStep] = useState(1); // 1: Input, 2: Review, 3: Success
   const [amount, setAmount] = useState('');
-  const [bankName, setBankName] = useState(POPULAR_BANKS[0].name);
+  const [bankName, setBankName] = useState('');
   const [bankAccount, setBankAccount] = useState('');
-  const [accountOwner, setAccountOwner] = useState('');
+  const [bankOwner, setBankOwner] = useState('');
+  const [savedBank, setSavedBank] = useState(null);
+  const [loadingBank, setLoadingBank] = useState(false);
+  const [saveAsDefault, setSaveAsDefault] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [withdrawalResult, setWithdrawalResult] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+
+    const loadDefaultBankAccount = async () => {
+      setLoadingBank(true);
+      try {
+        const res = await financeService.getBankAccount();
+        if (cancelled) return;
+        const data = res.data || {};
+        if (data.bankName && data.bankAccount && data.bankOwner) {
+          setBankName(data.bankName);
+          setBankAccount(data.bankAccount);
+          setBankOwner(data.bankOwner);
+          setSavedBank({
+            bankName: data.bankName,
+            bankAccount: data.bankAccount,
+            bankOwner: data.bankOwner
+          });
+          setSaveAsDefault(false);
+        } else {
+          setBankName('');
+          setBankAccount('');
+          setBankOwner('');
+          setSavedBank(null);
+          setSaveAsDefault(true);
+        }
+      } catch {
+        if (!cancelled) {
+          setBankName('');
+          setBankAccount('');
+          setBankOwner('');
+          setSavedBank(null);
+          setSaveAsDefault(true);
+        }
+      } finally {
+        if (!cancelled) setLoadingBank(false);
+      }
+    };
+
+    loadDefaultBankAccount();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const numAmount = Number(amount) || 0;
   const numBalance = Number(availableBalance) || 0;
+
+  const isBankModified =
+    !savedBank ||
+    savedBank.bankName !== bankName.trim() ||
+    savedBank.bankAccount !== bankAccount.trim() ||
+    savedBank.bankOwner !== bankOwner.trim().toUpperCase();
+
+  const bankOptions =
+    bankName && !POPULAR_BANKS.includes(bankName)
+      ? [bankName, ...POPULAR_BANKS]
+      : POPULAR_BANKS;
 
   const handleNextToReview = () => {
     setError('');
@@ -69,7 +131,7 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
       setError('Vui lòng nhập số tài khoản ngân hàng.');
       return;
     }
-    if (!accountOwner.trim()) {
+    if (!bankOwner.trim()) {
       setError('Vui lòng nhập tên chủ tài khoản nhận.');
       return;
     }
@@ -80,11 +142,23 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
     try {
       setLoading(true);
       setError('');
+      const cleanBankName = bankName.trim();
+      const cleanBankAccount = bankAccount.trim();
+      const cleanBankOwner = bankOwner.trim().toUpperCase();
+
+      if (saveAsDefault && isBankModified) {
+        await financeService.updateBankAccount({
+          bankName: cleanBankName,
+          bankAccount: cleanBankAccount,
+          bankOwner: cleanBankOwner
+        });
+      }
+
       const payload = {
         amount: numAmount,
-        bankName: bankName.trim(),
-        bankAccount: bankAccount.trim(),
-        accountOwner: accountOwner.trim().toUpperCase()
+        bankName: cleanBankName,
+        bankAccount: cleanBankAccount,
+        accountOwner: cleanBankOwner
       };
       const response = await financeService.createWithdrawal(payload);
       setWithdrawalResult(response.data);
@@ -104,8 +178,6 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
   const handleClose = () => {
     setStep(1);
     setAmount('');
-    setBankAccount('');
-    setAccountOwner('');
     setError('');
     setWithdrawalResult(null);
     onClose();
@@ -239,81 +311,88 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
                       VND
                     </span>
                   </div>
+                </div>
 
-                  {/* Quick percentage buttons */}
-                  {numBalance > 0 && (
-                    <div className="flex gap-2 pt-1">
-                      {[0.25, 0.5, 1].map((pct) => {
-                        const calculated = Math.floor(numBalance * pct);
-                        return (
-                          <button
-                            key={pct}
-                            type="button"
-                            onClick={() => setAmount(String(calculated))}
-                            className="px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition"
-                          >
-                            {pct === 1 ? 'Tất cả' : `${pct * 100}%`}
-                          </button>
-                        );
-                      })}
+                {/* Bank Account Section */}
+                {loadingBank ? (
+                  <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+                    Đang tải tài khoản ngân hàng mặc định...
+                  </div>
+                ) : (
+                  <>
+                    {/* Bank Select */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Ngân hàng thụ hưởng <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <select
+                          className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-xs font-bold outline-none transition-all dark:text-white appearance-none"
+                          value={bankName}
+                          onChange={(e) => setBankName(e.target.value)}
+                        >
+                          <option value="">-- Chọn ngân hàng thụ hưởng --</option>
+                          {bankOptions.map((b) => (
+                            <option key={b} value={b}>
+                              {b}
+                            </option>
+                          ))}
+                        </select>
+                        <Building2 className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      </div>
                     </div>
-                  )}
-                </div>
 
-                {/* Bank Select */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Ngân hàng thụ hưởng <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <select
-                      className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-xs font-bold outline-none transition-all dark:text-white appearance-none"
-                      value={bankName}
-                      onChange={(e) => setBankName(e.target.value)}
-                    >
-                      {POPULAR_BANKS.map((b) => (
-                        <option key={b.id} value={b.name}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
-                    <Building2 className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                  </div>
-                </div>
+                    {/* Bank Account */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Số tài khoản ngân hàng <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          maxLength={30}
+                          placeholder="VD: 0123456789"
+                          className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-xs font-bold outline-none transition-all dark:text-white font-mono"
+                          value={bankAccount}
+                          onChange={(e) => setBankAccount(e.target.value.replace(/\s+/g, ''))}
+                        />
+                        <CreditCard className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      </div>
+                    </div>
 
-                {/* Bank Account */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Số tài khoản ngân hàng <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      placeholder="VD: 1023940129"
-                      className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-xs font-bold outline-none transition-all dark:text-white font-mono"
-                      value={bankAccount}
-                      onChange={(e) => setBankAccount(e.target.value.replace(/\D/g, ''))}
-                    />
-                    <CreditCard className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                  </div>
-                </div>
+                    {/* Bank Owner */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Tên chủ tài khoản (viết hoa không dấu) <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          maxLength={200}
+                          placeholder="VD: NGUYEN VAN A"
+                          className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-xs font-bold outline-none transition-all dark:text-white uppercase font-mono"
+                          value={bankOwner}
+                          onChange={(e) => setBankOwner(e.target.value.toUpperCase())}
+                        />
+                        <User className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      </div>
+                    </div>
 
-                {/* Account Owner */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Tên chủ tài khoản (viết hoa không dấu) <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      placeholder="VD: NGUYEN VAN A"
-                      className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-xs font-bold outline-none transition-all dark:text-white uppercase font-mono"
-                      value={accountOwner}
-                      onChange={(e) => setAccountOwner(e.target.value.toUpperCase())}
-                    />
-                    <User className="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                  </div>
-                </div>
+                    {/* Save as default checkbox when adding new or modifying existing */}
+                    {isBankModified && bankName.trim() && bankAccount.trim() && bankOwner.trim() && (
+                      <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={saveAsDefault}
+                          onChange={(e) => setSaveAsDefault(e.target.checked)}
+                          className="h-4 w-4 text-indigo-600 rounded cursor-pointer"
+                        />
+                        <span>Lưu làm tài khoản nhận tiền mặc định cho các lần rút sau</span>
+                      </label>
+                    )}
+                  </>
+                )}
               </Motion.div>
             )}
 
@@ -346,7 +425,7 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
                   <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
                     <div className="flex justify-between">
                       <span className="text-slate-400">Ngân hàng:</span>
-                      <span className="font-bold text-slate-800 dark:text-slate-200 text-right max-w-[200px] truncate">
+                      <span className="font-bold text-slate-800 dark:text-slate-200 text-right max-w-[240px] truncate">
                         {bankName}
                       </span>
                     </div>
@@ -359,7 +438,7 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
                     <div className="flex justify-between">
                       <span className="text-slate-400">Chủ tài khoản:</span>
                       <span className="font-bold text-slate-800 dark:text-slate-200 uppercase">
-                        {accountOwner}
+                        {bankOwner}
                       </span>
                     </div>
                   </div>
@@ -428,7 +507,7 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
               </button>
               <button
                 type="button"
-                disabled={numBalance <= 0 || !amount || !bankAccount || !accountOwner}
+                disabled={loadingBank || numBalance <= 0 || !amount || !bankName.trim() || !bankAccount.trim() || !bankOwner.trim()}
                 onClick={handleNextToReview}
                 className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black rounded-2xl text-xs transition shadow-lg shadow-indigo-100 dark:shadow-none flex items-center justify-center gap-1.5"
               >

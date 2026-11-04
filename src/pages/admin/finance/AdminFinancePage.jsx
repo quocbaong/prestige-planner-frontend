@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Wallet,
@@ -19,13 +20,13 @@ import {
   AlertCircle,
   RefreshCw,
   Layers,
-  Settings,
   ShieldCheck,
-  Check,
   HelpCircle,
-  Send
+  Send,
+  Eye
 } from 'lucide-react';
 import { financeService } from '@/services/organizer/financeService';
+import WithdrawalDetailModal from '@/components/modals/WithdrawalDetailModal';
 
 const formatCurrency = (val) => {
   if (val === undefined || val === null) return '0 ₫';
@@ -45,7 +46,7 @@ const formatDate = (dateStr) => {
 };
 
 const AdminFinancePage = () => {
-  const [activeTab, setActiveTab] = useState('payouts'); // 'payouts' | 'refunds' | 'transactions' | 'settings' | 'escrow'
+  const [activeTab, setActiveTab] = useState('payouts'); // 'payouts' | 'refunds' | 'transactions' | 'escrow'
   const [loading, setLoading] = useState(true);
 
   // Overview metrics
@@ -60,7 +61,6 @@ const AdminFinancePage = () => {
   const [withdrawals, setWithdrawals] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [refunds, setRefunds] = useState([]);
-  const [settings, setSettings] = useState({});
 
   // Filters & Search
   const [payoutFilter, setPayoutFilter] = useState('ALL');
@@ -70,9 +70,12 @@ const AdminFinancePage = () => {
 
   // Modals state
   const [selectedPayout, setSelectedPayout] = useState(null);
+  const [viewingPayout, setViewingPayout] = useState(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [payoutModalAction, setPayoutModalAction] = useState(null); // 'COMPLETE' | 'REJECT' | 'START'
   const [transferRefInput, setTransferRefInput] = useState('');
   const [adminNoteInput, setAdminNoteInput] = useState('');
+  const [proofFile, setProofFile] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   // Refund Modal state
@@ -82,10 +85,16 @@ const AdminFinancePage = () => {
   // Escrow Management state
   const [escrowHolds, setEscrowHolds] = useState([]);
   const [escrowFilter, setEscrowFilter] = useState('HELD');
+  const [escrowPage, setEscrowPage] = useState(0);
+  const [escrowTotalPages, setEscrowTotalPages] = useState(0);
+  const [escrowError, setEscrowError] = useState('');
+  const [detailEvent, setDetailEvent] = useState(null);
+  const [detailHolds, setDetailHolds] = useState([]);
+  const [detailPage, setDetailPage] = useState(0);
+  const [detailTotalPages, setDetailTotalPages] = useState(0);
+  const [detailError, setDetailError] = useState('');
   const [selectedEscrowHold, setSelectedEscrowHold] = useState(null);
   const [escrowReasonInput, setEscrowReasonInput] = useState('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
-  // Commission Settings state
-  const [commissionRateInput, setCommissionRateInput] = useState('10');
   const [toast, setToast] = useState({ message: '', type: 'success', visible: false });
 
   const showToast = (message, type = 'success') => {
@@ -96,36 +105,41 @@ const AdminFinancePage = () => {
   const fetchAllData = useCallback(async () => {
     try {
       setLoading(true);
-      const [overviewRes, withdrawalsRes, transRes, refundsRes, settingsRes, escrowRes] = await Promise.all([
+      const [overviewRes, withdrawalsRes, transRes, refundsRes, escrowRes] = await Promise.all([
         financeService.getAdminOverview().catch(() => ({ data: {} })),
         financeService.getAdminWithdrawals().catch(() => ({ data: [] })),
         financeService.getAdminTransactions().catch(() => ({ data: [] })),
         financeService.getAdminRefunds(refundFilter).catch(() => ({ data: [] })),
-        financeService.getPaymentSettings().catch(() => ({ data: {} })),
-        financeService.getEscrowHolds(escrowFilter).catch(() => ({ data: [] }))
+        financeService.getEscrowEvents(escrowFilter, escrowPage).then(res => { setEscrowError(''); return res; }).catch(() => { setEscrowError('Không thể tải danh sách ký quỹ. Vui lòng thử lại.'); return { data: {} }; })
       ]);
 
       setOverview(overviewRes.data || {});
       setWithdrawals(Array.isArray(withdrawalsRes.data) ? withdrawalsRes.data : []);
       setTransactions(Array.isArray(transRes.data) ? transRes.data : []);
       setRefunds(Array.isArray(refundsRes.data) ? refundsRes.data : []);
-      setEscrowHolds(Array.isArray(escrowRes.data) ? escrowRes.data : []);
-      const currentSettings = settingsRes.data || {};
-      setSettings(currentSettings);
-      if (currentSettings['finance.commissionRate']) {
-        setCommissionRateInput(currentSettings['finance.commissionRate']);
-      }
+      setEscrowHolds(Array.isArray(escrowRes.data?.content) ? escrowRes.data.content : []);
+      setEscrowTotalPages(escrowRes.data?.totalPages || 0);
     } catch (err) {
       console.error('Failed to load admin finance data:', err);
       showToast('Không thể tải dữ liệu tài chính từ máy chủ', 'error');
     } finally {
       setLoading(false);
     }
-  }, [refundFilter, escrowFilter]);
+  }, [refundFilter, escrowFilter, escrowPage]);
 
   useEffect(() => {
     fetchAllData();
   }, [fetchAllData]);
+
+  useEffect(() => {
+    if (!detailEvent) return undefined;
+    let active = true;
+    setDetailError('');
+    financeService.getEscrowEventHolds(detailEvent.eventId, escrowFilter, detailPage)
+      .then(({ data }) => { if (active) { setDetailHolds(data.content || []); setDetailTotalPages(data.totalPages || 0); } })
+      .catch(() => { if (active) { setDetailHolds([]); setDetailError('Không thể tải chi tiết ký quỹ.'); } });
+    return () => { active = false; };
+  }, [detailEvent, detailPage, escrowFilter]);
 
   // Handle Export CSV
   const handleExportCSV = async () => {
@@ -149,6 +163,43 @@ const AdminFinancePage = () => {
   };
 
   // Handle Payout Actions
+  const handlePayoutError = async (err, fallback) => {
+    const status = err.apiError?.status || err.response?.status;
+    if (status === 404 || status === 409) {
+      setSelectedPayout(null);
+      setPayoutModalAction(null);
+      setTransferRefInput('');
+      setAdminNoteInput('');
+      setProofFile(null);
+
+      const message = status === 404
+        ? 'Không tìm thấy lệnh rút. Danh sách có thể đã thay đổi.'
+        : 'Lệnh rút đã được xử lý hoặc thay đổi bởi người khác.';
+      try {
+        const response = await financeService.getAdminWithdrawals();
+        setWithdrawals(Array.isArray(response.data) ? response.data : []);
+        showToast(`${message} Danh sách đã được cập nhật.`, 'error');
+      } catch {
+        showToast(`${message} Không thể cập nhật danh sách, vui lòng tải lại trang.`, 'error');
+      }
+      return;
+    }
+    if (status === 400) {
+      const message = err.apiError?.message || err.response?.data?.message || '';
+      if (message.toLowerCase().includes('transfer proof')) {
+        setSelectedPayout(prev => prev ? { ...prev, hasProof: false } : prev);
+        setWithdrawals(prev => prev.map(w => w.id === selectedPayout?.id ? { ...w, hasProof: false } : w));
+        showToast('Lệnh rút chưa có chứng từ. Vui lòng tải chứng từ trước khi hoàn tất.', 'error');
+        return;
+      }
+      showToast(message.toLowerCase().includes('transfer reference')
+        ? 'Vui lòng nhập mã tham chiếu ngân hàng hợp lệ.'
+        : 'Thông tin xử lý lệnh rút không hợp lệ. Vui lòng kiểm tra lại.', 'error');
+      return;
+    }
+    showToast(err.apiError?.message || err.response?.data?.message || fallback, 'error');
+  };
+
   const handleStartProcessingPayout = async (withdrawalId) => {
     try {
       setActionLoading(true);
@@ -160,7 +211,60 @@ const AdminFinancePage = () => {
       fetchAllData();
     } catch (err) {
       console.error('Start processing error:', err);
-      showToast(err.response?.data?.message || 'Không thể cập nhật trạng thái', 'error');
+      await handlePayoutError(err, 'Không thể cập nhật trạng thái');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const validProof = (file) => {
+    if (!file || file.size === 0 || file.size > 5 * 1024 * 1024) {
+      showToast('Chứng từ phải có dung lượng từ 1 byte đến 5 MB.', 'error');
+      return false;
+    }
+    if (!/\.(png|jpe?g|pdf)$/i.test(file.name)) {
+      showToast('Chỉ hỗ trợ chứng từ PNG, JPEG hoặc PDF.', 'error');
+      return false;
+    }
+    return true;
+  };
+
+  const handleDownloadProof = async (withdrawalId) => {
+    try {
+      const response = await financeService.getAdminWithdrawalProof(withdrawalId);
+      const type = response.headers['content-type'] || '';
+      const extension = type.includes('png') ? 'png' : type.includes('jpeg') ? 'jpg' : 'pdf';
+      const url = window.URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `chung-tu-${withdrawalId}.${extension}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast(err.apiError?.message || 'Không thể tải chứng từ. Vui lòng thử lại.', 'error');
+    }
+  };
+
+  const handleProofUploadedFromModal = async (withdrawalId) => {
+    await fetchAllData();
+    setViewingPayout(prev => (prev ? { ...prev, hasProof: true } : prev));
+    showToast('Đã tải chứng từ thành công.');
+  };
+
+  const handleUploadCompletedProof = async (withdrawalId, event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !validProof(file)) return;
+    try {
+      setActionLoading(true);
+      await financeService.uploadWithdrawalProof(withdrawalId, file);
+      showToast('Đã tải chứng từ thành công.');
+      await fetchAllData();
+    } catch (err) {
+      showToast(err.apiError?.message || 'Không thể tải chứng từ lên. Vui lòng thử lại.', 'error');
+      await fetchAllData();
     } finally {
       setActionLoading(false);
     }
@@ -168,22 +272,75 @@ const AdminFinancePage = () => {
 
   const handleCompletePayout = async () => {
     if (!selectedPayout) return;
+    if (!transferRefInput.trim()) {
+      showToast('Vui lòng nhập mã tham chiếu ngân hàng (FT Code).', 'error');
+      return;
+    }
+    // Backend bắt buộc phải có chứng từ mới được hoàn tất lệnh rút
+    if (!selectedPayout.hasProof && !proofFile) {
+      showToast('Vui lòng chọn tệp chứng từ chuyển khoản (bắt buộc).', 'error');
+      return;
+    }
+    if (proofFile && !validProof(proofFile)) return;
+
     try {
       setActionLoading(true);
+
+      // Bước 1: Tải chứng từ lên backend trước nếu có chọn file
+      if (proofFile) {
+        try {
+          await financeService.uploadWithdrawalProof(selectedPayout.id, proofFile);
+          setSelectedPayout(prev => prev?.id === selectedPayout.id ? { ...prev, hasProof: true } : prev);
+          setWithdrawals(prev => prev.map(w => w.id === selectedPayout.id ? { ...w, hasProof: true } : w));
+          setProofFile(null);
+        } catch (uploadErr) {
+          console.error('Upload withdrawal proof error:', uploadErr);
+          try {
+            const response = await financeService.getAdminWithdrawals();
+            if (!Array.isArray(response.data)) throw new Error('Invalid withdrawal list');
+            setWithdrawals(response.data);
+            const latest = response.data.find(w => w.id === selectedPayout.id);
+            if (!latest || !['PENDING', 'PROCESSING'].includes(latest.status)) {
+              setSelectedPayout(null);
+              setPayoutModalAction(null);
+              setProofFile(null);
+              showToast('Lệnh rút không còn chờ xử lý. Danh sách đã được cập nhật.', 'error');
+            } else if (latest.hasProof) {
+              setSelectedPayout(latest);
+              setProofFile(null);
+              showToast('Lệnh đã có chứng từ. Vui lòng kiểm tra chứng từ trước khi hoàn tất.', 'info');
+            } else {
+              setSelectedPayout(latest);
+              showToast('Chưa lưu được chứng từ. Vui lòng kiểm tra tệp và thử tải lại.', 'error');
+            }
+          } catch (refreshErr) {
+            console.error('Refresh withdrawal after upload error:', refreshErr);
+            showToast('Không xác định được trạng thái chứng từ. Vui lòng tải lại danh sách trước khi thử tiếp.', 'error');
+            setSelectedPayout(null);
+            setPayoutModalAction(null);
+            setProofFile(null);
+          }
+          return;
+        }
+      }
+
+      // Bước 2: Hoàn tất lệnh chuyển khoản sau khi chứng từ đã tồn tại trong database
       await financeService.processWithdrawal(selectedPayout.id, {
         status: 'COMPLETED',
         transferReference: transferRefInput.trim(),
         adminNote: adminNoteInput.trim() || 'Đã chuyển khoản thành công qua ngân hàng'
       });
-      showToast(`Đã duyệt thành công lệnh rút ${formatCurrency(selectedPayout.amount)}!`);
+
+      showToast(`Đã duyệt thành công lệnh rút ${formatCurrency(selectedPayout.amount)}!`, 'success');
       setSelectedPayout(null);
       setPayoutModalAction(null);
       setTransferRefInput('');
       setAdminNoteInput('');
-      fetchAllData();
+      setProofFile(null);
+      await fetchAllData();
     } catch (err) {
       console.error('Complete payout error:', err);
-      showToast(err.response?.data?.message || 'Không thể duyệt chuyển khoản', 'error');
+      await handlePayoutError(err, 'Không thể duyệt chuyển khoản');
     } finally {
       setActionLoading(false);
     }
@@ -208,7 +365,7 @@ const AdminFinancePage = () => {
       fetchAllData();
     } catch (err) {
       console.error('Reject payout error:', err);
-      showToast(err.response?.data?.message || 'Không thể từ chối lệnh rút', 'error');
+      await handlePayoutError(err, 'Không thể từ chối lệnh rút');
     } finally {
       setActionLoading(false);
     }
@@ -236,41 +393,21 @@ const AdminFinancePage = () => {
 
   // Handle Escrow Release
   const handleReleaseEscrow = async () => {
-    if (!selectedEscrowHold?.id) return;
+    if (!selectedEscrowHold?.eventId) return;
     try {
       setActionLoading(true);
-      const res = await financeService.releaseEscrow(selectedEscrowHold.id, {
+      const res = await financeService.releaseEventEscrow(selectedEscrowHold.eventId, {
         reason: escrowReasonInput.trim() || 'Sự kiện kết thúc thành công, giải phóng tiền cho Organizer'
       });
-      showToast(`Giải phóng Escrow thành công! Net về ví: ${formatCurrency(res.data?.net)}, Phí sàn: ${formatCurrency(res.data?.fee)}`);
+      showToast(`Đã giải phóng ${Array.isArray(res.data) ? res.data.length : 0} khoản ký quỹ.`);
       setSelectedEscrowHold(null);
+      setDetailEvent(null);
       setEscrowReasonInput('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
-      fetchAllData();
+      if (escrowPage > 0 && escrowHolds.length === 1) setEscrowPage(escrowPage - 1);
+      else fetchAllData();
     } catch (err) {
       console.error('Release escrow error:', err);
       showToast(err.response?.data?.message || 'Không thể giải phóng Escrow này hoặc đã được giải phóng trước đó', 'error');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  // Handle Update Commission Rate Setting
-  const handleSaveCommissionRate = async () => {
-    const rate = parseFloat(commissionRateInput);
-    if (isNaN(rate) || rate < 0 || rate > 100) {
-      showToast('Tỷ lệ hoa hồng phải là số từ 0% đến 100%!', 'error');
-      return;
-    }
-    try {
-      setActionLoading(true);
-      await financeService.updatePaymentSettings({
-        'finance.commissionRate': String(rate)
-      });
-      showToast(`Cập nhật tỷ lệ hoa hồng nền tảng thành ${rate}% thành công!`);
-      fetchAllData();
-    } catch (err) {
-      console.error('Update settings error:', err);
-      showToast(err.response?.data?.message || 'Không thể lưu cài đặt hoa hồng', 'error');
     } finally {
       setActionLoading(false);
     }
@@ -304,7 +441,8 @@ const AdminFinancePage = () => {
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8 animate-fade-in pb-24 font-sans text-slate-800 dark:text-slate-100">
       {/* Toast Notification */}
-      <AnimatePresence>
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
         {toast.visible && (
           <Motion.div
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
@@ -318,7 +456,9 @@ const AdminFinancePage = () => {
             <span>{toast.message}</span>
           </Motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+        document.body
+      )}
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -467,18 +607,6 @@ const AdminFinancePage = () => {
             )}
           </button>
 
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
-              activeTab === 'settings' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
-            }`}
-          >
-            <Settings className="w-4 h-4" />
-            Cấu hình Phí sàn
-            {activeTab === 'settings' && (
-              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
-            )}
-          </button>
         </div>
 
         {/* TAB 1: PAYOUT MANAGEMENT */}
@@ -526,12 +654,12 @@ const AdminFinancePage = () => {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Mã yêu cầu</th>
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Thời gian</th>
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase">Tài khoản nhận</th>
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-right">Số tiền rút</th>
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center">Trạng thái</th>
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center">Hành động</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[12%]">Mã yêu cầu</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[14%]">Thời gian</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[25%]">Tài khoản nhận</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[15%]">Số tiền rút</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[14%]">Trạng thái</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[20%]">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -544,8 +672,18 @@ const AdminFinancePage = () => {
                   ) : (
                     filteredWithdrawals.map((w) => (
                       <tr key={w.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                        <td className="py-3.5 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                          #{String(w.id).substring(0, 8).toUpperCase()}
+                        <td className="py-3.5 px-4 font-mono font-bold">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingPayout(w);
+                              setIsDetailModalOpen(true);
+                            }}
+                            className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hover:underline cursor-pointer font-bold transition text-left"
+                            title="Xem chi tiết lệnh rút"
+                          >
+                            #{String(w.id).substring(0, 8).toUpperCase()}
+                          </button>
                         </td>
                         <td className="py-3.5 px-4 text-slate-500 font-medium">
                           {formatDate(w.requestedAt)}
@@ -556,7 +694,7 @@ const AdminFinancePage = () => {
                             {w.bankAccount} · <span className="uppercase">{w.accountOwner}</span>
                           </p>
                         </td>
-                        <td className="py-3.5 px-4 text-right font-black font-mono text-slate-900 dark:text-white text-sm">
+                        <td className="py-3.5 px-4 text-center font-black font-mono text-slate-900 dark:text-white text-sm">
                           {formatCurrency(w.amount)}
                         </td>
                         <td className="py-3.5 px-4 text-center">
@@ -584,26 +722,32 @@ const AdminFinancePage = () => {
                           {w.status === 'PENDING' && (
                             <div className="flex items-center justify-center gap-1.5">
                               <button
+                                type="button"
                                 onClick={() => handleStartProcessingPayout(w.id)}
-                                className="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 rounded-lg font-bold text-[11px] transition"
+                                className="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 rounded-lg font-bold text-[11px] transition cursor-pointer"
                               >
                                 Nhận xử lý
                               </button>
                               <button
+                                type="button"
                                 onClick={() => {
+                                  setTransferRefInput('');
+                                  setAdminNoteInput('');
+                                  setProofFile(null);
                                   setSelectedPayout(w);
                                   setPayoutModalAction('COMPLETE');
                                 }}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition"
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition shadow-xs cursor-pointer"
                               >
                                 Duyệt chuyển
                               </button>
                               <button
+                                type="button"
                                 onClick={() => {
                                   setSelectedPayout(w);
                                   setPayoutModalAction('REJECT');
                                 }}
-                                className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg font-bold text-[11px] transition"
+                                className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg font-bold text-[11px] transition cursor-pointer"
                               >
                                 Từ chối
                               </button>
@@ -612,34 +756,72 @@ const AdminFinancePage = () => {
                           {w.status === 'PROCESSING' && (
                             <div className="flex items-center justify-center gap-1.5">
                               <button
+                                type="button"
                                 onClick={() => {
+                                  setTransferRefInput('');
+                                  setAdminNoteInput('');
+                                  setProofFile(null);
                                   setSelectedPayout(w);
                                   setPayoutModalAction('COMPLETE');
                                 }}
-                                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition shadow-sm"
+                                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] transition shadow-xs cursor-pointer"
                               >
                                 Hoàn tất chuyển
                               </button>
                               <button
+                                type="button"
                                 onClick={() => {
                                   setSelectedPayout(w);
                                   setPayoutModalAction('REJECT');
                                 }}
-                                className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg font-bold text-[11px] transition"
+                                className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg font-bold text-[11px] transition cursor-pointer"
                               >
                                 Từ chối
                               </button>
                             </div>
                           )}
                           {w.status === 'COMPLETED' && (
-                            <span className="text-[11px] text-slate-500 font-mono">
-                              FT: {w.transferReference || '--'}
-                            </span>
+                            <div className="flex items-center justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setViewingPayout(w);
+                                  setIsDetailModalOpen(true);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 font-bold text-xs transition cursor-pointer shadow-xs"
+                                title="Xem chi tiết lệnh rút"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                Xem chi tiết
+                              </button>
+                              {w.hasProof && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadProof(w.id)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs transition cursor-pointer"
+                                  title="Tải tệp chứng từ về máy"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                  Tải về
+                                </button>
+                              )}
+                            </div>
                           )}
                           {w.status === 'REJECTED' && (
-                            <span className="text-[11px] text-rose-500 italic max-w-[150px] truncate block mx-auto">
-                              {w.adminNote || 'Từ chối'}
-                            </span>
+                            <div className="flex justify-center">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setViewingPayout(w);
+                                  setIsDetailModalOpen(true);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold transition cursor-pointer"
+                                title={`Lý do: ${w.note || 'Từ chối'}. Bấm để xem chi tiết`}
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                Xem chi tiết
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -767,7 +949,7 @@ const AdminFinancePage = () => {
                 ].map((tab) => (
                   <button
                     key={tab.key}
-                    onClick={() => setEscrowFilter(tab.key)}
+                    onClick={() => { setEscrowPage(0); setDetailEvent(null); setEscrowFilter(tab.key); }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
                       escrowFilter === tab.key
                         ? 'bg-indigo-600 text-white shadow-sm'
@@ -785,12 +967,12 @@ const AdminFinancePage = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800">
                   <tr>
-                    <th className="py-3 px-4">Mã Escrow Hold</th>
-                    <th className="py-3 px-4">Mã đơn đăng ký</th>
+                    <th className="py-3 px-4">Sự kiện</th>
+                    <th className="py-3 px-4">Số khoản ký quỹ</th>
                     <th className="py-3 px-4">Số tiền tạm giữ</th>
                     <th className="py-3 px-4">Phí sàn (ước tính)</th>
                     <th className="py-3 px-4">Net về ví BTC</th>
-                    <th className="py-3 px-4">Thời gian</th>
+                    <th className="py-3 px-4">Sự kiện kết thúc</th>
                     <th className="py-3 px-4">Trạng thái</th>
                     <th className="py-3 px-4 text-right">Thao tác</th>
                   </tr>
@@ -800,17 +982,17 @@ const AdminFinancePage = () => {
                     <tr>
                       <td colSpan={8} className="py-12 text-center text-slate-400 font-medium">
                         <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-slate-300 opacity-60" />
-                        Không có khoản tiền ký quỹ nào trong danh mục này.
+                        {escrowError || 'Không có khoản tiền ký quỹ nào trong danh mục này.'}
                       </td>
                     </tr>
                   ) : (
                     escrowHolds.map((h) => (
-                      <tr key={h.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
+                      <tr key={h.eventId || 'unidentified'} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
                         <td className="py-3.5 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                          #{String(h.id).substring(0, 8).toUpperCase()}
+                          {h.eventTitle || (h.eventId ? `#${String(h.eventId).substring(0, 8).toUpperCase()}` : 'Không xác định')}
                         </td>
                         <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-300">
-                          #{String(h.registrationId).substring(0, 8).toUpperCase()}
+                          {h.count}
                         </td>
                         <td className="py-3.5 px-4 font-mono font-black text-slate-900 dark:text-white text-sm">
                           {formatCurrency(h.amount)}
@@ -822,7 +1004,7 @@ const AdminFinancePage = () => {
                           {formatCurrency(h.netAmount)}
                         </td>
                         <td className="py-3.5 px-4 text-slate-500 font-medium">
-                          {formatDate(h.heldAt || h.updatedAt)}
+                          {h.eventEndDate ? formatDate(h.eventEndDate) : 'Chưa rõ'}
                         </td>
                         <td className="py-3.5 px-4">
                           <span
@@ -836,7 +1018,8 @@ const AdminFinancePage = () => {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
-                          {h.status === 'HELD' ? (
+                          <button className="mr-2 text-indigo-600 font-bold" onClick={() => { setDetailHolds([]); setDetailPage(0); setDetailEvent(h); }}>Chi tiết</button>
+                          {h.status === 'HELD' && h.releaseEligible ? (
                             <button
                               onClick={() => {
                                 setSelectedEscrowHold(h);
@@ -845,10 +1028,10 @@ const AdminFinancePage = () => {
                               className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm inline-flex items-center gap-1.5"
                             >
                               <ShieldCheck className="w-3.5 h-3.5" />
-                              Giải phóng 1 chạm
+                              Giải phóng theo sự kiện
                             </button>
                           ) : (
-                            <span className="text-slate-400 font-medium text-xs">Đã hạch toán</span>
+                            <span className="text-slate-400 font-medium text-xs">{h.status === 'HELD' ? (h.releaseBlockedReason || 'Chưa đủ điều kiện') : 'Đã hạch toán'}</span>
                           )}
                         </td>
                       </tr>
@@ -857,6 +1040,26 @@ const AdminFinancePage = () => {
                 </tbody>
               </table>
             </div>
+            <div className="flex justify-end items-center gap-3 text-xs">
+              <button disabled={escrowPage === 0 || loading} onClick={() => setEscrowPage(p => p - 1)} className="disabled:opacity-40">Trang trước</button>
+              <span>Trang {escrowPage + 1} / {Math.max(1, escrowTotalPages)}</span>
+              <button disabled={loading || escrowPage + 1 >= escrowTotalPages} onClick={() => setEscrowPage(p => p + 1)} className="disabled:opacity-40">Trang sau</button>
+            </div>
+            {detailEvent && (
+              <section className="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                <div className="flex justify-between gap-3 text-sm font-bold">
+                  <span>Chi tiết: {detailEvent.eventTitle || detailEvent.eventId || 'Chưa xác định sự kiện'}</span>
+                  <button onClick={() => setDetailEvent(null)}>Đóng</button>
+                </div>
+                {detailError && <p className="text-rose-600 text-xs">{detailError}</p>}
+                <div className="overflow-x-auto"><table className="w-full text-left text-xs">
+                  <thead><tr><th className="p-2">Mã ký quỹ</th><th className="p-2">Mã đăng ký</th><th className="p-2">Số tiền</th><th className="p-2">Phí</th><th className="p-2">Thực nhận</th><th className="p-2">Ngày tạm giữ</th></tr></thead>
+                  <tbody>{detailHolds.map(h => <tr key={h.id} className="border-t border-slate-100 dark:border-slate-700"><td className="p-2 font-mono">{h.id}</td><td className="p-2 font-mono">{h.registrationId}</td><td className="p-2">{formatCurrency(h.amount)}</td><td className="p-2">{formatCurrency(h.feeAmount)}</td><td className="p-2">{formatCurrency(h.netAmount)}</td><td className="p-2">{formatDate(h.heldAt)}</td></tr>)}</tbody>
+                </table></div>
+                {!detailHolds.length && !detailError && <p className="text-xs text-slate-500">Không có khoản ký quỹ trên trang này.</p>}
+                <div className="flex justify-end gap-3 text-xs"><button disabled={detailPage === 0} onClick={() => setDetailPage(p => p - 1)} className="disabled:opacity-40">Trang trước</button><span>Trang {detailPage + 1} / {Math.max(1, detailTotalPages)}</span><button disabled={detailPage + 1 >= detailTotalPages} onClick={() => setDetailPage(p => p + 1)} className="disabled:opacity-40">Trang sau</button></div>
+              </section>
+            )}
           </div>
         )}
 
@@ -970,73 +1173,11 @@ const AdminFinancePage = () => {
           </div>
         )}
 
-        {/* TAB 5: COMMISSION SETTINGS */}
-        {activeTab === 'settings' && (
-          <div className="p-8 max-w-xl mx-auto space-y-6">
-            <div className="text-center space-y-1.5">
-              <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mx-auto">
-                <Settings className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-black text-slate-900 dark:text-white">
-                Cấu hình Phí sàn & Hoa hồng
-              </h3>
-              <p className="text-slate-500 text-xs">
-                Tỷ lệ chiết khấu thu từ các đơn bán vé khi Admin giải phóng Escrow
-              </p>
-            </div>
-
-            <div className="bg-slate-50 dark:bg-slate-800/50 p-6 rounded-3xl border border-slate-200 dark:border-slate-700 space-y-5">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Tỷ lệ hoa hồng nền tảng (% chiết khấu)
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.5"
-                    value={commissionRateInput}
-                    onChange={(e) => setCommissionRateInput(e.target.value)}
-                    className="w-full pl-4 pr-12 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-base font-bold font-mono outline-none"
-                  />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 font-black text-slate-400">%</span>
-                </div>
-                <p className="text-[11px] text-slate-400">
-                  Ví dụ: 10% đồng nghĩa với việc đơn 1.000.000đ khi release sẽ thu 100.000đ hoa hồng và 900.000đ về ví Organizer.
-                </p>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500">
-                <div className="flex justify-between">
-                  <span>Đơn vị tiền tệ:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">
-                    {settings['finance.currency'] || 'VND'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Cổng thanh toán chính:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">
-                    PayOS Gateway
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={handleSaveCommissionRate}
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black text-xs rounded-2xl transition shadow-lg shadow-indigo-100 dark:shadow-none flex items-center justify-center gap-2"
-              >
-                <Check className="w-4 h-4" />
-                {actionLoading ? 'Đang lưu...' : 'Lưu cấu hình phí sàn'}
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* MODAL: DUYỆT CHUYỂN KHOẢN (COMPLETE PAYOUT) */}
+            {typeof document !== 'undefined' && createPortal(
+        <>
+          {/* MODAL: DUYỆT CHUYỂN KHOẢN (COMPLETE PAYOUT) */}
       <AnimatePresence>
         {selectedPayout && payoutModalAction === 'COMPLETE' && (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
@@ -1052,6 +1193,7 @@ const AdminFinancePage = () => {
                   Xác nhận chuyển khoản ngân hàng
                 </h3>
                 <button
+                  disabled={actionLoading}
                   onClick={() => {
                     setSelectedPayout(null);
                     setPayoutModalAction(null);
@@ -1085,10 +1227,12 @@ const AdminFinancePage = () => {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Mã tham chiếu ngân hàng (FT Code)
+                  Mã tham chiếu ngân hàng (FT Code) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
+                  required
+                  maxLength={200}
                   placeholder="VD: FT26051890123"
                   value={transferRefInput}
                   onChange={(e) => setTransferRefInput(e.target.value)}
@@ -1109,9 +1253,40 @@ const AdminFinancePage = () => {
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <label htmlFor="withdrawal-proof" className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Chứng từ chuyển khoản {selectedPayout.hasProof ? '' : <span className="text-rose-500">*</span>}
+                </label>
+                {selectedPayout.hasProof ? (
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Lệnh này đã có chứng từ xác nhận chuyển khoản.</span>
+                    <button type="button" onClick={() => handleDownloadProof(selectedPayout.id)}
+                      className="font-bold underline text-emerald-700 dark:text-emerald-300 shrink-0">
+                      Tải để kiểm tra
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      id="withdrawal-proof"
+                      type="file"
+                      accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+                      disabled={actionLoading}
+                      onChange={(event) => setProofFile(event.target.files?.[0] || null)}
+                      className="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+                    />
+                    <p className="text-[11px] text-slate-400">
+                      Bắt buộc tải lên ảnh chụp GD hoặc ủy nhiệm chi PDF (tối đa 5 MB).
+                    </p>
+                  </>
+                )}
+              </div>
+
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
+                  disabled={actionLoading}
                   onClick={() => {
                     setSelectedPayout(null);
                     setPayoutModalAction(null);
@@ -1122,9 +1297,9 @@ const AdminFinancePage = () => {
                 </button>
                 <button
                   type="button"
-                  disabled={actionLoading}
+                  disabled={actionLoading || !transferRefInput.trim() || (!selectedPayout.hasProof && !proofFile)}
                   onClick={handleCompletePayout}
-                  className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition shadow-sm"
+                  className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition shadow-sm cursor-pointer disabled:cursor-not-allowed"
                 >
                   {actionLoading ? 'Đang hạch toán...' : 'Xác nhận hoàn tất'}
                 </button>
@@ -1304,15 +1479,15 @@ const AdminFinancePage = () => {
 
               <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl text-xs space-y-2.5">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Mã Escrow:</span>
+                  <span className="text-slate-400">Sự kiện:</span>
                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    #{String(selectedEscrowHold.id).substring(0, 8).toUpperCase()}
+                    {selectedEscrowHold.eventTitle || selectedEscrowHold.eventId}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Mã đơn đăng ký:</span>
+                  <span className="text-slate-400">Số khoản ký quỹ:</span>
                   <span className="font-mono text-slate-700 dark:text-slate-300">
-                    #{String(selectedEscrowHold.registrationId).substring(0, 8).toUpperCase()}
+                    {selectedEscrowHold.count}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-slate-200/50 dark:border-slate-700 pt-2">
@@ -1370,6 +1545,21 @@ const AdminFinancePage = () => {
           </div>
         )}
       </AnimatePresence>
+
+      {/* MODAL: CHI TIẾT LỆNH RÚT & XEM TRƯỚC CHỨNG TỪ */}
+      <WithdrawalDetailModal
+        isOpen={isDetailModalOpen}
+        onClose={() => {
+          setIsDetailModalOpen(false);
+          setViewingPayout(null);
+        }}
+        withdrawal={viewingPayout}
+        role="admin"
+        onProofUploaded={handleProofUploadedFromModal}
+      />
+        </>,
+        document.body
+      )}
     </div>
   );
 };

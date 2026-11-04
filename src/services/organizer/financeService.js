@@ -6,6 +6,10 @@ export const financeService = {
   getTransactions: () => api.get('/organizer/finance/transactions'),
   createWithdrawal: (data) => api.post('/organizer/finance/withdrawals', data),
   getWithdrawals: () => api.get('/organizer/finance/withdrawals'),
+  getWithdrawalProof: (id) => api.get(`/organizer/finance/withdrawals/${id}/proof`, { responseType: 'blob' }),
+  getOrganizerWithdrawalProof: (id) => api.get(`/organizer/finance/withdrawals/${id}/proof`, { responseType: 'blob' }),
+  getBankAccount: () => api.get('/users/me/bank-account'),
+  updateBankAccount: (data) => api.put('/users/me/bank-account', data),
   getDashboardFinance: () => api.get('/organizer/dashboard/finance'),
   getRevenueMetrics: (groupBy = 'month') => api.get(`/organizer/dashboard/revenue?groupBy=${groupBy}`),
   exportFinancialReport: (format = 'excel') =>
@@ -18,9 +22,29 @@ export const financeService = {
   getAdminTransactions: () => api.get('/admin/finance/transactions'),
   getAdminWithdrawals: () => api.get('/admin/finance/withdrawals'),
   processWithdrawal: (id, data) => api.post(`/admin/finance/withdrawals/${id}/process`, data),
+  uploadWithdrawalProof: (id, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post(`/admin/finance/withdrawals/${id}/proof`, form, { headers: { 'Content-Type': undefined } });
+  },
+  replaceWithdrawalProof: (id, { file, reason, expectedVersion }) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.put(`/admin/finance/withdrawals/${id}/proof`, form, {
+      params: { reason, expectedVersion },
+      headers: { 'Content-Type': undefined }
+    });
+  },
+  getWithdrawalProofVersions: (id) => api.get(`/admin/finance/withdrawals/${id}/proof/versions`),
+  getWithdrawalProofVersion: (id, version) =>
+    api.get(`/admin/finance/withdrawals/${id}/proof/versions/${version}`, { responseType: 'blob' }),
+  getAdminWithdrawalProof: (id) => api.get(`/admin/finance/withdrawals/${id}/proof`, { responseType: 'blob' }),
   releaseEscrow: (holdId, data = { reason: 'Event completed' }) =>
     api.post(`/admin/finance/escrow/${holdId}/release`, data),
+  releaseEventEscrow: (eventId, data) => api.post(`/admin/finance/escrow/events/${eventId}/release`, data),
   getEscrowHolds: (status = 'HELD') => api.get(`/admin/finance/escrow/holds?status=${status}`),
+  getEscrowEvents: (status, page) => api.get('/admin/finance/escrow/events', { params: { status, page, size: 20 } }),
+  getEscrowEventHolds: (eventId, status, page) => api.get(`/admin/finance/escrow/events/${eventId || 'unidentified'}/holds`, { params: { status, page, size: 20 } }),
   exportAdmin: () => api.get('/admin/finance/export', { responseType: 'blob' }),
 
   // Admin Payment Settings
