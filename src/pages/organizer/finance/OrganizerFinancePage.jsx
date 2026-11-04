@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
@@ -10,13 +10,9 @@ import {
   ArrowDownLeft,
   Clock,
   CheckCircle2,
-  XCircle,
   AlertCircle,
-  Building2,
-  Calendar,
   Layers,
   History,
-  FileSpreadsheet,
   Download,
   Loader2,
   Eye,
@@ -46,12 +42,27 @@ const formatDate = (dateStr) => {
   });
 };
 
+const mapTransactions = (list) => list.map((t) => ({
+  id: t.id,
+  type: t.type === 'TICKET_SALE' || t.type === 'INCOME' ? 'Thu nhập'
+    : t.type === 'WITHDRAWAL' ? 'Rút tiền'
+    : t.type === 'PLATFORM_FEE' ? 'Phí sàn' : 'Hoàn tiền',
+  amount: ['WITHDRAWAL', 'REFUND', 'PLATFORM_FEE'].includes(t.type) ? -Math.abs(t.amount) : t.amount,
+  date: t.createdAt ? new Date(t.createdAt).toLocaleString('vi-VN') : '--',
+  description: t.type === 'WITHDRAWAL' ? 'Rút tiền về tài khoản ngân hàng'
+    : t.description || (t.eventTitle ? `Giao dịch - ${t.eventTitle}` : 'Giao dịch')
+}));
+
 const OrganizerFinancePage = () => {
   const navigate = useNavigate();
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [isWithdrawalModalOpen, setIsWithdrawalModalOpen] = useState(false);
   const [transactions, setTransactions] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
+  const [transactionsError, setTransactionsError] = useState(false);
+  const [withdrawalsError, setWithdrawalsError] = useState(false);
+  const [refreshingRecords, setRefreshingRecords] = useState(false);
+  const recordsRequestRef = useRef(0);
   const [withdrawalFilter, setWithdrawalFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'REJECTED'
   const [withdrawalSearchTerm, setWithdrawalSearchTerm] = useState('');
   const [eventsSummary, setEventsSummary] = useState([]);
@@ -112,19 +123,20 @@ const OrganizerFinancePage = () => {
     totalRevenue: 0,
     availableBalance: 0,
     pendingWithdrawals: 0,
-    platformFee: 0,
     totalTicketsSold: 0
   });
 
   const fetchFinanceData = useCallback(async () => {
+    const requestId = ++recordsRequestRef.current;
+    setRefreshingRecords(false);
     setChartLoading(true);
     setEventsLoading(true);
     setLoading(true);
     try {
       const [overviewRes, transRes, withdrawalsRes, eventsRes, revRes] = await Promise.all([
         financeService.getOverview().catch(() => ({ data: {} })),
-        financeService.getTransactions().catch(() => ({ data: [] })),
-        financeService.getWithdrawals().catch(() => ({ data: [] })),
+        financeService.getTransactions().catch(() => null),
+        financeService.getWithdrawals().catch(() => null),
         eventService.getEvents().catch(() => ({ data: [] })),
         dashboardService.getRevenue(timeRange === 'yearly' ? 'month' : 'day').catch(() => ({ data: [] }))
       ]);
@@ -149,37 +161,22 @@ const OrganizerFinancePage = () => {
       setEventsSummary(mappedEvents);
 
       const rawOverview = overviewRes.data || {};
-      setOverview({
-        totalRevenue: rawOverview.totalRevenue || 0,
-        availableBalance: rawOverview.availableBalance || 0,
-        pendingWithdrawals: rawOverview.pendingWithdrawals || 0,
-        platformFee: rawOverview.platformFee || 0,
+      setOverview((previous) => ({
+        ...(requestId === recordsRequestRef.current ? {
+          totalRevenue: rawOverview.totalRevenue || 0,
+          availableBalance: rawOverview.availableBalance || 0,
+          pendingWithdrawals: rawOverview.pendingWithdrawals || 0
+        } : previous),
         totalTicketsSold: mappedEvents.reduce((sum, e) => sum + e.tickets, 0)
-      });
+      }));
 
-      const transList = Array.isArray(transRes.data) ? transRes.data : [];
-      setTransactions(
-        transList.map((t) => ({
-          id: t.id,
-          type:
-            t.type === 'TICKET_SALE' || t.type === 'INCOME'
-              ? 'Thu nhập'
-              : t.type === 'WITHDRAWAL'
-              ? 'Rút tiền'
-              : t.type === 'PLATFORM_FEE'
-              ? 'Phí sàn'
-              : 'Hoàn tiền',
-          amount:
-            t.type === 'WITHDRAWAL' || t.type === 'REFUND' || t.type === 'PLATFORM_FEE'
-              ? -Math.abs(t.amount)
-              : t.amount,
-          date: t.createdAt ? new Date(t.createdAt).toLocaleString('vi-VN') : '--',
-          description: t.description || (t.eventTitle ? `Giao dịch - ${t.eventTitle}` : 'Giao dịch')
-        }))
-      );
-
-      const withdrawalList = Array.isArray(withdrawalsRes.data) ? withdrawalsRes.data : [];
-      setWithdrawals(withdrawalList);
+      const transList = Array.isArray(transRes?.data) ? transRes.data : [];
+      if (requestId === recordsRequestRef.current) {
+        setTransactionsError(!transRes);
+        setWithdrawalsError(!withdrawalsRes);
+        if (transRes) setTransactions(mapTransactions(transList));
+        if (withdrawalsRes) setWithdrawals(Array.isArray(withdrawalsRes.data) ? withdrawalsRes.data : []);
+      }
 
       // Build real chart data without fabricating numbers
       const revList = Array.isArray(revRes.data) ? revRes.data : [];
@@ -247,9 +244,49 @@ const OrganizerFinancePage = () => {
     }
   }, [selectedYear, timeRange]);
 
+  const refreshRecords = useCallback(async () => {
+    const requestId = ++recordsRequestRef.current;
+    setRefreshingRecords(true);
+    const [transResult, withdrawalResult, overviewResult] = await Promise.allSettled([
+      financeService.getTransactions(),
+      financeService.getWithdrawals(),
+      financeService.getOverview()
+    ]);
+    if (requestId !== recordsRequestRef.current) return;
+    setTransactionsError(transResult.status === 'rejected');
+    setWithdrawalsError(withdrawalResult.status === 'rejected');
+    if (transResult.status === 'fulfilled') {
+      setTransactions(mapTransactions(Array.isArray(transResult.value.data) ? transResult.value.data : []));
+    }
+    if (withdrawalResult.status === 'fulfilled') {
+      setWithdrawals(Array.isArray(withdrawalResult.value.data) ? withdrawalResult.value.data : []);
+    }
+    if (overviewResult.status === 'fulfilled') {
+      const data = overviewResult.value.data || {};
+      setOverview((previous) => ({ ...previous, totalRevenue: data.totalRevenue || 0,
+        availableBalance: data.availableBalance || 0, pendingWithdrawals: data.pendingWithdrawals || 0 }));
+    }
+    setRefreshingRecords(false);
+  }, []);
+
   useEffect(() => {
     fetchFinanceData();
   }, [fetchFinanceData]);
+
+  useEffect(() => {
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') refreshRecords();
+    };
+    const interval = window.setInterval(refreshIfVisible, 30000);
+    window.addEventListener('focus', refreshIfVisible);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshIfVisible);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+      recordsRequestRef.current += 1;
+    };
+  }, [refreshRecords]);
 
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8 animate-fade-in pb-24 font-sans text-slate-800 dark:text-slate-100">
@@ -478,15 +515,21 @@ const OrganizerFinancePage = () => {
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
               Biến động gần đây
             </h2>
+            <div className="flex items-center gap-3">
+            <button type="button" onClick={refreshRecords} disabled={refreshingRecords} className="text-xs font-bold text-indigo-600 disabled:opacity-50">
+              {refreshingRecords ? 'Đang tải...' : 'Làm mới'}
+            </button>
             <button
               onClick={() => setIsTransactionModalOpen(true)}
               className="text-xs font-bold text-indigo-600 hover:text-indigo-700"
             >
               Xem tất cả
             </button>
+            </div>
           </div>
 
           <div className="space-y-3 flex-1 overflow-y-auto max-h-[300px] pr-1">
+            {transactionsError && <p role="alert" className="text-xs text-rose-600">Không thể tải lịch sử giao dịch. Dữ liệu cũ có thể chưa được cập nhật. <button type="button" onClick={refreshRecords} className="underline">Thử lại</button></p>}
             {transactions.slice(0, 5).map((t, idx) => (
               <div
                 key={t.id || idx}
@@ -518,7 +561,7 @@ const OrganizerFinancePage = () => {
                 </span>
               </div>
             ))}
-            {transactions.length === 0 && !loading && (
+            {transactions.length === 0 && !loading && !transactionsError && (
               <div className="text-center py-12 text-slate-400 text-xs italic">
                 Chưa có giao dịch phát sinh nào.
               </div>
@@ -643,6 +686,7 @@ const OrganizerFinancePage = () => {
         {/* Tab 2: Withdrawals Table */}
         {activeBottomTab === 'withdrawals' && (
           <div className="p-6 space-y-4">
+            {withdrawalsError && <p role="alert" className="text-xs text-rose-600">Không thể tải lịch sử yêu cầu rút tiền. Dữ liệu cũ có thể chưa được cập nhật. <button type="button" onClick={refreshRecords} className="underline">Thử lại</button></p>}
             {/* Filter Buttons & Search */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex gap-2">
@@ -697,7 +741,7 @@ const OrganizerFinancePage = () => {
                   {filteredWithdrawals.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-12 text-center text-slate-400 italic">
-                        {withdrawals.length === 0 ? 'Bạn chưa tạo lệnh rút tiền nào.' : 'Không có yêu cầu rút tiền nào phù hợp.'}
+                        {withdrawalsError ? 'Không thể tải danh sách yêu cầu rút tiền.' : withdrawals.length === 0 ? 'Bạn chưa tạo lệnh rút tiền nào.' : 'Không có yêu cầu rút tiền nào phù hợp.'}
                       </td>
                     </tr>
                   ) : (
@@ -796,6 +840,8 @@ const OrganizerFinancePage = () => {
         isOpen={isTransactionModalOpen}
         onClose={() => setIsTransactionModalOpen(false)}
         transactions={transactions}
+        loadError={transactionsError}
+        onRetry={refreshRecords}
       />
 
       {/* Real Withdrawal Modal */}
