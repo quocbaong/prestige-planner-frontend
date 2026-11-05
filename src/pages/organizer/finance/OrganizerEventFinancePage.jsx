@@ -93,11 +93,14 @@ const OrganizerEventFinancePage = () => {
           ? transRes.value.data
           : [];
         const evTransactions = transData
-          .filter(t => String(t.eventId) === String(id))
+          .filter(t => String(t.eventId) === String(id) && t.status === 'SUCCESS')
           .map(t => ({
             id: t.id,
             user: t.userName || t.userEmail || 'Khách hàng',
             ticketType: t.description || (t.eventTitle ? `Giao dịch - ${t.eventTitle}` : 'Mua vé'),
+            description: t.description || (t.eventTitle ? `Giao dịch - ${t.eventTitle}` : 'Mua vé'),
+            type: t.type === 'REFUND' ? 'Hoàn tiền' : t.type === 'PLATFORM_FEE' ? 'Phí sàn' : 'Thu nhập',
+            paymentStatus: t.status,
             date: t.createdAt ? new Date(t.createdAt).toLocaleString('vi-VN') : '--',
             amount: t.type === 'WITHDRAWAL' || t.type === 'REFUND' ? -Math.abs(t.amount) : t.amount,
             status: t.type === 'REFUND' ? 'Hoàn tiền' : t.status === 'SUCCESS' ? 'Thành công' : 'Thất bại'

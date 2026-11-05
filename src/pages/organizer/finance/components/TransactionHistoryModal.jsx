@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Search, Filter, Download, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+import { X, Search, Download } from 'lucide-react';
 
-const TransactionHistoryModal = ({ isOpen, onClose, transactions }) => {
+const statusLabels = {
+  SUCCESS: 'Thành công',
+  PENDING: 'Đang chờ',
+  FAILED: 'Thất bại',
+  CANCELLED: 'Đã hủy'
+};
+
+const TransactionHistoryModal = ({ isOpen, onClose, transactions, loadError, onRetry }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeType, setActiveType] = useState('all'); // 'all', 'Thu nhập', 'Rút tiền', 'Hoàn tiền'
   
@@ -77,6 +84,7 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions }) => {
 
         {/* Filters Area */}
         <div className="px-8 py-4 bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-800 flex flex-col gap-4 shrink-0">
+          {loadError && <p role="alert" className="text-sm text-rose-600">Không thể tải lịch sử giao dịch. Dữ liệu đang hiển thị có thể chưa được cập nhật. <button type="button" onClick={onRetry} className="underline">Thử lại</button></p>}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
               {filterTabs.map((tab) => (
@@ -152,13 +160,13 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions }) => {
                     </div>
                   </td>
                   <td className="py-5 px-2 text-center">
-                    <span className="px-3 py-1 bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400 text-[11px] font-bold rounded-full">
-                      Thành công
+                    <span className={`px-3 py-1 text-[11px] font-bold rounded-full ${trx.paymentStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+                      {statusLabels[trx.paymentStatus] || trx.paymentStatus || 'Không xác định'}
                     </span>
                   </td>
                 </tr>
               ))}
-              {filteredTransactions.length === 0 && (
+              {filteredTransactions.length === 0 && !loadError && (
                 <tr>
                   <td colSpan="5" className="py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
