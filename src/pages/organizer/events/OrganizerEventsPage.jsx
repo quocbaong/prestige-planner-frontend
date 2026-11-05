@@ -59,11 +59,19 @@ const mapEventFromApi = (event) => {
     ? `${event.currentAttendees || 0} / ${event.maxAttendees}`
     : `${event.currentAttendees || 0}`;
 
+  const isOnline = Boolean(
+    (event.tags && (event.tags.includes('ONLINE') || event.tags.includes('VIRTUAL')))
+    || (event.venue && event.venue.toLowerCase().includes('trực tuyến'))
+    || (event.city && event.city.toLowerCase() === 'online')
+  );
+
   return {
     id: event.id,
     name: event.title,
     slug: event.slug,
     location,
+    isOnline,
+    tags: event.tags || [],
     date: date ? `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}` : '--',
     dateObj: date,
     status: statusInfo.label,
@@ -1850,9 +1858,19 @@ const OrganizerEventsPage = () => {
                           <img alt={event.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" src={event.image} />
                         </div>
                         <div className="overflow-hidden">
-                          <p className="font-bold text-slate-900 group-hover:text-primary transition-colors truncate">{event.name}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="font-bold text-slate-900 group-hover:text-primary transition-colors truncate">{event.name}</p>
+                            {event.isOnline && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                                <span className="material-symbols-outlined text-[12px]">videocam</span>
+                                Online
+                              </span>
+                            )}
+                          </div>
                           <div className="flex items-center gap-1 text-xs text-slate-500">
-                            <span className="material-symbols-outlined text-[14px]">location_on</span>
+                            <span className="material-symbols-outlined text-[14px]">
+                              {event.isOnline ? 'videocam' : 'location_on'}
+                            </span>
                             <span className="truncate">{event.location}</span>
                           </div>
                         </div>
