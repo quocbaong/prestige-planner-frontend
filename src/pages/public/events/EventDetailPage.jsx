@@ -459,7 +459,11 @@ const EventDetailPage = () => {
         setStoredPendingRegistrationId(String(regDetail.id));
         setFlowState('payment_pending');
         navigate(`/order/summary/${regDetail.id}`, {
-          state: { pendingRegistrationId: String(regDetail.id) }
+          state: { 
+            pendingRegistrationId: String(regDetail.id),
+            isOnline: isOnline,
+            eventData: event
+          }
         });
         return;
       }
@@ -504,7 +508,11 @@ const EventDetailPage = () => {
       localStorage.setItem(pendingRegistrationStorageKey, String(activeRegistration.id));
     }
     navigate(`/order/summary/${activeRegistration.id}`, {
-      state: { pendingRegistrationId: String(activeRegistration.id) }
+      state: { 
+        pendingRegistrationId: String(activeRegistration.id),
+        isOnline: isOnline,
+        eventData: event
+      }
     });
   };
 
