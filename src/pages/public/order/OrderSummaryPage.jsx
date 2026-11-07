@@ -24,6 +24,7 @@ import {
   Edit3
 } from 'lucide-react';
 import { registrationService } from '@/services/attendee/registrationService';
+import { eventService } from '@/services/events/eventService';
 import { useAuth } from '@/stores/useAuth';
 import { eventPath } from '@/lib/eventPath';
 
@@ -71,7 +72,7 @@ const OrderSummaryPage = () => {
   const [buyerPhone, setBuyerPhone] = useState('');
   const [validationErrors, setValidationErrors] = useState({});
 
-  const [selectedFormat, setSelectedFormat] = useState('OFFLINE'); // 'OFFLINE' | 'ONLINE'
+  const [isOnline, setIsOnline] = useState(Boolean(location.state?.isOnline));
 
   useEffect(() => {
     if (!registrationId) {
@@ -95,17 +96,33 @@ const OrderSummaryPage = () => {
         setBuyerEmail(user?.email || data.userEmail || '');
         setBuyerPhone(user?.phone || data.userPhone || '');
 
-        const eventData = data.event || location.state?.eventData || {};
+        let eventData = data.event || location.state?.eventData || {};
+        if (!eventData?.id && data.eventId) {
+          try {
+            const evRes = await eventService.getPublicEventDetail(data.eventId);
+            if (evRes?.data) {
+              eventData = evRes.data.data || evRes.data || eventData;
+            }
+          } catch (e) {
+            console.warn('Could not fetch public event detail:', e);
+          }
+        }
+
         const isOnlineEvent = Boolean(
-          location.state?.isOnline ||
-          data?.eventFormat === 'ONLINE' ||
-          eventData?.eventFormat === 'ONLINE' ||
-          (eventData?.tags && (eventData.tags.includes('ONLINE') || eventData.tags.includes('VIRTUAL'))) ||
-          (data?.eventVenue && data.eventVenue.toLowerCase().includes('trực tuyến')) ||
-          (eventData?.venue && eventData.venue.toLowerCase().includes('trực tuyến')) ||
-          (eventData?.city && eventData.city.toLowerCase() === 'online') ||
-          (eventData?.address && eventData.address.toLowerCase().includes('trực tuyến'))
+          location.state?.isOnline !== undefined
+            ? location.state.isOnline
+            : (
+                data?.eventFormat === 'ONLINE' ||
+                eventData?.eventFormat === 'ONLINE' ||
+                (eventData?.tags && (eventData.tags.includes('ONLINE') || eventData.tags.includes('VIRTUAL'))) ||
+                (data?.eventVenue && (data.eventVenue.toLowerCase().includes('trực tuyến') || data.eventVenue.toLowerCase().includes('online'))) ||
+                (eventData?.venue && (eventData.venue.toLowerCase().includes('trực tuyến') || eventData.venue.toLowerCase().includes('online'))) ||
+                (eventData?.city && eventData.city.toLowerCase() === 'online') ||
+                (eventData?.address && eventData.address.toLowerCase().includes('trực tuyến'))
+              )
         );
+
+        setIsOnline(isOnlineEvent);
 
         // Parse seats and tickets quantity
         const quantity = data.quantity || (Array.isArray(data.tickets) ? data.tickets.length : 1);
@@ -129,14 +146,13 @@ const OrderSummaryPage = () => {
           initialCompanions.push({
             ticketIndex: i,
             seat: parsedSeats[i] || (data.tickets && data.tickets[i]?.seatNumber) || '',
-            name: existing?.name || (i === 0 ? (user?.fullName || data.userName || '') : ''),
-            email: existing?.email || (i === 0 ? (user?.email || data.userEmail || '') : ''),
+            name: existing?.name || '',
+            email: existing?.email || '',
             // Online: Always mandatory. Offline: Optional (defaults to false unless previously selected)
             isAssigned: isOnlineEvent ? true : (existing ? Boolean(existing.isAssigned) : false)
           });
         }
         setCompanions(initialCompanions);
-        setSelectedFormat(isOnlineEvent ? 'ONLINE' : 'OFFLINE');
       } catch (err) {
         console.error('Failed to load registration summary:', err);
         setError('Không thể tải thông tin tóm tắt đơn hàng. Vui lòng thử lại sau.');
@@ -174,19 +190,6 @@ const OrderSummaryPage = () => {
     }
   };
 
-  const handleFormatChange = (newFormat) => {
-    setSelectedFormat(newFormat);
-    setValidationErrors({});
-    if (newFormat === 'ONLINE') {
-      setCompanions(prev => prev.map(c => ({
-        ...c,
-        isAssigned: true,
-        email: c.ticketIndex === 0 && !c.email ? (buyerEmail || user?.email || '') : c.email,
-        name: c.ticketIndex === 0 && !c.name ? (buyerName || user?.fullName || '') : c.name
-      })));
-    }
-  };
-
   const handleProceedToPayment = () => {
     const errors = {};
 
@@ -196,8 +199,6 @@ const OrderSummaryPage = () => {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail.trim())) {
       errors['buyer_email'] = 'Email người đặt vé không hợp lệ.';
     }
-
-    const isOnline = selectedFormat === 'ONLINE';
 
     // 2. Validate Companion tickets based on Online vs Offline
     companions.forEach((comp, idx) => {
@@ -238,7 +239,6 @@ const OrderSummaryPage = () => {
         pendingRegistrationId: String(registrationId),
         companions: companions,
         isOnline: isOnline,
-        selectedFormat: selectedFormat,
         buyerEmail: buyerEmail,
         buyerName: buyerName,
         buyerPhone: buyerPhone
@@ -278,7 +278,6 @@ const OrderSummaryPage = () => {
   }
 
   const event = registration.event || location.state?.eventData || {};
-  const isOnline = selectedFormat === 'ONLINE';
 
   const quantity = registration.quantity || (Array.isArray(registration.tickets) ? registration.tickets.length : 1);
   const ticketTypeName = registration.ticketTypeName || (registration.tickets && registration.tickets[0]?.ticketTypeName) || 'Vé tham dự sự kiện';
@@ -300,7 +299,7 @@ const OrderSummaryPage = () => {
             </button>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-indigo-600">Bước 2 / 3</span>
+                <span className="text-xs font-black uppercase tracking-wider text-indigo-600">Bước 2 / 4</span>
                 <span className="text-slate-300">•</span>
                 <span className="text-xs font-bold text-slate-400">Xác nhận & Phân bổ vé</span>
               </div>
@@ -321,26 +320,40 @@ const OrderSummaryPage = () => {
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
         {/* Stepper Indicator */}
         <div className="mb-8 bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-2xs">
-          <div className="flex items-center justify-between max-w-3xl mx-auto">
-            <div className="flex items-center gap-2.5 text-emerald-600 font-bold text-xs sm:text-sm">
-              <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-xs">
+          <div className="flex items-center justify-between max-w-4xl mx-auto">
+            {/* Step 1 */}
+            <div className="flex items-center gap-2 text-emerald-600 font-bold text-xs sm:text-sm">
+              <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-xs">
                 ✓
               </div>
               <span>1. Chọn vé</span>
             </div>
-            <div className="h-0.5 flex-1 bg-indigo-500 mx-3 rounded-full"></div>
-            <div className="flex items-center gap-2.5 text-indigo-600 font-black text-xs sm:text-sm">
-              <div className="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shadow-md shadow-indigo-300">
+            <div className="h-0.5 flex-1 bg-indigo-500 mx-2 sm:mx-3 rounded-full"></div>
+
+            {/* Step 2 */}
+            <div className="flex items-center gap-2 text-indigo-600 font-black text-xs sm:text-sm">
+              <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shadow-md shadow-indigo-300">
                 2
               </div>
               <span>2. Tóm tắt & Phân bổ</span>
             </div>
-            <div className="h-0.5 flex-1 bg-slate-200 mx-3 rounded-full"></div>
-            <div className="flex items-center gap-2.5 text-slate-400 font-bold text-xs sm:text-sm">
-              <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center font-black text-xs">
+            <div className="h-0.5 flex-1 bg-slate-200 mx-2 sm:mx-3 rounded-full"></div>
+
+            {/* Step 3 */}
+            <div className="flex items-center gap-2 text-slate-400 font-bold text-xs sm:text-sm">
+              <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center font-black text-xs">
                 3
               </div>
-              <span>3. Thanh toán VietQR</span>
+              <span>3. Thanh toán QR</span>
+            </div>
+            <div className="h-0.5 flex-1 bg-slate-200 mx-2 sm:mx-3 rounded-full"></div>
+
+            {/* Step 4 */}
+            <div className="flex items-center gap-2 text-slate-400 font-bold text-xs sm:text-sm">
+              <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center font-black text-xs">
+                4
+              </div>
+              <span>4. Nhận vé điện tử</span>
             </div>
           </div>
         </div>
@@ -461,34 +474,18 @@ const OrderSummaryPage = () => {
                   </div>
                 </div>
 
-                {/* Event Format Selection (OFFLINE vs ONLINE) */}
-                <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/60 self-start sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => handleFormatChange('OFFLINE')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                      selectedFormat === 'OFFLINE'
-                        ? 'bg-white text-slate-900 shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-900'
-                    }`}
-                  >
-                    <Building2 className="w-3.5 h-3.5" />
-                    <span>Trực tiếp (Offline)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleFormatChange('ONLINE')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                      selectedFormat === 'ONLINE'
-                        ? 'bg-indigo-600 text-white shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-900'
-                    }`}
-                  >
-                    <Video className="w-3.5 h-3.5" />
-                    <span>Trực tuyến (Online)</span>
-                  </button>
-                </div>
+                {/* Fixed Event Format Badge */}
+                {isOnline ? (
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-xs font-black shadow-2xs self-start sm:self-auto">
+                    <Video className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Sự kiện Trực tuyến (Online)</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold shadow-2xs self-start sm:self-auto">
+                    <Building2 className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Sự kiện Trực tiếp (Offline)</span>
+                  </div>
+                )}
               </div>
 
               {/* Informational Banner */}
