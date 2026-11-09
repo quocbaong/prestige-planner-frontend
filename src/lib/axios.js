@@ -46,6 +46,8 @@ export const setAccessToken = (token) => {
   accessToken = token || null;
 };
 
+export const getAccessToken = () => accessToken;
+
 // Requests that must go out with no Authorization header at all. `logout` belongs here for the same
 // reason `refresh` does: the moment it matters most is the moment the access token has already
 // expired, and the gateway decodes any bearer it is handed and answers 401 for a stale one before
