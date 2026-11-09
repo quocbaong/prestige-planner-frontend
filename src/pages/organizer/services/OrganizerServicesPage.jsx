@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Store,
@@ -32,7 +32,8 @@ import {
   ChevronDown,
   Info,
   CalendarCheck,
-  ShoppingBag
+  ShoppingBag,
+  ExternalLink
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -106,6 +107,7 @@ const DEFAULT_ORGANIZER_EVENTS = [
 
 const OrganizerServicesPage = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('marketplace'); // 'marketplace' | 'my_bookings' | 'saved'
   const [searchParams, setSearchParams] = useSearchParams();
   const eventIdParam = searchParams.get('eventId');
@@ -198,7 +200,7 @@ const OrganizerServicesPage = () => {
   // Chat/Consultation Form State
   const [chatMessage, setChatMessage] = useState('');
 
-  const [isLoading, setIsLoading] = useState(false);
+  const [, setIsLoading] = useState(false);
 
   // Load services and bookings
   const loadData = useCallback(async () => {
@@ -402,19 +404,38 @@ const OrganizerServicesPage = () => {
     }
   };
 
+  const buildChatNavigationState = (target, initialMsg = undefined) => {
+    if (!target) return null;
+    const trimmed = typeof initialMsg === 'string' && initialMsg.trim() ? initialMsg.trim() : undefined;
+    if (target.bookingId) {
+      return {
+        booking: { id: target.bookingId },
+        ...(trimmed ? { initialMessage: trimmed } : {}),
+      };
+    }
+    if (target.id) {
+      return {
+        service: target,
+        ...(trimmed ? { initialMessage: trimmed } : {}),
+      };
+    }
+    return null;
+  };
+
   // Submit Consultation / Message to Vendor
   const handleSendChatMessage = (e) => {
     e.preventDefault();
     if (!chatMessage.trim() || !chatModalService) return;
 
-    const targetService = chatModalService;
-    const initialMsg = chatMessage.trim();
-    toast.success(
-      `Đã gửi tin nhắn trao đổi tới nhà cung cấp ${targetService.vendorName}! Đang mở trang Tin nhắn...`
-    );
+    const navState = buildChatNavigationState(chatModalService, chatMessage);
+    if (!navState) {
+      toast.error('Không tìm thấy mã dịch vụ hoặc đơn đặt để mở cuộc trò chuyện.');
+      return;
+    }
+
     setChatMessage('');
     setChatModalService(null);
-    navigate('/organizer/chat', { state: { service: targetService, initialMessage: initialMsg } });
+    navigate('/organizer/chat', { state: navState });
   };
 
   const formatVND = (num) => {
@@ -828,7 +849,10 @@ const OrganizerServicesPage = () => {
                         </div>
                         <div className="flex items-center gap-1.5">
                           <Building2 className="h-4 w-4 text-indigo-600 shrink-0" />
-                          <span><strong>Vendor:</strong> {booking.vendorName} ({booking.vendorPhone})</span>
+                          <span>
+                            <strong>Vendor:</strong> {booking.vendorName}
+                            {booking.vendorPhone ? ` (${booking.vendorPhone})` : ''}
+                          </span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <MapPin className="h-4 w-4 text-indigo-600 shrink-0" />
@@ -858,6 +882,9 @@ const OrganizerServicesPage = () => {
                         <button
                           onClick={() => {
                             setChatModalService({
+                              id: booking.serviceId,
+                              bookingId: booking.id,
+                              vendorId: booking.vendorId,
                               vendorName: booking.vendorName,
                               vendorPhone: booking.vendorPhone,
                               vendorEmail: booking.vendorEmail,
@@ -1381,17 +1408,30 @@ const OrganizerServicesPage = () => {
                 </div>
               </div>
 
-              {/* Direct Hotlines Card */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-                <div className="font-semibold text-slate-700 flex items-center gap-2">
-                  <Phone className="h-4 w-4 text-emerald-600" />
-                  Hotline / Zalo đối tác: <strong>{chatModalService.vendorPhone || '0912 345 678'}</strong>
+              {/* Contact / Escrow Protection Info Card */}
+              {chatModalService.vendorPhone || chatModalService.vendorEmail ? (
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                  {chatModalService.vendorPhone && (
+                    <div className="font-semibold text-slate-700 flex items-center gap-2">
+                      <Phone className="h-4 w-4 text-emerald-600" />
+                      Hotline / Zalo đối tác: <strong>{chatModalService.vendorPhone}</strong>
+                    </div>
+                  )}
+                  {chatModalService.vendorEmail && (
+                    <div className="text-slate-500 flex items-center gap-2">
+                      <Mail className="h-4 w-4 text-blue-600" />
+                      Email: {chatModalService.vendorEmail}
+                    </div>
+                  )}
                 </div>
-                <div className="text-slate-500 flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-blue-600" />
-                  Email: {chatModalService.vendorEmail || 'contact@vendor.vn'}
+              ) : (
+                <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-xs text-slate-700 flex items-start gap-2.5">
+                  <ShieldCheck className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" />
+                  <span>
+                    Thông tin liên hệ trực tiếp (SĐT / Email) của đối tác được bảo mật và sẽ mở khóa sau khi đơn đặt dịch vụ được xác nhận đặt cọc qua <strong>Quỹ Đảm Bảo (Escrow)</strong>.
+                  </span>
                 </div>
-              </div>
+              )}
 
               {/* Message Box */}
               <form onSubmit={handleSendChatMessage} className="space-y-3">
@@ -1413,9 +1453,14 @@ const OrganizerServicesPage = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      const targetService = chatModalService;
+                      const navState = buildChatNavigationState(chatModalService, chatMessage);
+                      if (!navState) {
+                        toast.error('Không tìm thấy mã dịch vụ hoặc đơn đặt để mở cuộc trò chuyện.');
+                        return;
+                      }
+                      setChatMessage('');
                       setChatModalService(null);
-                      navigate('/organizer/chat', { state: { service: targetService } });
+                      navigate('/organizer/chat', { state: navState });
                     }}
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer"
                   >
