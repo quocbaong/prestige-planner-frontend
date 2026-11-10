@@ -105,6 +105,25 @@ export const formatMessageTime = (isoString) => {
   return `${timeStr} • ${dateStr}`;
 };
 
+export const formatLastSeen = (isoString) => {
+  if (!isoString) return 'Ngoại tuyến';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return 'Ngoại tuyến';
+  const diffMs = Date.now() - date.getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return 'Vừa mới hoạt động';
+  if (diffMin < 60) return `Hoạt động ${diffMin} phút trước`;
+  const now = new Date();
+  const isSameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  if (isSameDay) {
+    return `Hoạt động lúc ${date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  return `Hoạt động ngày ${date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}`;
+};
+
 export const mapMessage = (rawMsg, currentUserId) => {
   if (!rawMsg) return null;
   const isSystem = rawMsg.kind === 'SYSTEM' || rawMsg.sender_role === 'SYSTEM';
@@ -219,10 +238,16 @@ export const mapConversation = (rawConv, currentUserId, currentRole = 'ORGANIZER
   const lastMessageAt = rawConv.last_message_at || rawConv.created_at || previousConv?.lastMessageAt || null;
   const lastMessageSeq = Number(rawConv.last_message_seq ?? previousConv?.lastMessageSeq ?? 0);
   const lastReadSeq = Number(rawConv.last_read_seq ?? previousConv?.lastReadSeq ?? 0);
+  const partnerReadSeq =
+    counterpart?.last_read_seq !== undefined && counterpart?.last_read_seq !== null
+      ? Math.max(Number(counterpart.last_read_seq || 0), Number(previousConv?.partnerReadSeq || 0))
+      : Number(previousConv?.partnerReadSeq || 0);
   const unreadCount =
-    rawConv.unread_count !== undefined
+    rawConv.unread_count !== undefined && rawConv.unread_count !== null
       ? Number(rawConv.unread_count)
-      : Math.max(0, lastMessageSeq - lastReadSeq);
+      : previousConv?.unreadCount !== undefined
+      ? Number(previousConv.unreadCount)
+      : 0;
 
   const pinnedAt = rawConv.pinned_at !== undefined ? rawConv.pinned_at : (previousConv?.pinnedAt || null);
   const muted = rawConv.muted !== undefined ? Boolean(rawConv.muted) : Boolean(previousConv?.muted);
@@ -265,6 +290,7 @@ export const mapConversation = (rawConv, currentUserId, currentRole = 'ORGANIZER
     pinnedAt,
     muted,
     lastReadSeq,
+    partnerReadSeq,
     lastMessageSeq,
     lastMessageAt,
     lastMessageSnippet: rawConv.last_message_preview || previousConv?.lastMessageSnippet || 'Chưa có tin nhắn',
@@ -388,6 +414,20 @@ export const chatService = {
   getUnreadCount: async () => {
     const response = await api.get('/chat/unread-count');
     return Number(response.data?.unreadCount || 0);
+  },
+
+  /**
+   * GET /api/v1/chat/unread-count
+   * Retrieve both total unread message count and unread conversation count
+   */
+  getUnreadSummary: async () => {
+    const response = await api.get('/chat/unread-count');
+    const unreadCount = Number(response.data?.unreadCount || 0);
+    const unreadConversationCount =
+      response.data?.unreadConversationCount !== undefined && response.data?.unreadConversationCount !== null
+        ? Number(response.data.unreadConversationCount)
+        : unreadCount;
+    return { unreadCount, unreadConversationCount };
   },
 
   /**
