@@ -18,7 +18,6 @@ import {
   ChevronRight,
   Bot,
   PieChart as PieChartIcon,
-  RotateCw,
   Loader2,
   FileText
 } from 'lucide-react';
@@ -436,16 +435,6 @@ const VendorReportsPage = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={loadReportData}
-              disabled={isLoading}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/15 px-4 py-3 text-sm font-bold text-white backdrop-blur-md transition-all hover:bg-white/25 cursor-pointer disabled:opacity-50"
-              title="Làm mới dữ liệu từ hệ thống"
-            >
-              <RotateCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-              Đồng bộ
-            </button>
-
             <div className="flex items-center gap-1.5 rounded-2xl bg-white/15 px-3 py-2 text-xs font-bold text-white backdrop-blur-md border border-white/20">
               <Calendar className="h-4 w-4" />
               <select

@@ -53,6 +53,7 @@ const BOOKINGS_SYNC_EVENT_NAME = 'marketplace_bookings_updated';
 const notifyServiceUpdate = () => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT_NAME));
+    window.dispatchEvent(new CustomEvent('notification_state_changed'));
   }
 };
 

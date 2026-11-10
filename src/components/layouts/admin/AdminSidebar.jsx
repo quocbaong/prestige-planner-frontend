@@ -10,7 +10,6 @@ import {
   HelpCircle,
   Megaphone,
   MessageSquare,
-  Sparkles,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
@@ -146,35 +145,6 @@ const Sidebar = ({ isCollapsed = false, onToggle }) => {
           );
         })}
       </nav>
-
-      {/* AI Card Section */}
-      <div className="pt-3 shrink-0">
-        {!isCollapsed ? (
-          <div className="rounded-2xl border border-primary/10 bg-primary/5 p-4">
-            <div className="mb-1.5 flex items-center gap-2 text-primary">
-              <Sparkles className="h-4 w-4" />
-              <span className="text-xs font-bold uppercase tracking-wider">AI Quản Trị</span>
-            </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Tự động giám sát luồng sự kiện, phát hiện gian lận và tối ưu doanh thu.
-            </p>
-          </div>
-        ) : (
-          <div className="relative group/adminai flex justify-center py-1">
-            <button
-              onClick={() => navigate('/admin/dashboard')}
-              title="AI Quản Trị"
-              className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors"
-            >
-              <Sparkles className="h-5 w-5" />
-            </button>
-            <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl opacity-0 pointer-events-none group-hover/adminai:opacity-100 group-hover/adminai:pointer-events-auto transition-all duration-150 whitespace-nowrap z-50">
-              AI Quản Trị
-              <div className="absolute top-1/2 -left-1 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
-            </div>
-          </div>
-        )}
-      </div>
     </aside>
   );
 };

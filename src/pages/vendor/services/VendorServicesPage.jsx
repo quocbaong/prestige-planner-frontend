@@ -297,7 +297,7 @@ const VendorServicesPage = () => {
         description: formData.description || 'Dịch vụ chất lượng cao được cung cấp bởi đối tác uy tín của Prestige Planner.',
         includedItems: itemsArray,
         cancellationPolicy: formData.cancellationPolicy,
-        vendorId: user?.id,
+        vendorId: user?.id || '44444444-4444-4444-4444-444444444444',
         vendorName: user?.fullName || 'Đối Tác Cung Cấp Vendor',
         vendorEmail: user?.email || 'vendor@prestigeplanner.com',
         vendorPhone: user?.phone || '0901 234 567',
