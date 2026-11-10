@@ -53,7 +53,17 @@ const formatTime = (dateStr) => {
 };
 
 const formatEventScheduleDisplay = (startStr, endStr) => {
-  if (!startStr) return { dateText: 'Chưa cập nhật ngày', timeText: '' };
+  if (!startStr) {
+    return {
+      isMultiDay: false,
+      dateText: 'Chưa cập nhật ngày',
+      timeText: 'Đang cập nhật',
+      startTime: '',
+      startDate: '',
+      endTime: '',
+      endDate: ''
+    };
+  }
 
   const start = new Date(startStr);
   const end = endStr ? new Date(endStr) : null;
@@ -61,7 +71,15 @@ const formatEventScheduleDisplay = (startStr, endStr) => {
   const isInvalidEnd = !end || isNaN(end.getTime());
 
   if (isInvalidStart) {
-    return { dateText: 'Chưa cập nhật ngày', timeText: '' };
+    return {
+      isMultiDay: false,
+      dateText: 'Chưa cập nhật ngày',
+      timeText: 'Đang cập nhật',
+      startTime: '',
+      startDate: '',
+      endTime: '',
+      endDate: ''
+    };
   }
 
   const startDateFormatted = formatDate(startStr);
@@ -69,8 +87,11 @@ const formatEventScheduleDisplay = (startStr, endStr) => {
 
   if (isInvalidEnd) {
     return {
+      isMultiDay: false,
+      startDate: startDateFormatted,
+      startTime: startTimeFormatted,
       dateText: startDateFormatted,
-      timeText: startTimeFormatted ? `Bắt đầu lúc ${startTimeFormatted}` : ''
+      timeText: startTimeFormatted ? `Bắt đầu lúc ${startTimeFormatted}` : 'Cả ngày'
     };
   }
 
@@ -82,24 +103,29 @@ const formatEventScheduleDisplay = (startStr, endStr) => {
                     start.getDate() === end.getDate();
 
   if (isSameDay) {
-    if (startTimeFormatted === endTimeFormatted) {
-      return {
-        dateText: startDateFormatted,
-        timeText: `Bắt đầu lúc ${startTimeFormatted}`
-      };
-    }
+    const isSameTime = startTimeFormatted === endTimeFormatted;
     return {
+      isMultiDay: false,
+      startDate: startDateFormatted,
+      startTime: startTimeFormatted,
+      endDate: endDateFormatted,
+      endTime: endTimeFormatted,
       dateText: startDateFormatted,
-      timeText: `${startTimeFormatted} - ${endTimeFormatted}`
+      timeText: isSameTime 
+        ? `Bắt đầu lúc ${startTimeFormatted}` 
+        : `Từ ${startTimeFormatted} đến ${endTimeFormatted}`
     };
   }
 
   // Khác ngày: Sự kiện diễn ra trong nhiều ngày
   return {
+    isMultiDay: true,
+    startDate: startDateFormatted,
+    startTime: startTimeFormatted,
+    endDate: endDateFormatted,
+    endTime: endTimeFormatted,
     dateText: `${startDateFormatted} - ${endDateFormatted}`,
-    timeText: startTimeFormatted === endTimeFormatted 
-      ? `Từ ${startTimeFormatted}` 
-      : `${startTimeFormatted} (Bắt đầu) - ${endTimeFormatted} (Kết thúc)`
+    timeText: `Từ ${startTimeFormatted} ngày ${startDateFormatted} đến ${endTimeFormatted} ngày ${endDateFormatted}`
   };
 };
 
@@ -745,46 +771,86 @@ const EventDetailPage = () => {
         {/* Info Cards */}
         <div className="max-w-[1400px] mx-auto px-6 mb-16">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white p-8 rounded-[32px] shadow-sm border border-slate-100 flex items-start gap-5">
-              <div className="w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[#5c46e5] text-3xl">calendar_today</span>
+            <div className="bg-white p-7 rounded-[28px] shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex items-start gap-4">
+              <div className="w-13 h-13 p-3.5 bg-indigo-50 text-[#5c46e5] rounded-2xl flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-3xl">calendar_today</span>
               </div>
               {(() => {
                 const schedule = formatEventScheduleDisplay(event.startDate, event.endDate);
                 return (
-                  <div>
-                    <p className="text-slate-500 text-sm font-medium mb-1">Thời gian</p>
-                    <h3 className="font-bold text-slate-900 text-lg">{schedule.dateText}</h3>
-                    <p className="text-slate-500 text-sm">{schedule.timeText}</p>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <p className="text-slate-400 text-xs font-bold uppercase tracking-wider">Thời gian</p>
+                      {schedule.isMultiDay && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-[#5c46e5] border border-indigo-100/80">
+                          Nhiều ngày
+                        </span>
+                      )}
+                    </div>
+
+                    {schedule.isMultiDay ? (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center justify-center text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded px-1.5 py-0.5 shrink-0">
+                            Từ
+                          </span>
+                          <span className="text-slate-900 text-sm font-bold leading-tight">
+                            {schedule.startTime} ngày {schedule.startDate}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center justify-center text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200/60 rounded px-1.5 py-0.5 shrink-0">
+                            Đến
+                          </span>
+                          <span className="text-slate-900 text-sm font-bold leading-tight">
+                            {schedule.endTime} ngày {schedule.endDate}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <h3 className="font-bold text-slate-900 text-lg leading-tight mb-1">
+                          {schedule.dateText}
+                        </h3>
+                        <p className="text-slate-500 text-sm font-medium flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-slate-400 text-base">schedule</span>
+                          <span>{schedule.timeText}</span>
+                        </p>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
             </div>
 
-            <div className="bg-white p-8 rounded-[32px] shadow-sm border border-slate-100 flex items-start gap-5">
-              <div className="w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[#5c46e5] text-3xl">
+            <div className="bg-white p-7 rounded-[28px] shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex items-start gap-4">
+              <div className="w-13 h-13 p-3.5 bg-indigo-50 text-[#5c46e5] rounded-2xl flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-3xl">
                   {isOnline ? 'videocam' : 'location_on'}
                 </span>
               </div>
-              <div>
-                <p className="text-slate-500 text-sm font-medium mb-1">{isOnline ? 'Hình thức' : 'Địa điểm'}</p>
-                <h3 className="font-bold text-slate-900 text-lg">
+              <div className="flex-1 min-w-0">
+                <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">
+                  {isOnline ? 'Hình thức' : 'Địa điểm'}
+                </p>
+                <h3 className="font-bold text-slate-900 text-lg leading-tight mb-1 truncate" title={isOnline ? 'Trực tuyến (Online)' : event.venue}>
                   {isOnline ? 'Trực tuyến (Online)' : event.venue}
                 </h3>
-                <p className="text-slate-500 text-sm">
+                <p className="text-slate-500 text-sm line-clamp-2" title={isOnline ? (event.venue || 'Webinar / Họp trực tuyến') : `${event.address}, ${event.city}`}>
                   {isOnline ? (event.venue || 'Webinar / Họp trực tuyến') : `${event.address}, ${event.city}`}
                 </p>
               </div>
             </div>
 
-            <div className="bg-white p-8 rounded-[32px] shadow-sm border border-slate-100 flex items-start gap-5">
-              <div className="w-14 h-14 bg-orange-50 rounded-2xl flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-orange-500 text-3xl">confirmation_number</span>
+            <div className="bg-white p-7 rounded-[28px] shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex items-start gap-4">
+              <div className="w-13 h-13 p-3.5 bg-orange-50 text-orange-500 rounded-2xl flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-3xl">confirmation_number</span>
               </div>
-              <div>
-                <p className="text-slate-500 text-sm font-medium mb-1">Giá vé</p>
-                <h3 className="font-bold text-slate-900 text-lg">{getMinPrice()}</h3>
+              <div className="flex-1 min-w-0">
+                <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Giá vé</p>
+                <h3 className="font-bold text-slate-900 text-lg leading-tight mb-1">
+                  {getMinPrice()}
+                </h3>
                 <p className="text-slate-500 text-sm">Xem chi tiết ở phần đăng ký</p>
               </div>
             </div>
