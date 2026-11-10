@@ -37,6 +37,11 @@ import {
   QrCode,
   Star,
   Heart,
+  Paperclip,
+  FileText,
+  Download,
+  Flag,
+  Ban,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
@@ -56,11 +61,21 @@ import {
   computeEffectiveConversationSla,
   HANDLING_STATUS_LABELS,
   TOPIC_LABELS,
+  MAX_ATTACHMENT_SIZE_BYTES,
+  ALLOWED_ATTACHMENT_ACCEPT,
+  formatFileSize,
 } from '@/services/core/chatService';
 import { chatSocket } from '@/services/core/chatSocket';
 import { retryChatOperation, unreadCountAfterRead } from '@/services/core/chatRecovery';
 
 const QUICK_EMOJIS = ['😊', '👍', '❤️', '🔥', '🎉', '🚀', '⭐', '🤝', '📋', '👌'];
+
+const REPORT_REASON_PRESETS = [
+  'Chia sẻ SĐT / Zalo / Chuyển khoản ngoài sàn trái quy định',
+  'Ngôn từ quấy rối hoặc thiếu tôn trọng',
+  'Dấu hiệu lừa đảo hoặc thông tin sai sự thật',
+  'Spam tin nhắn quảng cáo liên tục',
+];
 
 const ERROR_CODE_MESSAGES = {
   CONVERSATION_ARCHIVED: 'Hội thoại này đã được lưu trữ (chỉ đọc), không thể gửi tin nhắn mới.',
@@ -72,6 +87,14 @@ const ERROR_CODE_MESSAGES = {
   EVENT_UNAVAILABLE_FOR_CHAT: 'Sự kiện hiện chưa mở hoặc không khả dụng để trò chuyện.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh, vui lòng đợi vài giây rồi thử lại.',
   FORBIDDEN: 'Bạn không có quyền thực hiện thao tác trong cuộc trò chuyện này.',
+  USER_BLOCKED: 'Không thể gửi tin nhắn vì một trong hai bên đã chặn liên lạc.',
+  FILE_TOO_LARGE: 'Tệp đính kèm vượt quá dung lượng tối đa 10 MB.',
+  UNSUPPORTED_FILE_TYPE: 'Định dạng tệp không được hỗ trợ (chỉ hỗ trợ Ảnh, PDF, Word, Excel, TXT).',
+  ATTACHMENT_NOT_UPLOADED: 'Tệp chưa được tải lên kho lưu trữ thành công. Vui lòng thử lại.',
+  INVALID_ATTACHMENT_SIZE: 'Tệp tải lên bị rỗng (0 byte) hoặc không hợp lệ.',
+  ATTACHMENT_SIZE_MISMATCH: 'Kích thước tệp tải lên không khớp với thông tin đã đăng ký.',
+  ATTACHMENT_MIME_MISMATCH: 'Định dạng thực tế của tệp tải lên không khớp với định dạng đã đăng ký.',
+  ALREADY_REPORTED: 'Bạn đã gửi báo cáo cho tin nhắn này trước đó.',
 };
 
 const getReadableChatError = (err, fallback = 'Không thể thực hiện thao tác. Vui lòng thử lại.') => {
@@ -160,7 +183,14 @@ const ChatPage = ({ role: propRole }) => {
   const [isUpdatingHandlingStatus, setIsUpdatingHandlingStatus] = useState(false);
   const [vendorSlaByVendorId, setVendorSlaByVendorId] = useState({});
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [pendingAttachment, setPendingAttachment] = useState(null);
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [reportModalMessage, setReportModalMessage] = useState(null);
+  const [reportReason, setReportReason] = useState('');
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const [isUpdatingBlock, setIsUpdatingBlock] = useState(false);
 
+  const fileInputRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const handledContextRef = useRef(false);
   const pendingConversationIdRef = useRef(null);
@@ -554,6 +584,10 @@ const ChatPage = ({ role: propRole }) => {
               const nextUnread = unreadCountAfterRead({
                 ...conv, messages: mergedMessages, lastMessageSeq: nextLastSeq,
               }, nextReadSeq);
+              const latestSnippet = latestMsg
+                ? latestMsg.text ||
+                  (latestMsg.attachment ? `[Tệp đính kèm: ${latestMsg.attachment.fileName}]` : '')
+                : '';
               const isNewerPreview =
                 latestMsg && Number.isFinite(latestMsg.seq) && latestMsg.seq >= (baseConv.lastMessageSeq || 0);
 
@@ -564,7 +598,9 @@ const ChatPage = ({ role: propRole }) => {
                 lastReadSeq: nextReadSeq,
                 unreadCount: nextUnread,
                 partnerReadSeq: Math.max(baseConv.partnerReadSeq || 0, detailPartnerReadSeq),
-                lastMessageSnippet: isNewerPreview ? latestMsg.text : baseConv.lastMessageSnippet,
+                lastMessageSnippet: isNewerPreview
+                  ? latestSnippet || baseConv.lastMessageSnippet
+                  : baseConv.lastMessageSnippet,
                 lastMessageTime: isNewerPreview ? formatChatTime(latestMsg.createdAt) : baseConv.lastMessageTime,
                 lastMessageAt: isNewerPreview ? latestMsg.createdAt : baseConv.lastMessageAt,
               };
@@ -640,6 +676,7 @@ const ChatPage = ({ role: propRole }) => {
               nextBeforeSeq: res?.nextBeforeSeq ?? null,
               lastMessageSeq: knownLastSeq,
               partnerReadSeq: Math.max(conv.partnerReadSeq || 0, detailPartnerReadSeq),
+              blockStatus: detail?.blockStatus || conv.blockStatus || { blockedByMe: false, blockedByPartner: false },
             };
           })
         );
@@ -735,7 +772,9 @@ const ChatPage = ({ role: propRole }) => {
             lastMessageSeq: nextSeq,
             lastReadSeq: nextReadSeq,
             unreadCount: nextUnread,
-            lastMessageSnippet: isNewer ? mapped.text : conv.lastMessageSnippet,
+            lastMessageSnippet: isNewer
+              ? (mapped.text || (mapped.attachment ? `[Tệp đính kèm: ${mapped.attachment.fileName}]` : conv.lastMessageSnippet))
+              : conv.lastMessageSnippet,
             lastMessageTime: isNewer ? formatChatTime(mapped.createdAt) : conv.lastMessageTime,
             lastMessageAt: isNewer ? mapped.createdAt : conv.lastMessageAt,
             messages: nextMessages,
@@ -1401,17 +1440,378 @@ const ChatPage = ({ role: propRole }) => {
   };
 
   const handleSendMessage = () => {
+    if (!activeConversation?.id || activeConversation.isArchived) return;
+    if (activeConversation.blockStatus?.blockedByMe || activeConversation.blockStatus?.blockedByPartner) {
+      toast.error(ERROR_CODE_MESSAGES.USER_BLOCKED);
+      return;
+    }
     const text = inputMessage.trim();
-    if (!text || !activeConversation?.id || activeConversation.isArchived) return;
+    if (pendingAttachment) {
+      stopOutgoingTyping(activeConversation.id);
+      const fileToSend = pendingAttachment;
+      setPendingAttachment(null);
+      setInputMessage('');
+      setShowEmojiPicker(false);
+      handleUploadAndSendAttachment(activeConversation.id, fileToSend, text);
+      return;
+    }
+    if (!text) return;
     stopOutgoingTyping(activeConversation.id);
     setInputMessage('');
     setShowEmojiPicker(false);
     submitMessageToBackend(activeConversation.id, text);
   };
 
+  const handleSelectAttachment = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+      toast.error(ERROR_CODE_MESSAGES.FILE_TOO_LARGE);
+      return;
+    }
+    setPendingAttachment(file);
+  };
+
+  const handleUploadAndSendAttachment = async (
+    convId,
+    file,
+    caption = '',
+    existingClientMessageId = null,
+    cachedAttachment = null
+  ) => {
+    setIsUploadingAttachment(true);
+    const clientMessageId = existingClientMessageId || createClientMessageId();
+    const nowIso = new Date().toISOString();
+    const isImage = Boolean(file?.type && file.type.startsWith('image/'));
+    let localPreviewUrl = null;
+    try {
+      if (isImage && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        localPreviewUrl = URL.createObjectURL(file);
+      }
+    } catch {
+      localPreviewUrl = null;
+    }
+
+    const optimisticMsg = {
+      id: `temp-${clientMessageId}`,
+      clientMessageId,
+      senderId: user?.id,
+      senderRole: currentRole,
+      sender: 'me',
+      kind: 'ATTACHMENT',
+      text: caption || '',
+      moderationStatus: 'CLEAN',
+      createdAt: nowIso,
+      time: 'Đang tải lên...',
+      deliveryStatus: 'sending',
+      errorMessage: null,
+      uploadProgress: 0,
+      attachment: {
+        attachmentId: cachedAttachment?.attachmentId || null,
+        fileName: file.name,
+        fileSize: file.size,
+        sizeBytes: file.size,
+        mimeType: file.type || 'application/octet-stream',
+        isImage,
+        downloadUrl: localPreviewUrl,
+        rawFile: file,
+      },
+      _retryPayload: {
+        file,
+        caption,
+        clientMessageId,
+        cachedAttachment,
+      },
+    };
+
+    setConversations((prev) =>
+      prev.map((conv) => {
+        if (conv.id !== convId) return conv;
+        const exists = (conv.messages || []).some(
+          (m) => m.clientMessageId === clientMessageId && String(m.senderId) === String(user?.id)
+        );
+        const nextMessages = exists
+          ? (conv.messages || []).map((m) =>
+              m.clientMessageId === clientMessageId && String(m.senderId) === String(user?.id)
+                ? optimisticMsg
+                : m
+            )
+          : [...(conv.messages || []), optimisticMsg];
+        return {
+          ...conv,
+          messages: nextMessages,
+        };
+      })
+    );
+
+    let currentAttachment = cachedAttachment;
+    try {
+      let res = null;
+
+      // If attachment was already presigned on previous attempt, check if complete succeeded or retry complete directly (Idempotent)
+      if (currentAttachment?.attachmentId) {
+        try {
+          res = await chatService.completeAttachment(convId, {
+            attachmentId: currentAttachment.attachmentId,
+            clientMessageId,
+            caption,
+          });
+        } catch (completeErr) {
+          const errCode =
+            completeErr?.response?.data?.code ||
+            completeErr?.code ||
+            '';
+          if (
+            errCode !== 'ATTACHMENT_NOT_UPLOADED' &&
+            errCode !== 'ATTACHMENT_NOT_FOUND' &&
+            errCode !== 'INVALID_ATTACHMENT_STATE'
+          ) {
+            throw completeErr;
+          }
+          currentAttachment = null;
+        }
+      }
+
+      if (!res) {
+        if (!currentAttachment?.uploadUrl) {
+          currentAttachment = await chatService.presignAttachment(convId, {
+            fileName: file.name,
+            mimeType: file.type || 'application/octet-stream',
+            sizeBytes: file.size,
+          });
+        }
+
+        await chatService.uploadFileToPresignedUrl(
+          currentAttachment.uploadUrl,
+          file,
+          currentAttachment.mimeType || file.type,
+          (progress) => setConversations((prev) => prev.map((conv) => conv.id !== convId ? conv : {
+            ...conv,
+            messages: (conv.messages || []).map((message) =>
+              message.clientMessageId === clientMessageId && String(message.senderId) === String(user?.id)
+                ? { ...message, uploadProgress: progress } : message),
+          }))
+        );
+
+        res = await chatService.completeAttachment(convId, {
+          attachmentId: currentAttachment.attachmentId,
+          clientMessageId,
+          caption,
+        });
+      }
+
+      const savedMessage = mapMessage(res.message, user?.id);
+      if (res.warningCode === 'CONTACT_INFO_MASKED' || savedMessage?.moderationStatus === 'MASKED') {
+        setMaskedWarningBanner(true);
+      }
+
+      const snippet = savedMessage?.text || `[Tệp đính kèm: ${file.name}]`;
+      setConversations((prev) =>
+        prev.map((conv) => {
+          if (conv.id !== convId) return conv;
+          const nextMessages = mergeMessagesBySeq(conv.messages || [], [savedMessage]);
+          const isLatestMessage =
+            Number.isFinite(savedMessage?.seq) &&
+            savedMessage.seq >= (conv.lastMessageSeq || 0);
+          const nextSeq = Number.isFinite(savedMessage?.seq)
+            ? Math.max(conv.lastMessageSeq || 0, savedMessage.seq)
+            : conv.lastMessageSeq;
+          return {
+            ...conv,
+            stage: conv.stage === 'CLOSED' ? 'INQUIRY' : conv.stage,
+            isClosed: false,
+            lastMessageSeq: nextSeq,
+            lastReadSeq: Math.max(conv.lastReadSeq || 0, nextSeq),
+            lastMessageSnippet: isLatestMessage ? snippet : conv.lastMessageSnippet,
+            lastMessageTime: isLatestMessage
+              ? formatChatTime(savedMessage?.createdAt || nowIso)
+              : conv.lastMessageTime,
+            lastMessageAt: isLatestMessage
+              ? (savedMessage?.createdAt || nowIso)
+              : conv.lastMessageAt,
+            messages: nextMessages,
+          };
+        })
+      );
+      toast.success(`Đã gửi tệp đính kèm "${file.name}"`);
+    } catch (err) {
+      const readableError = getReadableChatError(err, 'Không thể tải tệp đính kèm lên hệ thống.');
+      toast.error(readableError);
+
+      setConversations((prev) =>
+        prev.map((conv) => {
+          if (conv.id !== convId) return conv;
+          return {
+            ...conv,
+            messages: (conv.messages || []).map((m) =>
+              m.clientMessageId === clientMessageId && String(m.senderId) === String(user?.id)
+                ? {
+                    ...m,
+                    deliveryStatus: 'failed',
+                    time: 'Gửi thất bại',
+                    errorMessage: readableError,
+                    _retryPayload: {
+                      file,
+                      caption,
+                      clientMessageId,
+                      cachedAttachment: currentAttachment || cachedAttachment,
+                    },
+                  }
+                : m
+            ),
+          };
+        })
+      );
+    } finally {
+      setIsUploadingAttachment(false);
+    }
+  };
+
+  const handleOpenAttachment = async (msg) => {
+    if (!msg?.attachment || !activeConversation?.id) return;
+    if (msg.attachment.downloadUrl?.startsWith('blob:')) {
+      window.open(msg.attachment.downloadUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    try {
+      if (msg.attachment.attachmentId) {
+        const refreshed = await chatService.getAttachmentDownloadUrl(
+          activeConversation.id,
+          msg.attachment.attachmentId
+        );
+        if (refreshed?.downloadUrl) {
+          window.open(refreshed.downloadUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+      }
+      if (msg.attachment.downloadUrl) {
+        window.open(msg.attachment.downloadUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      toast.error(getReadableChatError(err, 'Không thể mở tệp đính kèm.'));
+    }
+  };
+
+  const handleOpenReportModal = (msg) => {
+    setReportModalMessage(msg);
+    setReportReason(REPORT_REASON_PRESETS[0]);
+  };
+
+  const handleSubmitReport = async (e) => {
+    e?.preventDefault();
+    if (!reportModalMessage?.id || !activeConversation?.id || isSubmittingReport) return;
+    const trimmed = reportReason.trim();
+    if (trimmed.length < 5) {
+      toast.error('Vui lòng nhập lý do báo cáo chi tiết hơn (tối thiểu 5 ký tự).');
+      return;
+    }
+    setIsSubmittingReport(true);
+    try {
+      await chatService.reportMessage(activeConversation.id, reportModalMessage.id, trimmed);
+      toast.success('Đã gửi báo cáo vi phạm tới bộ phận Kiểm duyệt Sàn.');
+      setReportModalMessage(null);
+      setReportReason('');
+    } catch (err) {
+      toast.error(getReadableChatError(err, 'Không thể gửi báo cáo tin nhắn.'));
+    } finally {
+      setIsSubmittingReport(false);
+    }
+  };
+
+  const handleToggleBlockPartner = async () => {
+    if (!activeConversation?.partnerId || isUpdatingBlock) return;
+    const partnerId = activeConversation.partnerId;
+    const currentlyBlocked = Boolean(activeConversation.blockStatus?.blockedByMe);
+    setIsUpdatingBlock(true);
+    try {
+      if (currentlyBlocked) {
+        await chatService.unblockUser(partnerId);
+        toast.success(`Đã bỏ chặn ${activeConversation.partnerName}`);
+      } else {
+        await chatService.blockUser(partnerId, `Chặn từ hội thoại #${activeConversation.id}`);
+        toast.success(`Đã chặn tin nhắn từ ${activeConversation.partnerName}`);
+      }
+      setConversations((prev) =>
+        prev.map((c) =>
+          String(c.partnerId) === String(partnerId)
+            ? {
+                ...c,
+                blockStatus: {
+                  ...(c.blockStatus || {}),
+                  blockedByMe: !currentlyBlocked,
+                },
+              }
+            : c
+        )
+      );
+    } catch (err) {
+      toast.error(getReadableChatError(err, 'Không thể cập nhật trạng thái chặn người dùng.'));
+    } finally {
+      setIsUpdatingBlock(false);
+    }
+  };
+
   const handleRetryMessage = (failedMsg) => {
-    if (!failedMsg?.text || !activeConversation?.id) return;
-    submitMessageToBackend(activeConversation.id, failedMsg.text, failedMsg.clientMessageId);
+    if (!failedMsg || !activeConversation?.id) return;
+
+    if (failedMsg.kind === 'ATTACHMENT') {
+      const retryData = failedMsg._retryPayload || {};
+      const file = retryData.file || failedMsg.attachment?.rawFile;
+      const caption = retryData.caption ?? failedMsg.text ?? '';
+      const clientMessageId = failedMsg.clientMessageId;
+      const cachedAttachment =
+        retryData.cachedAttachment ||
+        (failedMsg.attachment?.attachmentId
+          ? { attachmentId: failedMsg.attachment.attachmentId }
+          : null);
+
+      if (!file) {
+        toast.error('Tệp đính kèm không còn trong bộ nhớ tạm. Đã khôi phục ghi chú về khung soạn thảo.');
+        if (caption) setInputMessage(caption);
+        return;
+      }
+
+      handleUploadAndSendAttachment(
+        activeConversation.id,
+        file,
+        caption,
+        clientMessageId,
+        cachedAttachment
+      );
+      return;
+    }
+
+    if (failedMsg.text) {
+      submitMessageToBackend(activeConversation.id, failedMsg.text, failedMsg.clientMessageId);
+    }
+  };
+
+  const handleRestoreFailedMessage = (failedMsg) => {
+    if (!failedMsg || !activeConversation?.id) return;
+    const retryData = failedMsg._retryPayload || {};
+    const file = retryData.file || failedMsg.attachment?.rawFile;
+    const text = failedMsg.text || retryData.caption || '';
+
+    if (file) {
+      setPendingAttachment(file);
+    }
+    if (text) {
+      setInputMessage(text);
+    }
+
+    setConversations((prev) =>
+      prev.map((conv) => {
+        if (conv.id !== activeConversation.id) return conv;
+        return {
+          ...conv,
+          messages: (conv.messages || []).filter(
+            (m) => !(m.clientMessageId === failedMsg.clientMessageId && String(m.senderId) === String(user?.id))
+          ),
+        };
+      })
+    );
+    toast.success('Đã khôi phục tệp và ghi chú về khung soạn thảo.');
   };
 
   const handleKeyPress = (e) => {
@@ -2214,7 +2614,59 @@ const ChatPage = ({ role: propRole }) => {
                                     : 'bg-white text-slate-700 dark:bg-slate-900 dark:text-slate-100 rounded-bl-xs border border-slate-100 dark:border-slate-800'
                                 }`}
                               >
-                                <p className="leading-relaxed whitespace-pre-wrap break-words">{msg.text}</p>
+                                {!isRedacted && msg.attachment && (
+                                  <div className="mb-2">
+                                    {msg.attachment.isImage && msg.attachment.downloadUrl ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenAttachment(msg)}
+                                        className="block overflow-hidden rounded-xl border border-white/20 hover:opacity-95 transition cursor-pointer text-left"
+                                        title={`Xem ảnh gốc: ${msg.attachment.fileName}`}
+                                      >
+                                        <img
+                                          src={msg.attachment.downloadUrl}
+                                          alt={msg.attachment.fileName}
+                                          className="max-h-60 w-auto max-w-full object-cover rounded-xl"
+                                        />
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenAttachment(msg)}
+                                        className={`flex items-center gap-2.5 rounded-xl p-2.5 w-full text-left transition cursor-pointer border ${
+                                          isMe
+                                            ? 'bg-white/15 border-white/25 hover:bg-white/25 text-white'
+                                            : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100 text-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100'
+                                        }`}
+                                      >
+                                        <div
+                                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                                            isMe
+                                              ? 'bg-white/20 text-white'
+                                              : 'bg-blue-50 text-[#0066ff] dark:bg-blue-950/60 dark:text-blue-400'
+                                          }`}
+                                        >
+                                          <FileText className="h-4.5 w-4.5" />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-xs font-bold truncate">{msg.attachment.fileName}</p>
+                                          <p
+                                            className={`text-[10px] ${
+                                              isMe ? 'text-blue-100' : 'text-slate-400 dark:text-slate-400'
+                                            }`}
+                                          >
+                                            {formatFileSize(msg.attachment.sizeBytes)}
+                                          </p>
+                                        </div>
+                                        <Download className="h-4 w-4 shrink-0 opacity-80" />
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+
+                                {(msg.text || isRedacted) && (
+                                  <p className="leading-relaxed whitespace-pre-wrap break-words">{msg.text}</p>
+                                )}
 
                                 {isMasked && (
                                   <div
@@ -2230,11 +2682,23 @@ const ChatPage = ({ role: propRole }) => {
                                 )}
                               </div>
 
-                              {/* Timestamp & Delivery / Read Status */}
-                              <div className={`flex items-center gap-1.5 px-1 ${isMe ? 'justify-end' : 'justify-start'}`}>
+                              {/* Timestamp & Delivery / Read Status / Report Action */}
+                              <div className={`flex items-center gap-2 px-1 ${isMe ? 'justify-end' : 'justify-start'}`}>
                                 <span className={`text-[10px] ${isFailed ? 'text-red-500 font-semibold' : 'text-slate-400'}`}>
-                                  {msg.time}
+                                  {msg.kind === 'ATTACHMENT' && isSending && Number.isFinite(msg.uploadProgress)
+                                    ? `Đang tải lên ${msg.uploadProgress}%` : msg.time}
                                 </span>
+                                {!isMe && !isRedacted && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenReportModal(msg)}
+                                    className="inline-flex items-center gap-0.5 text-[10px] font-medium text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition cursor-pointer"
+                                    title="Báo cáo tin nhắn vi phạm"
+                                  >
+                                    <Flag className="h-2.5 w-2.5" />
+                                    <span>Báo cáo</span>
+                                  </button>
+                                )}
                                 {isMe && !isFailed && !isSending && (
                                   <span
                                     className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${
@@ -2256,13 +2720,28 @@ const ChatPage = ({ role: propRole }) => {
                                   </span>
                                 )}
                                 {isFailed && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRetryMessage(msg)}
-                                    className="text-[10px] font-bold text-[#0066ff] hover:underline cursor-pointer"
-                                  >
-                                    Gửi lại
-                                  </button>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRetryMessage(msg)}
+                                      className="text-[10px] font-bold text-[#0066ff] hover:underline cursor-pointer"
+                                    >
+                                      Gửi lại
+                                    </button>
+                                    {msg.kind === 'ATTACHMENT' && (
+                                      <>
+                                        <span className="text-[10px] text-slate-300 dark:text-slate-600">•</span>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRestoreFailedMessage(msg)}
+                                          className="text-[10px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:underline cursor-pointer"
+                                          title="Đưa tệp và ghi chú về khung soạn thảo"
+                                        >
+                                          Sửa lại
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
                                 )}
                               </div>
                             </div>
@@ -2297,9 +2776,75 @@ const ChatPage = ({ role: propRole }) => {
                     <Lock className="h-4 w-4 text-slate-500 shrink-0" />
                     <span>Hội thoại đã đóng băng/lưu trữ — Chỉ cho phép đọc</span>
                   </div>
+                ) : activeConversation.blockStatus?.blockedByMe || activeConversation.blockStatus?.blockedByPartner ? (
+                  <div className="rounded-2xl bg-red-50 dark:bg-red-950/40 p-3.5 text-center border border-red-200 dark:border-red-800/70 shrink-0 flex items-center justify-between gap-3 text-xs text-red-700 dark:text-red-300 font-semibold">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Ban className="h-4 w-4 text-red-500 shrink-0" />
+                      <span>
+                        {activeConversation.blockStatus?.blockedByMe
+                          ? `Bạn đã chặn tin nhắn từ ${activeConversation.partnerName}. Bỏ chặn để tiếp tục trao đổi.`
+                          : 'Không thể gửi tin nhắn vì đối tác đã tạm ngưng nhận liên lạc.'}
+                      </span>
+                    </div>
+                    {activeConversation.blockStatus?.blockedByMe && (
+                      <button
+                        type="button"
+                        disabled={isUpdatingBlock}
+                        onClick={handleToggleBlockPartner}
+                        className="rounded-xl bg-white dark:bg-slate-900 border border-red-200 dark:border-red-700 px-3 py-1 text-[11px] font-bold text-red-600 hover:bg-red-100 transition cursor-pointer shrink-0"
+                      >
+                        Bỏ chặn ngay
+                      </button>
+                    )}
+                  </div>
                 ) : (
-                  <div className="rounded-2xl bg-white p-2.5 shadow-xs dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shrink-0">
+                  <div className="rounded-2xl bg-white p-2.5 shadow-xs dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shrink-0 space-y-2">
+                    {pendingAttachment && (
+                      <div className="flex items-center justify-between gap-2 rounded-xl bg-blue-50/80 dark:bg-slate-800 px-3 py-1.5 text-xs border border-blue-200/70 dark:border-slate-700">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Paperclip className="h-3.5 w-3.5 text-[#0066ff] shrink-0" />
+                          <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                            {pendingAttachment.name}
+                          </span>
+                          <span className="text-[10px] text-slate-500 shrink-0">
+                            ({formatFileSize(pendingAttachment.size)})
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPendingAttachment(null)}
+                          className="p-0.5 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                          title="Hủy tệp đính kèm"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+
                     <div className="relative flex items-center gap-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept={ALLOWED_ATTACHMENT_ACCEPT}
+                        onChange={handleSelectAttachment}
+                        className="hidden"
+                      />
+
+                      {/* File / Image Attachment Button */}
+                      <button
+                        type="button"
+                        disabled={isUploadingAttachment}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#859ab5] hover:text-[#0066ff] hover:bg-blue-50 dark:text-slate-400 dark:hover:bg-slate-800 transition cursor-pointer shrink-0 disabled:opacity-40"
+                        title="Đính kèm ảnh hoặc tài liệu (Tối đa 10MB)"
+                      >
+                        {isUploadingAttachment ? (
+                          <RotateCw className="h-4 w-4 animate-spin text-[#0066ff]" />
+                        ) : (
+                          <Paperclip className="h-4.5 w-4.5" />
+                        )}
+                      </button>
+
                       {/* Quick Emoji Button */}
                       <button
                         type="button"
@@ -2312,7 +2857,11 @@ const ChatPage = ({ role: propRole }) => {
 
                       <input
                         type="text"
-                        placeholder="Nhập nội dung tin nhắn trao đổi..."
+                        placeholder={
+                          pendingAttachment
+                            ? 'Nhập ghi chú kèm theo tệp (tùy chọn)...'
+                            : 'Nhập nội dung tin nhắn trao đổi...'
+                        }
                         value={inputMessage}
                         onChange={(e) => handleComposerChange(e.target.value)}
                         onKeyDown={handleKeyPress}
@@ -2322,10 +2871,10 @@ const ChatPage = ({ role: propRole }) => {
                       <button
                         type="button"
                         onClick={handleSendMessage}
-                        disabled={!inputMessage.trim()}
+                        disabled={isUploadingAttachment || (!inputMessage.trim() && !pendingAttachment)}
                         className="flex h-8 px-3.5 items-center justify-center gap-1.5 rounded-xl bg-[#0066ff] text-white text-xs font-semibold shadow-xs hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer shrink-0"
                       >
-                        <span>Gửi</span>
+                        <span>{isUploadingAttachment ? 'Đang tải...' : 'Gửi'}</span>
                         <Send className="h-3.5 w-3.5" />
                       </button>
 
@@ -2530,11 +3079,123 @@ const ChatPage = ({ role: propRole }) => {
                       : 'Số điện thoại, email và liên kết ngoài sàn trong tin nhắn sẽ được hệ thống che tự động cho đến khi đơn đặt dịch vụ được xác nhận đặt cọc.'}
                   </p>
                 </div>
+
+                {/* User Block / Unblock Control */}
+                {activeConversation.partnerId && (
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      disabled={isUpdatingBlock}
+                      onClick={handleToggleBlockPartner}
+                      className={`w-full flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold border transition cursor-pointer ${
+                        activeConversation.blockStatus?.blockedByMe
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                          : 'bg-red-50/70 text-red-600 border-red-200 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-400 dark:border-red-900'
+                      }`}
+                    >
+                      <Ban className="h-3.5 w-3.5" />
+                      <span>
+                        {activeConversation.blockStatus?.blockedByMe
+                          ? `Bỏ chặn ${activeConversation.partnerName}`
+                          : `Chặn tin nhắn từ ${activeConversation.partnerName}`}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
         </div>
       </div>
+
+      {/* Report Message Modal */}
+      {reportModalMessage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Flag className="h-4.5 w-4.5 text-red-600" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Báo cáo tin nhắn vi phạm
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportModalMessage(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3 text-xs text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
+              <p className="font-semibold text-slate-800 dark:text-white mb-1">
+                Tin nhắn từ {activeConversation?.partnerName}:
+              </p>
+              <p className="line-clamp-3 italic">
+                {reportModalMessage.text ||
+                  (reportModalMessage.attachment
+                    ? `[Tệp đính kèm: ${reportModalMessage.attachment.fileName}]`
+                    : '')}
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmitReport} className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                  Chọn nhanh lý do vi phạm:
+                </label>
+                <div className="flex flex-col gap-1.5">
+                  {REPORT_REASON_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setReportReason(preset)}
+                      className={`text-left rounded-xl px-3 py-2 text-xs font-medium border transition cursor-pointer ${
+                        reportReason === preset
+                          ? 'bg-red-50 border-red-300 text-red-700 dark:bg-red-950/50 dark:border-red-800 dark:text-red-300 font-semibold'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                  Chi tiết lý do báo cáo:
+                </label>
+                <textarea
+                  rows={3}
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value)}
+                  placeholder="Mô tả hành vi vi phạm tiêu chuẩn cộng đồng..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReportModalMessage(null)}
+                  className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingReport || reportReason.trim().length < 5}
+                  className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-40 cursor-pointer"
+                >
+                  {isSubmittingReport ? 'Đang gửi...' : 'Gửi báo cáo'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
