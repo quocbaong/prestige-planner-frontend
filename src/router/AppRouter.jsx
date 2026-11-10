@@ -77,6 +77,7 @@ const VendorReportsPage = lazyPage(() => import('@/pages/vendor/reports/VendorRe
 const VendorSettingsPage = lazyPage(() => import('@/pages/vendor/settings/VendorSettingsPage'));
 const VendorChatPage = lazyPage(() => import('@/pages/vendor/chat/VendorChatPage'));
 const OrganizerChatPage = lazyPage(() => import('@/pages/organizer/chat/OrganizerChatPage'));
+const AttendeeChatPage = lazyPage(() => import('@/pages/attendee/chat/AttendeeChatPage'));
 
 const NotificationPage = lazyPage(() => import('@/pages/shared/NotificationPage'));
 const SupportPage = lazyPage(() => import('@/pages/shared/SupportPage'));
@@ -200,6 +201,14 @@ const AppRouter = () => {
           element={
             <ProtectedRoute allowedRoles={['VENDOR']}>
               <VendorChatPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/attendee/chat"
+          element={
+            <ProtectedRoute allowedRoles={['ATTENDEE']}>
+              <AttendeeChatPage />
             </ProtectedRoute>
           }
         />

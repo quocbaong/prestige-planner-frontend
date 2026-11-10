@@ -1,20 +1,45 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
-import { Search, Bell, User as UserIcon, Settings, LogOut, Check, Menu, ChevronRight } from 'lucide-react';
+import { Search, Bell, MessageSquare, User as UserIcon, Settings, LogOut, Check, Menu, ChevronRight } from 'lucide-react';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { useAuth } from '@/stores/useAuth';
 import UserProfileModal from '../../modals/UserProfileModal';
 import { notificationService } from '@/services/core/notificationService';
+import { chatService } from '@/services/core/chatService';
+import { chatSocket } from '@/services/core/chatSocket';
 
 const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
 
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+
+  const fetchChatUnread = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const count = await chatService.getUnreadCount();
+      setChatUnreadCount(count);
+    } catch {
+      // Ignore if chat-service is temporarily unreachable
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const releaseSocket = chatSocket.acquire(user.id);
+    const initialTimer = setTimeout(fetchChatUnread, 0);
+    window.addEventListener('chat:unread-updated', fetchChatUnread);
+    return () => {
+      clearTimeout(initialTimer);
+      window.removeEventListener('chat:unread-updated', fetchChatUnread);
+      releaseSocket();
+    };
+  }, [user?.id, fetchChatUnread]);
 
   const fetchNotifications = async () => {
     try {
@@ -96,7 +121,26 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
         </nav>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4 sm:gap-6">
+          {/* Chat / Support Icon */}
+          <button
+            type="button"
+            onClick={() => navigate('/attendee/chat')}
+            className={`p-2 rounded-xl transition-all relative cursor-pointer ${
+              location.pathname.startsWith('/attendee/chat')
+                ? 'text-indigo-600 bg-indigo-50'
+                : 'text-slate-400 hover:bg-slate-50 hover:text-indigo-600'
+            }`}
+            title="Tin nhắn hỗ trợ sự kiện"
+          >
+            <MessageSquare className="w-6 h-6" />
+            {chatUnreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border border-white">
+                {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
+              </span>
+            )}
+          </button>
+
           {/* Notification Icon */}
           <div className="relative">
             <button

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -6,12 +6,16 @@ import {
   LayoutDashboard,
   Calendar,
   Ticket,
+  MessageSquare,
   QrCode,
   Star,
   Heart,
   HelpCircle
 } from 'lucide-react';
-const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, onClick }) => (
+import { useAuth } from '@/stores/useAuth';
+import { chatService } from '@/services/core/chatService';
+
+const SidebarItem = ({ icon, label, active = false, isCollapsed = false, badgeCount = 0, onClick }) => (
   <div className="relative group/attendeeitem">
     <button
       type="button"
@@ -27,12 +31,23 @@ const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, o
           : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900 font-semibold opacity-80 hover:opacity-100'
       }`}
     >
-      <Icon
-        className={`w-5 h-5 shrink-0 transition-colors ${
+      {React.createElement(icon, {
+        className: `w-5 h-5 shrink-0 transition-colors ${
           active ? 'text-indigo-600' : 'text-slate-400 group-hover/attendeeitem:text-slate-600'
-        }`}
-      />
-      {!isCollapsed && <span className="text-[15px] truncate">{label}</span>}
+        }`,
+      })}
+      {!isCollapsed && <span className="flex-1 text-[15px] truncate">{label}</span>}
+      {badgeCount > 0 && (
+        <span
+          className={`flex items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-black ${
+            isCollapsed
+              ? 'absolute -top-1 -right-1 min-w-[16px] h-4 px-1 border border-white'
+              : 'min-w-[20px] h-5 px-1.5'
+          }`}
+        >
+          {badgeCount > 99 ? '99+' : badgeCount}
+        </span>
+      )}
       {isCollapsed && active && (
         <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-indigo-600 rounded-r-full" />
       )}
@@ -47,9 +62,30 @@ const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, o
   </div>
 );
 
-const AttendeeSidebar = ({ isCollapsed = false, onToggle }) => {
+const AttendeeSidebar = ({ isCollapsed = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+
+  const fetchChatUnread = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const count = await chatService.getUnreadCount();
+      setChatUnreadCount(count);
+    } catch {
+      // Ignore if chat-service is temporarily unreachable
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    const initialTimer = setTimeout(fetchChatUnread, 0);
+    window.addEventListener('chat:unread-updated', fetchChatUnread);
+    return () => {
+      clearTimeout(initialTimer);
+      window.removeEventListener('chat:unread-updated', fetchChatUnread);
+    };
+  }, [fetchChatUnread]);
 
   const isActive = (path) => location.pathname === path;
 
@@ -102,6 +138,14 @@ const AttendeeSidebar = ({ isCollapsed = false, onToggle }) => {
           active={isActive('/attendee/tickets')}
           isCollapsed={isCollapsed}
           onClick={() => navigate('/attendee/tickets')}
+        />
+        <SidebarItem
+          icon={MessageSquare}
+          label="Tin nhắn"
+          active={isActive('/attendee/chat')}
+          isCollapsed={isCollapsed}
+          badgeCount={chatUnreadCount}
+          onClick={() => navigate('/attendee/chat')}
         />
         <SidebarItem
           icon={QrCode}
