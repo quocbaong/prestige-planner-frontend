@@ -81,6 +81,8 @@ export const eventService = {
         city: event.city,
         category: event.category,
         price: event.price,
+        minPrice: event.minPrice,
+        maxPrice: event.maxPrice,
         ticketTypes: Array.isArray(event.ticketTypes) ? event.ticketTypes.map(t => ({
           id: t.id,
           name: t.name,

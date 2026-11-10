@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, Lock, User, Building2, Eye, EyeOff, Sparkles, LineChart, Check, Loader2 } from 'lucide-react';
+import { Mail, Lock, User, Eye, EyeOff, Sparkles, LineChart, Check, Loader2 } from 'lucide-react';
 import { useGoogleLogin } from '@react-oauth/google';
 import toast from 'react-hot-toast';
 import heroIllustration from '@/assets/hero-illustration.png';
@@ -10,12 +10,9 @@ import OTPVerificationModal from '@/components/auth/OTPVerificationModal';
 
 const SignUpPage = () => {
   const [fullName, setFullName] = useState('');
-  const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState('ATTENDEE'); // ADDED ROLE STATE
-  const [selectedType, setSelectedType] = useState('Doanh nghiệp');
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -46,8 +43,7 @@ const SignUpPage = () => {
         fullName,
         email,
         password,
-        role,
-        companyName: role === 'ORGANIZER' ? company : undefined
+        role: 'ATTENDEE'
       });
       setRegisteredEmail(email);
       setShowOtpModal(true);
@@ -74,13 +70,9 @@ const SignUpPage = () => {
       setError('');
       setIsSubmitting(true);
       try {
-        const loggedUser = await loginWithGoogle(token, role);
+        await loginWithGoogle(token, 'ATTENDEE');
         toast.success('Đăng ký bằng tài khoản Google thành công!');
-        if (loggedUser.role === 'ORGANIZER') {
-          navigate('/organizer/dashboard');
-        } else {
-          navigate('/attendee/dashboard');
-        }
+        navigate('/attendee/dashboard');
       } catch (err) {
         setError(typeof err === 'string' ? err : 'Đăng ký qua Google thất bại. Vui lòng thử lại.');
       } finally {
@@ -106,16 +98,12 @@ const SignUpPage = () => {
         setIsSubmitting(true);
         try {
           toast.loading('Đang đăng ký bằng Google (Mock Dev Mode)...', { id: 'google-signup' });
-          const loggedUser = await loginWithGoogle(
+          await loginWithGoogle(
             'mock-google:user.signup@prestigeplanner.com:Nguyễn Đăng Ký Google',
-            role
+            'ATTENDEE'
           );
           toast.success('Đăng ký Google (Dev) thành công!', { id: 'google-signup' });
-          if (loggedUser.role === 'ORGANIZER') {
-            navigate('/organizer/dashboard');
-          } else {
-            navigate('/attendee/dashboard');
-          }
+          navigate('/attendee/dashboard');
         } catch (err) {
           toast.dismiss('google-signup');
           setError(
@@ -133,12 +121,6 @@ const SignUpPage = () => {
     }
   };
 
-  const eventTypes = [
-    { en: 'Corporate', vi: 'Doanh nghiệp' },
-    { en: 'Gala', vi: 'Dạ tiệc' },
-    { en: 'Concert', vi: 'Hòa nhạc' },
-    { en: 'Webinar', vi: 'Hội thảo trực tuyến' }
-  ];
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#F8FAFC] font-sans layout-fixed">
@@ -203,73 +185,25 @@ const SignUpPage = () => {
           )}
 
           <form className="space-y-4" onSubmit={handleSubmit}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="group">
-                <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1" htmlFor="name">Họ và Tên</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <User className="h-4 w-4 text-gray-400 group-focus-within:text-indigo-600 transition-colors" />
-                  </div>
-                  <input
-                    type="text" id="name"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Nguyễn Văn A"
-                    className="block w-full pl-11 pr-4 py-3 bg-gray-50 border-2 border-transparent rounded-2xl focus:bg-white focus:border-indigo-100 focus:ring-4 focus:ring-indigo-500/5 transition-all outline-none text-gray-900 font-medium"
-                    required
-                  />
+            <div className="group">
+              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1" htmlFor="name">Họ và Tên</label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <User className="h-4 w-4 text-gray-400 group-focus-within:text-indigo-600 transition-colors" />
                 </div>
-              </div>
-
-              {role === 'ORGANIZER' && (
-                <div className="group animate-in fade-in slide-in-from-right-2">
-                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1" htmlFor="company">Tên Công ty</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                      <Building2 className="h-4 w-4 text-gray-400 group-focus-within:text-indigo-600 transition-colors" />
-                    </div>
-                    <input
-                      type="text" id="company"
-                      value={company}
-                      onChange={(e) => setCompany(e.target.value)}
-                      placeholder="Công ty của bạn"
-                      className="block w-full pl-11 pr-4 py-3 bg-gray-50 border-2 border-transparent rounded-2xl focus:bg-white focus:border-indigo-100 focus:ring-4 focus:ring-indigo-500/5 transition-all outline-none text-gray-900 font-medium"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1">Đăng ký với tư cách</label>
-              <div className="flex gap-4">
-                <button
-                  type="button"
-                  onClick={() => setRole('ATTENDEE')}
-                  className={`flex-1 py-3 px-4 rounded-2xl font-bold text-sm transition-all duration-300 border-2 ${
-                    role === 'ATTENDEE'
-                      ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                      : 'border-transparent bg-gray-50 text-gray-500 hover:bg-gray-100'
-                  }`}
-                >
-                  Khách tham dự
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRole('ORGANIZER')}
-                  className={`flex-1 py-3 px-4 rounded-2xl font-bold text-sm transition-all duration-300 border-2 ${
-                    role === 'ORGANIZER'
-                      ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                      : 'border-transparent bg-gray-50 text-gray-500 hover:bg-gray-100'
-                  }`}
-                >
-                  Nhà tổ chức
-                </button>
+                <input
+                  type="text" id="name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Nguyễn Văn A"
+                  className="block w-full pl-11 pr-4 py-3 bg-gray-50 border-2 border-transparent rounded-2xl focus:bg-white focus:border-indigo-100 focus:ring-4 focus:ring-indigo-500/5 transition-all outline-none text-gray-900 font-medium"
+                  required
+                />
               </div>
             </div>
 
             <div className="group">
-              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1" htmlFor="email">Email Công việc</label>
+              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1" htmlFor="email">Email</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <Mail className="h-4 w-4 text-gray-400 group-focus-within:text-indigo-600 transition-colors" />
@@ -278,7 +212,7 @@ const SignUpPage = () => {
                   type="email" id="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.com"
+                  placeholder="name@example.com"
                   className="block w-full pl-11 pr-4 py-3 bg-gray-50 border-2 border-transparent rounded-2xl focus:bg-white focus:border-indigo-100 focus:ring-4 focus:ring-indigo-500/5 transition-all outline-none text-gray-900 font-medium"
                   required
                 />
@@ -307,26 +241,6 @@ const SignUpPage = () => {
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1">Loại Sự kiện Ưu tiên</label>
-              <div className="flex flex-wrap gap-2">
-                {eventTypes.map((type) => (
-                  <button
-                    key={type.en}
-                    type="button"
-                    onClick={() => setSelectedType(type.vi)}
-                    className={`px-4 py-2 rounded-full text-xs font-bold transition-all duration-300 ${
-                      selectedType === type.vi
-                        ? 'bg-indigo-50 text-indigo-600 ring-2 ring-indigo-500/20'
-                        : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
-                    }`}
-                  >
-                    {type.vi}
-                  </button>
-                ))}
               </div>
             </div>
 
