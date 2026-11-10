@@ -147,6 +147,7 @@ export const formatLastSeen = (isoString) => {
 export const mapMessage = (rawMsg, currentUserId) => {
   if (!rawMsg) return null;
   const isSystem = rawMsg.kind === 'SYSTEM' || rawMsg.sender_role === 'SYSTEM';
+  const isAutoAway = rawMsg.kind === 'AUTO_AWAY' || Boolean(rawMsg.payload?.autoAway);
   const isMe = !isSystem && String(rawMsg.sender_id) === String(currentUserId);
   const seq = rawMsg.seq !== undefined && rawMsg.seq !== null ? Number(rawMsg.seq) : null;
   const payload = rawMsg.payload && typeof rawMsg.payload === 'object' ? rawMsg.payload : null;
@@ -173,6 +174,7 @@ export const mapMessage = (rawMsg, currentUserId) => {
     senderRole: rawMsg.sender_role,
     sender: isSystem ? 'system' : isMe ? 'me' : 'partner',
     kind: rawMsg.kind || 'TEXT',
+    isAutoAway,
     text: rawMsg.body ?? '',
     payload,
     attachment,
@@ -629,5 +631,95 @@ export const chatService = {
   inspectAdminReport: async (reportId) => {
     const response = await api.post(`/chat/admin/reports/${reportId}/inspect`);
     return response.data;
+  },
+
+  /**
+   * GET /api/v1/chat/quick-replies
+   * List saved quick reply templates and suggested role defaults for VENDOR / ORGANIZER
+   */
+  getQuickReplies: async () => {
+    const response = await api.get('/chat/quick-replies');
+    return {
+      quickReplies: Array.isArray(response.data?.quickReplies) ? response.data.quickReplies : [],
+      suggestedDefaults: Array.isArray(response.data?.suggestedDefaults) ? response.data.suggestedDefaults : [],
+    };
+  },
+
+  /**
+   * POST /api/v1/chat/quick-replies/seed-defaults
+   * Explicitly seed default quick reply templates for the current VENDOR / ORGANIZER account
+   */
+  seedDefaultQuickReplies: async () => {
+    const response = await api.post('/chat/quick-replies/seed-defaults');
+    return Array.isArray(response.data?.quickReplies) ? response.data.quickReplies : [];
+  },
+
+  /**
+   * POST /api/v1/chat/quick-replies
+   * Create a new quick reply template
+   */
+  createQuickReply: async ({ shortcut, title, body, sortOrder = 0 }) => {
+    const response = await api.post('/chat/quick-replies', {
+      shortcut,
+      title,
+      body,
+      sortOrder,
+    });
+    return response.data?.quickReply;
+  },
+
+  /**
+   * PUT /api/v1/chat/quick-replies/{replyId}
+   * Update an existing quick reply template
+   */
+  updateQuickReply: async (replyId, { shortcut, title, body, sortOrder = 0 }) => {
+    const response = await api.put(`/chat/quick-replies/${replyId}`, {
+      shortcut,
+      title,
+      body,
+      sortOrder,
+    });
+    return response.data?.quickReply;
+  },
+
+  /**
+   * DELETE /api/v1/chat/quick-replies/{replyId}
+   * Delete a quick reply template
+   */
+  deleteQuickReply: async (replyId) => {
+    const response = await api.delete(`/chat/quick-replies/${replyId}`);
+    return response.data;
+  },
+
+  /**
+   * GET /api/v1/chat/auto-away
+   * Retrieve Auto-away settings for the current VENDOR / ORGANIZER account
+   */
+  getAutoAwaySettings: async () => {
+    const response = await api.get('/chat/auto-away');
+    return response.data?.settings || null;
+  },
+
+  /**
+   * PUT /api/v1/chat/auto-away
+   * Save Auto-away settings (manual toggle, schedule window, timezone, and PII-checked messageBody)
+   */
+  updateAutoAwaySettings: async ({
+    enabled,
+    scheduleEnabled,
+    startTime,
+    endTime,
+    timezone = 'Asia/Ho_Chi_Minh',
+    messageBody,
+  }) => {
+    const response = await api.put('/chat/auto-away', {
+      enabled: Boolean(enabled),
+      scheduleEnabled: Boolean(scheduleEnabled),
+      startTime,
+      endTime,
+      timezone,
+      messageBody,
+    });
+    return response.data?.settings || null;
   },
 };
