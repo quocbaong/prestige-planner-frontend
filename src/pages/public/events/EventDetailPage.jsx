@@ -54,9 +54,13 @@ const formatTime = (dateStr) => {
   }
 };
 
+const formatCurrency = (val) => {
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+};
+
 const formatPrice = (price) => {
-  if (price === undefined || price === null || price === 0) return 'Miễn phí';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+  if (price === undefined || price === null || Number(price) === 0) return 'Miễn phí';
+  return formatCurrency(price);
 };
 
 const getTicketAvailabilityReason = (ticket, event, now = Date.now()) => {
@@ -109,6 +113,14 @@ const EventDetailPage = () => {
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const isOnline = Boolean(
+    event?.eventFormat === 'ONLINE' ||
+    (event?.tags && (event.tags.includes('ONLINE') || event.tags.includes('VIRTUAL'))) ||
+    (event?.venue && event.venue.toLowerCase().includes('trực tuyến')) ||
+    (event?.city && event.city.toLowerCase() === 'online') ||
+    (event?.address && event.address.toLowerCase().includes('trực tuyến'))
+  );
 
   const [isFavorite, setIsFavorite] = useState(false);
 
@@ -421,10 +433,24 @@ const EventDetailPage = () => {
   };
 
   const getMinPrice = () => {
-    if (!event || !event.ticketTypes || event.ticketTypes.length === 0) return 'Miễn phí';
-    const prices = event.ticketTypes.map(tt => tt.price);
-    const minPrice = Math.min(...prices);
-    return formatPrice(minPrice);
+    if (!event) return 'Miễn phí';
+    let minPrice = event.minPrice !== undefined && event.minPrice !== null ? Number(event.minPrice) : null;
+    let maxPrice = event.maxPrice !== undefined && event.maxPrice !== null ? Number(event.maxPrice) : null;
+
+    if (Array.isArray(event.ticketTypes) && event.ticketTypes.length > 0) {
+      const prices = event.ticketTypes.map(tt => Number(tt.price) || 0);
+      minPrice = Math.min(...prices);
+      maxPrice = Math.max(...prices);
+    } else if (event.price !== undefined && event.price !== null) {
+      minPrice = Number(event.price) || 0;
+      maxPrice = minPrice;
+    }
+
+    if (minPrice === null || isNaN(minPrice)) return 'Miễn phí';
+    if (minPrice === 0 && (maxPrice === 0 || maxPrice === null || isNaN(maxPrice))) return 'Miễn phí';
+    if (minPrice === 0 && maxPrice > 0) return 'Từ 0 ₫';
+    if (minPrice === maxPrice) return formatCurrency(minPrice);
+    return `Từ ${formatCurrency(minPrice)}`;
   };
 
   const getTotalAmount = () => {
@@ -486,8 +512,12 @@ const EventDetailPage = () => {
         }
         setStoredPendingRegistrationId(String(regDetail.id));
         setFlowState('payment_pending');
-        navigate(`/checkout/${regDetail.id}`, {
-          state: { pendingRegistrationId: String(regDetail.id) }
+        navigate(`/order/summary/${regDetail.id}`, {
+          state: { 
+            pendingRegistrationId: String(regDetail.id),
+            isOnline: isOnline,
+            eventData: event
+          }
         });
         return;
       }
@@ -531,8 +561,12 @@ const EventDetailPage = () => {
     if (pendingRegistrationStorageKey) {
       localStorage.setItem(pendingRegistrationStorageKey, String(activeRegistration.id));
     }
-    navigate(`/checkout/${activeRegistration.id}`, {
-      state: { pendingRegistrationId: String(activeRegistration.id) }
+    navigate(`/order/summary/${activeRegistration.id}`, {
+      state: { 
+        pendingRegistrationId: String(activeRegistration.id),
+        isOnline: isOnline,
+        eventData: event
+      }
     });
   };
 
@@ -671,12 +705,18 @@ const EventDetailPage = () => {
 
             <div className="bg-white p-8 rounded-[32px] shadow-sm border border-slate-100 flex items-start gap-5">
               <div className="w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[#5c46e5] text-3xl">location_on</span>
+                <span className="material-symbols-outlined text-[#5c46e5] text-3xl">
+                  {isOnline ? 'videocam' : 'location_on'}
+                </span>
               </div>
               <div>
-                <p className="text-slate-500 text-sm font-medium mb-1">Địa điểm</p>
-                <h3 className="font-bold text-slate-900 text-lg">{event.venue}</h3>
-                <p className="text-slate-500 text-sm">{event.address}, {event.city}</p>
+                <p className="text-slate-500 text-sm font-medium mb-1">{isOnline ? 'Hình thức' : 'Địa điểm'}</p>
+                <h3 className="font-bold text-slate-900 text-lg">
+                  {isOnline ? 'Trực tuyến (Online)' : event.venue}
+                </h3>
+                <p className="text-slate-500 text-sm">
+                  {isOnline ? (event.venue || 'Webinar / Họp trực tuyến') : `${event.address}, ${event.city}`}
+                </p>
               </div>
             </div>
 
@@ -686,7 +726,7 @@ const EventDetailPage = () => {
               </div>
               <div>
                 <p className="text-slate-500 text-sm font-medium mb-1">Giá vé</p>
-                <h3 className="font-bold text-slate-900 text-lg">Từ {getMinPrice()}</h3>
+                <h3 className="font-bold text-slate-900 text-lg">{getMinPrice()}</h3>
                 <p className="text-slate-500 text-sm">Xem chi tiết ở phần đăng ký</p>
               </div>
             </div>
@@ -861,55 +901,59 @@ const EventDetailPage = () => {
                                     </div>
                                   )}
 
-                                  {/* Seat Selection Button */}
-                                  <button
-                                    type="button"
-                                    onClick={() => setIsSeatModalOpen(true)}
-                                    disabled={event.isSalesActive === false}
-                                    className="w-full py-3.5 px-4 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-between transition group active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
-                                  >
-                                    <div className="flex items-center gap-2.5">
-                                      <div className="w-7 h-7 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-600">
-                                        <Armchair className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                                      </div>
-                                      <span>
-                                        {selectedSeats.length > 0 
-                                          ? `Đã chọn ${selectedSeats.length} chỗ ngồi` 
-                                          : 'Xem sơ đồ & Chọn chỗ ngồi'}
-                                      </span>
-                                    </div>
-                                    <span className="text-[11px] font-semibold text-indigo-600 underline flex items-center gap-1">
-                                      {selectedSeats.length > 0 ? 'Đổi ghế' : 'Mở sơ đồ'}
-                                      <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                                    </span>
-                                  </button>
-
-                                  {/* Selected seats badges */}
-                                  {selectedSeats.length > 0 && (
-                                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                                      <div className="flex items-center justify-between mb-2">
-                                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                                          Ghế đã giữ ({selectedSeats.length}):
-                                        </span>
-                                        <button 
-                                          type="button"
-                                          onClick={() => setSelectedSeats([])}
-                                          className="text-[10px] text-slate-400 hover:text-rose-500 font-bold transition"
-                                        >
-                                          Xóa chọn
-                                        </button>
-                                      </div>
-                                      <div className="flex flex-wrap gap-1.5">
-                                        {selectedSeats.map(s => (
-                                          <span 
-                                            key={s.id} 
-                                            className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-mono text-xs font-bold shadow-sm"
-                                          >
-                                            {s.id}
+                                  {/* Seat Selection: Only for Offline / In-Person Events */}
+                                  {!isOnline && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => setIsSeatModalOpen(true)}
+                                        disabled={event.isSalesActive === false}
+                                        className="w-full py-3.5 px-4 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-between transition group active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
+                                      >
+                                        <div className="flex items-center gap-2.5">
+                                          <div className="w-7 h-7 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-600">
+                                            <Armchair className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                                          </div>
+                                          <span>
+                                            {selectedSeats.length > 0 
+                                              ? `Đã chọn ${selectedSeats.length} chỗ ngồi` 
+                                              : 'Xem sơ đồ & Chọn chỗ ngồi'}
                                           </span>
-                                        ))}
-                                      </div>
-                                    </div>
+                                        </div>
+                                        <span className="text-[11px] font-semibold text-indigo-600 underline flex items-center gap-1">
+                                          {selectedSeats.length > 0 ? 'Đổi ghế' : 'Mở sơ đồ'}
+                                          <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                                        </span>
+                                      </button>
+
+                                      {/* Selected seats badges */}
+                                      {selectedSeats.length > 0 && (
+                                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                                          <div className="flex items-center justify-between mb-2">
+                                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                                              Ghế đã giữ ({selectedSeats.length}):
+                                            </span>
+                                            <button 
+                                              type="button"
+                                              onClick={() => setSelectedSeats([])}
+                                              className="text-[10px] text-slate-400 hover:text-rose-500 font-bold transition"
+                                            >
+                                              Xóa chọn
+                                            </button>
+                                          </div>
+                                          <div className="flex flex-wrap gap-1.5">
+                                            {selectedSeats.map(s => (
+                                              <span 
+                                                key={s.id} 
+                                                className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-mono text-xs font-bold shadow-sm"
+                                              >
+                                                {s.id}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </>
                                   )}
                                 </>
                               );
@@ -1166,17 +1210,19 @@ const EventDetailPage = () => {
 
       {!isAttendeeSpace && <LandingFooter />}
 
-      {/* Seat Selection Modal */}
-      <SeatSelectionModal
-        isOpen={isSeatModalOpen}
-        onClose={() => setIsSeatModalOpen(false)}
-        event={event}
-        selectedTicketTypeId={selectedTicketTypeId}
-        currentSelectedSeats={selectedSeats}
-        onConfirmSeats={handleConfirmSeats}
-        maxSeatsAllowed={availability.limit || 10}
-        maxPerOrder={availability.limit || 10}
-      />
+      {/* Seat Selection Modal (Only for Offline / In-Person Events) */}
+      {!isOnline && (
+        <SeatSelectionModal
+          isOpen={isSeatModalOpen}
+          onClose={() => setIsSeatModalOpen(false)}
+          event={event}
+          selectedTicketTypeId={selectedTicketTypeId}
+          currentSelectedSeats={selectedSeats}
+          onConfirmSeats={handleConfirmSeats}
+          maxSeatsAllowed={availability.limit || 10}
+          maxPerOrder={availability.limit || 10}
+        />
+      )}
 
       {/* Contact Event Organizer Modal */}
       {isContactModalOpen && event && (

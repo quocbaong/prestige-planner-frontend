@@ -988,6 +988,83 @@ const UserManagementPage = () => {
                     </span>
                   </div>
                 </div>
+
+                {/* Admin Role Upgrade Control */}
+                {selectedUser.role === 'ATTENDEE' && (
+                  <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-100 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-indigo-900 flex items-center gap-1.5">
+                        <Shield className="w-4 h-4 text-indigo-600" />
+                        Phê duyệt nâng cấp vai trò tài khoản:
+                      </span>
+                      <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider bg-white px-2 py-0.5 rounded-full border border-indigo-200">
+                        Quyền Admin
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-indigo-700 leading-relaxed">
+                      Chấp thuận hồ sơ đăng ký và cấp quyền truy cập Dashboard cho người dùng này:
+                    </p>
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updatedRole = 'ORGANIZER';
+                          setUsers(prev => prev.map(u => u.id === selectedUser.id ? { ...u, role: updatedRole } : u));
+                          setSelectedUser(prev => ({ ...prev, role: updatedRole }));
+                          try {
+                            const reqKey = `prestige_upgrade_request_${selectedUser.id}`;
+                            const reqData = {
+                              id: 'REQ-' + Math.floor(100000 + Math.random() * 900000),
+                              userId: selectedUser.id,
+                              userName: selectedUser.fullName,
+                              userEmail: selectedUser.email,
+                              targetRole: updatedRole,
+                              status: 'APPROVED',
+                              submittedAt: new Date().toISOString(),
+                              approvedAt: new Date().toISOString(),
+                              adminNote: 'Admin đã thẩm định và phê duyệt quyền Nhà tổ chức sự kiện (ORGANIZER) thành công!'
+                            };
+                            localStorage.setItem(reqKey, JSON.stringify(reqData));
+                          } catch(e) {}
+                          showToast(`Đã nâng cấp quyền cho ${selectedUser.fullName || selectedUser.email} thành ORGANIZER!`);
+                        }}
+                        className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>Duyệt làm ORGANIZER</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updatedRole = 'VENDOR';
+                          setUsers(prev => prev.map(u => u.id === selectedUser.id ? { ...u, role: updatedRole } : u));
+                          setSelectedUser(prev => ({ ...prev, role: updatedRole }));
+                          try {
+                            const reqKey = `prestige_upgrade_request_${selectedUser.id}`;
+                            const reqData = {
+                              id: 'REQ-' + Math.floor(100000 + Math.random() * 900000),
+                              userId: selectedUser.id,
+                              userName: selectedUser.fullName,
+                              userEmail: selectedUser.email,
+                              targetRole: updatedRole,
+                              status: 'APPROVED',
+                              submittedAt: new Date().toISOString(),
+                              approvedAt: new Date().toISOString(),
+                              adminNote: 'Admin đã thẩm định và phê duyệt quyền Đối tác dịch vụ (VENDOR) thành công!'
+                            };
+                            localStorage.setItem(reqKey, JSON.stringify(reqData));
+                          } catch(e) {}
+                          showToast(`Đã nâng cấp quyền cho ${selectedUser.fullName || selectedUser.email} thành VENDOR!`);
+                        }}
+                        className="flex-1 py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>Duyệt làm VENDOR</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Footer */}

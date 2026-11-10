@@ -34,6 +34,8 @@ const EventDetailPage = lazyPage(() => import('@/pages/public/events/EventDetail
 const InvitationAcceptPage = lazyPage(() => import('@/pages/public/invitations/InvitationAcceptPage'));
 const PaymentResultPage = lazyPage(() => import('@/pages/public/payment/PaymentResultPage'));
 const CheckoutPage = lazyPage(() => import('@/pages/public/payment/CheckoutPage'));
+const OrderSummaryPage = lazyPage(() => import('@/pages/public/order/OrderSummaryPage'));
+const GuestTicketViewPage = lazyPage(() => import('@/pages/public/tickets/GuestTicketViewPage'));
 
 const DashboardPage = lazyPage(() => import('@/pages/admin/dashboard/DashboardPage'));
 const GlobalEventsPage = lazyPage(() => import('@/pages/admin/events/GlobalEventsPage'));
@@ -120,6 +122,9 @@ const AppRouter = () => {
         <Route path="/invitations/:token" element={<InvitationAcceptPage />} />
         <Route path="/payment-result" element={<PaymentResultPage />} />
         <Route path="/checkout/:registrationId" element={<CheckoutPage />} />
+        <Route path="/order/summary/:registrationId" element={<OrderSummaryPage />} />
+        <Route path="/order-summary/:registrationId" element={<OrderSummaryPage />} />
+        <Route path="/tickets/guest-view" element={<GuestTicketViewPage />} />
 
         {/* Organizer Protected Routes - With Sidebar/Header */}
         <Route path="/admin" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminLayout /></ProtectedRoute>}>

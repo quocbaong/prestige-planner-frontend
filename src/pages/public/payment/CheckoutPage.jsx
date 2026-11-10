@@ -516,10 +516,19 @@ const CheckoutPage = () => {
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="text-base font-extrabold text-slate-900 tracking-tight">
-                  Thanh toán đơn hàng
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-indigo-600">
+                    {isSuccess ? 'Bước 4 / 4' : 'Bước 3 / 4'}
+                  </span>
+                  <span className="text-slate-300">•</span>
+                  <span className="text-[11px] font-bold text-slate-400">
+                    {isSuccess ? 'Hoàn tất & Nhận vé' : 'Thanh toán đơn hàng'}
+                  </span>
+                </div>
+                <h1 className="text-base font-extrabold text-slate-900 tracking-tight leading-none">
+                  {isSuccess ? 'Thanh toán thành công' : 'Thanh toán đơn hàng'}
                 </h1>
-                <p className="text-xs text-slate-500 font-medium flex items-center gap-1">
+                <p className="text-[11px] text-slate-500 font-medium flex items-center gap-1 mt-1">
                   <Lock className="w-3 h-3 text-emerald-600" />
                   Bảo chứng tự động bởi VietQR & PayOS
                 </p>
@@ -528,38 +537,50 @@ const CheckoutPage = () => {
           </div>
 
           {/* Center: Checkout Stepper (Hidden on small mobile) */}
-          <div className="hidden md:flex items-center gap-2.5 text-xs font-bold">
-            <div className="flex items-center gap-2 text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200/60">
-              <CheckCircle2 className="w-4 h-4" />
+          <div className="hidden lg:flex items-center gap-2 text-xs font-bold">
+            {/* Step 1 */}
+            <div className="flex items-center gap-1.5 text-emerald-600 bg-emerald-50 px-2.5 py-1.5 rounded-full border border-emerald-200/60">
+              <CheckCircle2 className="w-3.5 h-3.5" />
               <span>1. Chọn vé</span>
             </div>
-            <div className="w-6 h-px bg-slate-300" />
+            <div className="w-3.5 h-px bg-slate-300" />
+
+            {/* Step 2 */}
+            <div className="flex items-center gap-1.5 text-emerald-600 bg-emerald-50 px-2.5 py-1.5 rounded-full border border-emerald-200/60">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>2. Tóm tắt & Phân bổ</span>
+            </div>
+            <div className="w-3.5 h-px bg-slate-300" />
+
+            {/* Step 3 */}
             <div
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border ${
                 isSuccess
                   ? 'text-emerald-600 bg-emerald-50 border-emerald-200/60'
-                  : 'text-indigo-700 bg-indigo-50 border-indigo-200 shadow-2xs'
+                  : 'text-indigo-700 bg-indigo-50 border-indigo-200 shadow-2xs font-black'
               }`}
             >
               {isSuccess ? (
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 className="w-3.5 h-3.5" />
               ) : (
                 <span className="w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center font-black">
-                  2
+                  3
                 </span>
               )}
-              <span>2. Thanh toán QR</span>
+              <span>3. Thanh toán QR</span>
             </div>
-            <div className="w-6 h-px bg-slate-300" />
+            <div className="w-3.5 h-px bg-slate-300" />
+
+            {/* Step 4 */}
             <div
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border ${
                 isSuccess
-                  ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
+                  ? 'text-indigo-700 bg-indigo-50 border-indigo-200 shadow-2xs font-black'
                   : 'text-slate-400 bg-slate-100/80 border-slate-200/60'
               }`}
             >
-              <Ticket className="w-4 h-4" />
-              <span>3. Nhận vé điện tử</span>
+              <Ticket className="w-3.5 h-3.5" />
+              <span>4. Nhận vé điện tử</span>
             </div>
           </div>
 

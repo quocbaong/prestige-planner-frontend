@@ -25,7 +25,11 @@ import {
   Trash2,
   Sparkles,
   User,
-  ListOrdered
+  ListOrdered,
+  Video,
+  Building2,
+  Link as LinkIcon,
+  Lock
 } from 'lucide-react';
 import { eventService } from '@/services/events/eventService';
 import { scheduleService } from '@/services/organizer/scheduleService';
@@ -42,6 +46,12 @@ const CATEGORIES = [
   { value: 'OTHER', label: 'Khác', icon: HelpCircle, color: 'from-slate-500 to-slate-700', bg: 'bg-slate-50 dark:bg-slate-900/20', text: 'text-slate-600' },
 ];
 
+const ONLINE_PLATFORMS = [
+  { value: 'ZOOM', label: 'Zoom Meetings', icon: Video, color: 'text-blue-600', bg: 'bg-blue-50 border-blue-200' },
+  { value: 'GOOGLE_MEET', label: 'Google Meet', icon: Video, color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-200' },
+  { value: 'TEAMS', label: 'Microsoft Teams', icon: Video, color: 'text-indigo-600', bg: 'bg-indigo-50 border-indigo-200' },
+];
+
 const CreateEventPage = () => {
   const navigate = useNavigate();
   const redirectPath = '/organizer/events';
@@ -56,9 +66,18 @@ const CreateEventPage = () => {
     title: '',
     description: '',
     category: 'TECH',
+    eventFormat: 'OFFLINE', // 'OFFLINE' | 'ONLINE'
+    // Offline location fields
     venue: '',
     address: '',
     city: '',
+    // Online meeting fields
+    onlinePlatform: 'ZOOM',
+    meetingUrl: '',
+    meetingId: '',
+    meetingPassword: '',
+    accessInstructions: '',
+    // Common date & capacity fields
     startDate: '',
     endDate: '',
     registrationDeadline: '',
@@ -142,48 +161,94 @@ const CreateEventPage = () => {
 
   // Sample templates to quickly populate standard schedule
   const handleLoadSampleSchedules = () => {
-    setSchedules([
-      {
-        id: 'sample-1',
-        startTime: '08:00',
-        endTime: '08:30',
-        title: 'Check-in & Đón tiếp đại biểu',
-        description: 'Đón tiếp khách mời, phát tài liệu và thẻ đeo đại biểu',
-        speaker: 'Ban Lễ Tân',
-        location: form.venue || 'Sảnh chính (Main Lobby)',
-        icon: 'how_to_reg'
-      },
-      {
-        id: 'sample-2',
-        startTime: '08:30',
-        endTime: '09:30',
-        title: 'Khai mạc & Giới thiệu chương trình',
-        description: 'Tuyên bố lý do, giới thiệu đoàn chủ tọa và phát biểu khai mạc',
-        speaker: 'Ban Tổ Chức',
-        location: 'Hội trường chính',
-        icon: 'campaign'
-      },
-      {
-        id: 'sample-3',
-        startTime: '09:45',
-        endTime: '11:30',
-        title: 'Thuyết trình chuyên đề & Tọa đàm thảo luận',
-        description: 'Báo cáo chuyên sâu và phần hỏi đáp trực tiếp cùng các chuyên gia hàng đầu',
-        speaker: 'Chuyên gia khách mời',
-        location: 'Hội trường chính',
-        icon: 'groups'
-      },
-      {
-        id: 'sample-4',
-        startTime: '11:30',
-        endTime: '12:00',
-        title: 'Tổng kết & Bế mạc sự kiện',
-        description: 'Lời cảm ơn từ ban tổ chức, chụp ảnh lưu niệm và trao chứng nhận tham gia',
-        speaker: 'Ban Tổ Chức',
-        location: 'Sân khấu trung tâm',
-        icon: 'workspace_premium'
-      }
-    ]);
+    if (form.eventFormat === 'ONLINE') {
+      const platformObj = ONLINE_PLATFORMS.find(p => p.value === form.onlinePlatform) || ONLINE_PLATFORMS[0];
+      setSchedules([
+        {
+          id: 'sample-1',
+          startTime: '08:00',
+          endTime: '08:30',
+          title: 'Mở phòng họp & Điểm danh trực tuyến',
+          description: 'Ban tổ chức mở phòng chờ, kiểm tra âm thanh, camera và điểm danh thành viên tham gia',
+          speaker: 'Ban Kỹ thuật & Điều phối',
+          location: `Phòng chờ ${platformObj.label}`,
+          icon: 'how_to_reg'
+        },
+        {
+          id: 'sample-2',
+          startTime: '08:30',
+          endTime: '09:00',
+          title: 'Khai mạc Webinar & Giới thiệu chương trình',
+          description: 'Tuyên bố lý do, phổ biến nội quy phòng họp trực tuyến và giới thiệu diễn giả',
+          speaker: 'Ban Tổ Chức / Host',
+          location: platformObj.label,
+          icon: 'campaign'
+        },
+        {
+          id: 'sample-3',
+          startTime: '09:00',
+          endTime: '11:00',
+          title: 'Thuyết trình chuyên đề & Thảo luận Q&A trực tuyến',
+          description: 'Diễn giả trình bày slide chuyên môn và giải đáp câu hỏi trực tiếp qua khung chat và mic',
+          speaker: 'Chuyên gia khách mời',
+          location: platformObj.label,
+          icon: 'groups'
+        },
+        {
+          id: 'sample-4',
+          startTime: '11:00',
+          endTime: '11:30',
+          title: 'Tổng kết, Khảo sát & Bế mạc Webinar',
+          description: 'Gửi link khảo sát đánh giá, chia sẻ tài liệu số và lời cảm ơn từ ban tổ chức',
+          speaker: 'Ban Tổ Chức',
+          location: platformObj.label,
+          icon: 'workspace_premium'
+        }
+      ]);
+    } else {
+      setSchedules([
+        {
+          id: 'sample-1',
+          startTime: '08:00',
+          endTime: '08:30',
+          title: 'Check-in & Đón tiếp đại biểu',
+          description: 'Đón tiếp khách mời, phát tài liệu và thẻ đeo đại biểu',
+          speaker: 'Ban Lễ Tân',
+          location: form.venue || 'Sảnh chính (Main Lobby)',
+          icon: 'how_to_reg'
+        },
+        {
+          id: 'sample-2',
+          startTime: '08:30',
+          endTime: '09:30',
+          title: 'Khai mạc & Giới thiệu chương trình',
+          description: 'Tuyên bố lý do, giới thiệu đoàn chủ tọa và phát biểu khai mạc',
+          speaker: 'Ban Tổ Chức',
+          location: 'Hội trường chính',
+          icon: 'campaign'
+        },
+        {
+          id: 'sample-3',
+          startTime: '09:45',
+          endTime: '11:30',
+          title: 'Thuyết trình chuyên đề & Tọa đàm thảo luận',
+          description: 'Báo cáo chuyên sâu và phần hỏi đáp trực tiếp cùng các chuyên gia hàng đầu',
+          speaker: 'Chuyên gia khách mời',
+          location: 'Hội trường chính',
+          icon: 'groups'
+        },
+        {
+          id: 'sample-4',
+          startTime: '11:30',
+          endTime: '12:00',
+          title: 'Tổng kết & Bế mạc sự kiện',
+          description: 'Lời cảm ơn từ ban tổ chức, chụp ảnh lưu niệm và trao chứng nhận tham gia',
+          speaker: 'Ban Tổ Chức',
+          location: 'Sân khấu trung tâm',
+          icon: 'workspace_premium'
+        }
+      ]);
+    }
   };
 
   const handleStepNext = () => {
@@ -196,9 +261,24 @@ const CreateEventPage = () => {
 
     // Validation for Step 2
     if (step === 2) {
-      if (!form.venue.trim()) return setError('Vui lòng nhập tên địa điểm');
-      if (!form.city.trim()) return setError('Vui lòng nhập thành phố');
-      if (!form.address.trim()) return setError('Vui lòng nhập địa chỉ chi tiết');
+      if (form.eventFormat === 'OFFLINE') {
+        if (!form.venue.trim()) return setError('Vui lòng nhập tên địa điểm tổ chức');
+        if (!form.city.trim()) return setError('Vui lòng nhập thành phố');
+        if (!form.address.trim()) return setError('Vui lòng nhập địa chỉ chi tiết');
+      } else {
+        // Đối với sự kiện Online: Link phòng họp là tùy chọn, có thể bổ sung sau
+        if (form.meetingUrl?.trim()) {
+          try {
+            const parsed = new URL(form.meetingUrl.trim());
+            if (!['http:', 'https:'].includes(parsed.protocol)) {
+              return setError('Link phòng họp phải bắt đầu bằng http:// hoặc https://');
+            }
+          } catch {
+            return setError('Định dạng Link phòng họp không hợp lệ (cần bắt đầu bằng https://)');
+          }
+        }
+      }
+
       if (!form.maxAttendees) return setError('Vui lòng nhập số lượng người tham gia tối đa');
       if (parseInt(form.maxAttendees) <= 0) return setError('Số lượng người tham gia tối đa phải lớn hơn 0');
       if (!form.startDate) return setError('Vui lòng nhập thời gian bắt đầu');
@@ -248,13 +328,38 @@ const CreateEventPage = () => {
         uploadedThumbnailUrl = eventService.resolveMediaUrl(uploadResponse.data.url);
       }
 
+      const isOnline = form.eventFormat === 'ONLINE';
+      const platformObj = ONLINE_PLATFORMS.find(p => p.value === form.onlinePlatform) || ONLINE_PLATFORMS[0];
+      const platformLabel = platformObj.label;
+
+      const venueValue = isOnline ? `Trực tuyến (${platformLabel})` : form.venue;
+      const addressValue = isOnline
+        ? (form.meetingUrl?.trim() || `Trực tuyến qua ${platformLabel} (Link phòng họp sẽ được cập nhật sau)`)
+        : form.address;
+      const cityValue = isOnline ? 'Online' : form.city;
+
+      const tags = isOnline ? ['ONLINE', 'VIRTUAL', form.onlinePlatform] : ['OFFLINE', 'IN_PERSON'];
+
+      let fullDescription = form.description;
+      if (isOnline) {
+        const onlineDetails = [];
+        onlineDetails.push(`\n\n📌 THÔNG TIN THAM DỰ TRỰC TUYẾN:`);
+        onlineDetails.push(`- Hình thức: Trực tuyến (Online Webinar)`);
+        onlineDetails.push(`- Nền tảng: ${platformLabel}`);
+        onlineDetails.push(`- Link tham gia: ${form.meetingUrl?.trim() || 'Ban tổ chức sẽ cập nhật link phòng họp trước giờ diễn ra sự kiện'}`);
+        if (form.meetingId?.trim()) onlineDetails.push(`- ID phòng họp: ${form.meetingId.trim()}`);
+        if (form.meetingPassword?.trim()) onlineDetails.push(`- Mật khẩu (Passcode): ${form.meetingPassword.trim()}`);
+        if (form.accessInstructions?.trim()) onlineDetails.push(`- Hướng dẫn truy cập: ${form.accessInstructions.trim()}`);
+        fullDescription += onlineDetails.join('\n');
+      }
+
       const payload = {
         title: form.title,
-        description: form.description,
+        description: fullDescription,
         category: form.category,
-        venue: form.venue,
-        address: form.address,
-        city: form.city,
+        venue: venueValue,
+        address: addressValue,
+        city: cityValue,
         startDate: new Date(form.startDate).toISOString(),
         endDate: new Date(form.endDate).toISOString(),
         registrationDeadline: form.registrationDeadline ? new Date(form.registrationDeadline).toISOString() : undefined,
@@ -264,7 +369,7 @@ const CreateEventPage = () => {
         bannerUrl: uploadedThumbnailUrl,
         // Múi giờ của máy organizer; backend tự quy về "UTC" nếu trống (EventRepositoryCustomImpl.timezone).
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        tags: [],
+        tags: tags,
       };
 
       const res = await eventService.createEvent(payload);
@@ -349,8 +454,8 @@ const CreateEventPage = () => {
           <div className="flex items-center justify-between mb-4">
             <span className="text-xs font-black text-indigo-600 uppercase tracking-widest">Bước {step} trên 4</span>
             <span className="text-xs font-bold text-slate-400">
-              {step === 1 && 'Thông tin cơ bản'}
-              {step === 2 && 'Thời gian, Địa điểm & Quy mô'}
+              {step === 1 && 'Thông tin cơ bản & Hình thức'}
+              {step === 2 && (form.eventFormat === 'ONLINE' ? 'Nền tảng trực tuyến, Thời gian & Quy mô' : 'Thời gian, Địa điểm & Quy mô')}
               {step === 3 && 'Lịch trình sự kiện (Timeline)'}
               {step === 4 && 'Hình ảnh & Hoàn tất'}
             </span>
@@ -385,7 +490,7 @@ const CreateEventPage = () => {
                 </span>
                 <span className="text-[11px] uppercase tracking-wider hidden sm:inline">
                   {num === 1 && 'Cơ bản'}
-                  {num === 2 && 'Địa điểm'}
+                  {num === 2 && (form.eventFormat === 'ONLINE' ? 'Trực tuyến' : 'Địa điểm')}
                   {num === 3 && 'Lịch trình'}
                   {num === 4 && 'Hoàn tất'}
                 </span>
@@ -510,10 +615,82 @@ const CreateEventPage = () => {
                       })}
                     </div>
                   </div>
+
+                  {/* Event Format Selection (OFFLINE vs ONLINE) */}
+                  <div className="space-y-3 pt-4 border-t border-slate-100">
+                    <div>
+                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                        Hình thức tổ chức sự kiện *
+                      </label>
+                      <p className="text-xs text-slate-400 font-medium ml-1 mt-0.5">
+                        Chọn hình thức tổ chức để thiết lập thông tin địa điểm hoặc phòng họp trực tuyến phù hợp.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* OFFLINE CARD */}
+                      <div
+                        onClick={() => setForm(p => ({ ...p, eventFormat: 'OFFLINE' }))}
+                        className={`p-5 rounded-2xl border-2 cursor-pointer flex items-start gap-4 transition-all duration-200 ${
+                          form.eventFormat === 'OFFLINE'
+                            ? 'border-indigo-600 bg-indigo-50/50 shadow-md shadow-indigo-100 dark:shadow-none'
+                            : 'border-slate-100 bg-white hover:border-slate-200'
+                        }`}
+                      >
+                        <div className={`p-3 rounded-xl shrink-0 ${
+                          form.eventFormat === 'OFFLINE' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          <Building2 className="w-6 h-6" />
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-black text-sm text-slate-900">Trực tiếp (Offline)</span>
+                            {form.eventFormat === 'OFFLINE' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">
+                                Đã chọn
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                            Diễn ra tại địa điểm thực tế, hội trường, sân khấu. Khách tham gia check-in tại quầy bằng mã QR.
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* ONLINE CARD */}
+                      <div
+                        onClick={() => setForm(p => ({ ...p, eventFormat: 'ONLINE' }))}
+                        className={`p-5 rounded-2xl border-2 cursor-pointer flex items-start gap-4 transition-all duration-200 ${
+                          form.eventFormat === 'ONLINE'
+                            ? 'border-indigo-600 bg-indigo-50/50 shadow-md shadow-indigo-100 dark:shadow-none'
+                            : 'border-slate-100 bg-white hover:border-slate-200'
+                        }`}
+                      >
+                        <div className={`p-3 rounded-xl shrink-0 ${
+                          form.eventFormat === 'ONLINE' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          <Video className="w-6 h-6" />
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-black text-sm text-slate-900">Trực tuyến (Online)</span>
+                            {form.eventFormat === 'ONLINE' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">
+                                Đã chọn
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                            Tổ chức qua Zoom, Google Meet, Teams hoặc Livestream. Khách tham gia trực tuyến qua link phòng họp.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </Motion.div>
               )}
 
-              {/* STEP 2: TIME & LOCATION */}
+              {/* STEP 2: TIME, LOCATION OR ONLINE MEETING */}
               {step === 2 && (
                 <Motion.div
                   key="step2"
@@ -525,62 +702,189 @@ const CreateEventPage = () => {
                 >
                   <div className="border-b border-slate-100 pb-4">
                     <h3 className="text-lg font-black text-slate-800 font-headline flex items-center gap-2">
-                      <MapPin className="w-5 h-5 text-indigo-600" />
-                      Thời gian, Địa điểm & Quy mô
+                      {form.eventFormat === 'ONLINE' ? (
+                        <>
+                          <Video className="w-5 h-5 text-indigo-600" />
+                          Nền tảng trực tuyến, Thời gian & Quy mô
+                        </>
+                      ) : (
+                        <>
+                          <MapPin className="w-5 h-5 text-indigo-600" />
+                          Thời gian, Địa điểm & Quy mô
+                        </>
+                      )}
                     </h3>
-                    <p className="text-xs text-slate-400 font-medium">Xác định địa điểm, thời gian diễn ra và số lượng người tham gia.</p>
+                    <p className="text-xs text-slate-400 font-medium">
+                      {form.eventFormat === 'ONLINE'
+                        ? 'Cấu hình link phòng họp, nền tảng phát sóng và thời gian diễn ra sự kiện trực tuyến.'
+                        : 'Xác định địa điểm tổ chức, thời gian diễn ra và số lượng người tham gia.'}
+                    </p>
                   </div>
 
-                  {/* Location Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Venue */}
-                    <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
-                        Tên địa điểm *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        name="venue"
-                        value={form.venue}
-                        onChange={handleInputChange}
-                        placeholder="Ví dụ: Trung tâm Hội nghị Quốc gia"
-                        className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
-                      />
-                    </div>
+                  {/* CONDITIONAL: OFFLINE LOCATION GRID */}
+                  {form.eventFormat === 'OFFLINE' ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Venue */}
+                      <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                          Tên địa điểm tổ chức *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          name="venue"
+                          value={form.venue}
+                          onChange={handleInputChange}
+                          placeholder="Ví dụ: Trung tâm Hội nghị Quốc gia"
+                          className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                        />
+                      </div>
 
-                    {/* City */}
-                    <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
-                        Thành phố *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        name="city"
-                        value={form.city}
-                        onChange={handleInputChange}
-                        placeholder="Ví dụ: Hà Nội"
-                        className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
-                      />
-                    </div>
+                      {/* City */}
+                      <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                          Thành phố *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          name="city"
+                          value={form.city}
+                          onChange={handleInputChange}
+                          placeholder="Ví dụ: Hà Nội"
+                          className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                        />
+                      </div>
 
-                    {/* Detailed Address */}
-                    <div className="space-y-2 md:col-span-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
-                        Địa chỉ chi tiết *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        name="address"
-                        value={form.address}
-                        onChange={handleInputChange}
-                        placeholder="Ví dụ: Số 57 Phạm Hùng, Mễ Trì, Nam Từ Liêm"
-                        className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
-                      />
+                      {/* Detailed Address */}
+                      <div className="space-y-2 md:col-span-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                          Địa chỉ chi tiết *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          name="address"
+                          value={form.address}
+                          onChange={handleInputChange}
+                          placeholder="Ví dụ: Số 57 Phạm Hùng, Mễ Trì, Nam Từ Liêm"
+                          className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                        />
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    /* CONDITIONAL: ONLINE MEETING DETAILS */
+                    <div className="space-y-6">
+                      {/* Platform Selection */}
+                      <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                          Nền tảng phát sóng / Họp trực tuyến *
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                          {ONLINE_PLATFORMS.map((plat) => {
+                            const Icon = plat.icon;
+                            const isSelected = form.onlinePlatform === plat.value;
+                            return (
+                              <button
+                                key={plat.value}
+                                type="button"
+                                onClick={() => setForm(p => ({ ...p, onlinePlatform: plat.value }))}
+                                className={`p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-2.5 transition-all cursor-pointer ${
+                                  isSelected
+                                    ? 'border-indigo-600 bg-indigo-50/60 shadow-sm'
+                                    : 'border-slate-100 bg-white hover:border-slate-200'
+                                }`}
+                              >
+                                <div className={`p-2.5 rounded-xl ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                                  <Icon className="w-5 h-5" />
+                                </div>
+                                <span className={`text-xs font-bold ${isSelected ? 'text-indigo-900' : 'text-slate-700'}`}>
+                                  {plat.label}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Meeting URL */}
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1 flex items-center gap-1.5">
+                            <LinkIcon className="w-3.5 h-3.5 text-indigo-500" />
+                            Link phòng họp / Họp trực tuyến
+                          </label>
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-500">
+                            Không bắt buộc - Có thể bổ sung sau
+                          </span>
+                        </div>
+                        <input
+                          type="url"
+                          name="meetingUrl"
+                          value={form.meetingUrl}
+                          onChange={handleInputChange}
+                          placeholder={
+                            form.onlinePlatform === 'ZOOM'
+                              ? 'Ví dụ: https://zoom.us/j/1234567890 (Tùy chọn)'
+                              : form.onlinePlatform === 'GOOGLE_MEET'
+                              ? 'Ví dụ: https://meet.google.com/abc-defg-hij (Tùy chọn)'
+                              : 'Ví dụ: https://teams.microsoft.com/l/meetup-join/... (Tùy chọn)'
+                          }
+                          className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                        />
+                        <p className="text-[11px] text-slate-400 font-medium ml-1">
+                          Bạn có thể để trống và bổ sung link này sau khi tạo sự kiện. Hệ thống sẽ gửi cho người tham dự sau khi đăng ký hoặc mua vé thành công.
+                        </p>
+                      </div>
+
+                      {/* Meeting ID & Password */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                            ID phòng họp (Meeting ID)
+                          </label>
+                          <input
+                            type="text"
+                            name="meetingId"
+                            value={form.meetingId}
+                            onChange={handleInputChange}
+                            placeholder="Ví dụ: 890 1234 5678 (Tùy chọn)"
+                            className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1 flex items-center gap-1.5">
+                            <Lock className="w-3.5 h-3.5 text-slate-400" />
+                            Mật khẩu / Passcode phòng họp
+                          </label>
+                          <input
+                            type="text"
+                            name="meetingPassword"
+                            value={form.meetingPassword}
+                            onChange={handleInputChange}
+                            placeholder="Ví dụ: 123456 (Tùy chọn)"
+                            className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Access Instructions */}
+                      <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                          Hướng dẫn tham gia & Quy định phòng họp
+                        </label>
+                        <textarea
+                          rows={3}
+                          name="accessInstructions"
+                          value={form.accessInstructions}
+                          onChange={handleInputChange}
+                          placeholder="Ví dụ: Vui lòng vào phòng trước 10 phút để kiểm tra âm thanh, đặt tên hiển thị đúng với thông tin đăng ký..."
+                          className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-semibold text-slate-800 placeholder-slate-400 resize-none text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   {/* Max Attendees */}
                   <div className="space-y-2 pt-4 border-t border-slate-50">
@@ -943,21 +1247,54 @@ const CreateEventPage = () => {
                     <h4 className="text-xs font-black uppercase tracking-widest text-slate-500">
                       Tóm tắt sự kiện sắp tạo
                     </h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
                       <div>
                         <span className="text-slate-400">Tên sự kiện:</span>
                         <p className="font-bold text-slate-800">{form.title || 'Chưa đặt tên'}</p>
                       </div>
+
                       <div>
-                        <span className="text-slate-400">Địa điểm:</span>
-                        <p className="font-bold text-slate-800">{form.venue ? `${form.venue}, ${form.city}` : 'Chưa có'}</p>
+                        <span className="text-slate-400">Hình thức tổ chức:</span>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          {form.eventFormat === 'ONLINE' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-blue-100 text-blue-700">
+                              <Video className="w-3 h-3" />
+                              Trực tuyến (Online)
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-indigo-100 text-indigo-700">
+                              <Building2 className="w-3 h-3" />
+                              Trực tiếp (Offline)
+                            </span>
+                          )}
+                        </div>
                       </div>
+
+                      <div>
+                        <span className="text-slate-400">
+                          {form.eventFormat === 'ONLINE' ? 'Nền tảng & Phòng họp:' : 'Địa điểm tổ chức:'}
+                        </span>
+                        <p className="font-bold text-slate-800 break-words">
+                          {form.eventFormat === 'ONLINE'
+                            ? `${(ONLINE_PLATFORMS.find(p => p.value === form.onlinePlatform) || ONLINE_PLATFORMS[0]).label} • ${form.meetingUrl?.trim() || 'Link sẽ được bổ sung sau'}`
+                            : (form.venue ? `${form.venue}, ${form.city}` : 'Chưa có')}
+                        </p>
+                      </div>
+
+                      <div>
+                        <span className="text-slate-400">Quy mô tối đa:</span>
+                        <p className="font-bold text-slate-800">
+                          {form.maxAttendees ? `${form.maxAttendees} người tham dự` : 'Chưa giới hạn'}
+                        </p>
+                      </div>
+
                       <div>
                         <span className="text-slate-400">Thời gian:</span>
                         <p className="font-bold text-slate-800">
                           {form.startDate ? new Date(form.startDate).toLocaleString('vi-VN') : '—'}
                         </p>
                       </div>
+
                       <div>
                         <span className="text-slate-400">Lịch trình làm việc:</span>
                         <p className="font-black text-indigo-600">

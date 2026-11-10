@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   User,
   Mail,
@@ -17,12 +18,15 @@ import {
   Eye,
   EyeOff,
   Save,
-  Loader2
+  Loader2,
+  Sparkles,
+  ArrowRight
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
 
 const UserProfileModal = ({ isOpen, onClose, role }) => {
+  const navigate = useNavigate();
   const { user, updateUser } = useAuth();
   const currentRole = role || user?.role || 'ORGANIZER';
 
@@ -568,6 +572,30 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                           className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
+                    </div>
+
+                    {/* Attendee Upgrade to Organizer/Vendor Banner */}
+                    <div className="mt-4 p-4 rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-blue-50 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                          <Sparkles className="w-4 h-4 text-indigo-600" />
+                          Nâng cấp lên Nhà tổ chức / Đối tác Vendor
+                        </div>
+                        <p className="text-[11px] text-indigo-700">
+                          Tạo sự kiện, phát hành vé hoặc mở bán dịch vụ trên Marketplace
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          navigate('/attendee/settings?tab=upgrade');
+                        }}
+                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition shadow-sm whitespace-nowrap cursor-pointer flex items-center gap-1 self-start sm:self-auto"
+                      >
+                        <span>Nâng cấp ngay</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </>
                 )}
