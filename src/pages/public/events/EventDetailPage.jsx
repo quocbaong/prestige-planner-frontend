@@ -52,9 +52,13 @@ const formatTime = (dateStr) => {
   }
 };
 
+const formatCurrency = (val) => {
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+};
+
 const formatPrice = (price) => {
-  if (price === undefined || price === null || price === 0) return 'Miễn phí';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+  if (price === undefined || price === null || Number(price) === 0) return 'Miễn phí';
+  return formatCurrency(price);
 };
 
 const getTicketAvailabilityReason = (ticket, event, now = Date.now()) => {
@@ -393,10 +397,24 @@ const EventDetailPage = () => {
   };
 
   const getMinPrice = () => {
-    if (!event || !event.ticketTypes || event.ticketTypes.length === 0) return 'Miễn phí';
-    const prices = event.ticketTypes.map(tt => tt.price);
-    const minPrice = Math.min(...prices);
-    return formatPrice(minPrice);
+    if (!event) return 'Miễn phí';
+    let minPrice = event.minPrice !== undefined && event.minPrice !== null ? Number(event.minPrice) : null;
+    let maxPrice = event.maxPrice !== undefined && event.maxPrice !== null ? Number(event.maxPrice) : null;
+
+    if (Array.isArray(event.ticketTypes) && event.ticketTypes.length > 0) {
+      const prices = event.ticketTypes.map(tt => Number(tt.price) || 0);
+      minPrice = Math.min(...prices);
+      maxPrice = Math.max(...prices);
+    } else if (event.price !== undefined && event.price !== null) {
+      minPrice = Number(event.price) || 0;
+      maxPrice = minPrice;
+    }
+
+    if (minPrice === null || isNaN(minPrice)) return 'Miễn phí';
+    if (minPrice === 0 && (maxPrice === 0 || maxPrice === null || isNaN(maxPrice))) return 'Miễn phí';
+    if (minPrice === 0 && maxPrice > 0) return 'Từ 0 ₫';
+    if (minPrice === maxPrice) return formatCurrency(minPrice);
+    return `Từ ${formatCurrency(minPrice)}`;
   };
 
   const getTotalAmount = () => {
@@ -672,7 +690,7 @@ const EventDetailPage = () => {
               </div>
               <div>
                 <p className="text-slate-500 text-sm font-medium mb-1">Giá vé</p>
-                <h3 className="font-bold text-slate-900 text-lg">Từ {getMinPrice()}</h3>
+                <h3 className="font-bold text-slate-900 text-lg">{getMinPrice()}</h3>
                 <p className="text-slate-500 text-sm">Xem chi tiết ở phần đăng ký</p>
               </div>
             </div>

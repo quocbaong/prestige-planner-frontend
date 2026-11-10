@@ -42,21 +42,47 @@ const formatDate = (dateStr) => {
   });
 };
 
+const formatCurrency = (val) => {
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+};
+
 const formatPrice = (price) => {
-  if (price === undefined || price === null || price === 0) return 'Miễn phí';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+  if (price === undefined || price === null || Number(price) === 0) return 'Miễn phí';
+  return formatCurrency(price);
 };
 
 const getItemPriceLabel = (item) => {
   if (!item) return 'Miễn phí';
-  if (item.ticketTypes && item.ticketTypes.length > 0) {
+
+  let minPrice = item.minPrice !== undefined && item.minPrice !== null ? Number(item.minPrice) : null;
+  let maxPrice = item.maxPrice !== undefined && item.maxPrice !== null ? Number(item.maxPrice) : null;
+
+  if (Array.isArray(item.ticketTypes) && item.ticketTypes.length > 0) {
     const prices = item.ticketTypes.map(t => Number(t.price) || 0);
-    const minPrice = Math.min(...prices);
-    if (minPrice === 0) return 'Miễn phí';
-    return `Từ ${formatPrice(minPrice)}`;
+    minPrice = Math.min(...prices);
+    maxPrice = Math.max(...prices);
+  } else if (item.price !== undefined && item.price !== null) {
+    minPrice = Number(item.price) || 0;
+    maxPrice = minPrice;
   }
-  if (item.price) return formatPrice(item.price);
-  return 'Miễn phí';
+
+  if (minPrice === null || isNaN(minPrice)) {
+    return 'Miễn phí';
+  }
+
+  if (minPrice === 0 && (maxPrice === 0 || maxPrice === null || isNaN(maxPrice))) {
+    return 'Miễn phí';
+  }
+
+  if (minPrice === 0 && maxPrice > 0) {
+    return 'Từ 0 ₫';
+  }
+
+  if (minPrice === maxPrice) {
+    return formatCurrency(minPrice);
+  }
+
+  return `Từ ${formatCurrency(minPrice)}`;
 };
 
 const AttendeeDashboardPage = () => {
