@@ -10,15 +10,16 @@ import {
   HelpCircle,
   Megaphone,
   MessageSquare,
+  ShieldAlert,
   Sparkles,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, createElement } from 'react';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
 
-const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, badge, onClick }) => (
+const SidebarItem = ({ icon, label, active = false, isCollapsed = false, badge, onClick }) => (
   <div className="relative group/adminitem">
     <button
       type="button"
@@ -35,7 +36,9 @@ const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, b
       }`}
     >
       <div className="relative">
-        <Icon className={`w-5 h-5 shrink-0 transition-colors ${active ? 'text-primary' : 'text-slate-500'}`} />
+        {createElement(icon, {
+          className: `w-5 h-5 shrink-0 transition-colors ${active ? 'text-primary' : 'text-slate-500'}`,
+        })}
         {isCollapsed && badge > 0 && (
           <span className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-amber-500 text-white text-[10px] font-black rounded-full flex items-center justify-center shadow-xs">
             {badge}
@@ -62,7 +65,7 @@ const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, b
   </div>
 );
 
-const Sidebar = ({ isCollapsed = false, onToggle }) => {
+const Sidebar = ({ isCollapsed = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [pendingCount, setPendingCount] = useState(0);
@@ -96,6 +99,7 @@ const Sidebar = ({ isCollapsed = false, onToggle }) => {
     { icon: Calendar, label: 'Sự kiện', path: '/admin/events' },
     { icon: BriefcaseBusiness, label: 'Duyệt dịch vụ', path: '/admin/services', badge: pendingCount },
     { icon: Megaphone, label: 'Phát tin', path: '/admin/broadcast' },
+    { icon: ShieldAlert, label: 'Kiểm duyệt Chat', path: '/admin/chat-moderation' },
     { icon: MessageSquare, label: 'Phản hồi', path: '/admin/feedback' },
     { icon: Users, label: 'Quản lý người dùng', path: '/admin/users' },
     { icon: BarChart3, label: 'Báo cáo', path: '/admin/reports' },

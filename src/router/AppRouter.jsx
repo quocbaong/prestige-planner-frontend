@@ -45,6 +45,7 @@ const GuestsPage = UserManagementPage;
 const AdminReportsPage = lazyPage(() => import('@/pages/admin/reports/AdminReportsPage'));
 const AdminFinancePage = lazyPage(() => import('@/pages/admin/finance/AdminFinancePage'));
 const AdminServicesPage = lazyPage(() => import('@/pages/admin/services/AdminServicesPage'));
+const AdminChatModerationPage = lazyPage(() => import('@/pages/admin/moderation/AdminChatModerationPage'));
 
 const AttendeeDashboardPage = lazyPage(() => import('@/pages/attendee/dashboard/AttendeeDashboardPage'));
 const AttendeeTicketsPage = lazyPage(() => import('@/pages/attendee/tickets/AttendeeTicketsPage'));
@@ -128,6 +129,7 @@ const AppRouter = () => {
           <Route path="services" element={<AdminServicesPage />} />
           <Route path="broadcast" element={<BroadcastPage />} />
           <Route path="feedback" element={<FeedbackPage />} />
+          <Route path="chat-moderation" element={<AdminChatModerationPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="users" element={<UserManagementPage />} />
           <Route path="guests" element={<Navigate to="/admin/users" replace />} />
