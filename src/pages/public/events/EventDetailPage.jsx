@@ -779,14 +779,7 @@ const EventDetailPage = () => {
                 const schedule = formatEventScheduleDisplay(event.startDate, event.endDate);
                 return (
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <p className="text-slate-400 text-xs font-bold uppercase tracking-wider">Thời gian</p>
-                      {schedule.isMultiDay && (
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-[#5c46e5] border border-indigo-100/80">
-                          Nhiều ngày
-                        </span>
-                      )}
-                    </div>
+                    <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Thời gian</p>
 
                     {schedule.isMultiDay ? (
                       <div className="space-y-1.5">
