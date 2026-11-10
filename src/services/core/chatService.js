@@ -60,6 +60,19 @@ export const ROLE_LABELS = {
   ADMIN: 'Quản trị viên Sàn',
 };
 
+export const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+export const ALLOWED_ATTACHMENT_ACCEPT =
+  'image/jpeg,image/png,image/webp,image/gif,application/pdf,.doc,.docx,.xls,.xlsx,.txt';
+
+export const formatFileSize = (bytes) => {
+  const num = Number(bytes || 0);
+  if (!Number.isFinite(num) || num <= 0) return '0 B';
+  if (num < 1024) return `${num} B`;
+  if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+  return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+};
+
 export const createClientMessageId = () => (
   typeof globalThis.crypto?.randomUUID === 'function'
     ? globalThis.crypto.randomUUID()
@@ -136,6 +149,20 @@ export const mapMessage = (rawMsg, currentUserId) => {
   const isSystem = rawMsg.kind === 'SYSTEM' || rawMsg.sender_role === 'SYSTEM';
   const isMe = !isSystem && String(rawMsg.sender_id) === String(currentUserId);
   const seq = rawMsg.seq !== undefined && rawMsg.seq !== null ? Number(rawMsg.seq) : null;
+  const payload = rawMsg.payload && typeof rawMsg.payload === 'object' ? rawMsg.payload : null;
+  const attachment =
+    rawMsg.kind === 'ATTACHMENT' && payload
+      ? {
+          attachmentId: payload.attachmentId || null,
+          objectKey: payload.objectKey || null,
+          fileName: payload.fileName || 'Tệp đính kèm',
+          mimeType: payload.mimeType || 'application/octet-stream',
+          sizeBytes: Number(payload.sizeBytes || 0),
+          downloadUrl: payload.downloadUrl || null,
+          redacted: Boolean(payload.redacted || rawMsg.moderation_status === 'REDACTED'),
+          isImage: String(payload.mimeType || '').startsWith('image/'),
+        }
+      : null;
 
   return {
     id: rawMsg.id,
@@ -147,6 +174,8 @@ export const mapMessage = (rawMsg, currentUserId) => {
     sender: isSystem ? 'system' : isMe ? 'me' : 'partner',
     kind: rawMsg.kind || 'TEXT',
     text: rawMsg.body ?? '',
+    payload,
+    attachment,
     moderationStatus: rawMsg.moderation_status || 'CLEAN',
     moderationReason: rawMsg.moderation_reason || null,
     redactedAt: rawMsg.redacted_at || null,
@@ -467,6 +496,138 @@ export const chatService = {
    */
   redactMessage: async (messageId, reason) => {
     const response = await api.post(`/chat/admin/messages/${messageId}/redact`, { reason });
+    return response.data;
+  },
+
+  /**
+   * POST /api/v1/chat/conversations/{id}/attachments/presign
+   * Request a short-lived S3/MinIO Presigned PUT URL for uploading a file
+   */
+  presignAttachment: async (conversationId, { fileName, mimeType, sizeBytes }) => {
+    const response = await api.post(`/chat/conversations/${conversationId}/attachments/presign`, {
+      fileName,
+      mimeType,
+      sizeBytes,
+    });
+    return response.data;
+  },
+
+  /**
+   * Direct browser PUT upload to MinIO / S3 Presigned URL
+   */
+  uploadFileToPresignedUrl: (uploadUrl, file, mimeType, onProgress) => {
+    const contentType = mimeType || file?.type || 'application/octet-stream';
+    return new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open('PUT', uploadUrl);
+      request.setRequestHeader('Content-Type', contentType);
+      request.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+      };
+      request.onload = () => {
+        if (request.status >= 200 && request.status < 300) resolve(true);
+        else reject(new Error(`Tải tệp lên kho lưu trữ thất bại (HTTP ${request.status})`));
+      };
+      request.onerror = () => reject(new Error('Không thể kết nối tới kho lưu trữ.'));
+      request.onabort = () => reject(new Error('Đã hủy tải tệp lên.'));
+      request.send(file);
+    });
+  },
+
+  /**
+   * POST /api/v1/chat/conversations/{id}/attachments/complete
+   * Verify uploaded object via HEAD and create an ATTACHMENT message in the conversation
+   */
+  completeAttachment: async (conversationId, { attachmentId, clientMessageId, caption }) => {
+    const response = await api.post(`/chat/conversations/${conversationId}/attachments/complete`, {
+      attachmentId,
+      clientMessageId: clientMessageId || createClientMessageId(),
+      ...(caption ? { caption } : {}),
+    });
+    return response.data;
+  },
+
+  /**
+   * GET /api/v1/chat/conversations/{id}/attachments/{attachmentId}/url
+   * Refresh a short-lived Presigned GET download URL
+   */
+  getAttachmentDownloadUrl: async (conversationId, attachmentId) => {
+    const response = await api.get(
+      `/chat/conversations/${conversationId}/attachments/${attachmentId}/url`
+    );
+    return response.data;
+  },
+
+  /**
+   * POST /api/v1/chat/conversations/{id}/messages/{messageId}/report
+   * Report a policy-violating message from the conversation partner
+   */
+  reportMessage: async (conversationId, messageId, reason) => {
+    const response = await api.post(
+      `/chat/conversations/${conversationId}/messages/${messageId}/report`,
+      { reason }
+    );
+    return response.data;
+  },
+
+  /**
+   * GET /api/v1/chat/users/blocks
+   * List users blocked by current user
+   */
+  getBlockedUsers: async () => {
+    const response = await api.get('/chat/users/blocks');
+    return response.data?.blocks || [];
+  },
+
+  /**
+   * POST /api/v1/chat/users/block
+   * Block a user from sending messages
+   */
+  blockUser: async (blockedUserId, reason) => {
+    const response = await api.post('/chat/users/block', {
+      blockedUserId,
+      ...(reason ? { reason } : {}),
+    });
+    return response.data;
+  },
+
+  /**
+   * DELETE /api/v1/chat/users/block/{blockedUserId}
+   * Unblock a previously blocked user
+   */
+  unblockUser: async (blockedUserId) => {
+    const response = await api.delete(`/chat/users/block/${encodeURIComponent(blockedUserId)}`);
+    return response.data;
+  },
+
+  /**
+   * GET /api/v1/chat/admin/reports
+   * Admin moderation queue (USER_REPORT + AUTO_MODERATION)
+   */
+  getAdminReports: async ({ status = 'OPEN', limit = 50 } = {}) => {
+    const response = await api.get('/chat/admin/reports', { params: { status, limit } });
+    return response.data?.reports || [];
+  },
+
+  /**
+   * PATCH /api/v1/chat/admin/reports/{reportId}
+   * Admin resolves or dismisses a moderation report
+   */
+  resolveAdminReport: async (reportId, { status, note }) => {
+    const response = await api.patch(`/chat/admin/reports/${reportId}`, {
+      status,
+      ...(note ? { note } : {}),
+    });
+    return response.data;
+  },
+
+  /**
+   * POST /api/v1/chat/admin/reports/{reportId}/inspect
+   * Admin explicitly inspects original message body and/or presigned file download link
+   * Generates an audit record (ADMIN_READ_ORIGINAL_CONTENT) in chat_audit_logs
+   */
+  inspectAdminReport: async (reportId) => {
+    const response = await api.post(`/chat/admin/reports/${reportId}/inspect`);
     return response.data;
   },
 };
