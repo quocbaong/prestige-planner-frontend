@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Heart, Armchair } from 'lucide-react';
@@ -972,7 +973,7 @@ const EventDetailPage = () => {
                                     <span>
                                       {isOnline
                                         ? 'Tham gia trực tuyến qua link phòng họp'
-                                        : `${event.venue || 'Địa điểm tổ chức'} • Chọn chỗ ngồi trên sơ đồ`}
+                                        : (event.venue || 'Địa điểm tổ chức')}
                                     </span>
                                   </p>
                                 </div>
@@ -1411,9 +1412,9 @@ const EventDetailPage = () => {
       )}
 
       {/* Online Ticket Selection Modal */}
-      {isOnline && isOnlineTicketModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-[32px] w-full max-w-md p-6 sm:p-8 shadow-2xl border border-slate-100">
+      {isOnline && isOnlineTicketModalOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white rounded-[32px] w-full max-w-md p-6 sm:p-8 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
               <div className="flex items-center gap-2.5">
                 <span className="material-symbols-outlined text-[#5c46e5] text-2xl">confirmation_number</span>
@@ -1504,7 +1505,8 @@ const EventDetailPage = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

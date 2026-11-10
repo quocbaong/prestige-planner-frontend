@@ -291,17 +291,7 @@ const AdminReportsPage = () => {
   // ─── Real Top Performing Events ───────────────────────────────────────────
   const topEvents = useMemo(() => {
     if (events.length === 0) {
-      return [
-        {
-          id: '1',
-          name: 'Hội Nghị Công Nghệ & AI Summit 2026',
-          category: 'Công nghệ',
-          ticketsSold: 500,
-          revenue: '123.5M',
-          rating: 4.9,
-          status: 'Đang diễn ra'
-        }
-      ];
+      return [];
     }
 
     return events.map((e) => {

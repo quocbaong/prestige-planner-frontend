@@ -77,33 +77,6 @@ const formatServiceDate = (dateStr, startTime, endTime, isAllDay) => {
   }
 };
 
-const DEFAULT_ORGANIZER_EVENTS = [
-  {
-    id: 'e1111111-1111-1111-1111-111111111111',
-    name: 'Hội Nghị Công Nghệ & AI Summit 2026',
-    rawDate: '2026-11-20',
-    date: '20/11/2026',
-    venue: 'Trung tâm Hội nghị Quốc gia, Hà Nội',
-    attendees: '320 / 800 khách'
-  },
-  {
-    id: 'e2222222-2222-2222-2222-222222222222',
-    name: 'Lễ Trao Giải Vietnam Business Gala 2026',
-    rawDate: '2026-12-05',
-    date: '05/12/2026',
-    venue: 'Gem Center, TP. Hồ Chí Minh',
-    attendees: '180 / 450 khách'
-  },
-  {
-    id: 'e3333333-3333-3333-3333-333333333333',
-    name: 'Đại Nhạc Hội Prestige Live Music Festival',
-    rawDate: '2026-12-25',
-    date: '25/12/2026',
-    venue: 'Công viên Yên Sở, Hà Nội',
-    attendees: '850 / 2000 khách'
-  }
-];
-
 const OrganizerServicesPage = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('marketplace'); // 'marketplace' | 'my_bookings' | 'saved'
@@ -129,19 +102,17 @@ const OrganizerServicesPage = () => {
 
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
 
-  const availableEvents = useMemo(() => {
-    return organizerEvents.length > 0 ? organizerEvents : DEFAULT_ORGANIZER_EVENTS;
-  }, [organizerEvents]);
+  const availableEvents = organizerEvents;
 
   // Hire Form State
   const [hireForm, setHireForm] = useState({
-    eventId: eventIdParam || DEFAULT_ORGANIZER_EVENTS[0].id,
+    eventId: eventIdParam || '',
     customEventName: eventNameParam || '',
-    executionDate: DEFAULT_ORGANIZER_EVENTS[0].rawDate,
+    executionDate: todayStr,
     startTime: '08:00',
     endTime: '17:00',
     isAllDay: false,
-    serviceDate: formatServiceDate(DEFAULT_ORGANIZER_EVENTS[0].rawDate, '08:00', '17:00', false),
+    serviceDate: formatServiceDate(todayStr, '08:00', '17:00', false),
     specialNotes: '',
     contactPhone: user?.phone || '',
     contactEmail: user?.email || ''
@@ -320,8 +291,7 @@ const OrganizerServicesPage = () => {
   const openHireModal = (service, e) => {
     if (e) e.stopPropagation();
     setHireModalService(service);
-    const eventsList = organizerEvents.length > 0 ? organizerEvents : DEFAULT_ORGANIZER_EVENTS;
-    const selectedEvt = eventsList.find((evt) => evt.id === hireForm.eventId) || eventsList[0];
+    const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId) || organizerEvents[0];
     if (selectedEvt && hireForm.eventId !== 'CUSTOM') {
       const evtDate = selectedEvt.rawDate || hireForm.executionDate || todayStr;
       const formatted = formatServiceDate(evtDate, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
@@ -336,7 +306,7 @@ const OrganizerServicesPage = () => {
       const formatted = formatServiceDate(hireForm.executionDate || todayStr, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
       setHireForm((prev) => ({
         ...prev,
-        eventId: hireForm.eventId || eventsList[0].id,
+        eventId: hireForm.eventId || (organizerEvents[0]?.id || 'CUSTOM'),
         customEventName: eventNameParam || prev.customEventName || '',
         executionDate: prev.executionDate || todayStr,
         serviceDate: formatted
@@ -349,8 +319,7 @@ const OrganizerServicesPage = () => {
     e.preventDefault();
     if (!hireModalService) return;
 
-    const eventsList = organizerEvents.length > 0 ? organizerEvents : DEFAULT_ORGANIZER_EVENTS;
-    const selectedEvt = eventsList.find((evt) => evt.id === hireForm.eventId);
+    const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId);
     const eventName = selectedEvt ? selectedEvt.name : (hireForm.customEventName || 'Sự kiện chưa đặt tên');
     const eventLocation = selectedEvt ? selectedEvt.venue : 'Địa điểm theo thỏa thuận';
 

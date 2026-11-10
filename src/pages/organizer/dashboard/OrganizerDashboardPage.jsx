@@ -395,9 +395,9 @@ const OrganizerDashboardPage = () => {
               <div className="absolute left-[7px] top-2 bottom-2 w-[2px] bg-gradient-to-b from-indigo-500 via-purple-500 to-slate-100 rounded-full"></div>
 
               {[
-                { time: '09:00 AM', title: 'Họp nhà cung cấp', subtitle: 'Tech Summit 2024', color: 'indigo', dotColor: 'bg-indigo-500' },
-                { time: '02:30 PM', title: 'Duyệt Backdrop', subtitle: 'Summer Beat Festival', color: 'purple', dotColor: 'bg-purple-500' },
-                { time: '04:00 PM', title: 'Gửi email diễn giả', subtitle: null, color: 'orange', dotColor: 'bg-orange-500' },
+                { time: '09:00 AM', title: 'Họp nhà cung cấp & đối tác', subtitle: recentEvents[0]?.title || 'Sự kiện sắp tới', color: 'indigo', dotColor: 'bg-indigo-500' },
+                { time: '02:30 PM', title: 'Duyệt Backdrop & Kỹ thuật', subtitle: recentEvents[1]?.title || recentEvents[0]?.title || 'Hậu cần sự kiện', color: 'purple', dotColor: 'bg-purple-500' },
+                { time: '04:00 PM', title: 'Gửi email cho khách mời', subtitle: null, color: 'orange', dotColor: 'bg-orange-500' },
               ].map((task, i) => (
                 <div key={i} className="relative pl-10 py-3 rounded-2xl transition-all duration-300 hover:bg-slate-50/80 group cursor-pointer">
                   {/* Glowing Dot */}

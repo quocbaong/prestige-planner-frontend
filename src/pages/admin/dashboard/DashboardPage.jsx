@@ -414,67 +414,28 @@ const DashboardPage = () => {
 
   // ─── 5. Real Upcoming Deadlines ────────────────────────────────────────────
   const baseDeadlines = useMemo(() => {
-    if (events.length >= 3) {
-      return [
-        {
-          id: `dl-${events[0].id}`,
-          title: 'Tổng duyệt hạ tầng AI & Đường truyền trực tuyến',
-          event: events[0].title,
-          time: events[0].startDate ? new Date(events[0].startDate).toLocaleDateString('vi-VN') : '20/11/2026',
-          date: '08:30',
-          progress: 75,
-          color: 'bg-blue-50 text-blue-500',
-        },
-        {
-          id: `dl-${events[1].id}`,
-          title: 'Chốt danh sách doanh nhân & khách mời VIP',
-          event: events[1].title,
-          time: events[1].startDate ? new Date(events[1].startDate).toLocaleDateString('vi-VN') : '05/12/2026',
-          date: '17:00',
-          progress: 50,
-          color: 'bg-orange-50 text-orange-500',
-        },
-        {
-          id: `dl-${events[2].id}`,
-          title: 'Kiểm tra dàn âm thanh biểu diễn & Giấy phép an ninh',
-          event: events[2].title,
-          time: events[2].startDate ? new Date(events[2].startDate).toLocaleDateString('vi-VN') : '25/12/2026',
-          date: '14:00',
-          progress: 30,
-          color: 'bg-red-50 text-red-500',
-        }
-      ];
-    }
+    if (!events || events.length === 0) return [];
 
-    return [
-      {
-        id: 'dl-1',
-        title: 'Tổng duyệt hạ tầng AI & Đường truyền trực tuyến',
-        event: 'Hội Nghị Công Nghệ & AI Summit 2026',
-        time: '20/11/2026',
-        date: '08:30',
-        progress: 75,
-        color: 'bg-blue-50 text-blue-500',
-      },
-      {
-        id: 'dl-2',
-        title: 'Chốt danh sách doanh nhân & khách mời VIP',
-        event: 'Lễ Trao Giải Vietnam Business Gala 2026',
-        time: '05/12/2026',
-        date: '17:00',
-        progress: 50,
-        color: 'bg-orange-50 text-orange-500',
-      },
-      {
-        id: 'dl-3',
-        title: 'Kiểm tra dàn âm thanh biểu diễn & Giấy phép an ninh',
-        event: 'Đại Nhạc Hội Prestige Live Music Festival',
-        time: '25/12/2026',
-        date: '14:00',
-        progress: 30,
-        color: 'bg-red-50 text-red-500',
-      }
+    const defaultTitles = [
+      'Tổng duyệt sự kiện & kiểm tra hạ tầng',
+      'Chốt danh sách đại biểu & khách mời VIP',
+      'Kiểm tra dàn âm thanh biểu diễn & an ninh'
     ];
+    const defaultColors = [
+      'bg-blue-50 text-blue-500',
+      'bg-orange-50 text-orange-500',
+      'bg-red-50 text-red-500'
+    ];
+
+    return events.slice(0, 3).map((evt, idx) => ({
+      id: `dl-${evt.id}`,
+      title: defaultTitles[idx] || 'Hậu cần sự kiện',
+      event: evt.title,
+      time: evt.startDate ? new Date(evt.startDate).toLocaleDateString('vi-VN') : 'Sắp diễn ra',
+      date: '08:30',
+      progress: Math.max(30, 75 - idx * 25),
+      color: defaultColors[idx] || 'bg-purple-50 text-purple-500',
+    }));
   }, [events]);
 
   const allDeadlines = useMemo(() => {
@@ -1036,7 +997,7 @@ const DashboardPage = () => {
                 <input
                   type="text"
                   required
-                  placeholder="Ví dụ: Hội Nghị Công Nghệ & AI Summit 2026"
+                  placeholder="Ví dụ: Hội thảo ra mắt sản phẩm"
                   value={newDeadline.event}
                   onChange={(e) => setNewDeadline((prev) => ({ ...prev, event: e.target.value }))}
                   className="w-full text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 px-4 py-3 rounded-2xl focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
