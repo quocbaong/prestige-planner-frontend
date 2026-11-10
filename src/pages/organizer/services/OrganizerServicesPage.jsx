@@ -42,6 +42,7 @@ import {
   SERVICE_STATUSES
 } from '@/services/vendor/marketplaceService';
 import { eventService } from '@/services/events/eventService';
+import { formatVendorSlaBadge } from '@/services/core/chatService';
 import { useAuth } from '@/stores/useAuth';
 
 const CATEGORY_ICONS = {
@@ -290,6 +291,7 @@ const OrganizerServicesPage = () => {
         return matchCategory && matchQuery && matchPrice;
       })
       .sort((a, b) => {
+        if (sortBy === 'recommended') return (b.rankScore || 0) - (a.rankScore || 0);
         if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
         if (sortBy === 'bookings') return (b.bookingsCount || 0) - (a.bookingsCount || 0);
         if (sortBy === 'price_asc') return a.price - b.price;
@@ -599,6 +601,7 @@ const OrganizerServicesPage = () => {
                   onChange={(e) => setSortBy(e.target.value)}
                   className="w-full pl-10 pr-8 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
                 >
+                  <option value="recommended">Đề xuất uy tín & SLA</option>
                   <option value="rating">Đánh giá sao cao nhất</option>
                   <option value="bookings">Đặt nhiều nhất</option>
                   <option value="price_asc">Giá tăng dần</option>
@@ -678,19 +681,28 @@ const OrganizerServicesPage = () => {
                     {/* Card Body */}
                     <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                       <div className="space-y-2">
-                        {/* Vendor info line */}
-                        <div className="flex items-center gap-2">
-                          <img
-                            src={service.vendorAvatar}
-                            alt={service.vendorName}
-                            className="h-6 w-6 rounded-full object-cover border border-slate-200"
-                          />
-                          <span className="text-xs font-bold text-slate-700 truncate">
-                            {service.vendorName}
+                        {/* Vendor info line & SLA badge */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <img
+                              src={service.vendorAvatar}
+                              alt={service.vendorName}
+                              className="h-6 w-6 rounded-full object-cover border border-slate-200 shrink-0"
+                            />
+                            <span className="text-xs font-bold text-slate-700 truncate">
+                              {service.vendorName}
+                            </span>
+                            {service.vendorVerified && (
+                              <ShieldCheck className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                            )}
+                          </div>
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-bold shrink-0"
+                            title="Chỉ số SLA phản hồi trong 24 giờ của Nhà cung cấp"
+                          >
+                            <Clock className="h-3 w-3 text-indigo-600" />
+                            {formatVendorSlaBadge(service.vendorResponseRate, service.vendorAvgResponseMinutes)}
                           </span>
-                          {service.vendorVerified && (
-                            <ShieldCheck className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-                          )}
                         </div>
 
                         {/* Service Title */}
@@ -1014,10 +1026,15 @@ const OrganizerServicesPage = () => {
                       {detailService.vendorName}
                       <ShieldCheck className="h-4 w-4 text-blue-600" />
                     </div>
-                    <div className="text-xs text-slate-500 flex items-center gap-3 mt-0.5">
+                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2.5 mt-0.5">
                       <span>Đánh giá: <strong>{detailService.rating} ★</strong></span>
                       <span>&bull;</span>
                       <span>Đã phục vụ: <strong>{detailService.bookingsCount || 0} sự kiện</strong></span>
+                      <span>&bull;</span>
+                      <span className="inline-flex items-center gap-1 text-indigo-600 font-bold">
+                        <Clock className="h-3.5 w-3.5" />
+                        {formatVendorSlaBadge(detailService.vendorResponseRate, detailService.vendorAvgResponseMinutes)}
+                      </span>
                     </div>
                   </div>
                 </div>

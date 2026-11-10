@@ -34,12 +34,16 @@ import {
   AlertCircle,
   Lock,
   Ticket,
+  QrCode,
+  Star,
+  Heart,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
 import logoIcon from '@/assets/logo-icon.png';
 import OrganizerHeader from '@/components/layouts/organizer/OrganizerHeader';
 import VendorHeader from '@/components/layouts/vendor/VendorHeader';
+import AttendeeHeader from '@/components/layouts/attendee/AttendeeHeader';
 import {
   chatService,
   createClientMessageId,
@@ -48,6 +52,8 @@ import {
   mergeMessagesBySeq,
   formatChatTime,
   formatLastSeen,
+  formatVendorSlaBadge,
+  computeEffectiveConversationSla,
   HANDLING_STATUS_LABELS,
   TOPIC_LABELS,
 } from '@/services/core/chatService';
@@ -60,6 +66,7 @@ const ERROR_CODE_MESSAGES = {
   CONVERSATION_ARCHIVED: 'Hội thoại này đã được lưu trữ (chỉ đọc), không thể gửi tin nhắn mới.',
   CONVERSATION_CLOSED: 'Hội thoại đã đóng quá thời hạn mở lại.',
   EVENT_AWAITING_ATTENDEE_MESSAGE: 'Ban Tổ Chức chỉ có thể phản hồi sau khi Khách tham gia gửi câu hỏi.',
+  ATTENDEE_MESSAGE_REQUIRED: 'Ban Tổ Chức chỉ có thể phản hồi sau khi Khách tham gia gửi câu hỏi.',
   PRE_SALE_MESSAGE_LIMIT: 'Bạn đã gửi tối đa 3 câu hỏi liên tiếp. Vui lòng chờ Ban Tổ Chức phản hồi.',
   PRE_SALE_DAILY_LIMIT: 'Bạn đã đạt giới hạn mở 5 cuộc hội thoại sự kiện mới trong ngày hôm nay.',
   EVENT_UNAVAILABLE_FOR_CHAT: 'Sự kiện hiện chưa mở hoặc không khả dụng để trò chuyện.',
@@ -98,6 +105,19 @@ const ChatPage = ({ role: propRole }) => {
         { id: 'help', label: 'Hỗ trợ', path: '/vendor/help', icon: HelpCircle },
       ];
     }
+    if (currentRole === 'ATTENDEE') {
+      return [
+        { id: 'dashboard', label: 'Tổng quan', path: '/attendee/dashboard', icon: LayoutDashboard },
+        { id: 'events', label: 'Sự kiện của tôi', path: '/attendee/events', icon: Calendar },
+        { id: 'explore', label: 'Khám phá', path: '/attendee/explore', icon: Store },
+        { id: 'tickets', label: 'Vé của tôi', path: '/attendee/tickets', icon: Ticket },
+        { id: 'chat', label: 'Tin nhắn', path: '/attendee/chat', icon: MessageSquare },
+        { id: 'qr', label: 'Check-in QR', path: '/attendee/qr', icon: QrCode },
+        { id: 'reviews', label: 'Đánh giá', path: '/attendee/reviews', icon: Star },
+        { id: 'favorites', label: 'Yêu thích', path: '/attendee/favorites', icon: Heart },
+        { id: 'help', label: 'Hỗ trợ', path: '/attendee/help', icon: HelpCircle },
+      ];
+    }
     return [
       { id: 'dashboard', label: 'Tổng quan', path: '/organizer/dashboard', icon: LayoutDashboard },
       { id: 'events', label: 'Sự kiện', path: '/organizer/events', icon: Calendar },
@@ -128,7 +148,7 @@ const ChatPage = ({ role: propRole }) => {
 
   // Search & filter state
   const [searchQuery, setSearchQuery] = useState('');
-  const [recentFilter, setRecentFilter] = useState('all'); // 'all' | 'unread' | 'pinned'
+  const [recentFilter, setRecentFilter] = useState('all'); // 'all' | 'unread' | 'pinned' | 'open' | 'pre_sale' | 'ticket_holder'
   const [totalUnreadCount, setTotalUnreadCount] = useState(0);
   const [unreadConversationCount, setUnreadConversationCount] = useState(0);
 
@@ -137,6 +157,9 @@ const ChatPage = ({ role: propRole }) => {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isDetailSidebarOpen, setIsDetailSidebarOpen] = useState(false);
   const [typingByConv, setTypingByConv] = useState({});
+  const [isUpdatingHandlingStatus, setIsUpdatingHandlingStatus] = useState(false);
+  const [vendorSlaByVendorId, setVendorSlaByVendorId] = useState({});
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const messagesContainerRef = useRef(null);
   const handledContextRef = useRef(false);
@@ -365,6 +388,7 @@ const ChatPage = ({ role: propRole }) => {
         }
         return targetConversationId || rawList[0]?.id || null;
       });
+      setNowTick(Date.now());
 
       // If targetConversationId was not in the first page, fetch its detail directly
       if (targetConversationId && !rawList.some((c) => c.id === targetConversationId)) {
@@ -769,10 +793,34 @@ const ChatPage = ({ role: propRole }) => {
         if (recentFilterRef.current === 'unread' && mapped.unreadCount <= 0 && !isCurrentlyActive) {
           return prev.filter((c) => c.id !== raw.id);
         }
+        if (
+          recentFilterRef.current === 'open' &&
+          (mapped.contextType !== 'EVENT' || mapped.handlingStatus !== 'OPEN') &&
+          !isCurrentlyActive
+        ) {
+          return prev.filter((c) => c.id !== raw.id);
+        }
+        if (
+          recentFilterRef.current === 'pre_sale' &&
+          (mapped.contextType !== 'EVENT' || mapped.partnerBadge !== 'PRE_SALE') &&
+          !isCurrentlyActive
+        ) {
+          return prev.filter((c) => c.id !== raw.id);
+        }
+        if (
+          recentFilterRef.current === 'ticket_holder' &&
+          (mapped.contextType !== 'EVENT' || mapped.partnerBadge !== 'TICKET_HOLDER') &&
+          !isCurrentlyActive
+        ) {
+          return prev.filter((c) => c.id !== raw.id);
+        }
 
         if (!existing) return [mapped, ...prev];
         return prev.map((c) => (c.id === raw.id ? mapped : c));
       });
+      if (isCurrentlyActive) {
+        setNowTick(Date.now());
+      }
     });
 
     const unsubConvRead = chatSocket.on('conversation:read', (payload) => {
@@ -1047,6 +1095,11 @@ const ChatPage = ({ role: propRole }) => {
         (c.registrationCode && c.registrationCode.toLowerCase().includes(q));
       if (recentFilter === 'unread') return matchText && c.unreadCount > 0;
       if (recentFilter === 'pinned') return matchText && Boolean(c.isPinned);
+      if (recentFilter === 'open') return matchText && c.contextType === 'EVENT' && c.handlingStatus === 'OPEN';
+      if (recentFilter === 'pre_sale') return matchText && c.contextType === 'EVENT' && c.partnerBadge === 'PRE_SALE';
+      if (recentFilter === 'ticket_holder') {
+        return matchText && c.contextType === 'EVENT' && c.partnerBadge === 'TICKET_HOLDER';
+      }
       return matchText;
     });
 
@@ -1124,10 +1177,92 @@ const ChatPage = ({ role: propRole }) => {
     }
   };
 
+  // Update Organizer Event Support Handling Status (OPEN | ANSWERED | RESOLVED)
+  const handleUpdateHandlingStatus = async (nextStatus) => {
+    if (!activeConversation?.id || isUpdatingHandlingStatus) return;
+    const convId = activeConversation.id;
+    const prevStatus = activeConversation.handlingStatus;
+    if (prevStatus === nextStatus) return;
+
+    setIsUpdatingHandlingStatus(true);
+    setConversations((prev) =>
+      prev.map((c) => (c.id === convId ? { ...c, handlingStatus: nextStatus } : c))
+    );
+
+    try {
+      const res = await chatService.updateHandlingStatus(convId, nextStatus);
+      const updatedConv = res?.conversation ? mapConversationWithPresence(res.conversation, activeConversation) : null;
+      if (updatedConv) {
+        setConversations((prev) => prev.map((c) => (c.id === convId ? updatedConv : c)));
+      }
+      toast.success(`Đã chuyển trạng thái hỗ trợ sang: ${HANDLING_STATUS_LABELS[nextStatus] || nextStatus}`);
+    } catch (err) {
+      setConversations((prev) =>
+        prev.map((c) => (c.id === convId ? { ...c, handlingStatus: prevStatus } : c))
+      );
+      toast.error(getReadableChatError(err, 'Không thể cập nhật trạng thái xử lý hỗ trợ.'));
+    } finally {
+      setIsUpdatingHandlingStatus(false);
+    }
+  };
+
+  // Fetch Vendor SLA metrics when viewing a SERVICE/BOOKING/RFP conversation
+  useEffect(() => {
+    const vendorId = activeConversation?.vendorId;
+    if (
+      !vendorId ||
+      !['SERVICE', 'BOOKING', 'RFP'].includes(activeConversation?.contextType) ||
+      vendorSlaByVendorId[vendorId]
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    chatService
+      .getVendorSlaMetrics(vendorId)
+      .then((metrics) => {
+        if (cancelled || !metrics) return;
+        setVendorSlaByVendorId((prev) => ({
+          ...prev,
+          [vendorId]: metrics,
+        }));
+      })
+      .catch(() => {
+        // Non-blocking fallback
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeConversation?.vendorId, activeConversation?.contextType, vendorSlaByVendorId]);
+
+  // Compute effective 24h SLA state strictly from backend slaTracker for SERVICE / BOOKING / RFP conversations
+  const effectiveSla = useMemo(
+    () => computeEffectiveConversationSla(activeConversation, nowTick),
+    [activeConversation, nowTick]
+  );
+
+  // Refresh clock immediately on PENDING tracker activation and tick every 15s
+  useEffect(() => {
+    if (activeConversation?.slaTracker?.status !== 'PENDING') return undefined;
+    const syncNow = () => setNowTick(Date.now());
+    const immediateTimer = setTimeout(syncNow, 0);
+    const intervalTimer = setInterval(syncNow, 15000);
+    return () => {
+      clearTimeout(immediateTimer);
+      clearInterval(intervalTimer);
+    };
+  }, [
+    activeConversation?.id,
+    activeConversation?.slaTracker?.status,
+    activeConversation?.slaTracker?.deadlineAt,
+  ]);
+
   const handleSelectConv = (id) => {
     if (activeConversation?.id && activeConversation.id !== id) {
       stopOutgoingTyping(activeConversation.id);
     }
+    setNowTick(Date.now());
     setActiveConvId(id);
     setMaskedWarningBanner(false);
   };
@@ -1286,26 +1421,39 @@ const ChatPage = ({ role: propRole }) => {
     }
   };
 
+  const defaultDashboardPath =
+    currentRole === 'VENDOR'
+      ? '/vendor/dashboard'
+      : currentRole === 'ATTENDEE'
+      ? '/attendee/dashboard'
+      : '/organizer/dashboard';
+
   const handleExit = () => {
     if (window.history.length > 1) {
       navigate(-1);
     } else {
-      navigate(currentRole === 'VENDOR' ? '/vendor/dashboard' : '/organizer/dashboard');
+      navigate(defaultDashboardPath);
     }
   };
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#eef1f6] dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 p-2 sm:p-3 gap-2 sm:gap-3">
       {/* ======================================================== */}
-      {/* 1. LEFTMOST VERTICAL DOCK (MATCHING ORGANIZER/VENDOR MENU) */}
+      {/* 1. LEFTMOST VERTICAL DOCK (MATCHING ROLE MENU)           */}
       {/* ======================================================== */}
       <aside className="hidden lg:flex w-16 shrink-0 flex-col items-center justify-between rounded-3xl bg-[#0066ff] py-4 text-white shadow-xl shadow-blue-500/25 select-none z-20">
         <div className="flex flex-col items-center gap-3 w-full">
           <button
             type="button"
-            onClick={() => navigate(currentRole === 'VENDOR' ? '/vendor/dashboard' : '/organizer/dashboard')}
+            onClick={() => navigate(defaultDashboardPath)}
             className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 hover:bg-white/30 transition text-white overflow-hidden p-2 group cursor-pointer"
-            title={currentRole === 'VENDOR' ? 'Về Trang chủ Vendor' : 'Về Trang chủ Ban Tổ Chức'}
+            title={
+              currentRole === 'VENDOR'
+                ? 'Về Trang chủ Vendor'
+                : currentRole === 'ATTENDEE'
+                ? 'Về Trang chủ Khách tham gia'
+                : 'Về Trang chủ Ban Tổ Chức'
+            }
           >
             <img
               src={logoIcon}
@@ -1373,6 +1521,11 @@ const ChatPage = ({ role: propRole }) => {
             <VendorHeader
               isSidebarOpen={true}
               onToggleSidebar={() => navigate('/vendor/dashboard')}
+            />
+          ) : currentRole === 'ATTENDEE' ? (
+            <AttendeeHeader
+              isSidebarOpen={true}
+              onToggleSidebar={() => navigate('/attendee/dashboard')}
             />
           ) : (
             <OrganizerHeader
@@ -1465,6 +1618,33 @@ const ChatPage = ({ role: propRole }) => {
               </button>
             </div>
 
+            {/* Organizer Support Inbox Filter Chips (Chưa xử lý / Hỏi trước mua / Đã mua vé) */}
+            {currentRole === 'ORGANIZER' && (
+              <div className="flex items-center gap-1.5 px-0.5 mb-2.5 overflow-x-auto no-scrollbar">
+                {[
+                  { key: 'open', label: 'Chưa xử lý' },
+                  { key: 'pre_sale', label: 'Hỏi trước mua' },
+                  { key: 'ticket_holder', label: 'Đã mua vé' },
+                ].map((chip) => {
+                  const isChipActive = recentFilter === chip.key;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={() => setRecentFilter(isChipActive ? 'all' : chip.key)}
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold transition cursor-pointer border ${
+                        isChipActive
+                          ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Conversation Items List */}
             <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 no-scrollbar">
               {isLoadingList && conversations.length === 0 ? (
@@ -1492,6 +1672,12 @@ const ChatPage = ({ role: propRole }) => {
                       ? 'Không có cuộc trò chuyện chưa đọc nào'
                       : recentFilter === 'pinned'
                       ? 'Chưa có cuộc trò chuyện nào được ghim'
+                      : recentFilter === 'open'
+                      ? 'Không có yêu cầu hỗ trợ sự kiện nào đang chờ xử lý'
+                      : recentFilter === 'pre_sale'
+                      ? 'Chưa có câu hỏi tư vấn trước khi mua vé nào'
+                      : recentFilter === 'ticket_holder'
+                      ? 'Chưa có hội thoại nào từ khách đã mua vé'
                       : 'Chưa có cuộc trò chuyện nào'}
                   </p>
                   {hasMoreConversations && (
@@ -1565,10 +1751,10 @@ const ChatPage = ({ role: propRole }) => {
                           </div>
 
                           {/* Context subtitle / Badge */}
-                          <div className="flex items-center gap-1 mt-0.5">
+                          <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                             {conv.partnerBadge === 'TICKET_HOLDER' && (
                               <span
-                                className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md ${
+                                className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 ${
                                   isActive
                                     ? 'bg-emerald-400/25 text-emerald-100'
                                     : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
@@ -1579,13 +1765,24 @@ const ChatPage = ({ role: propRole }) => {
                             )}
                             {conv.partnerBadge === 'PRE_SALE' && (
                               <span
-                                className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md ${
+                                className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 ${
                                   isActive
                                     ? 'bg-amber-400/25 text-amber-100'
                                     : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                                 }`}
                               >
                                 Hỏi trước mua
+                              </span>
+                            )}
+                            {conv.contextType === 'EVENT' && conv.handlingStatus === 'RESOLVED' && (
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 ${
+                                  isActive
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                }`}
+                              >
+                                Đã giải quyết
                               </span>
                             )}
                             {conv.title && (
@@ -1684,7 +1881,9 @@ const ChatPage = ({ role: propRole }) => {
                 <p className="mt-1 text-xs text-slate-500 max-w-sm">
                   {currentRole === 'VENDOR'
                     ? 'Khi Ban Tổ Chức liên hệ tư vấn hoặc đặt thuê dịch vụ của bạn, cuộc trao đổi sẽ hiển thị tại đây.'
-                    : 'Hãy chọn dịch vụ sự kiện từ Chợ Dịch Vụ và bấm Chat để bắt đầu trao đổi với Nhà cung cấp.'}
+                    : currentRole === 'ATTENDEE'
+                    ? 'Bạn có thể bấm "Liên hệ Ban tổ chức" tại trang chi tiết sự kiện hoặc trang Vé của tôi để được hỗ trợ trực tiếp.'
+                    : 'Hãy chọn dịch vụ sự kiện từ Chợ Dịch Vụ hoặc tiếp nhận câu hỏi từ Khách tham gia sự kiện tại đây.'}
                 </p>
                 <button
                   type="button"
@@ -1722,6 +1921,20 @@ const ChatPage = ({ role: propRole }) => {
                         <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0066ff] dark:bg-blue-950/60 dark:text-blue-300">
                           {activeConversation.contractStatus}
                         </span>
+                        {activeConversation.contextType === 'EVENT' && activeConversation.partnerBadge && (
+                          <span
+                            className={`hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              activeConversation.partnerBadge === 'TICKET_HOLDER'
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                            }`}
+                          >
+                            <Ticket className="h-3 w-3" />
+                            {activeConversation.partnerBadge === 'TICKET_HOLDER'
+                              ? `Đã mua vé${activeConversation.registrationCode ? ` (${activeConversation.registrationCode})` : ''}`
+                              : 'Hỏi trước mua'}
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                         <span
@@ -1749,6 +1962,35 @@ const ChatPage = ({ role: propRole }) => {
 
                   {/* Right Action Buttons */}
                   <div className="flex items-center gap-1.5 text-slate-500 shrink-0">
+                    {currentRole === 'ORGANIZER' && activeConversation.contextType === 'EVENT' && (
+                      <button
+                        type="button"
+                        disabled={isUpdatingHandlingStatus}
+                        onClick={() =>
+                          handleUpdateHandlingStatus(
+                            activeConversation.handlingStatus === 'RESOLVED' ? 'OPEN' : 'RESOLVED'
+                          )
+                        }
+                        className={`hidden sm:inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer border ${
+                          activeConversation.handlingStatus === 'RESOLVED'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                            : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-[#0066ff] hover:text-white hover:border-[#0066ff] dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
+                        }`}
+                        title={
+                          activeConversation.handlingStatus === 'RESOLVED'
+                            ? 'Bấm để mở lại yêu cầu hỗ trợ'
+                            : 'Đánh dấu yêu cầu hỗ trợ này đã được giải quyết'
+                        }
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>
+                          {activeConversation.handlingStatus === 'RESOLVED'
+                            ? 'Đã giải quyết'
+                            : 'Đánh dấu Đã giải quyết'}
+                        </span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => handleToggleMute(activeConversation.id)}
@@ -1777,7 +2019,80 @@ const ChatPage = ({ role: propRole }) => {
                   </div>
                 </div>
 
-                {/* Anti-Disintermediation / Escrow Protection Banner */}
+                {/* Prominent Archived / Frozen Conversation Banner */}
+                {activeConversation.isArchived && (
+                  <div className="mb-2 flex items-center justify-between gap-3 rounded-xl bg-slate-800 text-white dark:bg-slate-800/95 border border-slate-700 px-4 py-2.5 text-xs shadow-xs shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Lock className="h-4 w-4 text-amber-400 shrink-0" />
+                      <span className="font-semibold">
+                        Hội thoại đã đóng băng/lưu trữ — Chỉ cho phép đọc. Mọi lịch sử tin nhắn vẫn được giữ nguyên để đối chiếu.
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* 24h Vendor SLA Countdown / Status Progress Bar */}
+                {effectiveSla && !activeConversation.isArchived && (
+                  <div
+                    className={`mb-2 rounded-xl px-4 py-2 text-xs border shrink-0 ${
+                      effectiveSla.status === 'PENDING'
+                        ? effectiveSla.percentRemaining <= 25
+                          ? 'bg-red-50/90 border-red-200 text-red-900 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200'
+                          : 'bg-indigo-50/90 border-indigo-200 text-indigo-950 dark:bg-indigo-950/50 dark:border-indigo-800 dark:text-indigo-200'
+                        : effectiveSla.status === 'EXPIRED_UNANSWERED' || effectiveSla.status === 'RESPONDED_LATE'
+                        ? 'bg-amber-50/90 border-amber-200 text-amber-900 dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-200'
+                        : 'bg-emerald-50/80 border-emerald-200/80 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Clock className="h-3.5 w-3.5 shrink-0" />
+                        {effectiveSla.status === 'PENDING' ? (
+                          <span className="font-semibold truncate">
+                            {currentRole === 'VENDOR'
+                              ? `Cam kết SLA 24h: Vui lòng phản hồi yêu cầu tư vấn của BTC trong ${effectiveSla.hoursLeft} giờ ${effectiveSla.minsLeft} phút nữa để giữ điểm uy tín.`
+                              : `Cam kết SLA 24h: Nhà cung cấp có ${effectiveSla.hoursLeft} giờ ${effectiveSla.minsLeft} phút còn lại để phản hồi yêu cầu đầu tiên của bạn.`}
+                          </span>
+                        ) : effectiveSla.status === 'EXPIRED_UNANSWERED' ? (
+                          <span className="font-semibold truncate">
+                            Đã quá hạn cam kết phản hồi SLA 24h cho tin nhắn mở đầu (chưa có phản hồi từ Nhà cung cấp).
+                          </span>
+                        ) : effectiveSla.status === 'RESPONDED_LATE' ? (
+                          <span className="font-semibold truncate">
+                            Phản hồi trễ hạn SLA 24h: Nhà cung cấp đã trả lời sau thời hạn 24 giờ
+                            {effectiveSla.responseMinutes ? ` (sau ${effectiveSla.responseMinutes} phút)` : ''}.
+                          </span>
+                        ) : (
+                          <span className="font-semibold truncate">
+                            Đạt chuẩn SLA 24h: Nhà cung cấp đã phản hồi tin nhắn đầu tiên đúng hạn
+                            {effectiveSla.responseMinutes ? ` (trong ${effectiveSla.responseMinutes} phút)` : ''}.
+                          </span>
+                        )}
+                      </div>
+                      {effectiveSla.status === 'PENDING' && (
+                        <span className="text-[11px] font-black shrink-0">
+                          Còn {effectiveSla.hoursLeft}h {effectiveSla.minsLeft}p ({effectiveSla.percentRemaining}%)
+                        </span>
+                      )}
+                    </div>
+                    {effectiveSla.status === 'PENDING' && (
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/80 dark:bg-slate-800">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            effectiveSla.percentRemaining <= 25
+                              ? 'bg-red-500'
+                              : effectiveSla.percentRemaining <= 50
+                              ? 'bg-amber-500'
+                              : 'bg-[#0066ff]'
+                          }`}
+                          style={{ width: `${effectiveSla.percentRemaining}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Anti-Disintermediation / Escrow or Event Support Protection Banner */}
                 {(!activeConversation.contactUnlocked || maskedWarningBanner) && (
                   <div
                     className={`mb-2 flex items-center justify-between gap-3 rounded-xl px-4 py-2 text-xs border shrink-0 ${
@@ -1794,7 +2109,11 @@ const ChatPage = ({ role: propRole }) => {
                       )}
                       <span className="leading-snug">
                         {maskedWarningBanner
-                          ? 'Cảnh báo: Thông tin liên hệ (SĐT, Email, Zalo, chuyển khoản ngoài) đã được hệ thống tự động ẩn. Để được bảo vệ bởi Quỹ Đảm Bảo (Escrow), vui lòng giao dịch và đặt cọc qua sàn.'
+                          ? 'Cảnh báo: Thông tin liên hệ (SĐT, Email, Zalo, chuyển khoản ngoài) đã được hệ thống tự động ẩn để bảo vệ quyền lợi giao dịch trên sàn.'
+                          : activeConversation.contextType === 'EVENT'
+                          ? activeConversation.partnerBadge === 'PRE_SALE'
+                            ? 'Kênh Tư Vấn Sự Kiện: Khách hỏi trước khi mua vé có thể gửi tối đa 3 tin nhắn liên tiếp trước khi Ban Tổ Chức phản hồi.'
+                            : 'Kênh Hỗ Trợ Vé Chính Thức: Mọi trao đổi với Ban Tổ Chức được lưu vết để đảm bảo quyền lợi tham gia sự kiện.'
                           : 'Bảo vệ giao dịch Escrow: Vui lòng không chia sẻ SĐT/Email/Zalo cá nhân trước khi đơn đặt dịch vụ được xác nhận đặt cọc.'}
                       </span>
                     </div>
@@ -1974,9 +2293,9 @@ const ChatPage = ({ role: propRole }) => {
 
                 {/* Chat Composer Container */}
                 {activeConversation.isArchived ? (
-                  <div className="rounded-2xl bg-slate-100 dark:bg-slate-900 p-3.5 text-center border border-slate-200/80 dark:border-slate-800 shrink-0 flex items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
+                  <div className="rounded-2xl bg-slate-100 dark:bg-slate-900 p-3.5 text-center border border-slate-200/80 dark:border-slate-800 shrink-0 flex items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-400 font-semibold">
                     <Lock className="h-4 w-4 text-slate-500 shrink-0" />
-                    <span>Cuộc trò chuyện này đã được lưu trữ (chỉ đọc). Bạn vẫn có thể xem lại toàn bộ lịch sử tin nhắn.</span>
+                    <span>Hội thoại đã đóng băng/lưu trữ — Chỉ cho phép đọc</span>
                   </div>
                 ) : (
                   <div className="rounded-2xl bg-white p-2.5 shadow-xs dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shrink-0">
@@ -2097,6 +2416,20 @@ const ChatPage = ({ role: propRole }) => {
                       : 'Khách hỏi trước khi mua vé'}
                   </span>
                 )}
+
+                {['SERVICE', 'BOOKING', 'RFP'].includes(activeConversation.contextType) &&
+                  activeConversation.vendorId &&
+                  vendorSlaByVendorId[activeConversation.vendorId] && (
+                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      <span>
+                        {formatVendorSlaBadge(
+                          vendorSlaByVendorId[activeConversation.vendorId]?.vendorResponseRate,
+                          vendorSlaByVendorId[activeConversation.vendorId]?.vendorAvgResponseMinutes
+                        )}
+                      </span>
+                    </span>
+                  )}
               </div>
 
               {/* Ngữ cảnh & Trạng thái */}
@@ -2129,11 +2462,48 @@ const ChatPage = ({ role: propRole }) => {
                     <div className="flex items-center gap-1.5 pt-1 text-[11px] text-slate-600 dark:text-slate-300">
                       <Clock className="h-3 w-3 text-emerald-600" />
                       <span>
-                        Trạng thái xử lý: <strong>{HANDLING_STATUS_LABELS[activeConversation.handlingStatus] || activeConversation.handlingStatus}</strong>
+                        Trạng thái xử lý:{' '}
+                        <strong>
+                          {HANDLING_STATUS_LABELS[activeConversation.handlingStatus] ||
+                            activeConversation.handlingStatus}
+                        </strong>
                       </span>
                     </div>
                   )}
                 </div>
+
+                {/* Organizer Support Ticket Handling Status Controls */}
+                {currentRole === 'ORGANIZER' && activeConversation.contextType === 'EVENT' && (
+                  <div className="pt-1 space-y-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Cập nhật trạng thái hỗ trợ
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { key: 'OPEN', label: 'Chưa xử lý' },
+                        { key: 'ANSWERED', label: 'Đã trả lời' },
+                        { key: 'RESOLVED', label: 'Đã giải quyết' },
+                      ].map((st) => {
+                        const isCurrent = activeConversation.handlingStatus === st.key;
+                        return (
+                          <button
+                            key={st.key}
+                            type="button"
+                            disabled={isUpdatingHandlingStatus || isCurrent}
+                            onClick={() => handleUpdateHandlingStatus(st.key)}
+                            className={`rounded-lg py-1.5 px-1.5 text-[10px] font-bold border transition cursor-pointer ${
+                              isCurrent
+                                ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
+                                : 'bg-white text-slate-600 border-slate-200 hover:border-blue-400 hover:text-[#0066ff] dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                            }`}
+                          >
+                            {st.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Chính sách Bảo vệ Liên hệ */}
@@ -2145,13 +2515,17 @@ const ChatPage = ({ role: propRole }) => {
                   <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#0066ff]" />
                     <span>
-                      {activeConversation.contactUnlocked
+                      {activeConversation.contextType === 'EVENT'
+                        ? 'Bảo vệ quyền lợi Khách tham gia'
+                        : activeConversation.contactUnlocked
                         ? 'Đã mở khóa liên hệ sau đặt cọc'
                         : 'Đang bật chế độ bảo vệ liên hệ'}
                     </span>
                   </div>
                   <p>
-                    {activeConversation.contactUnlocked
+                    {activeConversation.contextType === 'EVENT'
+                      ? 'Mọi trao đổi hỗ trợ sự kiện được lưu trữ tập trung để đảm bảo minh bạch thông tin vé, lịch trình và quyền lợi của người tham dự.'
+                      : activeConversation.contactUnlocked
                       ? 'Đơn đặt dịch vụ đã được xác nhận đặt cọc trên hệ thống. Hai bên có thể chia sẻ thông tin liên hệ trực tiếp để triển khai công việc.'
                       : 'Số điện thoại, email và liên kết ngoài sàn trong tin nhắn sẽ được hệ thống che tự động cho đến khi đơn đặt dịch vụ được xác nhận đặt cọc.'}
                   </p>
