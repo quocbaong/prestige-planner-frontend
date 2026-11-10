@@ -232,18 +232,15 @@ const AttendeeEventsPage = () => {
                 className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 flex flex-col group"
               >
                 {/* Banner with Badges */}
-                <div className="relative h-[190px] overflow-hidden bg-slate-100">
-                  {reg.eventBannerUrl ? (
+                <div className="relative h-[190px] overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 flex items-center justify-center text-slate-400">
+                  <span className="material-symbols-outlined text-4xl text-indigo-300/40">event</span>
+                  {reg.eventBannerUrl && (
                     <img 
                       src={reg.eventBannerUrl} 
                       alt={reg.eventTitle || 'Sự kiện'} 
-                      onError={(e) => { e.target.style.display = 'none'; }}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 z-0" 
                     />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 flex items-center justify-center text-slate-400">
-                      <span className="material-symbols-outlined text-4xl text-indigo-300">event</span>
-                    </div>
                   )}
 
                   {/* Top-left: Category Badge */}

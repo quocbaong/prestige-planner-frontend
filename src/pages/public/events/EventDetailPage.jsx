@@ -1380,15 +1380,7 @@ const EventDetailPage = () => {
                   </div>
                 </div>
 
-                {/* Sponsor Card */}
-                <div className="bg-orange-50 p-6 rounded-[32px] border border-orange-100 flex gap-4 items-center">
-                  <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm shrink-0">
-                    <span className="material-symbols-outlined text-orange-500">verified</span>
-                  </div>
-                  <p className="text-[13px] text-orange-900 font-medium leading-relaxed">
-                    Sự kiện chính thức được bảo trợ bởi <span className="font-black">Hiệp hội Công nghệ số Việt Nam (VINASA)</span>
-                  </p>
-                </div>
+
               </div>
             </aside>
           </div>
