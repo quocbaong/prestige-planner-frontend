@@ -18,6 +18,8 @@ import {
   Smile,
   Send,
   Tag,
+  Check,
+  CheckCheck,
   CheckCircle2,
   X,
   ArrowLeft,
@@ -45,9 +47,12 @@ import {
   mapMessage,
   mergeMessagesBySeq,
   formatChatTime,
+  formatLastSeen,
   HANDLING_STATUS_LABELS,
   TOPIC_LABELS,
 } from '@/services/core/chatService';
+import { chatSocket } from '@/services/core/chatSocket';
+import { retryChatOperation, unreadCountAfterRead } from '@/services/core/chatRecovery';
 
 const QUICK_EMOJIS = ['😊', '👍', '❤️', '🔥', '🎉', '🚀', '⭐', '🤝', '📋', '👌'];
 
@@ -124,17 +129,150 @@ const ChatPage = ({ role: propRole }) => {
   // Search & filter state
   const [searchQuery, setSearchQuery] = useState('');
   const [recentFilter, setRecentFilter] = useState('all'); // 'all' | 'unread' | 'pinned'
+  const [totalUnreadCount, setTotalUnreadCount] = useState(0);
+  const [unreadConversationCount, setUnreadConversationCount] = useState(0);
 
   // Composer & UI state
   const [inputMessage, setInputMessage] = useState('');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isDetailSidebarOpen, setIsDetailSidebarOpen] = useState(false);
+  const [typingByConv, setTypingByConv] = useState({});
 
   const messagesContainerRef = useRef(null);
   const handledContextRef = useRef(false);
   const pendingConversationIdRef = useRef(null);
   const skipAutoScrollRef = useRef(false);
   const listRequestRef = useRef(0);
+  const conversationsRef = useRef([]);
+  const activeConvIdRef = useRef(null);
+  const recentFilterRef = useRef(recentFilter);
+  const messageLoadRequestRef = useRef(new Map());
+  const syncingConvsRef = useRef(new Set());
+  const pendingSyncFromSeqRef = useRef(new Map());
+  const markingReadSeqRef = useRef(new Map());
+  const typingTimeoutMapRef = useRef(new Map());
+  const lastTypingEmitRef = useRef({ convId: null, time: 0, isTyping: false });
+  const stopTypingTimeoutRef = useRef(null);
+  const recoveryControllerRef = useRef(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    recoveryControllerRef.current = controller;
+    return () => controller.abort();
+  }, [user?.id]);
+
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
+
+  useEffect(() => {
+    recentFilterRef.current = recentFilter;
+  }, [recentFilter]);
+
+  const refreshTotalUnreadCount = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const summary = await chatService.getUnreadSummary();
+      setTotalUnreadCount(summary.unreadCount);
+      setUnreadConversationCount(summary.unreadConversationCount);
+    } catch {
+      // Ignore if chat service is temporarily unreachable
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    const initialTimer = setTimeout(refreshTotalUnreadCount, 0);
+    window.addEventListener('chat:unread-updated', refreshTotalUnreadCount);
+    return () => {
+      clearTimeout(initialTimer);
+      window.removeEventListener('chat:unread-updated', refreshTotalUnreadCount);
+    };
+  }, [refreshTotalUnreadCount]);
+
+  const getContiguousDisplayedSeq = useCallback((conv) => {
+    if (!conv?.messagesLoaded) return 0;
+    let highestContiguous = 0;
+    for (const m of conv.messages || []) {
+      if (!Number.isFinite(m?.seq)) continue;
+      if (highestContiguous === 0) {
+        if (!conv.hasMoreOlder && m.seq > 1) {
+          return 0;
+        }
+        highestContiguous = m.seq;
+      } else if (m.seq === highestContiguous + 1) {
+        highestContiguous = m.seq;
+      } else if (m.seq > highestContiguous + 1) {
+        break;
+      }
+    }
+    return highestContiguous;
+  }, []);
+
+  const computeUnreadCountAfterRead = unreadCountAfterRead;
+
+  const mapConversationWithPresence = useCallback(
+    (rawConv, existing = null) => {
+      const mapped = mapConversation(rawConv, user?.id, currentRole, existing);
+      if (!mapped) return null;
+      const cachedPresence = chatSocket.getPresence(mapped.partnerId);
+      if (cachedPresence) {
+        return {
+          ...mapped,
+          partnerOnline: Boolean(cachedPresence.online),
+          partnerLastSeenAt: cachedPresence.lastSeenAt || mapped.partnerLastSeenAt || null,
+        };
+      }
+      return mapped;
+    },
+    [user?.id, currentRole]
+  );
+
+  const setConversationTyping = useCallback((convId, isTyping) => {
+    if (!convId) return;
+    const existingTimer = typingTimeoutMapRef.current.get(convId);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      typingTimeoutMapRef.current.delete(convId);
+    }
+
+    setTypingByConv((prev) => {
+      if (Boolean(prev[convId]) === Boolean(isTyping)) return prev;
+      return { ...prev, [convId]: Boolean(isTyping) };
+    });
+
+    if (isTyping) {
+      const timer = setTimeout(() => {
+        typingTimeoutMapRef.current.delete(convId);
+        setTypingByConv((prev) => (prev[convId] ? { ...prev, [convId]: false } : prev));
+      }, 5000);
+      typingTimeoutMapRef.current.set(convId, timer);
+    }
+  }, []);
+
+  const stopOutgoingTyping = useCallback((convId) => {
+    if (stopTypingTimeoutRef.current) {
+      clearTimeout(stopTypingTimeoutRef.current);
+      stopTypingTimeoutRef.current = null;
+    }
+    const targetId = convId || lastTypingEmitRef.current.convId;
+    if (targetId && lastTypingEmitRef.current.isTyping && lastTypingEmitRef.current.convId === targetId) {
+      chatSocket.emitTyping(targetId, false);
+    }
+    lastTypingEmitRef.current = { convId: null, time: 0, isTyping: false };
+  }, []);
+
+  useEffect(() => {
+    const timeoutMap = typingTimeoutMapRef.current;
+    return () => {
+      for (const timer of timeoutMap.values()) {
+        clearTimeout(timer);
+      }
+      timeoutMap.clear();
+      if (stopTypingTimeoutRef.current) {
+        clearTimeout(stopTypingTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // Upsert a single backend conversation row into state
   const upsertConversationState = useCallback(
@@ -142,12 +280,12 @@ const ChatPage = ({ role: propRole }) => {
       if (!rawConv?.id) return;
       setConversations((prev) => {
         const existing = prev.find((c) => c.id === rawConv.id) || null;
-        const mapped = mapConversation(rawConv, user?.id, currentRole, existing);
+        const mapped = mapConversationWithPresence(rawConv, existing);
         if (!existing) return [mapped, ...prev];
         return prev.map((c) => (c.id === rawConv.id ? mapped : c));
       });
     },
-    [user?.id, currentRole]
+    [mapConversationWithPresence]
   );
 
   // Load conversations from Backend REST API
@@ -214,7 +352,7 @@ const ChatPage = ({ role: propRole }) => {
       setConversations((prev) => {
         const prevById = new Map(prev.map((c) => [c.id, c]));
         return rawList.map((raw) =>
-          mapConversation(raw, user.id, currentRole, prevById.get(raw.id) || null)
+          mapConversationWithPresence(raw, prevById.get(raw.id) || null)
         );
       });
 
@@ -243,6 +381,7 @@ const ChatPage = ({ role: propRole }) => {
         }
       }
       if (requestId === listRequestRef.current) pendingConversationIdRef.current = null;
+      refreshTotalUnreadCount();
     } catch (err) {
       if (requestId !== listRequestRef.current) return;
       console.error('Failed to load conversations:', err);
@@ -250,7 +389,16 @@ const ChatPage = ({ role: propRole }) => {
     } finally {
       if (requestId === listRequestRef.current) setIsLoadingList(false);
     }
-  }, [user?.id, currentRole, recentFilter, location.state, location.pathname, navigate, upsertConversationState]);
+  }, [
+    user?.id,
+    recentFilter,
+    location.state,
+    location.pathname,
+    navigate,
+    mapConversationWithPresence,
+    upsertConversationState,
+    refreshTotalUnreadCount,
+  ]);
 
   useEffect(() => {
     loadConversations();
@@ -276,7 +424,7 @@ const ChatPage = ({ role: propRole }) => {
       setConversations((prev) => {
         const byId = new Map(prev.map((c) => [c.id, c]));
         for (const raw of rawList) {
-          byId.set(raw.id, mapConversation(raw, user.id, currentRole, byId.get(raw.id) || null));
+          byId.set(raw.id, mapConversationWithPresence(raw, byId.get(raw.id) || null));
         }
         return Array.from(byId.values());
       });
@@ -292,28 +440,173 @@ const ChatPage = ({ role: propRole }) => {
     return conversations.find((c) => c.id === activeConvId) || conversations[0] || null;
   }, [conversations, activeConvId]);
 
+  useEffect(() => {
+    activeConvIdRef.current = activeConversation?.id || activeConvId || null;
+  }, [activeConversation?.id, activeConvId]);
+
+  // Catch-up sync via GET /conversations/{id}/messages?sinceSeq=...
+  const syncConversationSinceSeq = useCallback(
+    async (convId, overrideFromSeq = null) => {
+      if (!convId || !user?.id) return;
+      if (syncingConvsRef.current.has(convId)) {
+        const existingPending = pendingSyncFromSeqRef.current.get(convId);
+        if (overrideFromSeq !== null) {
+          const nextPending =
+            existingPending !== undefined && existingPending !== null
+              ? Math.min(Number(existingPending), Number(overrideFromSeq))
+              : Number(overrideFromSeq);
+          pendingSyncFromSeqRef.current.set(convId, nextPending);
+        } else if (existingPending === undefined) {
+          pendingSyncFromSeqRef.current.set(convId, null);
+        }
+        return;
+      }
+
+      const currentConv = conversationsRef.current.find((c) => c.id === convId);
+      if (overrideFromSeq === null && !currentConv?.messagesLoaded) {
+        return;
+      }
+
+      let cursorSeq =
+        overrideFromSeq !== null
+          ? Number(overrideFromSeq)
+          : getContiguousDisplayedSeq(currentConv);
+
+      syncingConvsRef.current.add(convId);
+      const signal = recoveryControllerRef.current?.signal;
+      try {
+        const collected = [];
+        while (true) {
+          const res = await retryChatOperation(
+            () => chatService.listMessages(convId, { limit: 100, sinceSeq: cursorSeq }),
+            { signal }
+          );
+          const rawBatch = Array.isArray(res?.messages) ? res.messages : [];
+          const mappedBatch = rawBatch.map((m) => mapMessage(m, user.id)).filter(Boolean);
+          collected.push(...mappedBatch);
+          const nextSince =
+            res?.nextSinceSeq !== null && res?.nextSinceSeq !== undefined
+              ? Number(res.nextSinceSeq)
+              : null;
+          if (res?.hasMore && Number.isFinite(nextSince) && nextSince > cursorSeq) {
+            cursorSeq = nextSince;
+          } else {
+            break;
+          }
+        }
+
+        const detail = await chatService.getConversation(convId).catch(() => null);
+        if (signal?.aborted) return;
+        const counterpartFromDetail = Array.isArray(detail?.participants)
+          ? detail.participants.find((p) => String(p.user_id) !== String(user.id))
+          : null;
+        const detailPartnerReadSeq =
+          counterpartFromDetail?.last_read_seq !== undefined
+            ? Number(counterpartFromDetail.last_read_seq || 0)
+            : 0;
+
+        if (collected.length > 0 || detail?.conversation) {
+          const maxSyncedSeq = collected.reduce(
+            (max, m) => (Number.isFinite(m.seq) && m.seq > max ? m.seq : max),
+            0
+          );
+          const latestMsg = collected[collected.length - 1] || null;
+
+          setConversations((prev) =>
+            prev.map((conv) => {
+              if (conv.id !== convId) return conv;
+              const baseConv = detail?.conversation
+                ? mapConversationWithPresence(
+                    { ...detail.conversation, participants: detail.participants || conv.participants },
+                    conv
+                  )
+                : conv;
+              const mergedMessages =
+                collected.length > 0
+                  ? mergeMessagesBySeq(baseConv.messages || [], collected)
+                  : baseConv.messages || [];
+              const nextLastSeq = Math.max(conv.lastMessageSeq || 0, baseConv.lastMessageSeq || 0, maxSyncedSeq);
+              const nextReadSeq = Math.max(conv.lastReadSeq || 0, baseConv.lastReadSeq || 0);
+              const nextUnread = unreadCountAfterRead({
+                ...conv, messages: mergedMessages, lastMessageSeq: nextLastSeq,
+              }, nextReadSeq);
+              const isNewerPreview =
+                latestMsg && Number.isFinite(latestMsg.seq) && latestMsg.seq >= (baseConv.lastMessageSeq || 0);
+
+              return {
+                ...baseConv,
+                messages: mergedMessages,
+                lastMessageSeq: nextLastSeq,
+                lastReadSeq: nextReadSeq,
+                unreadCount: nextUnread,
+                partnerReadSeq: Math.max(baseConv.partnerReadSeq || 0, detailPartnerReadSeq),
+                lastMessageSnippet: isNewerPreview ? latestMsg.text : baseConv.lastMessageSnippet,
+                lastMessageTime: isNewerPreview ? formatChatTime(latestMsg.createdAt) : baseConv.lastMessageTime,
+                lastMessageAt: isNewerPreview ? latestMsg.createdAt : baseConv.lastMessageAt,
+              };
+            })
+          );
+        }
+      } catch {
+        // Ignore transient catch-up error
+      } finally {
+        syncingConvsRef.current.delete(convId);
+        if (!signal?.aborted && pendingSyncFromSeqRef.current.has(convId)) {
+          const nextFromSeq = pendingSyncFromSeqRef.current.get(convId);
+          pendingSyncFromSeqRef.current.delete(convId);
+          syncConversationSinceSeq(convId, nextFromSeq);
+        }
+      }
+    },
+    [user?.id, getContiguousDisplayedSeq, mapConversationWithPresence]
+  );
+
   // Load initial message history when active conversation changes
   const loadConversationMessages = useCallback(
     async (convId) => {
       if (!convId || !user?.id) return;
+      const nextReqId = (messageLoadRequestRef.current.get(convId) || 0) + 1;
+      messageLoadRequestRef.current.set(convId, nextReqId);
       setIsLoadingMessages(true);
       try {
-        const res = await chatService.listMessages(convId, { limit: 50 });
+        const [res, detail] = await Promise.all([
+          chatService.listMessages(convId, { limit: 50 }),
+          chatService.getConversation(convId).catch(() => null),
+        ]);
+        if (messageLoadRequestRef.current.get(convId) !== nextReqId) return;
+
         // Backend returns newest-first when sinceSeq is absent; reverse to chronological ascending order
         const rawMessages = Array.isArray(res?.messages) ? [...res.messages].reverse() : [];
         const mappedMessages = rawMessages.map((m) => mapMessage(m, user.id)).filter(Boolean);
 
-        const latestSeq = mappedMessages.reduce(
+        const latestSnapshotSeq = mappedMessages.reduce(
           (max, m) => (Number.isFinite(m.seq) && m.seq > max ? m.seq : max),
           0
         );
 
+        const counterpartFromDetail = Array.isArray(detail?.participants)
+          ? detail.participants.find((p) => String(p.user_id) !== String(user.id))
+          : null;
+        const detailPartnerReadSeq =
+          counterpartFromDetail?.last_read_seq !== undefined
+            ? Number(counterpartFromDetail.last_read_seq || 0)
+            : 0;
+        const detailLastSeq = Number(detail?.conversation?.last_message_seq || 0);
+
         setConversations((prev) =>
           prev.map((conv) => {
             if (conv.id !== convId) return conv;
-            const merged = mergeMessagesBySeq(
-              (conv.messages || []).filter((m) => m.deliveryStatus !== 'sent'),
-              mappedMessages
+            // Preserve all messages already in state (including realtime message:new that arrived while loading)
+            const merged = mergeMessagesBySeq(conv.messages || [], mappedMessages);
+            const maxMergedSeq = merged.reduce(
+              (max, m) => (Number.isFinite(m.seq) && m.seq > max ? m.seq : max),
+              0
+            );
+            const knownLastSeq = Math.max(
+              conv.lastMessageSeq || 0,
+              detailLastSeq,
+              latestSnapshotSeq,
+              maxMergedSeq
             );
             return {
               ...conv,
@@ -321,58 +614,330 @@ const ChatPage = ({ role: propRole }) => {
               messagesLoaded: true,
               hasMoreOlder: Boolean(res?.hasMore),
               nextBeforeSeq: res?.nextBeforeSeq ?? null,
-              lastMessageSeq: Math.max(conv.lastMessageSeq || 0, latestSeq),
+              lastMessageSeq: knownLastSeq,
+              partnerReadSeq: Math.max(conv.partnerReadSeq || 0, detailPartnerReadSeq),
             };
           })
         );
-
-        // Automatically mark as read if there are unread messages
-        const targetConv = conversations.find((c) => c.id === convId);
-        const seqToMark = Math.max(latestSeq, targetConv?.lastMessageSeq || 0);
-        if (seqToMark > 0 && ((targetConv?.unreadCount || 0) > 0 || seqToMark > (targetConv?.lastReadSeq || 0))) {
-          chatService
-            .markRead(convId, seqToMark)
-            .then(() => {
-              setConversations((prev) =>
-                prev.map((c) =>
-                  c.id === convId ? { ...c, unreadCount: 0, lastReadSeq: seqToMark } : c
-                )
-              );
-            })
-            .catch(() => {});
-        }
       } catch (err) {
-        toast.error(getReadableChatError(err, 'Không thể tải lịch sử tin nhắn.'));
+        if (messageLoadRequestRef.current.get(convId) === nextReqId) {
+          toast.error(getReadableChatError(err, 'Không thể tải lịch sử tin nhắn.'));
+        }
       } finally {
-        setIsLoadingMessages(false);
+        if (messageLoadRequestRef.current.get(convId) === nextReqId) {
+          setIsLoadingMessages(false);
+        }
       }
     },
-    [user?.id, conversations]
+    [user?.id]
   );
 
+  // Realtime Socket.IO subscription
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const releaseSocket = chatSocket.acquire(user.id);
+
+    const unsubMessageNew = chatSocket.on('message:new', (payload) => {
+      const rawMsg = payload?.message || payload;
+      const mapped = mapMessage(rawMsg, user.id);
+      if (!mapped?.conversationId) return;
+
+      const convId = mapped.conversationId;
+      if (mapped.sender !== 'me') {
+        setConversationTyping(convId, false);
+      }
+
+      const existingConv = conversationsRef.current.find((c) => c.id === convId);
+      if (!existingConv) {
+        chatService
+          .getConversation(convId)
+          .then((detail) => {
+            if (!detail?.conversation) return;
+            const mappedConv = mapConversationWithPresence({
+              ...detail.conversation,
+              participants: detail.participants || [],
+            });
+            const convWithMsg = {
+              ...mappedConv,
+              messages: mergeMessagesBySeq(mappedConv.messages || [], [mapped]),
+            };
+            if (recentFilterRef.current === 'pinned' && !convWithMsg.isPinned) return;
+            setConversations((prev) => {
+              if (prev.some((c) => c.id === convId)) {
+                return prev.map((c) =>
+                  c.id === convId
+                    ? { ...c, messages: mergeMessagesBySeq(c.messages || [], [mapped]) }
+                    : c
+                );
+              }
+              return [convWithMsg, ...prev];
+            });
+          })
+          .catch(() => {});
+        return;
+      }
+
+      const prevContiguousSeq = getContiguousDisplayedSeq(existingConv);
+      const hasSeqGap =
+        existingConv.messagesLoaded &&
+        Number.isFinite(mapped.seq) &&
+        mapped.seq > prevContiguousSeq + 1;
+
+      setConversations((prev) =>
+        prev.map((conv) => {
+          if (conv.id !== convId) return conv;
+          // Always merge incoming message into conv.messages even if messagesLoaded is still false
+          const nextMessages = mergeMessagesBySeq(conv.messages || [], [mapped]);
+          const isNewer = !Number.isFinite(mapped.seq) || mapped.seq >= (conv.lastMessageSeq || 0);
+          const isStrictlyNew = Number.isFinite(mapped.seq) && mapped.seq > (conv.lastMessageSeq || 0);
+          const nextSeq = Number.isFinite(mapped.seq)
+            ? Math.max(conv.lastMessageSeq || 0, mapped.seq)
+            : conv.lastMessageSeq;
+          const nextReadSeq =
+            mapped.sender === 'me'
+              ? Math.max(conv.lastReadSeq || 0, nextSeq)
+              : conv.lastReadSeq || 0;
+          const nextUnread =
+            mapped.sender === 'me'
+              ? conv.unreadCount || 0
+              : isStrictlyNew
+              ? (conv.unreadCount || 0) + 1
+              : conv.unreadCount || 0;
+
+          return {
+            ...conv,
+            stage: conv.stage === 'CLOSED' ? 'INQUIRY' : conv.stage,
+            isClosed: false,
+            lastMessageSeq: nextSeq,
+            lastReadSeq: nextReadSeq,
+            unreadCount: nextUnread,
+            lastMessageSnippet: isNewer ? mapped.text : conv.lastMessageSnippet,
+            lastMessageTime: isNewer ? formatChatTime(mapped.createdAt) : conv.lastMessageTime,
+            lastMessageAt: isNewer ? mapped.createdAt : conv.lastMessageAt,
+            messages: nextMessages,
+          };
+        })
+      );
+
+      if (hasSeqGap) {
+        syncConversationSinceSeq(convId, prevContiguousSeq);
+      }
+    });
+
+    const unsubMessageRedacted = chatSocket.on('message:redacted', (payload) => {
+      const { messageId, body } = payload || {};
+      if (!messageId) return;
+      const replacementText = body || '[Tin nhắn đã bị Quản trị viên ẩn do vi phạm quy định]';
+
+      setConversations((prev) =>
+        prev.map((conv) => {
+          const hasTarget = (conv.messages || []).some((m) => m.id === messageId);
+          if (!hasTarget) return conv;
+          let redactedSeq = null;
+          const nextMessages = (conv.messages || []).map((m) => {
+            if (m.id !== messageId) return m;
+            redactedSeq = m.seq;
+            return {
+              ...m,
+              text: replacementText,
+              moderationStatus: 'REDACTED',
+            };
+          });
+          const isLatest = Number.isFinite(redactedSeq) && redactedSeq === conv.lastMessageSeq;
+          return {
+            ...conv,
+            lastMessageSnippet: isLatest ? replacementText : conv.lastMessageSnippet,
+            messages: nextMessages,
+          };
+        })
+      );
+    });
+
+    const unsubConvUpdated = chatSocket.on('conversation:updated', (payload) => {
+      const raw = payload?.conversation || payload;
+      if (!raw?.id) return;
+      const isCurrentlyActive = raw.id === activeConvIdRef.current;
+
+      setConversations((prev) => {
+        const existing = prev.find((c) => c.id === raw.id) || null;
+        const mapped = mapConversationWithPresence(raw, existing);
+        if (!mapped) return prev;
+
+        if (recentFilterRef.current === 'pinned' && !mapped.isPinned) {
+          return prev.filter((c) => c.id !== raw.id);
+        }
+        if (recentFilterRef.current === 'unread' && mapped.unreadCount <= 0 && !isCurrentlyActive) {
+          return prev.filter((c) => c.id !== raw.id);
+        }
+
+        if (!existing) return [mapped, ...prev];
+        return prev.map((c) => (c.id === raw.id ? mapped : c));
+      });
+    });
+
+    const unsubConvRead = chatSocket.on('conversation:read', (payload) => {
+      const { conversationId, userId: readerId, seq } = payload || {};
+      const numericSeq = Number(seq);
+      if (!conversationId || !Number.isFinite(numericSeq)) return;
+
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id !== conversationId) return c;
+          if (String(readerId) === String(user.id)) {
+            const nextReadSeq = Math.max(c.lastReadSeq || 0, numericSeq);
+            return {
+              ...c,
+              lastReadSeq: nextReadSeq,
+              unreadCount: computeUnreadCountAfterRead(c, nextReadSeq),
+            };
+          }
+          return {
+            ...c,
+            partnerReadSeq: Math.max(c.partnerReadSeq || 0, numericSeq),
+          };
+        })
+      );
+    });
+
+    const unsubTyping = chatSocket.on('typing', (payload) => {
+      const { conversationId, userId: typerId, isTyping } = payload || {};
+      if (!conversationId || String(typerId) === String(user.id)) return;
+      setConversationTyping(conversationId, Boolean(isTyping));
+    });
+
+    const unsubPresence = chatSocket.on('user:presence', (payload) => {
+      const { userId: targetUserId, online, lastSeenAt } = payload || {};
+      if (!targetUserId) return;
+      setConversations((prev) =>
+        prev.map((c) =>
+          String(c.partnerId) === String(targetUserId)
+            ? {
+                ...c,
+                partnerOnline: Boolean(online),
+                partnerLastSeenAt: lastSeenAt || c.partnerLastSeenAt || null,
+              }
+            : c
+        )
+      );
+    });
+
+    const unsubSyncRequired = chatSocket.on('sync:required', (payload) => {
+      const convId = payload?.conversationId;
+      if (convId) {
+        const target = conversationsRef.current.find((c) => c.id === convId);
+        if (target && !target.messagesLoaded && convId === activeConvIdRef.current) {
+          loadConversationMessages(convId);
+        } else {
+          syncConversationSinceSeq(convId);
+        }
+      }
+    });
+
+    const unsubSocketConnected = chatSocket.on('socket:connected', (payload) => {
+      if (payload?.isReconnect) {
+        loadConversations();
+        for (const conv of conversationsRef.current) {
+          if (conv.messagesLoaded) {
+            syncConversationSinceSeq(conv.id);
+          }
+        }
+      }
+    });
+
+    return () => {
+      unsubMessageNew();
+      unsubMessageRedacted();
+      unsubConvUpdated();
+      unsubConvRead();
+      unsubTyping();
+      unsubPresence();
+      unsubSyncRequired();
+      unsubSocketConnected();
+      releaseSocket();
+    };
+  }, [
+    user?.id,
+    getContiguousDisplayedSeq,
+    computeUnreadCountAfterRead,
+    mapConversationWithPresence,
+    setConversationTyping,
+    syncConversationSinceSeq,
+    loadConversationMessages,
+    loadConversations,
+  ]);
+
+  // Automatically trigger catch-up sync after state commits whenever a loaded conversation
+  // has missing messages (e.g. lastMessageSeq > contiguousSeq or gaps in loaded messages)
+  useEffect(() => {
+    for (const conv of conversations) {
+      if (!conv?.messagesLoaded) continue;
+      const contiguousSeq = getContiguousDisplayedSeq(conv);
+      const maxLoadedSeq = (conv.messages || []).reduce(
+        (max, m) => (Number.isFinite(m?.seq) && m.seq > max ? m.seq : max),
+        0
+      );
+      const targetSeq = Math.max(conv.lastMessageSeq || 0, maxLoadedSeq);
+      if (targetSeq > contiguousSeq) {
+        syncConversationSinceSeq(conv.id, contiguousSeq);
+      }
+    }
+  }, [conversations, getContiguousDisplayedSeq, syncConversationSinceSeq]);
+
+  const activeDisplayedSeq = useMemo(
+    () => getContiguousDisplayedSeq(activeConversation),
+    [activeConversation, getContiguousDisplayedSeq]
+  );
+
+  // Trigger initial load when switching conversations, and only mark read up to contiguously displayed seq
   useEffect(() => {
     if (!activeConversation?.id) return;
+    const convId = activeConversation.id;
     if (!activeConversation.messagesLoaded) {
-      loadConversationMessages(activeConversation.id);
-    } else if (activeConversation.unreadCount > 0 && activeConversation.lastMessageSeq > 0) {
-      const seqToMark = activeConversation.lastMessageSeq;
-      chatService
-        .markRead(activeConversation.id, seqToMark)
-        .then(() => {
-          setConversations((prev) =>
-            prev.map((c) =>
-              c.id === activeConversation.id ? { ...c, unreadCount: 0, lastReadSeq: seqToMark } : c
-            )
-          );
-        })
-        .catch(() => {});
+      loadConversationMessages(convId);
+      return;
     }
+
+    const shouldMarkRead =
+      activeDisplayedSeq > 0 &&
+      (activeDisplayedSeq > (activeConversation.lastReadSeq || 0) ||
+        (activeConversation.unreadCount > 0 &&
+          activeDisplayedSeq >= (activeConversation.lastMessageSeq || 0)));
+
+    if (!shouldMarkRead) return;
+
+    const inFlightSeq = markingReadSeqRef.current.get(convId) || 0;
+    if (activeDisplayedSeq <= inFlightSeq) return;
+
+    markingReadSeqRef.current.set(convId, activeDisplayedSeq);
+    const signal = recoveryControllerRef.current?.signal;
+    retryChatOperation(() => chatService.markRead(convId, activeDisplayedSeq), { signal })
+      .then(() => {
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id !== convId) return c;
+            const nextReadSeq = Math.max(c.lastReadSeq || 0, activeDisplayedSeq);
+            return {
+              ...c,
+              lastReadSeq: nextReadSeq,
+              unreadCount: computeUnreadCountAfterRead(c, nextReadSeq),
+            };
+          })
+        );
+      })
+      .catch(() => {
+        if (markingReadSeqRef.current.get(convId) === activeDisplayedSeq) {
+          markingReadSeqRef.current.delete(convId);
+        }
+      });
   }, [
     activeConversation?.id,
     activeConversation?.messagesLoaded,
     activeConversation?.unreadCount,
+    activeConversation?.lastReadSeq,
     activeConversation?.lastMessageSeq,
+    activeDisplayedSeq,
     loadConversationMessages,
+    computeUnreadCountAfterRead,
   ]);
 
   // Load older messages using `beforeSeq` cursor
@@ -457,13 +1022,17 @@ const ChatPage = ({ role: propRole }) => {
     scrollToBottom(false);
   }, [activeConvId]);
 
+  const isActiveConversationTyping = Boolean(
+    activeConversation?.id && typingByConv[activeConversation.id]
+  );
+
   useEffect(() => {
     if (skipAutoScrollRef.current) {
       skipAutoScrollRef.current = false;
       return;
     }
     scrollToBottom(true);
-  }, [activeConversation?.messages?.length]);
+  }, [activeConversation?.messages?.length, isActiveConversationTyping]);
 
   // Filtered and sorted conversations
   const filteredConversations = useMemo(() => {
@@ -556,8 +1125,39 @@ const ChatPage = ({ role: propRole }) => {
   };
 
   const handleSelectConv = (id) => {
+    if (activeConversation?.id && activeConversation.id !== id) {
+      stopOutgoingTyping(activeConversation.id);
+    }
     setActiveConvId(id);
     setMaskedWarningBanner(false);
+  };
+
+  const handleComposerChange = (nextValue) => {
+    setInputMessage(nextValue);
+    if (!activeConversation?.id || activeConversation.isArchived) return;
+
+    const convId = activeConversation.id;
+    if (!nextValue.trim()) {
+      stopOutgoingTyping(convId);
+      return;
+    }
+
+    const now = Date.now();
+    if (
+      lastTypingEmitRef.current.convId !== convId ||
+      !lastTypingEmitRef.current.isTyping ||
+      now - lastTypingEmitRef.current.time >= 2000
+    ) {
+      chatSocket.emitTyping(convId, true);
+      lastTypingEmitRef.current = { convId, time: now, isTyping: true };
+    }
+
+    if (stopTypingTimeoutRef.current) {
+      clearTimeout(stopTypingTimeoutRef.current);
+    }
+    stopTypingTimeoutRef.current = setTimeout(() => {
+      stopOutgoingTyping(convId);
+    }, 2500);
   };
 
   // Send or retry message via POST /conversations/{id}/messages (Idempotent by clientMessageId)
@@ -668,6 +1268,7 @@ const ChatPage = ({ role: propRole }) => {
   const handleSendMessage = () => {
     const text = inputMessage.trim();
     if (!text || !activeConversation?.id || activeConversation.isArchived) return;
+    stopOutgoingTyping(activeConversation.id);
     setInputMessage('');
     setShowEmojiPicker(false);
     submitMessageToBackend(activeConversation.id, text);
@@ -725,7 +1326,7 @@ const ChatPage = ({ role: propRole }) => {
                   <button
                     type="button"
                     onClick={() => navigate(item.path)}
-                    className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-2xl transition cursor-pointer ${
+                    className={`relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-2xl transition cursor-pointer ${
                       isActive
                         ? 'bg-white text-[#0066ff] shadow-md shadow-black/15'
                         : 'text-white/75 hover:text-white hover:bg-white/15'
@@ -733,6 +1334,11 @@ const ChatPage = ({ role: propRole }) => {
                     title={item.label}
                   >
                     <IconComp className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+                    {item.id === 'chat' && totalUnreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center border border-white">
+                        {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+                      </span>
+                    )}
                   </button>
 
                   <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-2xl opacity-0 pointer-events-none group-hover/navitem:opacity-100 transition whitespace-nowrap z-50">
@@ -839,9 +1445,9 @@ const ChatPage = ({ role: propRole }) => {
                 }`}
               >
                 <span>Chưa đọc</span>
-                {conversations.filter((c) => c.unreadCount > 0).length > 0 && (
+                {unreadConversationCount > 0 && (
                   <span className="h-4 min-w-[16px] px-1 rounded-full text-[10px] font-bold bg-red-500 text-white flex items-center justify-center">
-                    {conversations.filter((c) => c.unreadCount > 0).length}
+                    {unreadConversationCount > 99 ? '99+' : unreadConversationCount}
                   </span>
                 )}
               </button>
@@ -856,11 +1462,6 @@ const ChatPage = ({ role: propRole }) => {
                 }`}
               >
                 <span>Đã ghim</span>
-                {conversations.filter((c) => c.isPinned).length > 0 && (
-                  <span className="h-4 min-w-[16px] px-1 rounded-full text-[10px] font-bold bg-blue-100 text-[#0066ff] dark:bg-blue-900/60 dark:text-blue-300 flex items-center justify-center">
-                    {conversations.filter((c) => c.isPinned).length}
-                  </span>
-                )}
               </button>
             </div>
 
@@ -1001,14 +1602,18 @@ const ChatPage = ({ role: propRole }) => {
                           <div className="flex items-center gap-1.5 mt-0.5">
                             <p
                               className={`text-[11px] truncate flex-1 ${
-                                isActive
+                                typingByConv[conv.id]
+                                  ? isActive
+                                    ? 'text-emerald-200 italic font-medium'
+                                    : 'text-[#0066ff] dark:text-blue-400 italic font-medium'
+                                  : isActive
                                   ? 'text-blue-100'
                                   : conv.unreadCount > 0
                                   ? 'font-semibold text-slate-800 dark:text-slate-100'
                                   : 'text-slate-400'
                               }`}
                             >
-                              {conv.lastMessageSnippet}
+                              {typingByConv[conv.id] ? 'Đang nhập tin nhắn...' : conv.lastMessageSnippet}
                             </p>
                             <span
                               className={`text-[10px] shrink-0 ${
@@ -1118,9 +1723,27 @@ const ChatPage = ({ role: propRole }) => {
                           {activeConversation.contractStatus}
                         </span>
                       </div>
-                      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                        {activeConversation.servicePackage || activeConversation.eventName}
-                      </p>
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                        <span
+                          className={`shrink-0 ${
+                            typingByConv[activeConversation.id]
+                              ? 'text-[#0066ff] dark:text-blue-400 font-semibold italic'
+                              : activeConversation.partnerOnline
+                              ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {typingByConv[activeConversation.id]
+                            ? 'Đang nhập tin nhắn...'
+                            : activeConversation.partnerOnline
+                            ? 'Đang hoạt động'
+                            : formatLastSeen(activeConversation.partnerLastSeenAt)}
+                        </span>
+                        <span className="text-slate-300 dark:text-slate-700 shrink-0">•</span>
+                        <span className="truncate">
+                          {activeConversation.servicePackage || activeConversation.eventName}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
@@ -1238,6 +1861,13 @@ const ChatPage = ({ role: propRole }) => {
                       const isRedacted = msg.moderationStatus === 'REDACTED';
                       const isMasked = msg.moderationStatus === 'MASKED';
                       const isFailed = msg.deliveryStatus === 'failed';
+                      const isSending = msg.deliveryStatus === 'sending';
+                      const isReadByPartner =
+                        isMe &&
+                        !isFailed &&
+                        !isSending &&
+                        Number.isFinite(msg.seq) &&
+                        msg.seq <= (activeConversation.partnerReadSeq || 0);
 
                       return (
                         <div
@@ -1281,11 +1911,31 @@ const ChatPage = ({ role: propRole }) => {
                                 )}
                               </div>
 
-                              {/* Timestamp & Delivery Status */}
-                              <div className={`flex items-center gap-2 px-1 ${isMe ? 'justify-end' : 'justify-start'}`}>
+                              {/* Timestamp & Delivery / Read Status */}
+                              <div className={`flex items-center gap-1.5 px-1 ${isMe ? 'justify-end' : 'justify-start'}`}>
                                 <span className={`text-[10px] ${isFailed ? 'text-red-500 font-semibold' : 'text-slate-400'}`}>
                                   {msg.time}
                                 </span>
+                                {isMe && !isFailed && !isSending && (
+                                  <span
+                                    className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${
+                                      isReadByPartner ? 'text-[#0066ff] dark:text-blue-400' : 'text-slate-400'
+                                    }`}
+                                    title={isReadByPartner ? 'Đối tác đã xem tin nhắn này' : 'Đã gửi'}
+                                  >
+                                    {isReadByPartner ? (
+                                      <>
+                                        <CheckCheck className="h-3 w-3 shrink-0" />
+                                        <span>Đã xem</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Check className="h-3 w-3 shrink-0" />
+                                        <span>Đã gửi</span>
+                                      </>
+                                    )}
+                                  </span>
+                                )}
                                 {isFailed && (
                                   <button
                                     type="button"
@@ -1301,6 +1951,24 @@ const ChatPage = ({ role: propRole }) => {
                         </div>
                       );
                     })
+                  )}
+
+                  {typingByConv[activeConversation.id] && (
+                    <div className="flex items-end gap-2.5">
+                      <img
+                        src={activeConversation.partnerAvatar}
+                        alt={activeConversation.partnerName}
+                        className="h-7 w-7 rounded-full object-cover shrink-0"
+                      />
+                      <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-xs bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 px-3.5 py-2.5 text-xs text-slate-500 dark:text-slate-400 shadow-xs">
+                        <span className="flex items-center gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#0066ff] animate-bounce" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#0066ff] animate-bounce [animation-delay:150ms]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#0066ff] animate-bounce [animation-delay:300ms]" />
+                        </span>
+                        <span className="text-[11px] italic">{activeConversation.partnerName} đang nhập...</span>
+                      </div>
+                    </div>
                   )}
                 </div>
 
@@ -1327,7 +1995,7 @@ const ChatPage = ({ role: propRole }) => {
                         type="text"
                         placeholder="Nhập nội dung tin nhắn trao đổi..."
                         value={inputMessage}
-                        onChange={(e) => setInputMessage(e.target.value)}
+                        onChange={(e) => handleComposerChange(e.target.value)}
                         onKeyDown={handleKeyPress}
                         className="flex-1 bg-transparent text-xs sm:text-sm outline-none text-slate-700 placeholder:text-slate-400 dark:text-white px-2 py-1"
                       />
@@ -1349,7 +2017,7 @@ const ChatPage = ({ role: propRole }) => {
                               key={em}
                               type="button"
                               onClick={() => {
-                                setInputMessage((prev) => prev + em);
+                                handleComposerChange(inputMessage + em);
                                 setShowEmojiPicker(false);
                               }}
                               className="rounded-lg p-1.5 text-base hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
@@ -1402,6 +2070,17 @@ const ChatPage = ({ role: propRole }) => {
                 </h4>
                 <p className="text-xs text-slate-400 mt-0.5">
                   {activeConversation.partnerRole}
+                </p>
+                <p
+                  className={`text-[11px] font-medium mt-1 ${
+                    activeConversation.partnerOnline
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-slate-400'
+                  }`}
+                >
+                  {activeConversation.partnerOnline
+                    ? '● Đang trực tuyến'
+                    : formatLastSeen(activeConversation.partnerLastSeenAt)}
                 </p>
 
                 {activeConversation.partnerBadge && (
