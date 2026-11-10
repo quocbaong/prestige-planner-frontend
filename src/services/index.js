@@ -6,6 +6,7 @@ export * from './core/userService';
 export * from './core/notificationService';
 export * from './core/settingsService';
 export * from './core/chatService';
+export * from './core/chatSocket';
 
 // Events
 export * from './events/eventService';

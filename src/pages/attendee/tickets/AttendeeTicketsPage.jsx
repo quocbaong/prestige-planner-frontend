@@ -19,9 +19,10 @@ import {
   Layers,
   Printer,
   XCircle,
+  MessageSquare,
+  Send,
   RefreshCw,
   ShieldCheck,
-  Send,
   Undo2,
   Copy,
   Check,
@@ -32,6 +33,7 @@ import {
   X
 } from 'lucide-react';
 import { registrationService } from '@/services/attendee/registrationService';
+import { TOPIC_LABELS } from '@/services/core/chatService';
 import { eventPath } from '@/lib/eventPath';
 
 const categoryMap = {
@@ -271,6 +273,29 @@ const AttendeeTicketsPage = () => {
   const [activeTicketIndex, setActiveTicketIndex] = useState(0);
   const [ticketViewMode, setTicketViewMode] = useState('single');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [isContactModalOpen, setIsContactModalOpen] = useState(false);
+  const [contactTopic, setContactTopic] = useState('TICKET_INFO');
+  const [contactMessage, setContactMessage] = useState('');
+
+  const handleOpenContactModal = () => {
+    setIsContactModalOpen(true);
+  };
+
+  const handleSendOrganizerMessage = (e, regTarget) => {
+    e?.preventDefault();
+    const target = regTarget || selectedReg || registrations[0];
+    if (!target?.eventId) return;
+    const trimmed = contactMessage.trim();
+    setIsContactModalOpen(false);
+    setContactMessage('');
+    navigate('/attendee/chat', {
+      state: {
+        event: { id: target.eventId, title: target.eventTitle },
+        topic: contactTopic || 'TICKET_INFO',
+        ...(trimmed ? { initialMessage: trimmed } : {}),
+      },
+    });
+  };
 
   // Dynamic QR Code Rotation State (TOTP 30s)
   const [dynamicSecondsLeft, setDynamicSecondsLeft] = useState(30);
@@ -926,8 +951,16 @@ const AttendeeTicketsPage = () => {
             </div>
           </div>
 
-          {/* Premium Smart Wallet Integrations */}
+          {/* Premium Smart Wallet & Support Integrations */}
           <div className="space-y-3 pt-2 flex-shrink-0">
+            <button
+              type="button"
+              onClick={handleOpenContactModal}
+              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3.5 rounded-2xl flex items-center justify-center gap-2.5 font-black transition-all active:scale-95 text-xs shadow-md shadow-indigo-200/70 cursor-pointer"
+            >
+              <MessageSquare className="w-4.5 h-4.5 text-white" />
+              <span>Liên hệ Ban tổ chức</span>
+            </button>
             <button className="w-full bg-white border-2 border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-900 py-3.5 rounded-2xl flex items-center justify-center gap-3 font-black transition-all active:scale-95 text-xs shadow-sm">
               <Smartphone className="w-5 h-5 text-indigo-600" />
               <span>Thêm vào Google Wallet</span>
@@ -940,6 +973,89 @@ const AttendeeTicketsPage = () => {
         </div>
 
       </div>
+
+      {/* Contact Event Organizer Modal */}
+      {isContactModalOpen && activeReg && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-lg rounded-[32px] bg-white p-6 sm:p-7 shadow-2xl space-y-4">
+            <button
+              type="button"
+              onClick={() => setIsContactModalOpen(false)}
+              className="absolute right-5 top-5 p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-600">
+                <MessageSquare className="w-6 h-6" />
+              </div>
+              <div className="min-w-0 pr-6">
+                <h3 className="text-base font-black text-slate-900">Liên hệ Ban tổ chức sự kiện</h3>
+                <p className="text-xs text-slate-500 truncate">{activeReg.eventTitle}</p>
+              </div>
+            </div>
+
+            <form onSubmit={(e) => handleSendOrganizerMessage(e, activeReg)} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Chủ đề hỗ trợ
+                </label>
+                <select
+                  value={contactTopic}
+                  onChange={(e) => setContactTopic(e.target.value)}
+                  className="w-full p-3 text-sm font-semibold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
+                >
+                  {Object.entries(TOPIC_LABELS).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Nội dung cần hỗ trợ
+                </label>
+                <textarea
+                  rows={4}
+                  placeholder="Nhập câu hỏi về vé, mã QR check-in, lịch trình sự kiện hoặc yêu cầu hỗ trợ hoàn/đổi vé..."
+                  value={contactMessage}
+                  onChange={(e) => setContactMessage(e.target.value)}
+                  className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                />
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                <button
+                  type="button"
+                  onClick={(e) => handleSendOrganizerMessage(e, activeReg)}
+                  className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer"
+                >
+                  Mở hộp thư sự kiện
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsContactModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 transition cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black hover:bg-indigo-700 shadow-md transition cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Gửi & Mở Chat</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Companion Ticket Transfer Modal */}
       {isTransferModalOpen && (
