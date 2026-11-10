@@ -1,16 +1,46 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
+import { useAuth } from '@/stores/useAuth';
+import { chatService } from '@/services/core/chatService';
+import { chatSocket } from '@/services/core/chatSocket';
 
-const OrganizerSidebar = ({ isCollapsed = false, onToggle }) => {
+const OrganizerSidebar = ({ isCollapsed = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const fetchChatUnreadCount = async () => {
+      try {
+        const count = await chatService.getUnreadCount();
+        setChatUnreadCount(count);
+      } catch {
+        // Ignore if chat service is unreachable
+      }
+    };
+    const initialLoad = setTimeout(fetchChatUnreadCount, 0);
+    const interval = setInterval(fetchChatUnreadCount, 30000);
+    window.addEventListener('chat:unread-updated', fetchChatUnreadCount);
+    return () => {
+      clearTimeout(initialLoad);
+      clearInterval(interval);
+      window.removeEventListener('chat:unread-updated', fetchChatUnreadCount);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    return chatSocket.acquire(user.id);
+  }, [user?.id]);
 
   const menuItems = [
     { icon: "dashboard", label: "Tổng quan", path: "/organizer/dashboard" },
     { icon: "calendar_month", label: "Sự kiện", path: "/organizer/events" },
     { icon: "storefront", label: "Chợ dịch vụ", path: "/organizer/services" },
+    { icon: "chat", label: "Tin nhắn & Chat", path: "/organizer/chat", badge: chatUnreadCount },
     { icon: "group", label: "Khách mời", path: "/organizer/attendees" },
     { icon: "event_note", label: "Lịch trình", path: "/organizer/schedule" },
     { icon: "timeline", label: "Dòng thời gian", path: "/organizer/timeline" },
@@ -99,7 +129,19 @@ const OrganizerSidebar = ({ isCollapsed = false, onToggle }) => {
                 </span>
 
                 {!isCollapsed && (
-                  <span className="font-headline text-sm truncate">{item.label}</span>
+                  <span className="font-headline text-sm truncate flex-1 text-left">{item.label}</span>
+                )}
+
+                {item.badge > 0 && (
+                  <span
+                    className={`${
+                      isCollapsed
+                        ? 'absolute -top-1 -right-1 min-w-[16px] h-4 text-[9px] border border-white'
+                        : 'min-w-[20px] h-5 text-[10px]'
+                    } bg-indigo-600 text-white font-black rounded-full flex items-center justify-center px-1`}
+                  >
+                    {item.badge > 99 ? '99+' : item.badge}
+                  </span>
                 )}
 
                 {/* Collapsed active pill indicator */}

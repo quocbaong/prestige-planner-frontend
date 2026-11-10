@@ -6,6 +6,7 @@ import UserProfileModal from '../../modals/UserProfileModal';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { notificationService } from '@/services/core/notificationService';
 import { chatService } from '@/services/core/chatService';
+import { chatSocket } from '@/services/core/chatSocket';
 
 const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -55,6 +56,11 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
       window.removeEventListener('chat:unread-updated', handleChatUnreadUpdated);
     };
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    return chatSocket.acquire(user.id);
+  }, [user?.id]);
 
   const unreadCount = notifications.filter(n => n.unread).length;
 
