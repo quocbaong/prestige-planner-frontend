@@ -134,9 +134,9 @@ const OrderSummaryPage = () => {
         // Initialize ticket slots
         const parsedSeats = [];
         if (data.notes && data.notes.includes('Ghế:')) {
-          const match = data.notes.match(/Ghế:\s*([^\s|]+)/);
+          const match = data.notes.match(/Ghế:\s*([^|]+)/);
           if (match && match[1]) {
-            parsedSeats.push(...match[1].split(',').map(s => s.trim()));
+            parsedSeats.push(...match[1].split(',').map(s => s.trim()).filter(Boolean));
           }
         }
 

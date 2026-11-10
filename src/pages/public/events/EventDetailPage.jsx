@@ -52,6 +52,57 @@ const formatTime = (dateStr) => {
   }
 };
 
+const formatEventScheduleDisplay = (startStr, endStr) => {
+  if (!startStr) return { dateText: 'Chưa cập nhật ngày', timeText: '' };
+
+  const start = new Date(startStr);
+  const end = endStr ? new Date(endStr) : null;
+  const isInvalidStart = isNaN(start.getTime());
+  const isInvalidEnd = !end || isNaN(end.getTime());
+
+  if (isInvalidStart) {
+    return { dateText: 'Chưa cập nhật ngày', timeText: '' };
+  }
+
+  const startDateFormatted = formatDate(startStr);
+  const startTimeFormatted = formatTime(startStr);
+
+  if (isInvalidEnd) {
+    return {
+      dateText: startDateFormatted,
+      timeText: startTimeFormatted ? `Bắt đầu lúc ${startTimeFormatted}` : ''
+    };
+  }
+
+  const endDateFormatted = formatDate(endStr);
+  const endTimeFormatted = formatTime(endStr);
+
+  const isSameDay = start.getFullYear() === end.getFullYear() &&
+                    start.getMonth() === end.getMonth() &&
+                    start.getDate() === end.getDate();
+
+  if (isSameDay) {
+    if (startTimeFormatted === endTimeFormatted) {
+      return {
+        dateText: startDateFormatted,
+        timeText: `Bắt đầu lúc ${startTimeFormatted}`
+      };
+    }
+    return {
+      dateText: startDateFormatted,
+      timeText: `${startTimeFormatted} - ${endTimeFormatted}`
+    };
+  }
+
+  // Khác ngày: Sự kiện diễn ra trong nhiều ngày
+  return {
+    dateText: `${startDateFormatted} - ${endDateFormatted}`,
+    timeText: startTimeFormatted === endTimeFormatted 
+      ? `Từ ${startTimeFormatted}` 
+      : `${startTimeFormatted} (Bắt đầu) - ${endTimeFormatted} (Kết thúc)`
+  };
+};
+
 const formatCurrency = (val) => {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
 };
@@ -163,14 +214,16 @@ const EventDetailPage = () => {
   const [selectedSeats, setSelectedSeats] = useState([]);
 
   const handleConfirmSeats = (seats, primaryTier) => {
-    setSelectedSeats(seats);
-    if (seats && seats.length > 0) {
-      setTicketQuantity(seats.length);
+    const validSeats = Array.isArray(seats) ? seats : [];
+    setSelectedSeats(validSeats);
+    if (validSeats.length > 0) {
+      setTicketQuantity(validSeats.length);
       if (primaryTier?.id) {
         setSelectedTicketTypeId(primaryTier.id);
       }
       setIdempotencyKey(crypto.randomUUID());
     }
+    setRegError('');
   };
 
   // Registration Flow Status: 'selection' | 'registering' | 'payment_pending' | 'confirming' | 'success'
@@ -418,16 +471,30 @@ const EventDetailPage = () => {
   };
 
   const getTotalAmount = () => {
-    if (!event || !event.ticketTypes || !selectedTicketTypeId) return 0;
+    if (!event || !event.ticketTypes) return 0;
+    if (!isOnline) {
+      if (selectedSeats.length === 0) return 0;
+      return selectedSeats.reduce((sum, s) => {
+        const tierPrice = s.tier?.price !== undefined ? Number(s.tier.price) : null;
+        const fallback = event.ticketTypes.find(tt => tt.id === (s.tier?.id || selectedTicketTypeId))?.price || 0;
+        return sum + (tierPrice !== null ? tierPrice : Number(fallback));
+      }, 0);
+    }
+    if (!selectedTicketTypeId) return 0;
     const selectedTicket = event.ticketTypes.find(tt => tt.id === selectedTicketTypeId);
     if (!selectedTicket) return 0;
-    return selectedTicket.price * ticketQuantity;
+    return Number(selectedTicket.price || 0) * ticketQuantity;
   };
 
-  const availability = bookingAvailability(event, selectedTicketTypeId, ticketQuantity);
+  const effectiveQuantity = !isOnline && selectedSeats.length === 0 ? 1 : ticketQuantity;
+  const availability = bookingAvailability(event, selectedTicketTypeId, effectiveQuantity);
   const goToLogin = () => navigate('/login', { state: {
     from: location.pathname,
-    booking: { ticketTypeId: selectedTicketTypeId, quantity: ticketQuantity },
+    booking: {
+      ticketTypeId: selectedTicketTypeId,
+      quantity: !isOnline ? selectedSeats.length : ticketQuantity,
+      selectedSeats
+    },
   } });
 
   const handleRegister = async () => {
@@ -436,14 +503,22 @@ const EventDetailPage = () => {
       return;
     }
 
-    const currentAvailability = bookingAvailability(event, selectedTicketTypeId, ticketQuantity);
+    // Require seat selection for offline events before proceeding
+    if (!isOnline && selectedSeats.length === 0) {
+      setRegError('Sự kiện trực tiếp yêu cầu chọn chỗ ngồi. Vui lòng mở sơ đồ để chọn ghế trước khi đặt vé.');
+      setIsSeatModalOpen(true);
+      return;
+    }
+
+    const effectiveQty = !isOnline ? selectedSeats.length : ticketQuantity;
+    const currentAvailability = bookingAvailability(event, selectedTicketTypeId, effectiveQty);
     if (!currentAvailability.canRegister) {
       setRegError(currentAvailability.reason);
       return;
     }
 
-    if (!selectedTicketTypeId || ticketQuantity <= 0) {
-      setRegError('Vui lòng chọn loại vé và số lượng.');
+    if (!selectedTicketTypeId || effectiveQty <= 0) {
+      setRegError(!isOnline ? 'Vui lòng chọn ghế trước khi đặt vé.' : 'Vui lòng chọn loại vé và số lượng.');
       return;
     }
 
@@ -452,13 +527,29 @@ const EventDetailPage = () => {
       setRegError('');
       const seatInfo = selectedSeats.length > 0 ? `Ghế: ${selectedSeats.map(s => s.id).join(', ')}` : '';
       const combinedNotes = [notes, seatInfo].filter(Boolean).join(' | ');
-      const payload = {
-        tickets: [
+
+      let ticketsPayload;
+      if (!isOnline && selectedSeats.length > 0) {
+        const counts = {};
+        selectedSeats.forEach(s => {
+          const tid = s.tier?.id || selectedTicketTypeId;
+          counts[tid] = (counts[tid] || 0) + 1;
+        });
+        ticketsPayload = Object.entries(counts).map(([ticketTypeId, qty]) => ({
+          ticketTypeId,
+          quantity: qty
+        }));
+      } else {
+        ticketsPayload = [
           {
             ticketTypeId: selectedTicketTypeId,
             quantity: ticketQuantity
           }
-        ],
+        ];
+      }
+
+      const payload = {
+        tickets: ticketsPayload,
         notes: combinedNotes || undefined
       };
       const response = await registrationService.register(event.id, payload, idempotencyKey);
@@ -488,7 +579,7 @@ const EventDetailPage = () => {
 
       // 2. Free event or already confirmed
       if (Number(regDetail.finalAmount) === 0 || regDetail.status === 'CONFIRMED') {
-        if (hasCompleteRegistration(regDetail, ticketQuantity)) {
+        if (hasCompleteRegistration(regDetail, effectiveQty)) {
           clearPendingRegistration();
           setFlowState('success');
           setIdempotencyKey(crypto.randomUUID());
@@ -658,13 +749,16 @@ const EventDetailPage = () => {
               <div className="w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center shrink-0">
                 <span className="material-symbols-outlined text-[#5c46e5] text-3xl">calendar_today</span>
               </div>
-              <div>
-                <p className="text-slate-500 text-sm font-medium mb-1">Thời gian</p>
-                <h3 className="font-bold text-slate-900 text-lg">{formatDate(event.startDate)}</h3>
-                <p className="text-slate-500 text-sm">
-                  {formatTime(event.startDate)} - {formatTime(event.endDate)}
-                </p>
-              </div>
+              {(() => {
+                const schedule = formatEventScheduleDisplay(event.startDate, event.endDate);
+                return (
+                  <div>
+                    <p className="text-slate-500 text-sm font-medium mb-1">Thời gian</p>
+                    <h3 className="font-bold text-slate-900 text-lg">{schedule.dateText}</h3>
+                    <p className="text-slate-500 text-sm">{schedule.timeText}</p>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="bg-white p-8 rounded-[32px] shadow-sm border border-slate-100 flex items-start gap-5">
@@ -806,8 +900,15 @@ const EventDetailPage = () => {
                                       <select
                                         value={selectedTicketTypeId}
                                         onChange={(e) => {
-                                          setSelectedTicketTypeId(e.target.value);
-                                          setTicketQuantity(1);
+                                          const newId = e.target.value;
+                                          setSelectedTicketTypeId(newId);
+                                          if (!isOnline && selectedSeats.length > 0) {
+                                            const mismatch = selectedSeats.some(s => s.tier?.id && s.tier.id !== newId);
+                                            if (mismatch) {
+                                              setSelectedSeats([]);
+                                              setTicketQuantity(1);
+                                            }
+                                          }
                                           setIdempotencyKey(crypto.randomUUID());
                                         }}
                                         disabled={event.isSalesActive === false}
@@ -831,23 +932,51 @@ const EventDetailPage = () => {
                                   {/* Ticket Quantity & Details */}
                                   {selectedTicket && (
                                     <div className="p-5 rounded-3xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                                      <span className={`text-xs font-semibold ${selectedTicketReason ? 'text-amber-700' : 'text-slate-500'}`}>
-                                        {selectedTicketReason || (selectedAvailable <= 10 ? `Chỉ còn ${selectedAvailable} vé` : `Còn trống: ${selectedAvailable} vé`)}
-                                      </span>
+                                      <div>
+                                        <span className={`text-xs font-semibold block ${selectedTicketReason ? 'text-amber-700' : 'text-slate-500'}`}>
+                                          {selectedTicketReason || (selectedAvailable <= 10 ? `Chỉ còn ${selectedAvailable} vé` : `Còn trống: ${selectedAvailable} vé`)}
+                                        </span>
+                                        {!isOnline && selectedSeats.length === 0 && (
+                                          <span className="text-[11px] text-amber-600 font-bold flex items-center gap-1 mt-0.5">
+                                            <span className="material-symbols-outlined text-[13px]">info</span>
+                                            Chọn ghế ở sơ đồ bên dưới
+                                          </span>
+                                        )}
+                                      </div>
 
                                       <div className="flex items-center gap-3">
                                         <button
-                                          onClick={() => { setTicketQuantity(prev => Math.max(1, prev - 1)); setIdempotencyKey(crypto.randomUUID()); }}
+                                          type="button"
+                                          onClick={() => {
+                                            if (!isOnline) {
+                                              setIsSeatModalOpen(true);
+                                              return;
+                                            }
+                                            setTicketQuantity(prev => Math.max(1, prev - 1));
+                                            setIdempotencyKey(crypto.randomUUID());
+                                          }}
                                           disabled={event.isSalesActive === false}
                                           className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100 active:scale-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                                          title={!isOnline ? "Mở sơ đồ để chọn/bỏ ghế" : "Giảm số lượng vé"}
                                         >
                                           -
                                         </button>
-                                        <span className="font-black text-slate-800 text-sm w-4 text-center">{ticketQuantity}</span>
+                                        <span className="font-black text-slate-800 text-sm w-6 text-center">
+                                          {!isOnline ? selectedSeats.length : ticketQuantity}
+                                        </span>
                                         <button
-                                          onClick={() => { setTicketQuantity(prev => Math.min(availability.limit, prev + 1)); setIdempotencyKey(crypto.randomUUID()); }}
-                                          disabled={event.isSalesActive === false || ticketQuantity >= availability.limit}
+                                          type="button"
+                                          onClick={() => {
+                                            if (!isOnline) {
+                                              setIsSeatModalOpen(true);
+                                              return;
+                                            }
+                                            setTicketQuantity(prev => Math.min(availability.limit, prev + 1));
+                                            setIdempotencyKey(crypto.randomUUID());
+                                          }}
+                                          disabled={event.isSalesActive === false || (!isOnline ? selectedSeats.length >= availability.limit : ticketQuantity >= availability.limit)}
                                           className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100 active:scale-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                                          title={!isOnline ? "Mở sơ đồ để chọn thêm ghế" : "Tăng số lượng vé"}
                                         >
                                           +
                                         </button>
@@ -867,24 +996,46 @@ const EventDetailPage = () => {
 
                                   {/* Seat Selection: Only for Offline / In-Person Events */}
                                   {!isOnline && (
-                                    <>
+                                    <div className="space-y-2.5">
                                       <button
                                         type="button"
                                         onClick={() => setIsSeatModalOpen(true)}
                                         disabled={event.isSalesActive === false}
-                                        className="w-full py-3.5 px-4 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-between transition group active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
+                                        className={`w-full py-3.5 px-4 rounded-2xl border text-xs font-bold flex items-center justify-between transition group active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed ${
+                                          selectedSeats.length > 0
+                                            ? 'bg-indigo-50/80 hover:bg-indigo-100/80 border-indigo-200 text-indigo-700'
+                                            : 'bg-amber-50 hover:bg-amber-100/80 border-amber-300 text-amber-900 shadow-xs'
+                                        }`}
                                       >
                                         <div className="flex items-center gap-2.5">
-                                          <div className="w-7 h-7 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-600">
+                                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                                            selectedSeats.length > 0 ? 'bg-indigo-500/10 text-indigo-600' : 'bg-amber-500/20 text-amber-800'
+                                          }`}>
                                             <Armchair className="w-4 h-4 group-hover:scale-110 transition-transform" />
                                           </div>
-                                          <span>
-                                            {selectedSeats.length > 0 
-                                              ? `Đã chọn ${selectedSeats.length} chỗ ngồi` 
-                                              : 'Xem sơ đồ & Chọn chỗ ngồi'}
-                                          </span>
+                                          <div className="text-left">
+                                            <div className="flex items-center gap-1.5">
+                                              <span className="font-bold">
+                                                {selectedSeats.length > 0 
+                                                  ? `Đã chọn ${selectedSeats.length} chỗ ngồi` 
+                                                  : 'Xem sơ đồ & Chọn chỗ ngồi'}
+                                              </span>
+                                              {selectedSeats.length === 0 && (
+                                                <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-amber-200 text-amber-900 border border-amber-300">
+                                                  Bắt buộc
+                                                </span>
+                                              )}
+                                            </div>
+                                            <span className="text-[10px] text-slate-500 font-medium block">
+                                              {selectedSeats.length > 0 
+                                                ? 'Nhấn để thay đổi vị trí ghế' 
+                                                : 'Chọn vị trí ghế trước khi thanh toán'}
+                                            </span>
+                                          </div>
                                         </div>
-                                        <span className="text-[11px] font-semibold text-indigo-600 underline flex items-center gap-1">
+                                        <span className={`text-[11px] font-bold underline flex items-center gap-1 ${
+                                          selectedSeats.length > 0 ? 'text-indigo-600' : 'text-amber-800'
+                                        }`}>
                                           {selectedSeats.length > 0 ? 'Đổi ghế' : 'Mở sơ đồ'}
                                           <span className="material-symbols-outlined text-sm">arrow_forward</span>
                                         </span>
@@ -899,7 +1050,10 @@ const EventDetailPage = () => {
                                             </span>
                                             <button 
                                               type="button"
-                                              onClick={() => setSelectedSeats([])}
+                                              onClick={() => {
+                                                setSelectedSeats([]);
+                                                setTicketQuantity(1);
+                                              }}
                                               className="text-[10px] text-slate-400 hover:text-rose-500 font-bold transition"
                                             >
                                               Xóa chọn
@@ -917,7 +1071,7 @@ const EventDetailPage = () => {
                                           </div>
                                         </div>
                                       )}
-                                    </>
+                                    </div>
                                   )}
                                 </>
                               );
@@ -933,7 +1087,12 @@ const EventDetailPage = () => {
 
                         <div className="flex items-center justify-between mb-6 pt-4 border-t border-slate-100">
                           <span className="text-slate-500 font-bold">Tổng cộng:</span>
-                          <span className="text-2xl font-black text-slate-900">{formatPrice(getTotalAmount())}</span>
+                          <div className="text-right">
+                            <span className="text-2xl font-black text-slate-900">{formatPrice(getTotalAmount())}</span>
+                            {!isOnline && selectedSeats.length === 0 && (
+                              <span className="block text-[11px] text-amber-600 font-bold mt-0.5">(Chưa chọn ghế)</span>
+                            )}
+                          </div>
                         </div>
 
                         <div className="flex gap-3">
@@ -947,11 +1106,30 @@ const EventDetailPage = () => {
                             </button>
                           ) : user ? (
                             <button
-                              onClick={handleRegister}
+                              type="button"
+                              onClick={() => {
+                                if (!isOnline && selectedSeats.length === 0) {
+                                  setRegError('Sự kiện trực tiếp yêu cầu chọn chỗ ngồi. Vui lòng mở sơ đồ để chọn ghế trước khi đặt vé.');
+                                  setIsSeatModalOpen(true);
+                                  return;
+                                }
+                                handleRegister();
+                              }}
                               disabled={!availability.canRegister || flowState === 'registering'}
-                              className="flex-1 bg-[#5c46e5] text-white py-4 rounded-2xl font-black text-sm hover:bg-[#4d38da] transition shadow-lg shadow-indigo-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+                              className={`flex-1 text-white py-4 rounded-2xl font-black text-sm transition shadow-lg active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
+                                !isOnline && selectedSeats.length === 0
+                                  ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-200'
+                                  : 'bg-[#5c46e5] hover:bg-[#4d38da] shadow-indigo-200'
+                              }`}
                             >
-                              Đăng ký ngay
+                              {!isOnline && selectedSeats.length === 0 ? (
+                                <>
+                                  <Armchair className="w-4.5 h-4.5" />
+                                  <span>Chọn chỗ ngồi để tiếp tục</span>
+                                </>
+                              ) : (
+                                <span>{getTotalAmount() > 0 ? 'Tiến hành thanh toán' : 'Đăng ký ngay'}</span>
+                              )}
                             </button>
                           ) : (
                             <button
