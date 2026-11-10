@@ -17,7 +17,6 @@ import {
   DollarSign,
   Building2,
   Sparkles,
-  RotateCcw,
   FileText,
   Phone,
   Mail,
@@ -239,13 +238,6 @@ const AdminServicesPage = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={refreshServices}
-              className="inline-flex items-center gap-2 rounded-2xl bg-white/10 border border-white/20 px-4 py-3 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20 active:scale-95"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Làm mới dữ liệu
-            </button>
             {stats.pending > 0 && (
               <button
                 onClick={() => setSelectedStatus('PENDING')}

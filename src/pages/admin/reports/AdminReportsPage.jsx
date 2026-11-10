@@ -508,17 +508,6 @@ const AdminReportsPage = () => {
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          {/* Nút Đồng bộ làm mới */}
-          <button
-            onClick={fetchReportData}
-            disabled={loading}
-            className="flex items-center gap-2 bg-white text-slate-700 px-5 py-3.5 rounded-full font-bold border border-slate-200 shadow-sm hover:border-indigo-300 hover:text-indigo-600 transition-all active:scale-95 duration-200 cursor-pointer disabled:opacity-50"
-            title="Đồng bộ dữ liệu thời gian thực"
-          >
-            <RotateCw className={`w-4 h-4 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
-            <span>Đồng bộ</span>
-          </button>
-
           {/* Quick Date Filter */}
           <div className="relative">
             <button

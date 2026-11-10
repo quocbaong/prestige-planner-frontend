@@ -22,7 +22,6 @@ import {
   ArrowUpRight,
   Sparkles,
   CalendarRange,
-  RotateCw,
   Building2,
   CheckCircle2,
   XCircle,
@@ -571,18 +570,6 @@ const DashboardPage = () => {
           </div>
 
           <div className="flex items-center gap-3 shrink-0 flex-wrap">
-            {/* Nút Đồng bộ làm mới */}
-            <button
-              type="button"
-              onClick={fetchDashboardData}
-              disabled={loading}
-              title="Đồng bộ dữ liệu thời gian thực"
-              className="inline-flex items-center gap-2 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 px-4 py-3 text-sm font-semibold text-white backdrop-blur-md transition shadow-sm cursor-pointer disabled:opacity-50"
-            >
-              <RotateCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              <span>Đồng bộ</span>
-            </button>
-
             {/* Month Picker */}
             <div className="relative">
               <button

@@ -14,7 +14,6 @@ import {
   CheckCircle2,
   XCircle,
   Ban,
-  RefreshCw,
   ChevronLeft,
   ChevronsLeft,
   ChevronRight,
@@ -379,17 +378,7 @@ const GlobalEventsPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => fetchEvents()}
-            disabled={loading}
-            className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
-            title="Làm mới dữ liệu"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-primary' : 'text-slate-500'}`} />
-            <span>Làm mới</span>
-          </button>
-        </div>
+
       </div>
 
       {/* Core KPI Cards Grid */}
@@ -567,7 +556,7 @@ const GlobalEventsPage = () => {
               <p className="text-xs font-medium text-slate-400 max-w-sm">
                 {appliedFilters.search || appliedFilters.category !== "Tất cả hạng mục" || appliedFilters.status !== "Tất cả trạng thái"
                   ? "Không có sự kiện nào phù hợp với bộ lọc hiện tại. Hãy thử đặt lại để xem tất cả."
-                  : "Hệ thống chưa ghi nhận sự kiện nào hoặc dữ liệu đang được đồng bộ."}
+                  : "Hệ thống chưa ghi nhận sự kiện nào trên nền tảng."}
               </p>
               {(appliedFilters.search || appliedFilters.category !== "Tất cả hạng mục" || appliedFilters.status !== "Tất cả trạng thái") && (
                 <button
