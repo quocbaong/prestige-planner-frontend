@@ -1,4 +1,11 @@
 import api from '@/lib/axios';
+import {
+  formatVendorSlaBadge,
+  mapSlaTracker,
+  computeEffectiveConversationSla,
+} from './chatSla';
+
+export { formatVendorSlaBadge, mapSlaTracker, computeEffectiveConversationSla };
 
 const OBSOLETE_STORAGE_KEYS = [
   'prestige_chat_real_v2_ORGANIZER',
@@ -191,6 +198,9 @@ export const mapConversation = (rawConv, currentUserId, currentRole = 'ORGANIZER
     participants.find((p) => String(p.user_id) !== String(currentUserId)) ||
     participants[0] ||
     null;
+  const meParticipant =
+    participants.find((p) => String(p.user_id) === String(currentUserId)) ||
+    null;
 
   const fallbackPartnerRole =
     rawConv.context_type === 'EVENT'
@@ -253,6 +263,8 @@ export const mapConversation = (rawConv, currentUserId, currentRole = 'ORGANIZER
   const muted = rawConv.muted !== undefined ? Boolean(rawConv.muted) : Boolean(previousConv?.muted);
   const contactUnlocked = contextType === 'BOOKING' && (stage === 'BOOKED' || stage === 'COMPLETED');
 
+  const slaTracker = mapSlaTracker(rawConv, previousConv);
+
   return {
     id: rawConv.id,
     type: rawConv.type || 'HUMAN_CHAT',
@@ -274,8 +286,8 @@ export const mapConversation = (rawConv, currentUserId, currentRole = 'ORGANIZER
     partnerInitials: getInitials(partnerName),
     partnerRoleCode,
     partnerRole: ROLE_LABELS[partnerRoleCode] || 'Đối tác',
-    partnerBadge: counterpart?.participant_badge || null,
-    registrationCode: counterpart?.registration_code || null,
+    partnerBadge: counterpart?.participant_badge || meParticipant?.participant_badge || previousConv?.partnerBadge || null,
+    registrationCode: counterpart?.registration_code || meParticipant?.registration_code || previousConv?.registrationCode || null,
     partnerAvatar,
     partnerOnline: Boolean(previousConv?.partnerOnline),
     partnerLastSeenAt: previousConv?.partnerLastSeenAt || null,
@@ -283,6 +295,7 @@ export const mapConversation = (rawConv, currentUserId, currentRole = 'ORGANIZER
     servicePackage,
     contractStatus: STAGE_LABELS[stage] || stage,
     contactUnlocked,
+    slaTracker,
     isArchived: stage === 'ARCHIVED',
     isClosed: stage === 'CLOSED',
     unreadCount,
