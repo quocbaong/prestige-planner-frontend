@@ -42,6 +42,12 @@ import {
   Download,
   Flag,
   Ban,
+  Zap,
+  Moon,
+  Plus,
+  Pencil,
+  Trash2,
+  Sparkles,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
@@ -67,6 +73,14 @@ import {
 } from '@/services/core/chatService';
 import { chatSocket } from '@/services/core/chatSocket';
 import { retryChatOperation, unreadCountAfterRead } from '@/services/core/chatRecovery';
+import {
+  normalizeQuickRepliesPayload,
+  normalizeSeededQuickReplies,
+  normalizeSingleQuickReply,
+  normalizeAutoAwaySettings,
+  autoAwaySettingsToForm,
+  isAutoAwayCurrentlyActive,
+} from '@/services/core/chatProductivity';
 
 const QUICK_EMOJIS = ['😊', '👍', '❤️', '🔥', '🎉', '🚀', '⭐', '🤝', '📋', '👌'];
 
@@ -95,6 +109,15 @@ const ERROR_CODE_MESSAGES = {
   ATTACHMENT_SIZE_MISMATCH: 'Kích thước tệp tải lên không khớp với thông tin đã đăng ký.',
   ATTACHMENT_MIME_MISMATCH: 'Định dạng thực tế của tệp tải lên không khớp với định dạng đã đăng ký.',
   ALREADY_REPORTED: 'Bạn đã gửi báo cáo cho tin nhắn này trước đó.',
+  INVALID_SHORTCUT: 'Phím tắt phải từ 2–32 ký tự và chỉ gồm chữ thường, số, gạch ngang (-) hoặc gạch dưới (_).',
+  SHORTCUT_ALREADY_EXISTS: 'Phím tắt này đã tồn tại trong danh sách mẫu trả lời nhanh của bạn.',
+  QUICK_REPLY_LIMIT_REACHED: 'Bạn đã đạt giới hạn tối đa 50 mẫu trả lời nhanh.',
+  QUICK_REPLY_NOT_FOUND: 'Không tìm thấy mẫu trả lời nhanh này.',
+  CONTACT_INFO_NOT_ALLOWED:
+    'Tin nhắn tự động không được chứa SĐT, Email, Zalo hoặc liên kết ngoài sàn theo chính sách bảo vệ giao dịch.',
+  INVALID_SCHEDULE_WINDOW: 'Giờ bắt đầu và giờ kết thúc lịch nghỉ không được trùng nhau.',
+  INVALID_TIME_FORMAT: 'Định dạng giờ không hợp lệ (chuẩn HH:MM 24 giờ).',
+  INVALID_TIMEZONE: 'Múi giờ không hợp lệ.',
 };
 
 const getReadableChatError = (err, fallback = 'Không thể thực hiện thao tác. Vui lòng thử lại.') => {
@@ -190,7 +213,34 @@ const ChatPage = ({ role: propRole }) => {
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [isUpdatingBlock, setIsUpdatingBlock] = useState(false);
 
+  // Quick Replies & Auto-away productivity state (for VENDOR & ORGANIZER)
+  const isProductiveRole = currentRole === 'VENDOR' || currentRole === 'ORGANIZER';
+  const [quickReplies, setQuickReplies] = useState([]);
+  const [suggestedDefaults, setSuggestedDefaults] = useState([]);
+  const [isLoadingQuickReplies, setIsLoadingQuickReplies] = useState(false);
+  const [showQuickReplyPopover, setShowQuickReplyPopover] = useState(false);
+  const [dismissedSlashPrefix, setDismissedSlashPrefix] = useState(null);
+  const [quickReplyHighlightIdx, setQuickReplyHighlightIdx] = useState(0);
+  const [isQuickReplyModalOpen, setIsQuickReplyModalOpen] = useState(false);
+  const [editingQuickReply, setEditingQuickReply] = useState(null);
+  const [qrForm, setQrForm] = useState({ shortcut: '', title: '', body: '' });
+  const [isSavingQuickReply, setIsSavingQuickReply] = useState(false);
+  const [isSeedingQuickReplies, setIsSeedingQuickReplies] = useState(false);
+
+  const [autoAwaySettings, setAutoAwaySettings] = useState(null);
+  const [isAutoAwayModalOpen, setIsAutoAwayModalOpen] = useState(false);
+  const [awayForm, setAwayForm] = useState({
+    enabled: false,
+    scheduleEnabled: false,
+    startTime: '22:00',
+    endTime: '07:30',
+    timezone: 'Asia/Ho_Chi_Minh',
+    messageBody: '',
+  });
+  const [isSavingAutoAway, setIsSavingAutoAway] = useState(false);
+
   const fileInputRef = useRef(null);
+  const composerInputRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const handledContextRef = useRef(false);
   const pendingConversationIdRef = useRef(null);
@@ -241,6 +291,207 @@ const ChatPage = ({ role: propRole }) => {
       window.removeEventListener('chat:unread-updated', refreshTotalUnreadCount);
     };
   }, [refreshTotalUnreadCount]);
+
+  // Load Quick Replies & Auto-away settings for VENDOR & ORGANIZER
+  const loadProductivityData = useCallback(async () => {
+    if (!isProductiveRole || !user?.id) return;
+    setIsLoadingQuickReplies(true);
+    try {
+      const [qrRes, awayRes] = await Promise.all([
+        chatService.getQuickReplies().catch(() => ({ quickReplies: [], suggestedDefaults: [] })),
+        chatService.getAutoAwaySettings().catch(() => null),
+      ]);
+      const normalizedQr = normalizeQuickRepliesPayload(qrRes);
+      setQuickReplies(normalizedQr.quickReplies);
+      setSuggestedDefaults(normalizedQr.suggestedDefaults);
+
+      const normalizedAway = normalizeAutoAwaySettings(awayRes);
+      if (normalizedAway) {
+        setAutoAwaySettings(normalizedAway);
+        setAwayForm(autoAwaySettingsToForm(normalizedAway));
+      }
+    } finally {
+      setIsLoadingQuickReplies(false);
+    }
+  }, [isProductiveRole, user?.id]);
+
+  useEffect(() => {
+    loadProductivityData();
+  }, [loadProductivityData]);
+
+  const slashToken = useMemo(() => {
+    if (!isProductiveRole) return null;
+    if (!inputMessage.startsWith('/')) return null;
+    const firstLine = inputMessage.split('\n')[0];
+    if (firstLine.includes(' ')) return null;
+    return firstLine.slice(1).trim().toLowerCase();
+  }, [isProductiveRole, inputMessage]);
+
+  const isQuickReplyPopoverVisible = useMemo(() => {
+    if (!isProductiveRole) return false;
+    if (showQuickReplyPopover) return true;
+    if (slashToken !== null && dismissedSlashPrefix !== inputMessage) {
+      return true;
+    }
+    return false;
+  }, [isProductiveRole, showQuickReplyPopover, slashToken, dismissedSlashPrefix, inputMessage]);
+
+  const filteredQuickReplies = useMemo(() => {
+    if (!isProductiveRole) return [];
+    const q = (slashToken ?? '').toLowerCase();
+    if (!q) return quickReplies;
+    return quickReplies.filter(
+      (item) =>
+        (item.shortcut || '').toLowerCase().includes(q) ||
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.body || '').toLowerCase().includes(q)
+    );
+  }, [isProductiveRole, quickReplies, slashToken]);
+
+  const handleSelectQuickReply = (reply) => {
+    if (!reply?.body) return;
+    handleComposerChange(reply.body);
+    setShowQuickReplyPopover(false);
+    setDismissedSlashPrefix(null);
+    setQuickReplyHighlightIdx(0);
+    setTimeout(() => {
+      composerInputRef.current?.focus();
+    }, 0);
+  };
+
+  const handleSeedDefaultQuickReplies = async () => {
+    if (isSeedingQuickReplies) return;
+    setIsSeedingQuickReplies(true);
+    const prevCount = quickReplies.length;
+    try {
+      const res = await chatService.seedDefaultQuickReplies();
+      const nextList = normalizeSeededQuickReplies(res);
+      setQuickReplies(nextList);
+      const addedCount = Math.max(0, nextList.length - prevCount);
+      if (addedCount > 0) {
+        toast.success(`Đã nạp ${addedCount} mẫu trả lời gợi ý.`);
+      } else if (nextList.length > 0) {
+        toast('Các mẫu trả lời gợi ý đã có sẵn trong danh sách.');
+      }
+    } catch (err) {
+      toast.error(getReadableChatError(err, 'Không thể nạp bộ mẫu gợi ý.'));
+    } finally {
+      setIsSeedingQuickReplies(false);
+    }
+  };
+
+  const handleOpenCreateQuickReply = () => {
+    setEditingQuickReply(null);
+    setQrForm({ shortcut: '', title: '', body: '' });
+    setIsQuickReplyModalOpen(true);
+  };
+
+  const handleOpenEditQuickReply = (item) => {
+    setEditingQuickReply(item);
+    setQrForm({
+      shortcut: item.shortcut || '',
+      title: item.title || '',
+      body: item.body || '',
+    });
+  };
+
+  const handleSaveQuickReply = async (e) => {
+    e.preventDefault();
+    if (isSavingQuickReply) return;
+    const cleanShortcut = qrForm.shortcut.trim().replace(/^\/+/, '').toLowerCase();
+    const cleanTitle = qrForm.title.trim();
+    const cleanBody = qrForm.body.trim();
+    if (!cleanShortcut || !cleanTitle || !cleanBody) {
+      toast.error('Vui lòng nhập đầy đủ phím tắt, tiêu đề và nội dung mẫu.');
+      return;
+    }
+
+    setIsSavingQuickReply(true);
+    try {
+      if (editingQuickReply?.id) {
+        const res = await chatService.updateQuickReply(editingQuickReply.id, {
+          shortcut: cleanShortcut,
+          title: cleanTitle,
+          body: cleanBody,
+          sortOrder: editingQuickReply.sort_order ?? 0,
+        });
+        const updatedItem = normalizeSingleQuickReply(res);
+        if (updatedItem) {
+          setQuickReplies((prev) =>
+            prev.map((it) => (it.id === editingQuickReply.id ? updatedItem : it))
+          );
+        }
+        toast.success('Đã cập nhật mẫu trả lời nhanh.');
+      } else {
+        const res = await chatService.createQuickReply({
+          shortcut: cleanShortcut,
+          title: cleanTitle,
+          body: cleanBody,
+          sortOrder: quickReplies.length,
+        });
+        const createdItem = normalizeSingleQuickReply(res);
+        if (createdItem) {
+          setQuickReplies((prev) => [...prev, createdItem]);
+        }
+        toast.success('Đã thêm mẫu trả lời nhanh mới.');
+      }
+      setEditingQuickReply(null);
+      setQrForm({ shortcut: '', title: '', body: '' });
+    } catch (err) {
+      toast.error(getReadableChatError(err, 'Lưu mẫu trả lời nhanh thất bại.'));
+    } finally {
+      setIsSavingQuickReply(false);
+    }
+  };
+
+  const handleDeleteQuickReply = async (replyId) => {
+    if (!replyId) return;
+    try {
+      await chatService.deleteQuickReply(replyId);
+      setQuickReplies((prev) => prev.filter((it) => it.id !== replyId));
+      if (editingQuickReply?.id === replyId) {
+        setEditingQuickReply(null);
+        setQrForm({ shortcut: '', title: '', body: '' });
+      }
+      toast.success('Đã xóa mẫu trả lời nhanh.');
+    } catch (err) {
+      toast.error(getReadableChatError(err, 'Không thể xóa mẫu trả lời nhanh.'));
+    }
+  };
+
+  const handleOpenAutoAwayModal = () => {
+    if (autoAwaySettings) {
+      setAwayForm(autoAwaySettingsToForm(autoAwaySettings));
+    }
+    setIsAutoAwayModalOpen(true);
+  };
+
+  const handleSaveAutoAway = async (e) => {
+    e.preventDefault();
+    if (isSavingAutoAway) return;
+    setIsSavingAutoAway(true);
+    try {
+      const res = await chatService.updateAutoAwaySettings({
+        enabled: Boolean(awayForm.enabled),
+        scheduleEnabled: Boolean(awayForm.scheduleEnabled),
+        startTime: awayForm.startTime,
+        endTime: awayForm.endTime,
+        timezone: awayForm.timezone || 'Asia/Ho_Chi_Minh',
+        messageBody: awayForm.messageBody,
+      });
+      const savedSettings = normalizeAutoAwaySettings(res);
+      if (savedSettings) {
+        setAutoAwaySettings(savedSettings);
+        setAwayForm(autoAwaySettingsToForm(savedSettings));
+      }
+      setIsAutoAwayModalOpen(false);
+      toast.success('Đã lưu cấu hình tin nhắn tự động khi vắng mặt.');
+    } catch (err) {
+      toast.error(getReadableChatError(err, 'Không thể lưu cấu hình tin nhắn vắng mặt.'));
+    } finally {
+      setIsSavingAutoAway(false);
+    }
+  };
 
   const getContiguousDisplayedSeq = useCallback((conv) => {
     if (!conv?.messagesLoaded) return 0;
@@ -754,8 +1005,10 @@ const ChatPage = ({ role: propRole }) => {
           const nextSeq = Number.isFinite(mapped.seq)
             ? Math.max(conv.lastMessageSeq || 0, mapped.seq)
             : conv.lastMessageSeq;
+          const isAutoAwayFromMe =
+            mapped.sender === 'me' && (mapped.isAutoAway || mapped.kind === 'AUTO_AWAY');
           const nextReadSeq =
-            mapped.sender === 'me'
+            mapped.sender === 'me' && !isAutoAwayFromMe
               ? Math.max(conv.lastReadSeq || 0, nextSeq)
               : conv.lastReadSeq || 0;
           const nextUnread =
@@ -1281,20 +1534,66 @@ const ChatPage = ({ role: propRole }) => {
     [activeConversation, nowTick]
   );
 
-  // Refresh clock immediately on PENDING tracker activation and tick every 15s
+  // Compute live Auto-away active status from manual toggle or scheduled window at nowTick
+  const isAutoAwayActiveNow = useMemo(
+    () => isAutoAwayCurrentlyActive(autoAwaySettings, nowTick),
+    [autoAwaySettings, nowTick]
+  );
+
+  // Refresh clock when SLA is PENDING or Auto-away schedule is enabled, aligned to minute boundaries + visibility/focus
   useEffect(() => {
-    if (activeConversation?.slaTracker?.status !== 'PENDING') return undefined;
+    const isSlaPending = activeConversation?.slaTracker?.status === 'PENDING';
+    const isScheduleEnabled = Boolean(autoAwaySettings?.schedule_enabled);
+    if (!isSlaPending && !isScheduleEnabled) return undefined;
+
+    let minuteTimeoutId = null;
     const syncNow = () => setNowTick(Date.now());
+
+    const scheduleNextMinuteTick = () => {
+      if (!isScheduleEnabled) return;
+      const msUntilNextMinute = 60000 - (Date.now() % 60000) + 50;
+      minuteTimeoutId = setTimeout(() => {
+        syncNow();
+        scheduleNextMinuteTick();
+      }, msUntilNextMinute);
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncNow();
+      }
+    };
+
     const immediateTimer = setTimeout(syncNow, 0);
-    const intervalTimer = setInterval(syncNow, 15000);
+    const intervalTimer = isSlaPending ? setInterval(syncNow, 15000) : null;
+    scheduleNextMinuteTick();
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleVisibilityOrFocus);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    }
+
     return () => {
       clearTimeout(immediateTimer);
-      clearInterval(intervalTimer);
+      if (intervalTimer) clearInterval(intervalTimer);
+      if (minuteTimeoutId) clearTimeout(minuteTimeoutId);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleVisibilityOrFocus);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      }
     };
   }, [
     activeConversation?.id,
     activeConversation?.slaTracker?.status,
     activeConversation?.slaTracker?.deadlineAt,
+    autoAwaySettings?.schedule_enabled,
+    autoAwaySettings?.start_time,
+    autoAwaySettings?.end_time,
+    autoAwaySettings?.timezone,
   ]);
 
   const handleSelectConv = (id) => {
@@ -1379,6 +1678,7 @@ const ChatPage = ({ role: propRole }) => {
       });
 
       const savedMessage = mapMessage(res.message, user?.id);
+      const savedAutoAway = res.autoAwayMessage ? mapMessage(res.autoAwayMessage, user?.id) : null;
       const isMasked =
         res.warningCode === 'CONTACT_INFO_MASKED' ||
         savedMessage?.moderationStatus === 'MASKED';
@@ -1394,22 +1694,35 @@ const ChatPage = ({ role: propRole }) => {
       setConversations((prev) =>
         prev.map((conv) => {
           if (conv.id !== convId) return conv;
-          const nextMessages = mergeMessagesBySeq(conv.messages || [], [savedMessage]);
-          const nextSeq = Number.isFinite(savedMessage?.seq)
-            ? Math.max(conv.lastMessageSeq || 0, savedMessage.seq)
+          const incomingBatch = savedAutoAway ? [savedMessage, savedAutoAway] : [savedMessage];
+          const nextMessages = mergeMessagesBySeq(conv.messages || [], incomingBatch);
+          const latestReturned = savedAutoAway || savedMessage;
+          const nextSeq = Number.isFinite(latestReturned?.seq)
+            ? Math.max(conv.lastMessageSeq || 0, latestReturned.seq)
             : conv.lastMessageSeq;
+          const nextReadSeq = Number.isFinite(savedMessage?.seq)
+            ? Math.max(conv.lastReadSeq || 0, savedMessage.seq)
+            : conv.lastReadSeq || 0;
           const nextStage = conv.stage === 'CLOSED' ? 'INQUIRY' : conv.stage;
-          const isLatestMessage = Number.isFinite(savedMessage?.seq) && savedMessage.seq >= (conv.lastMessageSeq || 0);
+          const isLatestMessage =
+            Number.isFinite(latestReturned?.seq) &&
+            latestReturned.seq >= (conv.lastMessageSeq || 0);
 
           return {
             ...conv,
             stage: nextStage,
             isClosed: false,
             lastMessageSeq: nextSeq,
-            lastReadSeq: Math.max(conv.lastReadSeq || 0, nextSeq),
-            lastMessageSnippet: isLatestMessage ? (savedMessage.text || bodyText) : conv.lastMessageSnippet,
-            lastMessageTime: isLatestMessage ? formatChatTime(savedMessage.createdAt || nowIso) : conv.lastMessageTime,
-            lastMessageAt: isLatestMessage ? (savedMessage.createdAt || nowIso) : conv.lastMessageAt,
+            lastReadSeq: nextReadSeq,
+            lastMessageSnippet: isLatestMessage
+              ? (latestReturned?.text || bodyText)
+              : conv.lastMessageSnippet,
+            lastMessageTime: isLatestMessage
+              ? formatChatTime(latestReturned?.createdAt || nowIso)
+              : conv.lastMessageTime,
+            lastMessageAt: isLatestMessage
+              ? (latestReturned?.createdAt || nowIso)
+              : conv.lastMessageAt,
             messages: nextMessages,
           };
         })
@@ -1602,33 +1915,40 @@ const ChatPage = ({ role: propRole }) => {
       }
 
       const savedMessage = mapMessage(res.message, user?.id);
+      const savedAutoAway = res.autoAwayMessage ? mapMessage(res.autoAwayMessage, user?.id) : null;
       if (res.warningCode === 'CONTACT_INFO_MASKED' || savedMessage?.moderationStatus === 'MASKED') {
         setMaskedWarningBanner(true);
       }
 
-      const snippet = savedMessage?.text || `[Tệp đính kèm: ${file.name}]`;
+      const latestReturned = savedAutoAway || savedMessage;
+      const snippet =
+        savedAutoAway?.text || savedMessage?.text || `[Tệp đính kèm: ${file.name}]`;
       setConversations((prev) =>
         prev.map((conv) => {
           if (conv.id !== convId) return conv;
-          const nextMessages = mergeMessagesBySeq(conv.messages || [], [savedMessage]);
+          const incomingBatch = savedAutoAway ? [savedMessage, savedAutoAway] : [savedMessage];
+          const nextMessages = mergeMessagesBySeq(conv.messages || [], incomingBatch);
           const isLatestMessage =
-            Number.isFinite(savedMessage?.seq) &&
-            savedMessage.seq >= (conv.lastMessageSeq || 0);
-          const nextSeq = Number.isFinite(savedMessage?.seq)
-            ? Math.max(conv.lastMessageSeq || 0, savedMessage.seq)
+            Number.isFinite(latestReturned?.seq) &&
+            latestReturned.seq >= (conv.lastMessageSeq || 0);
+          const nextSeq = Number.isFinite(latestReturned?.seq)
+            ? Math.max(conv.lastMessageSeq || 0, latestReturned.seq)
             : conv.lastMessageSeq;
+          const nextReadSeq = Number.isFinite(savedMessage?.seq)
+            ? Math.max(conv.lastReadSeq || 0, savedMessage.seq)
+            : conv.lastReadSeq || 0;
           return {
             ...conv,
             stage: conv.stage === 'CLOSED' ? 'INQUIRY' : conv.stage,
             isClosed: false,
             lastMessageSeq: nextSeq,
-            lastReadSeq: Math.max(conv.lastReadSeq || 0, nextSeq),
+            lastReadSeq: nextReadSeq,
             lastMessageSnippet: isLatestMessage ? snippet : conv.lastMessageSnippet,
             lastMessageTime: isLatestMessage
-              ? formatChatTime(savedMessage?.createdAt || nowIso)
+              ? formatChatTime(latestReturned?.createdAt || nowIso)
               : conv.lastMessageTime,
             lastMessageAt: isLatestMessage
-              ? (savedMessage?.createdAt || nowIso)
+              ? (latestReturned?.createdAt || nowIso)
               : conv.lastMessageAt,
             messages: nextMessages,
           };
@@ -1815,6 +2135,38 @@ const ChatPage = ({ role: propRole }) => {
   };
 
   const handleKeyPress = (e) => {
+    if (isQuickReplyPopoverVisible) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowQuickReplyPopover(false);
+        setDismissedSlashPrefix(inputMessage);
+        return;
+      }
+      if (filteredQuickReplies.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setQuickReplyHighlightIdx((prev) => (prev + 1) % filteredQuickReplies.length);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setQuickReplyHighlightIdx(
+            (prev) => (prev - 1 + filteredQuickReplies.length) % filteredQuickReplies.length
+          );
+          return;
+        }
+        if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
+          e.preventDefault();
+          const safeIdx = Math.min(quickReplyHighlightIdx, filteredQuickReplies.length - 1);
+          const chosen = filteredQuickReplies[Math.max(0, safeIdx)];
+          if (chosen) {
+            handleSelectQuickReply(chosen);
+          }
+          return;
+        }
+      }
+    }
+
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSendMessage();
@@ -2017,6 +2369,43 @@ const ChatPage = ({ role: propRole }) => {
                 <span>Đã ghim</span>
               </button>
             </div>
+
+            {/* Productivity Toolbar for VENDOR & ORGANIZER: Quick Replies & Auto-Away */}
+            {isProductiveRole && (
+              <div className="flex items-center gap-1.5 px-0.5 mb-2">
+                <button
+                  type="button"
+                  onClick={handleOpenCreateQuickReply}
+                  className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-[#0066ff] border border-slate-200/80 hover:border-blue-200 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-200 py-1.5 px-2 text-[11px] font-semibold transition cursor-pointer"
+                  title="Quản lý danh sách mẫu trả lời nhanh (/phímtắt)"
+                >
+                  <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                  <span className="truncate">Mẫu trả lời ({quickReplies.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenAutoAwayModal}
+                  className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2 text-[11px] font-semibold border transition cursor-pointer ${
+                    isAutoAwayActiveNow
+                      ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                      : autoAwaySettings?.schedule_enabled
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800'
+                      : 'bg-slate-50 text-slate-700 border-slate-200/80 hover:bg-blue-50 hover:text-[#0066ff] hover:border-blue-200 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-200'
+                  }`}
+                  title="Cấu hình tin nhắn phản hồi tự động khi vắng mặt hoặc ngoài giờ"
+                >
+                  <Moon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {isAutoAwayActiveNow
+                      ? 'Đang vắng mặt'
+                      : autoAwaySettings?.schedule_enabled
+                      ? 'Hẹn giờ nghỉ'
+                      : 'Tin vắng mặt'}
+                  </span>
+                </button>
+              </div>
+            )}
 
             {/* Organizer Support Inbox Filter Chips (Chưa xử lý / Hỏi trước mua / Đã mua vé) */}
             {currentRole === 'ORGANIZER' && (
@@ -2577,6 +2966,7 @@ const ChatPage = ({ role: propRole }) => {
                       }
 
                       const isMe = msg.sender === 'me';
+                      const isAutoAway = Boolean(msg.isAutoAway || msg.kind === 'AUTO_AWAY');
                       const isRedacted = msg.moderationStatus === 'REDACTED';
                       const isMasked = msg.moderationStatus === 'MASKED';
                       const isFailed = msg.deliveryStatus === 'failed';
@@ -2607,6 +2997,10 @@ const ChatPage = ({ role: propRole }) => {
                                 className={`rounded-2xl p-3.5 text-xs sm:text-sm shadow-xs ${
                                   isRedacted
                                     ? 'bg-slate-100 text-slate-500 italic border border-slate-200 dark:bg-slate-800/70 dark:text-slate-400 dark:border-slate-700'
+                                    : isAutoAway
+                                    ? isMe
+                                      ? 'bg-indigo-600 text-white rounded-br-xs border border-indigo-400/40'
+                                      : 'bg-amber-50/90 text-slate-800 dark:bg-slate-800 dark:text-slate-100 rounded-bl-xs border border-amber-200 dark:border-amber-800/60'
                                     : isMe
                                     ? isFailed
                                       ? 'bg-red-600 text-white rounded-br-xs'
@@ -2614,6 +3008,27 @@ const ChatPage = ({ role: propRole }) => {
                                     : 'bg-white text-slate-700 dark:bg-slate-900 dark:text-slate-100 rounded-bl-xs border border-slate-100 dark:border-slate-800'
                                 }`}
                               >
+                                {isAutoAway && !isRedacted && (
+                                  <div
+                                    className={`mb-2 pb-1.5 border-b flex items-center justify-between gap-2 text-[10px] font-bold ${
+                                      isMe
+                                        ? 'border-indigo-400/40 text-indigo-100'
+                                        : 'border-amber-200/80 dark:border-slate-700 text-amber-700 dark:text-amber-400'
+                                    }`}
+                                  >
+                                    <span className="inline-flex items-center gap-1">
+                                      <Moon className="h-3 w-3 shrink-0" />
+                                      <span>Tin nhắn tự động khi vắng mặt</span>
+                                    </span>
+                                    {isMe &&
+                                      currentRole === 'VENDOR' &&
+                                      ['SERVICE', 'BOOKING', 'RFP'].includes(activeConversation.contextType) && (
+                                        <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-[9px] font-semibold">
+                                          Chưa dừng SLA 24h
+                                        </span>
+                                      )}
+                                  </div>
+                                )}
                                 {!isRedacted && msg.attachment && (
                                   <div className="mb-2">
                                     {msg.attachment.isImage && msg.attachment.downloadUrl ? (
@@ -2848,22 +3263,52 @@ const ChatPage = ({ role: propRole }) => {
                       {/* Quick Emoji Button */}
                       <button
                         type="button"
-                        onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                        onClick={() => {
+                          setShowEmojiPicker(!showEmojiPicker);
+                          setShowQuickReplyPopover(false);
+                        }}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-[#859ab5] hover:text-amber-500 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
                         title="Biểu tượng cảm xúc (Emoji)"
                       >
                         <Smile className="h-4.5 w-4.5" />
                       </button>
 
+                      {/* Quick Replies Trigger Button (VENDOR & ORGANIZER) */}
+                      {isProductiveRole && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowQuickReplyPopover((prev) => !prev);
+                            setDismissedSlashPrefix(null);
+                            setShowEmojiPicker(false);
+                          }}
+                          className={`flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer shrink-0 ${
+                            isQuickReplyPopoverVisible
+                              ? 'bg-amber-100 text-amber-600 dark:bg-amber-950/70 dark:text-amber-400'
+                              : 'text-[#859ab5] hover:text-amber-600 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800'
+                          }`}
+                          title="Mẫu trả lời nhanh (Hoặc gõ / ở đầu dòng)"
+                        >
+                          <Zap className="h-4.5 w-4.5" />
+                        </button>
+                      )}
+
                       <input
+                        ref={composerInputRef}
                         type="text"
                         placeholder={
                           pendingAttachment
                             ? 'Nhập ghi chú kèm theo tệp (tùy chọn)...'
+                            : isProductiveRole
+                            ? 'Nhập tin nhắn hoặc gõ / để chèn mẫu trả lời nhanh...'
                             : 'Nhập nội dung tin nhắn trao đổi...'
                         }
                         value={inputMessage}
-                        onChange={(e) => handleComposerChange(e.target.value)}
+                        onChange={(e) => {
+                          setDismissedSlashPrefix(null);
+                          setQuickReplyHighlightIdx(0);
+                          handleComposerChange(e.target.value);
+                        }}
                         onKeyDown={handleKeyPress}
                         className="flex-1 bg-transparent text-xs sm:text-sm outline-none text-slate-700 placeholder:text-slate-400 dark:text-white px-2 py-1"
                       />
@@ -2877,6 +3322,117 @@ const ChatPage = ({ role: propRole }) => {
                         <span>{isUploadingAttachment ? 'Đang tải...' : 'Gửi'}</span>
                         <Send className="h-3.5 w-3.5" />
                       </button>
+
+                      {/* Quick Replies Popover (triggered by Zap button or typing /) */}
+                      {isQuickReplyPopoverVisible && (
+                        <div className="absolute bottom-full left-0 right-0 mb-2.5 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200/90 dark:border-slate-700 overflow-hidden z-30">
+                          <div className="flex items-center justify-between px-3.5 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                              <Zap className="h-3.5 w-3.5 text-amber-500" />
+                              <span>Mẫu trả lời nhanh</span>
+                              {slashToken ? (
+                                <span className="rounded-md bg-blue-50 text-[#0066ff] dark:bg-blue-950/70 dark:text-blue-300 px-1.5 py-0.5 text-[10px]">
+                                  /{slashToken}
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-normal text-slate-400">
+                                  (Chọn để điền vào ô soạn thảo — ↑↓ Enter)
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowQuickReplyPopover(false);
+                                  handleOpenCreateQuickReply();
+                                }}
+                                className="text-[11px] font-semibold text-[#0066ff] hover:underline cursor-pointer"
+                              >
+                                Quản lý mẫu
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowQuickReplyPopover(false);
+                                  setDismissedSlashPrefix(inputMessage);
+                                }}
+                                className="p-0.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                title="Đóng"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                            {isLoadingQuickReplies ? (
+                              <div className="py-6 text-center text-xs text-slate-400">
+                                Đang tải mẫu trả lời nhanh...
+                              </div>
+                            ) : filteredQuickReplies.length === 0 ? (
+                              <div className="p-4 text-center space-y-2">
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  {quickReplies.length === 0
+                                    ? 'Bạn chưa có mẫu trả lời nhanh nào.'
+                                    : `Không tìm thấy mẫu khớp với "/${slashToken || ''}".`}
+                                </p>
+                                {quickReplies.length === 0 && suggestedDefaults.length > 0 && (
+                                  <button
+                                    type="button"
+                                    disabled={isSeedingQuickReplies}
+                                    onClick={handleSeedDefaultQuickReplies}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0066ff] px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                                  >
+                                    <Sparkles className="h-3.5 w-3.5" />
+                                    <span>
+                                      {isSeedingQuickReplies
+                                        ? 'Đang nạp mẫu gợi ý...'
+                                        : 'Nạp bộ mẫu gợi ý mặc định'}
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              filteredQuickReplies.map((item, idx) => {
+                                const isHighlighted =
+                                  idx ===
+                                  Math.min(quickReplyHighlightIdx, filteredQuickReplies.length - 1);
+                                return (
+                                  <button
+                                    key={item.id || item.shortcut}
+                                    type="button"
+                                    onClick={() => handleSelectQuickReply(item)}
+                                    onMouseEnter={() => setQuickReplyHighlightIdx(idx)}
+                                    className={`w-full text-left px-3.5 py-2.5 transition cursor-pointer flex items-start justify-between gap-3 ${
+                                      isHighlighted
+                                        ? 'bg-blue-50/90 dark:bg-slate-800'
+                                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                                    }`}
+                                  >
+                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                      <div className="flex items-center gap-2">
+                                        <span className="rounded-md bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 text-[10px] font-mono font-bold text-[#0066ff] dark:text-blue-300">
+                                          /{item.shortcut}
+                                        </span>
+                                        <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                                          {item.title}
+                                        </span>
+                                      </div>
+                                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                                        {item.body}
+                                      </p>
+                                    </div>
+                                    <span className="text-[10px] font-semibold text-[#0066ff] shrink-0 pt-0.5">
+                                      Chèn ↵
+                                    </span>
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      )}
 
                       {showEmojiPicker && (
                         <div className="absolute bottom-full left-0 mb-2 flex items-center gap-1 rounded-2xl bg-white p-2 shadow-xl border border-slate-100 dark:bg-slate-800 dark:border-slate-700 z-30">
@@ -3190,6 +3746,384 @@ const ChatPage = ({ role: propRole }) => {
                   className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-40 cursor-pointer"
                 >
                   {isSubmittingReport ? 'Đang gửi...' : 'Gửi báo cáo'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Replies Manager Modal (VENDOR & ORGANIZER) */}
+      {isQuickReplyModalOpen && isProductiveRole && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 shrink-0">
+              <div className="flex items-center gap-2">
+                <Zap className="h-5 w-5 text-amber-500" />
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Quản lý Mẫu trả lời nhanh (Quick Replies)
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Gõ <code className="font-mono font-bold text-[#0066ff]">/phímtắt</code> hoặc bấm biểu tượng tia sét trong khung chat để chèn nhanh.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsQuickReplyModalOpen(false);
+                  setEditingQuickReply(null);
+                }}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 flex-1 min-h-0 overflow-hidden">
+              {/* Left: Existing Templates List */}
+              <div className="md:col-span-7 flex flex-col min-h-0 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200/70 dark:border-slate-800">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Danh sách mẫu ({quickReplies.length}/50)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isSeedingQuickReplies}
+                    onClick={handleSeedDefaultQuickReplies}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0066ff] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    <span>{isSeedingQuickReplies ? 'Đang nạp...' : 'Nạp mẫu gợi ý'}</span>
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 p-2 space-y-1.5">
+                  {quickReplies.length === 0 ? (
+                    <div className="py-10 px-4 text-center space-y-2 text-xs text-slate-400">
+                      <p>Chưa có mẫu trả lời nhanh nào.</p>
+                      <button
+                        type="button"
+                        disabled={isSeedingQuickReplies}
+                        onClick={handleSeedDefaultQuickReplies}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 text-[#0066ff] px-3 py-1.5 text-xs font-bold hover:bg-blue-100 transition cursor-pointer"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>Nạp bộ mẫu gợi ý cho {currentRole === 'VENDOR' ? 'Nhà cung cấp' : 'Ban Tổ Chức'}</span>
+                      </button>
+                    </div>
+                  ) : (
+                    quickReplies.map((item) => (
+                      <div
+                        key={item.id}
+                        className={`rounded-xl p-2.5 border transition ${
+                          editingQuickReply?.id === item.id
+                            ? 'border-[#0066ff] bg-blue-50/50 dark:bg-slate-800'
+                            : 'border-slate-200/70 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="rounded-md bg-blue-50 dark:bg-slate-700 px-1.5 py-0.5 text-[10px] font-mono font-bold text-[#0066ff] dark:text-blue-300 shrink-0">
+                              /{item.shortcut}
+                            </span>
+                            <span className="text-xs font-bold text-slate-800 dark:text-white truncate">
+                              {item.title}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {activeConversation && !activeConversation.isArchived && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleSelectQuickReply(item);
+                                  setIsQuickReplyModalOpen(false);
+                                }}
+                                className="rounded-lg px-2 py-1 text-[10px] font-bold bg-blue-50 text-[#0066ff] hover:bg-blue-100 cursor-pointer"
+                              >
+                                Chèn
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditQuickReply(item)}
+                              className="p-1 rounded-lg text-slate-400 hover:text-[#0066ff] hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                              title="Chỉnh sửa"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteQuickReply(item.id)}
+                              className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-slate-700 cursor-pointer"
+                              title="Xóa mẫu"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2 whitespace-pre-wrap">
+                          {item.body}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Right: Create / Edit Form */}
+              <form onSubmit={handleSaveQuickReply} className="md:col-span-5 flex flex-col justify-between space-y-3 bg-slate-50/70 dark:bg-slate-800/40 rounded-xl p-3.5 border border-slate-200/80 dark:border-slate-800">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      {editingQuickReply ? 'Chỉnh sửa mẫu trả lời' : 'Thêm mẫu trả lời mới'}
+                    </h4>
+                    {editingQuickReply && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingQuickReply(null);
+                          setQrForm({ shortcut: '', title: '', body: '' });
+                        }}
+                        className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        + Tạo mới
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block">
+                      Phím tắt (không dấu, viết liền):
+                    </label>
+                    <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5">
+                      <span className="text-xs font-mono font-bold text-slate-400 mr-1">/</span>
+                      <input
+                        type="text"
+                        maxLength={32}
+                        value={qrForm.shortcut}
+                        onChange={(e) =>
+                          setQrForm((prev) => ({
+                            ...prev,
+                            shortcut: e.target.value.replace(/^\/+/, '').toLowerCase(),
+                          }))
+                        }
+                        placeholder="vd: baogia, lichhen, guixe"
+                        className="w-full bg-transparent text-xs font-mono text-slate-800 dark:text-white outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block">
+                      Tiêu đề gợi nhớ:
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={qrForm.title}
+                      onChange={(e) => setQrForm((prev) => ({ ...prev, title: e.target.value }))}
+                      placeholder="VD: Báo giá & Khảo sát nhu cầu"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block">
+                      Nội dung tin nhắn mẫu:
+                    </label>
+                    <textarea
+                      rows={5}
+                      maxLength={2000}
+                      value={qrForm.body}
+                      onChange={(e) => setQrForm((prev) => ({ ...prev, body: e.target.value }))}
+                      placeholder="Nhập nội dung sẽ được điền vào khung soạn thảo..."
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => setIsQuickReplyModalOpen(false)}
+                    className="rounded-xl px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingQuickReply}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066ff] px-4 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>
+                      {isSavingQuickReply
+                        ? 'Đang lưu...'
+                        : editingQuickReply
+                        ? 'Cập nhật mẫu'
+                        : 'Lưu mẫu mới'}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Auto-away Settings Modal (VENDOR & ORGANIZER) */}
+      {isAutoAwayModalOpen && isProductiveRole && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Moon className="h-5 w-5 text-indigo-600" />
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Cấu hình Tin nhắn tự động khi vắng mặt (Auto-away)
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Tự động gửi lời nhắn tiếp nhận khi bạn đang bận thi công sự kiện hoặc ngoài giờ làm việc.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAutoAwayModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAutoAway} className="space-y-3.5">
+              {/* Toggle 1: Manual Away Mode */}
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold text-slate-800 dark:text-white block">
+                    Bật chế độ vắng mặt ngay bây giờ
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                    Phản hồi tự động cho khách nhắn đến bất kể khung giờ.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={awayForm.enabled}
+                  onChange={(e) =>
+                    setAwayForm((prev) => ({ ...prev, enabled: e.target.checked }))
+                  }
+                  className="mt-1 h-4 w-4 rounded accent-[#0066ff] cursor-pointer"
+                />
+              </label>
+
+              {/* Toggle 2: Scheduled Away Window */}
+              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-3">
+                <label className="flex items-start justify-between gap-3 cursor-pointer">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-slate-800 dark:text-white block">
+                      Tự động bật theo khung giờ ngoài giờ làm việc
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                      Hỗ trợ khung giờ qua nửa đêm (VD: 22:00 tối đến 07:30 sáng hôm sau, múi giờ Việt Nam).
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={awayForm.scheduleEnabled}
+                    onChange={(e) =>
+                      setAwayForm((prev) => ({ ...prev, scheduleEnabled: e.target.checked }))
+                    }
+                    className="mt-1 h-4 w-4 rounded accent-[#0066ff] cursor-pointer"
+                  />
+                </label>
+
+                {awayForm.scheduleEnabled && (
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block">
+                        Từ giờ (Bắt đầu nghỉ):
+                      </label>
+                      <input
+                        type="time"
+                        value={awayForm.startTime}
+                        onChange={(e) =>
+                          setAwayForm((prev) => ({ ...prev, startTime: e.target.value }))
+                        }
+                        className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block">
+                        Đến giờ (Quay lại làm việc):
+                      </label>
+                      <input
+                        type="time"
+                        value={awayForm.endTime}
+                        onChange={(e) =>
+                          setAwayForm((prev) => ({ ...prev, endTime: e.target.value }))
+                        }
+                        className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Message Body */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                  Nội dung tin nhắn tự động:
+                </label>
+                <textarea
+                  rows={4}
+                  maxLength={1000}
+                  value={awayForm.messageBody}
+                  onChange={(e) =>
+                    setAwayForm((prev) => ({ ...prev, messageBody: e.target.value }))
+                  }
+                  placeholder="Nhập lời nhắn tự động gửi cho khách hàng khi bạn vắng mặt..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
+                />
+              </div>
+
+              {/* Policy Notice Banner */}
+              <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-3 space-y-1 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
+                <p className="font-bold flex items-center gap-1.5">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  <span>Quy tắc vận hành Tin nhắn tự động trên sàn:</span>
+                </p>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  <li>
+                    Không chứa số điện thoại, email, tài khoản mạng xã hội hoặc liên kết ngoài sàn.
+                  </li>
+                  <li>
+                    Mỗi cuộc hội thoại chỉ gửi tối đa 1 tin tự động cho mỗi lượt vắng mặt (cách nhau ít nhất 12 giờ và sau khi bạn đã có phản hồi thật).
+                  </li>
+                  {currentRole === 'VENDOR' && (
+                    <li>
+                      Tin nhắn tự động giúp giữ chân khách hàng nhưng <strong>không thay thế phản hồi thật để dừng đồng hồ SLA 24h</strong>.
+                    </li>
+                  )}
+                </ul>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAutoAwayModalOpen(false)}
+                  className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingAutoAway || !awayForm.messageBody.trim()}
+                  className="rounded-xl bg-[#0066ff] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-40 cursor-pointer"
+                >
+                  {isSavingAutoAway ? 'Đang lưu...' : 'Lưu cấu hình'}
                 </button>
               </div>
             </form>
