@@ -79,6 +79,50 @@ const formatServiceDate = (dateStr, startTime, endTime, isAllDay) => {
   }
 };
 
+const BOOKING_STATUS_CONFIG = {
+  REQUESTED: {
+    label: 'Chờ Vendor phản hồi',
+    badge: 'bg-amber-50 text-amber-700 border-amber-200'
+  },
+  ACCEPTED: {
+    label: 'Vendor đã tiếp nhận',
+    badge: 'bg-teal-50 text-teal-700 border-teal-200'
+  },
+  CONFIRMED: {
+    label: 'Đã cọc - Chuẩn bị',
+    badge: 'bg-blue-50 text-blue-700 border-blue-200'
+  },
+  IN_PROGRESS: {
+    label: 'Đang triển khai',
+    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200'
+  },
+  COMPLETED: {
+    label: 'Đã hoàn thành',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  },
+  CANCELLED: {
+    label: 'Đã hủy',
+    badge: 'bg-rose-50 text-rose-700 border-rose-200'
+  }
+};
+
+const formatBookingTime = (isoStr) => {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return isoStr;
+    return d.toLocaleString('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } catch {
+    return isoStr;
+  }
+};
+
 const OrganizerServicesPage = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -778,24 +822,18 @@ const OrganizerServicesPage = () => {
           ) : (
             <div className="space-y-3">
               {bookings.map((booking) => {
-                const statusBadge =
-                  booking.status === 'ACCEPTED'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : booking.status === 'CONFIRMED'
-                    ? 'bg-blue-50 text-blue-700 border-blue-200'
-                    : 'bg-amber-50 text-amber-700 border-amber-200';
-
-                const statusLabel =
-                  booking.status === 'ACCEPTED'
-                    ? 'Vendor đã đồng ý nhận lịch'
-                    : booking.status === 'CONFIRMED'
-                    ? 'Đã chốt hợp đồng'
-                    : 'Chờ Vendor phản hồi';
+                const statusCfg = BOOKING_STATUS_CONFIG[booking.status] || {
+                  label: booking.status || 'Chờ Vendor phản hồi',
+                  badge: 'bg-amber-50 text-amber-700 border-amber-200'
+                };
+                const isCancelled = booking.status === 'CANCELLED';
 
                 return (
                   <div
                     key={booking.id}
-                    className="p-5 rounded-[28px] border border-slate-200/80 bg-white shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition hover:border-indigo-200"
+                    className={`p-5 rounded-[28px] border bg-white shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition hover:border-indigo-200 ${
+                      isCancelled ? 'border-slate-200 opacity-75 bg-slate-50/60' : 'border-slate-200/80'
+                    }`}
                   >
                     <div className="space-y-2 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -803,11 +841,11 @@ const OrganizerServicesPage = () => {
                           {booking.id}
                         </span>
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${statusBadge}`}
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${statusCfg.badge}`}
                         >
-                          {statusLabel}
+                          {statusCfg.label}
                         </span>
-                        <span className="text-xs text-slate-400">&bull; {booking.createdAt}</span>
+                        <span className="text-xs text-slate-400">&bull; {formatBookingTime(booking.createdAt)}</span>
                       </div>
 
                       <h3 className="text-base font-black text-slate-900">

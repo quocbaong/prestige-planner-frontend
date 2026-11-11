@@ -289,10 +289,10 @@ const VendorOrdersPage = () => {
     return { total, pending, active, completed, totalRevenue };
   }, [orders]);
 
-  // Xử lý tiếp nhận đơn đặt (Chuyển sang CONFIRMED)
+  // Xử lý tiếp nhận đơn đặt (Chuyển sang ACCEPTED)
   const handleConfirmOrder = async (orderId) => {
     try {
-      await marketplaceService.updateBookingStatus(orderId, 'CONFIRMED');
+      await marketplaceService.updateBookingStatus(orderId, 'ACCEPTED');
       toast.success(`Đã tiếp nhận và chốt lịch phục vụ cho đơn hàng: ${orderId}`);
       setConfirmingOrder(null);
       if (selectedDetailOrder?.id === orderId) {
