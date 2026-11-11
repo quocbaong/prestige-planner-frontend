@@ -8,7 +8,10 @@ import {
   CheckCircle2,
   RefreshCcw,
   ChevronRight,
-  Settings
+  Settings,
+  AlertTriangle,
+  XCircle,
+  Briefcase
 } from 'lucide-react';
 
 const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) => {
@@ -170,6 +173,9 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
       case 'reminder': return <Clock className="w-4 h-4 text-purple-600" />;
       case 'approval': return <CheckCircle2 className="w-4 h-4 text-emerald-600" />;
       case 'update': return <RefreshCcw className="w-4 h-4 text-amber-600" />;
+      case 'revision': return <AlertTriangle className="w-4 h-4 text-amber-600" />;
+      case 'reject': case 'rejection': return <XCircle className="w-4 h-4 text-rose-600" />;
+      case 'service': return <Briefcase className="w-4 h-4 text-blue-600" />;
       default: return <Bell className="w-4 h-4 text-primary" />;
     }
   };
@@ -180,6 +186,9 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
       case 'reminder': return 'bg-purple-50';
       case 'approval': return 'bg-emerald-50';
       case 'update': return 'bg-amber-50';
+      case 'revision': return 'bg-amber-50';
+      case 'reject': case 'rejection': return 'bg-rose-50';
+      case 'service': return 'bg-blue-50';
       default: return 'bg-primary/5';
     }
   };
@@ -338,7 +347,21 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
             {/* Action buttons */}
             <div className="flex items-center gap-3 mt-4">
               {selectedNotif.actionLabel && (
-                <button className="flex-1 py-4 bg-primary hover:bg-primary-hover text-white font-black text-xs uppercase tracking-[0.2em] rounded-2xl shadow-lg shadow-primary/20 transition-all active:scale-95">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedNotif(null);
+                    onClose?.();
+                    if (selectedNotif.actionLabel === 'XEM DỊCH VỤ' || selectedNotif.actionLabel === 'BỔ SUNG THÔNG TIN') {
+                      navigate('/vendor/services');
+                    } else if (selectedNotif.actionLabel === 'KIỂM DUYỆT') {
+                      navigate('/admin/services');
+                    } else if (selectedNotif.actionLabel === 'CHI TIẾT VÉ') {
+                      navigate('/attendee/tickets');
+                    }
+                  }}
+                  className="flex-1 py-4 bg-primary hover:bg-primary-hover text-white font-black text-xs uppercase tracking-[0.2em] rounded-2xl shadow-lg shadow-primary/20 transition-all active:scale-95"
+                >
                   {selectedNotif.actionLabel}
                 </button>
               )}

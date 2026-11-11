@@ -53,6 +53,7 @@ const BOOKINGS_SYNC_EVENT_NAME = 'marketplace_bookings_updated';
 const notifyServiceUpdate = () => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT_NAME));
+    window.dispatchEvent(new CustomEvent('notification_state_changed'));
   }
 };
 
@@ -200,6 +201,82 @@ export const marketplaceService = {
     const response = await api.patch(`/marketplace/bookings/${bookingId}/status`, { status });
     notifyBookingUpdate();
     return response.data;
+  },
+
+  // Submit review for a service booking
+  submitReview: async (reviewData) => {
+    let result = null;
+    try {
+      const response = await api.post('/marketplace/reviews', {
+        bookingId: reviewData.bookingId,
+        serviceId: reviewData.serviceId,
+        serviceName: reviewData.serviceName,
+        vendorId: reviewData.vendorId,
+        vendorName: reviewData.vendorName,
+        organizerId: reviewData.organizerId,
+        organizerName: reviewData.organizerName,
+        rating: reviewData.rating,
+        tags: Array.isArray(reviewData.tags) ? reviewData.tags.join(', ') : (reviewData.tags || ''),
+        comment: reviewData.comment || ''
+      });
+      result = response.data;
+    } catch (err) {
+      console.warn('Backend review API call failed, saving to local sync:', err);
+    }
+
+    // Local storage sync as reliable cache/fallback
+    if (typeof window !== 'undefined') {
+      const localReview = result || {
+        id: 'REV-' + Date.now(),
+        ...reviewData,
+        tags: Array.isArray(reviewData.tags) ? reviewData.tags.join(', ') : (reviewData.tags || ''),
+        createdAt: new Date().toISOString()
+      };
+      const existingReviews = JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]');
+      const filtered = existingReviews.filter(r => r.bookingId !== reviewData.bookingId);
+      filtered.unshift(localReview);
+      localStorage.setItem('vendor_service_reviews', JSON.stringify(filtered));
+
+      // Mark booking as reviewed
+      const reviewedIds = JSON.parse(localStorage.getItem('reviewed_booking_ids') || '[]');
+      if (!reviewedIds.includes(reviewData.bookingId)) {
+        reviewedIds.push(reviewData.bookingId);
+        localStorage.setItem('reviewed_booking_ids', JSON.stringify(reviewedIds));
+      }
+    }
+
+    notifyServiceUpdate();
+    notifyBookingUpdate();
+    return result;
+  },
+
+  // Get reviews for a service
+  getServiceReviews: async (serviceId) => {
+    let remoteReviews = [];
+    try {
+      const response = await api.get(`/marketplace/services/${serviceId}/reviews`);
+      if (Array.isArray(response.data)) {
+        remoteReviews = response.data;
+      }
+    } catch {
+      // ignore
+    }
+
+    let localReviews = [];
+    if (typeof window !== 'undefined') {
+      const stored = JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]');
+      localReviews = stored.filter(r => r.serviceId === serviceId);
+    }
+
+    // Merge without duplicates by bookingId or id
+    const map = new Map();
+    remoteReviews.forEach(r => map.set(r.bookingId || r.id, r));
+    localReviews.forEach(r => {
+      if (!map.has(r.bookingId || r.id)) {
+        map.set(r.bookingId || r.id, r);
+      }
+    });
+    return Array.from(map.values());
   },
 
   // Subscription helpers for cross-component sync

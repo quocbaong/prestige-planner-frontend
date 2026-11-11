@@ -100,7 +100,24 @@ const VendorServicesPage = () => {
     try {
       setIsLoading(true);
       const list = await marketplaceService.getVendorServices(statusFilter, user?.id);
-      setServices(Array.isArray(list) ? list : []);
+      const localReviews = typeof window !== 'undefined'
+        ? JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]')
+        : [];
+      const raw = Array.isArray(list) ? list : [];
+      const updated = raw.map((srv) => {
+        const matching = localReviews.filter((r) => r.serviceId === srv.id);
+        if (matching.length > 0) {
+          const totalRating = matching.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
+          const computedAvg = Number((totalRating / matching.length).toFixed(1));
+          return {
+            ...srv,
+            rating: computedAvg,
+            reviewCount: Math.max(srv.reviewCount || 0, matching.length)
+          };
+        }
+        return srv;
+      });
+      setServices(updated);
     } catch (err) {
       console.error('Failed to load vendor services:', err);
       toast.error('Không thể tải danh sách dịch vụ của bạn');
@@ -121,6 +138,21 @@ const VendorServicesPage = () => {
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [selectedDetailService, setSelectedDetailService] = useState(null);
   const [editingService, setEditingService] = useState(null);
+  const [vendorServiceReviews, setVendorServiceReviews] = useState([]);
+  const [isLoadingVendorReviews, setIsLoadingVendorReviews] = useState(false);
+
+  useEffect(() => {
+    if (selectedDetailService?.id) {
+      setIsLoadingVendorReviews(true);
+      marketplaceService
+        .getServiceReviews(selectedDetailService.id)
+        .then((res) => setVendorServiceReviews(Array.isArray(res) ? res : []))
+        .catch(() => setVendorServiceReviews([]))
+        .finally(() => setIsLoadingVendorReviews(false));
+    } else {
+      setVendorServiceReviews([]);
+    }
+  }, [selectedDetailService?.id]);
 
   // Form State cho "Gửi đăng ký dịch vụ"
   const [formData, setFormData] = useState({
@@ -297,7 +329,7 @@ const VendorServicesPage = () => {
         description: formData.description || 'Dịch vụ chất lượng cao được cung cấp bởi đối tác uy tín của Prestige Planner.',
         includedItems: itemsArray,
         cancellationPolicy: formData.cancellationPolicy,
-        vendorId: user?.id,
+        vendorId: user?.id || '44444444-4444-4444-4444-444444444444',
         vendorName: user?.fullName || 'Đối Tác Cung Cấp Vendor',
         vendorEmail: user?.email || 'vendor@prestigeplanner.com',
         vendorPhone: user?.phone || '0901 234 567',
@@ -395,38 +427,7 @@ const VendorServicesPage = () => {
         </div>
       </section>
 
-      {/* 2. Thanh phân loại Danh mục dịch vụ sự kiện (Categories) */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-800">Danh mục sự kiện</h2>
-          <span className="text-xs font-medium text-slate-500">
-            Hiển thị {filteredServices.length} trên tổng {services.length} dịch vụ
-          </span>
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">
-          {CATEGORIES.map((cat) => {
-            const Icon = cat.icon;
-            const isSelected = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`flex shrink-0 items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition-all duration-200 ${
-                  isSelected
-                    ? 'bg-primary text-white shadow-md shadow-primary/20 scale-[1.02]'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{cat.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 3. Bộ lọc, tìm kiếm và công cụ quản trị */}
+      {/* 2. Bộ lọc, tìm kiếm và phân loại danh mục */}
       <section className="flex flex-col gap-3 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         {/* Tìm kiếm */}
         <div className="relative flex-1">
@@ -440,14 +441,31 @@ const VendorServicesPage = () => {
           />
         </div>
 
-        {/* Lọc trạng thái & Sắp xếp */}
+        {/* Lọc danh mục, trạng thái & Sắp xếp */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* Lọc danh mục */}
+          <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+            <Layers className="h-3.5 w-3.5 text-slate-500" />
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+            >
+              {CATEGORIES.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Lọc trạng thái */}
           <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5">
             <Filter className="h-3.5 w-3.5 text-slate-500" />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-700 outline-none"
+              className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
             >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="ACTIVE">Đang hoạt động</option>
@@ -456,12 +474,13 @@ const VendorServicesPage = () => {
             </select>
           </div>
 
+          {/* Sắp xếp */}
           <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5">
             <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-700 outline-none"
+              className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
             >
               <option value="newest">Mới cập nhật</option>
               <option value="bookings">Lượt đặt nhiều nhất</option>
@@ -473,8 +492,16 @@ const VendorServicesPage = () => {
         </div>
       </section>
 
-      {/* 4. Danh sách các gói dịch vụ (Grid Cards) */}
-      <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+      {/* 3. Danh sách các gói dịch vụ (Grid Cards) */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-slate-800">Danh sách gói dịch vụ</h2>
+          <span className="text-xs font-medium text-slate-500">
+            Hiển thị {filteredServices.length} trên tổng {services.length} dịch vụ
+          </span>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         {filteredServices.map((service) => {
           const statusInfo = statusStyles[service.status] || statusStyles.ACTIVE;
           const isPaused = service.status === 'PAUSED';
@@ -540,7 +567,7 @@ const VendorServicesPage = () => {
                   <div className="flex items-center gap-1 text-amber-500 font-bold">
                     <Star className="h-3.5 w-3.5 fill-current" />
                     <span>{service.rating}</span>
-                    <span className="font-normal text-slate-400">({service.reviewCount})</span>
+                    <span className="font-normal text-slate-400">({service.reviewCount || 0}) đánh giá</span>
                   </div>
                 </div>
 
@@ -650,6 +677,7 @@ const VendorServicesPage = () => {
             </div>
           );
         })}
+        </div>
       </section>
 
       {/* Khi không tìm thấy dịch vụ nào */}
@@ -1036,6 +1064,7 @@ const VendorServicesPage = () => {
                 <div className="flex items-center gap-1 text-amber-500 font-bold">
                   <Star className="h-4 w-4 fill-current" />
                   <span>{selectedDetailService.rating}</span>
+                  <span className="font-normal text-slate-400">({selectedDetailService.reviewCount || 0}) đánh giá</span>
                 </div>
               </div>
 
@@ -1082,6 +1111,89 @@ const VendorServicesPage = () => {
                     <span className="text-slate-400">Chính sách hủy:</span>
                     <p className="mt-0.5 font-bold text-slate-800">{selectedDetailService.cancellationPolicy}</p>
                   </div>
+                </div>
+
+                {/* Đánh giá từ Nhà tổ chức */}
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                      Đánh giá từ khách hàng ({vendorServiceReviews.length})
+                    </h4>
+                    {vendorServiceReviews.length > 0 && (
+                      <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                        ⭐ {(vendorServiceReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / vendorServiceReviews.length).toFixed(1)}
+                      </span>
+                    )}
+                  </div>
+
+                  {isLoadingVendorReviews ? (
+                    <div className="text-center py-3 text-xs text-slate-400">Đang tải đánh giá...</div>
+                  ) : vendorServiceReviews.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center">
+                      <p className="text-xs text-slate-500">Chưa có đánh giá nào từ các Nhà tổ chức.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                      {vendorServiceReviews.map((rev, idx) => (
+                        <div
+                          key={rev.id || idx}
+                          className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="h-7 w-7 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold">
+                                {(rev.organizerName || 'O').charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <div className="text-xs font-bold text-slate-900">
+                                  {rev.organizerName || 'Nhà tổ chức sự kiện'}
+                                </div>
+                                <div className="text-[10px] text-slate-400">
+                                  {rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('vi-VN') : ''}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={`h-3 w-3 ${
+                                    s <= (rev.rating || 5)
+                                      ? 'fill-amber-400 text-amber-400'
+                                      : 'text-slate-200'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          {rev.tags && (
+                            <div className="flex flex-wrap gap-1">
+                              {(Array.isArray(rev.tags) ? rev.tags : rev.tags.split(',')).map((t, tIdx) => {
+                                const tagStr = t.trim();
+                                if (!tagStr) return null;
+                                return (
+                                  <span
+                                    key={tIdx}
+                                    className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-medium"
+                                  >
+                                    ✓ {tagStr}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {rev.comment && (
+                            <p className="text-xs text-slate-600 bg-white p-2.5 rounded-xl border border-slate-100 italic leading-relaxed">
+                              "{rev.comment}"
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

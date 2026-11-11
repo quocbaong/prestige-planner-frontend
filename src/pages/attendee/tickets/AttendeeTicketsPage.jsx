@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -10,14 +11,12 @@ import {
   Wallet,
   CheckCircle2,
   ExternalLink,
-  Smartphone,
   AlertCircle,
   Tag,
   Search,
   ChevronRight,
   ChevronLeft,
   Layers,
-  Printer,
   XCircle,
   MessageSquare,
   Send,
@@ -116,8 +115,6 @@ const getTicketStatusBadge = (status) => {
 const renderTicketQrDisplay = (
   ticket,
   isSingle = true,
-  dynamicTimeStep = 1,
-  dynamicSecondsLeft = 30,
   assignedCompanion = null,
   onRevoke = null,
   onOpenTransfer = null,
@@ -197,18 +194,18 @@ const renderTicketQrDisplay = (
     );
   }
 
-  // Active Dynamic Rotating QR Code (TOTP)
-  const dynamicQrValue = `${ticket.qrCodeToken || ticket.ticketCode}_TOTP_${dynamicTimeStep || 1}`;
+  // QR Code Value
+  const qrValue = ticket.qrCodeToken || ticket.ticketCode;
 
   return (
     <div className="flex flex-col items-center shrink-0">
       <div className="relative flex items-center justify-center">
-        <div className={`bg-white p-3.5 rounded-3xl shadow-md shadow-indigo-100/40 border border-slate-100 flex items-center justify-center transition ${isUsed ? 'opacity-30 grayscale filter' : ''}`}>
+        <div className={`bg-white ${isSingle ? 'p-3.5 rounded-3xl shadow-md' : 'p-2 rounded-2xl shadow-2xs'} shadow-indigo-100/40 border border-slate-100 flex items-center justify-center transition ${isUsed ? 'opacity-30 grayscale filter' : ''}`}>
           <QRCodeSVG
-            value={dynamicQrValue}
-            title="Dynamic QR Code Check-in"
-            marginSize={2}
-            className={`${isSingle ? 'w-40 h-40 sm:w-48 sm:h-48' : 'w-20 h-20 sm:w-24 sm:h-24'} object-contain`}
+            value={qrValue}
+            title="QR Code Check-in"
+            marginSize={1}
+            className={`${isSingle ? 'w-40 h-40 sm:w-48 sm:h-48' : 'w-18 h-18 sm:w-20 sm:h-20'} object-contain`}
           />
         </div>
         {isUsed && (
@@ -220,41 +217,17 @@ const renderTicketQrDisplay = (
         )}
       </div>
 
-      {/* Dynamic 30s Countdown Timer Bar */}
-      {!isUsed && isSingle && (
-        <div className="w-full max-w-[200px] mt-3 space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-bold">
-            <span className="text-slate-400 flex items-center gap-1">
-              <RefreshCw className="w-2.5 h-2.5 animate-spin text-indigo-500" />
-              Làm mới sau:
-            </span>
-            <span className={`font-mono font-black ${dynamicSecondsLeft <= 5 ? 'text-rose-500' : 'text-indigo-600'}`}>
-              {dynamicSecondsLeft}s
-            </span>
-          </div>
-          <div className="w-full h-1 bg-slate-200 rounded-full overflow-hidden">
-            <div
-              className={`h-full transition-all duration-1000 rounded-full ${
-                dynamicSecondsLeft <= 5 ? 'bg-rose-500' : 'bg-indigo-600'
-              }`}
-              style={{ width: `${((dynamicSecondsLeft || 30) / 30) * 100}%` }}
-            />
-          </div>
-          <p className="text-[9px] text-center text-slate-400 font-semibold tracking-tight">
-            🛡️ QR động xoay vòng 30s chống chụp màn hình
-          </p>
-
-          {/* Transfer button for companion tickets */}
-          {ticketIndex > 0 && onOpenTransfer && (
-            <button
-              type="button"
-              onClick={onOpenTransfer}
-              className="mt-2 w-full py-1.5 px-3 bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-600 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
-            >
-              <Send className="w-3 h-3" />
-              <span>Chuyển vé này cho bạn bè</span>
-            </button>
-          )}
+      {/* Transfer button for tickets */}
+      {!isUsed && isSingle && onOpenTransfer && (
+        <div className="w-full max-w-[200px] mt-2">
+          <button
+            type="button"
+            onClick={onOpenTransfer}
+            className="w-full py-1.5 px-3 bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-600 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+          >
+            <Send className="w-3 h-3" />
+            <span>Chuyển vé này cho bạn bè</span>
+          </button>
         </div>
       )}
     </div>
@@ -309,20 +282,6 @@ const AttendeeTicketsPage = () => {
   const [transferEmail, setTransferEmail] = useState('');
   const [transferName, setTransferName] = useState('');
   const [transferError, setTransferError] = useState('');
-
-  // 30s Countdown timer for Dynamic QR
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setDynamicSecondsLeft(prev => {
-        if (prev <= 1) {
-          setDynamicTimeStep(Math.floor(Date.now() / 30000));
-          return 30;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Load assignments for active registration
   useEffect(() => {
@@ -500,7 +459,7 @@ const AttendeeTicketsPage = () => {
   const catInfo = categoryMap[activeReg.eventCategory] || categoryMap.OTHER;
 
   return (
-    <div className="pt-4 lg:pt-5 pb-6 px-6 lg:px-8 flex flex-col h-[calc(100vh-64px)] overflow-hidden bg-[#fbfcff]">
+    <div className="pt-3 lg:pt-4 pb-6 px-4 sm:px-6 lg:px-8 flex flex-col min-h-[calc(100vh-64px)] xl:h-[calc(100vh-64px)] xl:overflow-hidden bg-[#fbfcff]">
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
           body { background: white !important; margin: 0 !important; padding: 0 !important; }
@@ -511,24 +470,24 @@ const AttendeeTicketsPage = () => {
         }
       `}} />
 
-      <div className="relative p-6 lg:p-7 rounded-[32px] bg-white border border-slate-100/80 shadow-[0_15px_40px_rgba(92,70,229,0.03)] overflow-hidden flex-shrink-0">
+      <div className="relative p-4 sm:p-5 lg:p-6 rounded-[28px] bg-white border border-slate-100/80 shadow-[0_15px_40px_rgba(92,70,229,0.03)] overflow-hidden flex-shrink-0">
         <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-indigo-500/5 via-purple-500/5 to-transparent rounded-full blur-3xl -z-10" />
         <div className="absolute -left-12 -top-12 w-48 h-48 bg-pink-500/5 rounded-full blur-3xl -z-10" />
 
-        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8 relative z-10">
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-[10px] font-black text-indigo-600 bg-indigo-50/70 border border-indigo-100/30 px-3.5 py-1.5 rounded-full uppercase tracking-[0.2em] shadow-sm">
+        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 lg:gap-6 relative z-10">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[10px] font-black text-indigo-600 bg-indigo-50/70 border border-indigo-100/30 px-3 py-1 rounded-full uppercase tracking-[0.2em] shadow-2xs">
                 PRESTIGE WALLET
               </span>
-              <span className="flex items-center gap-1.5 text-[10px] font-black text-emerald-600 bg-emerald-50/70 border border-emerald-100/30 px-3.5 py-1.5 rounded-full uppercase tracking-wider shadow-sm">
+              <span className="flex items-center gap-1.5 text-[10px] font-black text-emerald-600 bg-emerald-50/70 border border-emerald-100/30 px-3 py-1 rounded-full uppercase tracking-wider shadow-2xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 {registrations.length} Vé hoạt động
               </span>
             </div>
 
-            <div className="space-y-1.5">
-              <h1 className="text-3xl lg:text-4xl font-black text-slate-900 tracking-tight leading-none">
+            <div className="space-y-1">
+              <h1 className="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight leading-none">
                 Vé của tôi
               </h1>
               <p className="text-xs font-semibold text-slate-450 leading-relaxed max-w-none">
@@ -537,27 +496,19 @@ const AttendeeTicketsPage = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 w-full xl:w-auto shrink-0">
-            <button
-              onClick={() => window.print()}
-              className="flex-1 xl:flex-none flex items-center justify-center gap-2.5 bg-white hover:bg-slate-50 border-2 border-slate-300 text-slate-900 px-5.5 py-3 rounded-xl font-black text-xs transition-all active:scale-95 shadow-sm"
-            >
-              <Printer className="w-4.5 h-4.5 text-slate-650" />
-              <span>In hóa đơn</span>
-            </button>
-
+          <div className="flex items-center gap-2.5 w-full xl:w-auto shrink-0">
             <button
               onClick={() => navigate('/attendee/explore')}
-              className="flex-1 xl:flex-none flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-6 py-3 rounded-xl font-black text-xs transition-all active:scale-95 shadow-md shadow-indigo-100/60"
+              className="flex-1 xl:flex-none flex items-center justify-center gap-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-5 py-2.5 rounded-xl font-bold text-xs transition-all active:scale-95 shadow-md shadow-indigo-100/60"
             >
               <span>Khám phá thêm</span>
-              <ChevronRight className="w-4.5 h-4.5" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 lg:gap-8 flex-1 min-h-0 mt-6 lg:mt-8">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 lg:gap-6 flex-1 min-h-0 mt-4 lg:mt-5">
         <div className="xl:col-span-4 flex flex-col h-full min-h-0 space-y-4">
           <div className="space-y-3 flex-shrink-0">
             <h3 className="text-lg font-black text-slate-800 tracking-tight">Hóa đơn của bạn</h3>
@@ -642,8 +593,8 @@ const AttendeeTicketsPage = () => {
         </div>
 
         <div className="xl:col-span-5 flex flex-col h-full min-h-0 space-y-4">
-          <div id="printable-ticket-card" className="bg-white rounded-[40px] overflow-hidden shadow-xl shadow-slate-100 border border-slate-200/80 flex flex-col h-full min-h-0 relative">
-            <div className="relative w-full h-[180px] overflow-hidden shrink-0 bg-slate-950 flex flex-col justify-end p-8">
+          <div id="printable-ticket-card" className="bg-white rounded-[32px] sm:rounded-[40px] overflow-hidden shadow-xl shadow-slate-100 border border-slate-200/80 flex flex-col h-full min-h-0 relative">
+            <div className="relative w-full h-[115px] sm:h-[125px] overflow-hidden shrink-0 bg-slate-950 flex flex-col justify-end p-5 sm:p-6">
               {activeReg.eventBannerUrl ? (
                 <img
                   src={activeReg.eventBannerUrl}
@@ -652,14 +603,14 @@ const AttendeeTicketsPage = () => {
                   className="absolute inset-0 w-full h-full object-cover opacity-65"
                 />
               ) : (
-                <div className="absolute inset-0 bg-gradient-to-tr from-slate-900 to-indigo-950 opacity-80" />
+                <div className="absolute inset-0 bg-gradient-to-tr from-slate-900 via-indigo-950 to-slate-900 opacity-90" />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent z-10" />
-              <div className="relative z-20 space-y-2">
-                <span className={`px-3 py-1 rounded-lg text-[9px] font-black text-white uppercase tracking-widest bg-gradient-to-r ${catInfo.color} shadow-sm inline-block`}>
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent z-10" />
+              <div className="relative z-20 space-y-1.5">
+                <span className={`px-2.5 py-0.5 rounded-md text-[9px] font-black text-white uppercase tracking-widest bg-gradient-to-r ${catInfo.color} shadow-xs inline-block`}>
                   {catInfo.label}
                 </span>
-                <h3 className="text-xl font-black text-white leading-tight tracking-tight line-clamp-2">
+                <h3 className="text-lg sm:text-xl font-black text-white leading-tight tracking-tight line-clamp-1">
                   {activeReg.eventTitle}
                 </h3>
               </div>
@@ -668,17 +619,17 @@ const AttendeeTicketsPage = () => {
             {/* 2. Sleek Ticket Notch Separator */}
             <div className="relative flex items-center justify-between shrink-0 bg-white">
               {/* Left Cutout */}
-              <div className="w-4 h-8 bg-[#fbfcff] rounded-r-full border-y border-r border-slate-200 -ml-0.5" />
+              <div className="w-3.5 h-6 bg-[#fbfcff] rounded-r-full border-y border-r border-slate-200 -ml-0.5" />
               {/* Dashed Line */}
               <div className="flex-1 border-t-2 border-dashed border-slate-200 mx-3" />
               {/* Right Cutout */}
-              <div className="w-4 h-8 bg-[#fbfcff] rounded-l-full border-y border-l border-slate-200 -mr-0.5" />
+              <div className="w-3.5 h-6 bg-[#fbfcff] rounded-l-full border-y border-l border-slate-200 -mr-0.5" />
             </div>
 
             {/* 3. Ticket Navigation & View Mode Switcher (if multiple tickets) */}
             {activeReg.status === 'CONFIRMED' && activeReg.tickets && activeReg.tickets.length > 1 && (
-              <div className="px-6 pt-3 pb-2.5 bg-white border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 max-w-[65%]">
+              <div className="px-5 py-2.5 bg-white border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 max-w-[62%]">
                   {activeReg.tickets.map((t, idx) => (
                     <button
                       key={t.id || idx}
@@ -686,9 +637,9 @@ const AttendeeTicketsPage = () => {
                         setActiveTicketIndex(idx);
                         setTicketViewMode('single');
                       }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1 shrink-0 ${
+                      className={`px-3 py-1 rounded-xl text-xs font-black transition-all flex items-center gap-1 shrink-0 cursor-pointer ${
                         ticketViewMode === 'single' && activeTicketIndex === idx
-                          ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-200'
+                          ? 'bg-indigo-600 text-white shadow-2xs'
                           : 'bg-slate-100 hover:bg-slate-200/70 text-slate-600'
                       }`}
                     >
@@ -697,12 +648,12 @@ const AttendeeTicketsPage = () => {
                   ))}
                 </div>
 
-                <div className="flex items-center bg-slate-100 rounded-xl p-1 shrink-0">
+                <div className="flex items-center bg-slate-100 rounded-xl p-0.5 shrink-0">
                   <button
                     onClick={() => setTicketViewMode('single')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
                       ticketViewMode === 'single'
-                        ? 'bg-white text-indigo-700 shadow-sm'
+                        ? 'bg-white text-indigo-700 shadow-2xs'
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
@@ -710,9 +661,9 @@ const AttendeeTicketsPage = () => {
                   </button>
                   <button
                     onClick={() => setTicketViewMode('list')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all flex items-center gap-1 ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all flex items-center gap-1 cursor-pointer ${
                       ticketViewMode === 'list'
-                        ? 'bg-white text-indigo-700 shadow-sm'
+                        ? 'bg-white text-indigo-700 shadow-2xs'
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
@@ -724,7 +675,7 @@ const AttendeeTicketsPage = () => {
             )}
 
             {/* 4. QR Codes / Tickets Listing inside */}
-            <div className="p-6 pt-4 flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col bg-white">
+            <div className="p-4 sm:p-5 pt-3.5 flex-1 min-h-0 overflow-y-auto pr-2 flex flex-col bg-white">
 
               {activeReg.status === 'PENDING' && (
                 <div className="p-6 bg-gradient-to-br from-amber-50/80 to-orange-50/30 border border-amber-300 rounded-3xl flex items-start gap-4 shadow-sm shadow-amber-100/40">
@@ -797,8 +748,6 @@ const AttendeeTicketsPage = () => {
                         {renderTicketQrDisplay(
                           currentTicket,
                           true,
-                          dynamicTimeStep,
-                          dynamicSecondsLeft,
                           assignmentsMap[activeTicketIndex],
                           () => handleRevoke(activeTicketIndex),
                           () => handleOpenTransferModal(activeTicketIndex),
@@ -864,40 +813,53 @@ const AttendeeTicketsPage = () => {
                     );
                   })()
                 ) : (
-                  /* List View: All tickets stacked with shrink-0, min-h, clear borders */
-                  <div className="flex flex-col gap-4 overflow-y-auto pr-1">
+                  /* List View: All tickets stacked cleanly and comfortably */
+                  <div className="flex flex-col gap-3 overflow-y-auto pr-1 flex-1">
                     {activeReg.tickets.map((t, idx) => (
                       <div
                         key={t.id || idx}
-                        className="flex flex-col sm:flex-row items-center gap-5 p-5 bg-slate-50/80 border border-slate-200/80 rounded-2xl shrink-0 shadow-sm hover:border-indigo-200 transition"
+                        className="flex items-center justify-between gap-4 p-3.5 sm:p-4 bg-slate-50/90 border border-slate-200/80 rounded-2xl shrink-0 shadow-2xs hover:border-indigo-300 transition"
                       >
-                        {renderTicketQrDisplay(
-                          t,
-                          false,
-                          dynamicTimeStep,
-                          dynamicSecondsLeft,
-                          assignmentsMap[idx],
-                          () => handleRevoke(idx),
-                          () => handleOpenTransferModal(idx),
-                          () => handleCopyMagicLink(t, assignmentsMap[idx], idx),
-                          copiedIndex === idx,
-                          idx
-                        )}
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          {renderTicketQrDisplay(
+                            t,
+                            false,
+                            assignmentsMap[idx],
+                            () => handleRevoke(idx),
+                            () => handleOpenTransferModal(idx),
+                            () => handleCopyMagicLink(t, assignmentsMap[idx], idx),
+                            copiedIndex === idx,
+                            idx
+                          )}
 
-                        <div className="text-center sm:text-left space-y-2 flex-1 min-w-0">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                              Vé #{idx + 1}
+                          <div className="text-left space-y-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                                Vé #{idx + 1}
+                              </span>
+                              {getTicketStatusBadge(t.status)}
+                            </div>
+                            <p className="text-base sm:text-lg font-black text-indigo-700 tracking-tight font-mono">
+                              #{t.ticketCode}
+                            </p>
+                            <span className="inline-block px-2.5 py-0.5 bg-indigo-100/80 text-indigo-800 text-[10px] font-black rounded-lg uppercase tracking-wider">
+                              {t.ticketTypeName}
                             </span>
-                            {getTicketStatusBadge(t.status)}
                           </div>
-                          <p className="text-lg font-black text-indigo-700 tracking-tight font-mono">
-                            #{t.ticketCode}
-                          </p>
-                          <span className="inline-block px-2.5 py-1 bg-indigo-100/80 text-indigo-800 text-[10px] font-black rounded-lg uppercase tracking-wider">
-                            {t.ticketTypeName}
-                          </span>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTicketIndex(idx);
+                            setTicketViewMode('single');
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-indigo-600 font-bold text-xs shrink-0 transition shadow-2xs cursor-pointer flex items-center gap-1"
+                          title="Xem riêng mã QR của vé này"
+                        >
+                          <span>Xem vé</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -906,7 +868,7 @@ const AttendeeTicketsPage = () => {
             </div>
 
             {/* Ticket Footer details */}
-            <div className="px-8 pb-6 bg-white flex justify-between items-center text-[11px] font-bold text-slate-400 pt-4 flex-shrink-0 border-t border-slate-100">
+            <div className="px-6 py-3 bg-white flex justify-between items-center text-[10px] font-bold text-slate-400 shrink-0 border-t border-slate-100">
               <span>Hệ thống Prestige Planner</span>
               <span>Hỗ trợ check-in 24/7</span>
             </div>
@@ -1058,32 +1020,34 @@ const AttendeeTicketsPage = () => {
       )}
 
       {/* Companion Ticket Transfer Modal */}
-      {isTransferModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95">
+      {isTransferModalOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
                   <Send className="w-4 h-4" />
                 </div>
-                <h4 className="font-black text-slate-900 text-sm">Chuyển vé cho bạn bè</h4>
+                <h4 className="font-black text-slate-900 text-sm">
+                  Chuyển vé {transferTicketIndex !== null ? `#${transferTicketIndex + 1}` : ''} cho bạn bè
+                </h4>
               </div>
               <button
                 onClick={() => setIsTransferModalOpen(false)}
-                className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400"
+                className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <p className="text-xs text-slate-500 mb-4 leading-relaxed font-medium">
-              Nhập email bạn bè để gửi vé. Mã QR động trên máy của bạn sẽ được ẩn và kích hoạt trực tiếp trên thiết bị của bạn bè qua Magic Link.
+              Nhập email bạn bè để gửi vé. Mã QR trên máy của bạn sẽ được chuyển giao và hiển thị trực tiếp trên thiết bị của bạn bè qua Magic Link.
             </p>
 
             <div className="space-y-3 mb-5">
               <div>
                 <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">
-                  Họ tên người nhận (Tùy chọn)
+                  Họ tên người nhận
                 </label>
                 <input
                   type="text"
@@ -1120,20 +1084,21 @@ const AttendeeTicketsPage = () => {
               <button
                 type="button"
                 onClick={() => setIsTransferModalOpen(false)}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="button"
                 onClick={handleConfirmTransfer}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-200"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-200 cursor-pointer"
               >
                 Xác nhận chuyển
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

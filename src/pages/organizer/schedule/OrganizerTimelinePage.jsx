@@ -21,11 +21,11 @@ const OrganizerTimelinePage = () => {
   }, []);
 
   const activeEvent = events.find(e => e.status === 'PUBLISHED' || e.status === 'LIVE') || events[0] || {
-    title: 'Tech Fusion Summit 2026',
-    venue: 'GEM Center, Hồ Chí Minh',
-    startDate: '2026-05-20T08:00:00',
-    currentAttendees: 245,
-    maxAttendees: 400
+    title: 'Chưa có sự kiện',
+    venue: 'Địa điểm chưa cập nhật',
+    startDate: '',
+    currentAttendees: 0,
+    maxAttendees: 0
   };
 
   const currentCount = activeEvent.currentAttendees || 245;

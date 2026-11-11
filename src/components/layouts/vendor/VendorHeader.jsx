@@ -67,16 +67,19 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
       fetchNotifications();
       fetchChatUnreadCount();
     }, 0);
+    const handleNotificationState = () => fetchNotifications();
+    window.addEventListener('notification_state_changed', handleNotificationState);
+    const handleChatUnreadUpdated = () => fetchChatUnreadCount();
+    window.addEventListener('chat:unread-updated', handleChatUnreadUpdated);
     const interval = setInterval(() => {
       fetchNotifications();
       fetchChatUnreadCount();
     }, 30000);
-    const handleChatUnreadUpdated = () => fetchChatUnreadCount();
-    window.addEventListener('chat:unread-updated', handleChatUnreadUpdated);
     return () => {
       clearTimeout(initialLoad);
-      clearInterval(interval);
+      window.removeEventListener('notification_state_changed', handleNotificationState);
       window.removeEventListener('chat:unread-updated', handleChatUnreadUpdated);
+      clearInterval(interval);
     };
   }, []);
 

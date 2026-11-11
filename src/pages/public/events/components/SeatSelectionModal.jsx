@@ -1313,7 +1313,7 @@ const SeatSelectionDialog = ({
               </div>
             </div>
 
-            {/* 3. Tổng tiền & Tiến hành thanh toán */}
+            {/* 3. Tổng tiền & Xác nhận chọn ghế */}
             <div className="mt-6 bg-[#f7f7fc] rounded-2xl p-4 space-y-4 border border-indigo-50/80">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-slate-700">Tổng tiền</span>
@@ -1328,7 +1328,7 @@ const SeatSelectionDialog = ({
                 disabled={selectedSeats.length === 0}
                 className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#5c46e5] to-[#4f46e5] hover:from-[#4e38d8] hover:to-[#4338ca] text-white text-xs sm:text-sm font-bold shadow-md shadow-indigo-500/25 active:scale-[0.99] transition flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                <span>Tiến hành thanh toán</span>
+                <span>{selectedSeats.length > 0 ? `Xác nhận chọn ${selectedSeats.length} ghế` : 'Xác nhận chọn ghế'}</span>
               </button>
             </div>
           </aside>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Heart, Armchair, MessageSquare, Send, X } from 'lucide-react';
@@ -52,6 +53,83 @@ const formatTime = (dateStr) => {
   } catch {
     return String(dateStr);
   }
+};
+
+const formatEventScheduleDisplay = (startStr, endStr) => {
+  if (!startStr) {
+    return {
+      isMultiDay: false,
+      dateText: 'Chưa cập nhật ngày',
+      timeText: 'Đang cập nhật',
+      startTime: '',
+      startDate: '',
+      endTime: '',
+      endDate: ''
+    };
+  }
+
+  const start = new Date(startStr);
+  const end = endStr ? new Date(endStr) : null;
+  const isInvalidStart = isNaN(start.getTime());
+  const isInvalidEnd = !end || isNaN(end.getTime());
+
+  if (isInvalidStart) {
+    return {
+      isMultiDay: false,
+      dateText: 'Chưa cập nhật ngày',
+      timeText: 'Đang cập nhật',
+      startTime: '',
+      startDate: '',
+      endTime: '',
+      endDate: ''
+    };
+  }
+
+  const startDateFormatted = formatDate(startStr);
+  const startTimeFormatted = formatTime(startStr);
+
+  if (isInvalidEnd) {
+    return {
+      isMultiDay: false,
+      startDate: startDateFormatted,
+      startTime: startTimeFormatted,
+      dateText: startDateFormatted,
+      timeText: startTimeFormatted ? `Bắt đầu lúc ${startTimeFormatted}` : 'Cả ngày'
+    };
+  }
+
+  const endDateFormatted = formatDate(endStr);
+  const endTimeFormatted = formatTime(endStr);
+
+  const isSameDay = start.getFullYear() === end.getFullYear() &&
+                    start.getMonth() === end.getMonth() &&
+                    start.getDate() === end.getDate();
+
+  if (isSameDay) {
+    const isSameTime = startTimeFormatted === endTimeFormatted;
+    return {
+      isMultiDay: false,
+      startDate: startDateFormatted,
+      startTime: startTimeFormatted,
+      endDate: endDateFormatted,
+      endTime: endTimeFormatted,
+      dateText: startDateFormatted,
+      timeText: isSameTime 
+        ? `Bắt đầu lúc ${startTimeFormatted}` 
+        : `Từ ${startTimeFormatted} đến ${endTimeFormatted}`
+    };
+  }
+
+  // Khác ngày: Sự kiện diễn ra trong nhiều ngày
+  return {
+    isMultiDay: true,
+    startDate: startDateFormatted,
+    startTime: startTimeFormatted,
+    endDate: endDateFormatted,
+    endTime: endTimeFormatted,
+    dateText: `${startDateFormatted} - ${endDateFormatted}`,
+    timeText: `Từ ${startTimeFormatted} ngày ${startDateFormatted} đến ${endTimeFormatted} ngày ${endDateFormatted}`
+  };
 };
 
 const formatCurrency = (val) => {
@@ -163,6 +241,8 @@ const EventDetailPage = () => {
   const [notes] = useState('');
   const [isSeatModalOpen, setIsSeatModalOpen] = useState(false);
   const [selectedSeats, setSelectedSeats] = useState([]);
+  const [hasOnlineConfirmed, setHasOnlineConfirmed] = useState(false);
+  const [isOnlineTicketModalOpen, setIsOnlineTicketModalOpen] = useState(false);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [contactTopic, setContactTopic] = useState('TICKET_INFO');
   const [contactMessage, setContactMessage] = useState('');
@@ -199,14 +279,16 @@ const EventDetailPage = () => {
   };
 
   const handleConfirmSeats = (seats, primaryTier) => {
-    setSelectedSeats(seats);
-    if (seats && seats.length > 0) {
-      setTicketQuantity(seats.length);
+    const validSeats = Array.isArray(seats) ? seats : [];
+    setSelectedSeats(validSeats);
+    if (validSeats.length > 0) {
+      setTicketQuantity(validSeats.length);
       if (primaryTier?.id) {
         setSelectedTicketTypeId(primaryTier.id);
       }
       setIdempotencyKey(crypto.randomUUID());
     }
+    setRegError('');
   };
 
   // Registration Flow Status: 'selection' | 'registering' | 'payment_pending' | 'confirming' | 'success'
@@ -454,16 +536,30 @@ const EventDetailPage = () => {
   };
 
   const getTotalAmount = () => {
-    if (!event || !event.ticketTypes || !selectedTicketTypeId) return 0;
+    if (!event || !event.ticketTypes) return 0;
+    if (!isOnline) {
+      if (selectedSeats.length === 0) return 0;
+      return selectedSeats.reduce((sum, s) => {
+        const tierPrice = s.tier?.price !== undefined ? Number(s.tier.price) : null;
+        const fallback = event.ticketTypes.find(tt => tt.id === (s.tier?.id || selectedTicketTypeId))?.price || 0;
+        return sum + (tierPrice !== null ? tierPrice : Number(fallback));
+      }, 0);
+    }
+    if (!selectedTicketTypeId) return 0;
     const selectedTicket = event.ticketTypes.find(tt => tt.id === selectedTicketTypeId);
     if (!selectedTicket) return 0;
-    return selectedTicket.price * ticketQuantity;
+    return Number(selectedTicket.price || 0) * ticketQuantity;
   };
 
-  const availability = bookingAvailability(event, selectedTicketTypeId, ticketQuantity);
+  const effectiveQuantity = !isOnline && selectedSeats.length === 0 ? 1 : ticketQuantity;
+  const availability = bookingAvailability(event, selectedTicketTypeId, effectiveQuantity);
   const goToLogin = () => navigate('/login', { state: {
     from: location.pathname,
-    booking: { ticketTypeId: selectedTicketTypeId, quantity: ticketQuantity },
+    booking: {
+      ticketTypeId: selectedTicketTypeId,
+      quantity: !isOnline ? selectedSeats.length : ticketQuantity,
+      selectedSeats
+    },
   } });
 
   const handleRegister = async () => {
@@ -472,14 +568,22 @@ const EventDetailPage = () => {
       return;
     }
 
-    const currentAvailability = bookingAvailability(event, selectedTicketTypeId, ticketQuantity);
+    // Require seat selection for offline events before proceeding
+    if (!isOnline && selectedSeats.length === 0) {
+      setRegError('Sự kiện trực tiếp yêu cầu chọn chỗ ngồi. Vui lòng mở sơ đồ để chọn ghế trước khi đặt vé.');
+      setIsSeatModalOpen(true);
+      return;
+    }
+
+    const effectiveQty = !isOnline ? selectedSeats.length : ticketQuantity;
+    const currentAvailability = bookingAvailability(event, selectedTicketTypeId, effectiveQty);
     if (!currentAvailability.canRegister) {
       setRegError(currentAvailability.reason);
       return;
     }
 
-    if (!selectedTicketTypeId || ticketQuantity <= 0) {
-      setRegError('Vui lòng chọn loại vé và số lượng.');
+    if (!selectedTicketTypeId || effectiveQty <= 0) {
+      setRegError(!isOnline ? 'Vui lòng chọn ghế trước khi đặt vé.' : 'Vui lòng chọn loại vé và số lượng.');
       return;
     }
 
@@ -488,13 +592,29 @@ const EventDetailPage = () => {
       setRegError('');
       const seatInfo = selectedSeats.length > 0 ? `Ghế: ${selectedSeats.map(s => s.id).join(', ')}` : '';
       const combinedNotes = [notes, seatInfo].filter(Boolean).join(' | ');
-      const payload = {
-        tickets: [
+
+      let ticketsPayload;
+      if (!isOnline && selectedSeats.length > 0) {
+        const counts = {};
+        selectedSeats.forEach(s => {
+          const tid = s.tier?.id || selectedTicketTypeId;
+          counts[tid] = (counts[tid] || 0) + 1;
+        });
+        ticketsPayload = Object.entries(counts).map(([ticketTypeId, qty]) => ({
+          ticketTypeId,
+          quantity: qty
+        }));
+      } else {
+        ticketsPayload = [
           {
             ticketTypeId: selectedTicketTypeId,
             quantity: ticketQuantity
           }
-        ],
+        ];
+      }
+
+      const payload = {
+        tickets: ticketsPayload,
         notes: combinedNotes || undefined
       };
       const response = await registrationService.register(event.id, payload, idempotencyKey);
@@ -524,7 +644,7 @@ const EventDetailPage = () => {
 
       // 2. Free event or already confirmed
       if (Number(regDetail.finalAmount) === 0 || regDetail.status === 'CONFIRMED') {
-        if (hasCompleteRegistration(regDetail, ticketQuantity)) {
+        if (hasCompleteRegistration(regDetail, effectiveQty)) {
           clearPendingRegistration();
           setFlowState('success');
           setIdempotencyKey(crypto.randomUUID());
@@ -690,43 +810,79 @@ const EventDetailPage = () => {
         {/* Info Cards */}
         <div className="max-w-[1400px] mx-auto px-6 mb-16">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white p-8 rounded-[32px] shadow-sm border border-slate-100 flex items-start gap-5">
-              <div className="w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[#5c46e5] text-3xl">calendar_today</span>
+            <div className="bg-white p-7 rounded-[28px] shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex items-start gap-4">
+              <div className="w-13 h-13 p-3.5 bg-indigo-50 text-[#5c46e5] rounded-2xl flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-3xl">calendar_today</span>
               </div>
-              <div>
-                <p className="text-slate-500 text-sm font-medium mb-1">Thời gian</p>
-                <h3 className="font-bold text-slate-900 text-lg">{formatDate(event.startDate)}</h3>
-                <p className="text-slate-500 text-sm">
-                  {formatTime(event.startDate)} - {formatTime(event.endDate)}
-                </p>
-              </div>
+              {(() => {
+                const schedule = formatEventScheduleDisplay(event.startDate, event.endDate);
+                return (
+                  <div className="flex-1 min-w-0">
+                    <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Thời gian</p>
+
+                    {schedule.isMultiDay ? (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center justify-center text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded px-1.5 py-0.5 shrink-0">
+                            Từ
+                          </span>
+                          <span className="text-slate-900 text-sm font-bold leading-tight">
+                            {schedule.startTime} ngày {schedule.startDate}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center justify-center text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200/60 rounded px-1.5 py-0.5 shrink-0">
+                            Đến
+                          </span>
+                          <span className="text-slate-900 text-sm font-bold leading-tight">
+                            {schedule.endTime} ngày {schedule.endDate}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <h3 className="font-bold text-slate-900 text-lg leading-tight mb-1">
+                          {schedule.dateText}
+                        </h3>
+                        <p className="text-slate-500 text-sm font-medium flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-slate-400 text-base">schedule</span>
+                          <span>{schedule.timeText}</span>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
-            <div className="bg-white p-8 rounded-[32px] shadow-sm border border-slate-100 flex items-start gap-5">
-              <div className="w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[#5c46e5] text-3xl">
+            <div className="bg-white p-7 rounded-[28px] shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex items-start gap-4">
+              <div className="w-13 h-13 p-3.5 bg-indigo-50 text-[#5c46e5] rounded-2xl flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-3xl">
                   {isOnline ? 'videocam' : 'location_on'}
                 </span>
               </div>
-              <div>
-                <p className="text-slate-500 text-sm font-medium mb-1">{isOnline ? 'Hình thức' : 'Địa điểm'}</p>
-                <h3 className="font-bold text-slate-900 text-lg">
+              <div className="flex-1 min-w-0">
+                <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">
+                  {isOnline ? 'Hình thức' : 'Địa điểm'}
+                </p>
+                <h3 className="font-bold text-slate-900 text-lg leading-tight mb-1 truncate" title={isOnline ? 'Trực tuyến (Online)' : event.venue}>
                   {isOnline ? 'Trực tuyến (Online)' : event.venue}
                 </h3>
-                <p className="text-slate-500 text-sm">
+                <p className="text-slate-500 text-sm line-clamp-2" title={isOnline ? (event.venue || 'Webinar / Họp trực tuyến') : `${event.address}, ${event.city}`}>
                   {isOnline ? (event.venue || 'Webinar / Họp trực tuyến') : `${event.address}, ${event.city}`}
                 </p>
               </div>
             </div>
 
-            <div className="bg-white p-8 rounded-[32px] shadow-sm border border-slate-100 flex items-start gap-5">
-              <div className="w-14 h-14 bg-orange-50 rounded-2xl flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-orange-500 text-3xl">confirmation_number</span>
+            <div className="bg-white p-7 rounded-[28px] shadow-sm hover:shadow-md border border-slate-100 transition-all duration-300 flex items-start gap-4">
+              <div className="w-13 h-13 p-3.5 bg-orange-50 text-orange-500 rounded-2xl flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-3xl">confirmation_number</span>
               </div>
-              <div>
-                <p className="text-slate-500 text-sm font-medium mb-1">Giá vé</p>
-                <h3 className="font-bold text-slate-900 text-lg">{getMinPrice()}</h3>
+              <div className="flex-1 min-w-0">
+                <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Giá vé</p>
+                <h3 className="font-bold text-slate-900 text-lg leading-tight mb-1">
+                  {getMinPrice()}
+                </h3>
                 <p className="text-slate-500 text-sm">Xem chi tiết ở phần đăng ký</p>
               </div>
             </div>
@@ -824,192 +980,271 @@ const EventDetailPage = () => {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -10 }}
                       >
-                        <h3 className="text-xl font-black text-slate-900 mb-6">Đăng ký vé</h3>
+                        {(() => {
+                          const isSelectionConfirmed = !isOnline ? selectedSeats.length > 0 : hasOnlineConfirmed;
+                          const selectedTicket = event.ticketTypes?.find(tt => tt.id === selectedTicketTypeId) || event.ticketTypes?.[0];
 
-                        <div className="space-y-4 mb-6">
-                          {event.ticketTypes && event.ticketTypes.length > 0 ? (
-                            (() => {
-                              const selectedTicket = event.ticketTypes.find(tt => tt.id === selectedTicketTypeId);
-                              const selectedAvailable = selectedTicket ? (selectedTicket.totalQuantity - (selectedTicket.soldQuantity || 0)) : 0;
-                              const selectedTicketReason = getTicketAvailabilityReason(selectedTicket, event);
-
-                              return (
-                                <>
-                                  {/* Select Ticket Type */}
-                                  <div className="space-y-2">
-                                    <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Chọn loại vé</label>
-                                    <div className="relative">
-                                      <select
-                                        value={selectedTicketTypeId}
-                                        onChange={(e) => {
-                                          setSelectedTicketTypeId(e.target.value);
-                                          setTicketQuantity(1);
-                                          setIdempotencyKey(crypto.randomUUID());
-                                        }}
-                                        disabled={event.isSalesActive === false}
-                                        className="w-full bg-slate-50 border border-slate-100 rounded-3xl py-4 px-5 text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500/20 appearance-none cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
-                                      >
-                                        {event.ticketTypes.map(tt => {
-                                          const ticketReason = getTicketAvailabilityReason(tt, event);
-                                          return (
-                                            <option key={tt.id} value={tt.id} disabled={Boolean(ticketReason)}>
-                                              {tt.name} — {formatPrice(tt.price)}{ticketReason ? ` (${ticketReason})` : ''}
-                                            </option>
-                                          );
-                                        })}
-                                      </select>
-                                      <span className="material-symbols-outlined absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                                        keyboard_arrow_down
+                          if (!isSelectionConfirmed) {
+                            return (
+                              /* TRẠNG THÁI 1: CHỈ HIỂN THỊ GIÁ VÉ & NÚT MUA VÉ */
+                              <div className="space-y-6">
+                                <div>
+                                  <div className="flex items-center justify-between mb-1.5">
+                                    <span className="text-xs font-black text-slate-400 uppercase tracking-wider">
+                                      {isOnline ? 'Sự kiện trực tuyến' : 'Sự kiện trực tiếp'}
+                                    </span>
+                                    {event.isSalesActive === false && (
+                                      <span className="text-[11px] font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                                        Tạm ngưng bán vé
                                       </span>
+                                    )}
+                                  </div>
+                                  <h3 className="text-3xl font-black text-slate-900 leading-tight">
+                                    {getMinPrice()}
+                                  </h3>
+                                  <p className="text-slate-500 text-xs mt-2 flex items-center gap-1.5">
+                                    <span className="material-symbols-outlined text-slate-400 text-base">
+                                      {isOnline ? 'videocam' : 'location_on'}
+                                    </span>
+                                    <span>
+                                      {isOnline
+                                        ? 'Tham gia trực tuyến qua link phòng họp'
+                                        : (event.venue || 'Địa điểm tổ chức')}
+                                    </span>
+                                  </p>
+                                </div>
+
+                                {/* Bảng tóm tắt các hạng vé khả dụng */}
+                                {event.ticketTypes && event.ticketTypes.length > 0 && (
+                                  <div className="p-4 rounded-3xl bg-slate-50 border border-slate-100 space-y-3">
+                                    <div className="flex items-center justify-between text-xs font-bold text-slate-500 pb-1.5 border-b border-slate-200/60">
+                                      <span>Bảng giá vé</span>
+                                      <span className="text-[#5c46e5] font-black">{event.ticketTypes.length} loại vé</span>
+                                    </div>
+                                    <div className="space-y-2">
+                                      {event.ticketTypes.map(tt => {
+                                        const reason = getTicketAvailabilityReason(tt, event);
+                                        return (
+                                          <div key={tt.id} className="flex items-center justify-between text-xs">
+                                            <div className="flex items-center gap-2">
+                                              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                                              <span className={`font-bold ${reason ? 'text-slate-400 line-through' : 'text-slate-700'}`}>
+                                                {tt.name}
+                                              </span>
+                                            </div>
+                                            <div className="text-right">
+                                              <span className={`font-black ${reason ? 'text-slate-400' : 'text-slate-900'}`}>
+                                                {formatPrice(tt.price)}
+                                              </span>
+                                              {reason && (
+                                                <span className="block text-[10px] text-amber-600 font-semibold">{reason}</span>
+                                              )}
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
                                     </div>
                                   </div>
+                                )}
 
-                                  {/* Ticket Quantity & Details */}
-                                  {selectedTicket && (
-                                    <div className="p-5 rounded-3xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                                      <span className={`text-xs font-semibold ${selectedTicketReason ? 'text-amber-700' : 'text-slate-500'}`}>
-                                        {selectedTicketReason || (selectedAvailable <= 10 ? `Chỉ còn ${selectedAvailable} vé` : `Còn trống: ${selectedAvailable} vé`)}
+                                {regError && (
+                                  <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold">
+                                    {regError}
+                                  </div>
+                                )}
+
+                                {/* Nút Mua vé */}
+                                <div className="flex gap-3 pt-2">
+                                  {event.isSalesActive === false ? (
+                                    <button
+                                      disabled
+                                      className="flex-1 bg-amber-50 text-amber-700 border border-amber-200 py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 cursor-not-allowed"
+                                    >
+                                      <span className="material-symbols-outlined text-lg">pause_circle</span>
+                                      Tạm ngưng bán vé
+                                    </button>
+                                  ) : user ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setRegError('');
+                                        if (!isOnline) {
+                                          setIsSeatModalOpen(true);
+                                        } else {
+                                          setIsOnlineTicketModalOpen(true);
+                                        }
+                                      }}
+                                      disabled={event.ticketTypes?.length > 0 && event.ticketTypes.every(tt => Boolean(getTicketAvailabilityReason(tt, event)))}
+                                      className="flex-1 bg-[#5c46e5] hover:bg-[#4d38da] text-white py-4 rounded-2xl font-black text-sm transition shadow-lg shadow-indigo-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2.5 cursor-pointer"
+                                    >
+                                      <span className="material-symbols-outlined text-xl">confirmation_number</span>
+                                      <span>Mua vé</span>
+                                    </button>
+                                  ) : (
+                                    <button
+                                      onClick={goToLogin}
+                                      className="flex-1 bg-slate-900 text-white py-4 rounded-2xl font-black text-sm hover:bg-slate-800 transition shadow-lg active:scale-[0.98]"
+                                    >
+                                      Đăng nhập để mua vé
+                                    </button>
+                                  )}
+
+                                  <button
+                                    onClick={toggleFavorite}
+                                    className={`w-14 h-14 rounded-2xl border flex items-center justify-center shrink-0 transition-all active:scale-90 ${
+                                      isFavorite
+                                        ? 'bg-rose-50 border-rose-200 text-rose-500 shadow-sm shadow-rose-100/50'
+                                        : 'bg-white border-slate-200 text-slate-400 hover:bg-slate-50'
+                                    }`}
+                                    title={isFavorite ? "Bỏ yêu thích" : "Yêu thích sự kiện"}
+                                  >
+                                    <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          }
+
+                          /* TRẠNG THÁI 2: ĐÃ XÁC NHẬN CHỌN VÉ/CHỖ NGỒI - HIỂN THỊ THÔNG TIN RỒI MỚI THANH TOÁN */
+                          return (
+                            <div className="space-y-5">
+                              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                                <div className="flex items-center gap-2">
+                                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <span className="material-symbols-outlined text-lg font-bold">check_circle</span>
+                                  </div>
+                                  <div>
+                                    <h4 className="font-black text-slate-900 text-sm">Thông tin vé đã chọn</h4>
+                                    <p className="text-[11px] text-slate-400">Kiểm tra thông tin trước khi thanh toán</p>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedSeats([]);
+                                    setTicketQuantity(1);
+                                    setHasOnlineConfirmed(false);
+                                    setRegError('');
+                                  }}
+                                  className="text-xs text-rose-500 hover:text-rose-600 font-bold hover:underline cursor-pointer"
+                                >
+                                  Hủy chọn
+                                </button>
+                              </div>
+
+                              {/* Chi tiết thông tin vé đã chọn */}
+                              <div className="bg-slate-50 rounded-3xl p-5 border border-slate-100 space-y-3.5">
+                                {/* Loại vé & Số lượng */}
+                                <div className="flex items-start justify-between">
+                                  <div>
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
+                                      Loại vé
+                                    </span>
+                                    <h5 className="font-black text-slate-900 text-base">
+                                      {selectedTicket?.name || 'Vé tham dự'}
+                                    </h5>
+                                  </div>
+                                  <div className="text-right">
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
+                                      Số lượng
+                                    </span>
+                                    <span className="inline-block px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-black text-slate-900">
+                                      {!isOnline ? `${selectedSeats.length} vé` : `${ticketQuantity} vé`}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {/* Chỗ ngồi (Offline) */}
+                                {!isOnline && selectedSeats.length > 0 && (
+                                  <div className="pt-3 border-t border-slate-200/60">
+                                    <div className="flex items-center justify-between mb-2">
+                                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                                        <Armchair className="w-3.5 h-3.5 text-[#5c46e5]" />
+                                        Ghế đã giữ ({selectedSeats.length}):
                                       </span>
-
-                                      <div className="flex items-center gap-3">
-                                        <button
-                                          onClick={() => { setTicketQuantity(prev => Math.max(1, prev - 1)); setIdempotencyKey(crypto.randomUUID()); }}
-                                          disabled={event.isSalesActive === false}
-                                          className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100 active:scale-90 disabled:opacity-50 disabled:cursor-not-allowed"
-                                        >
-                                          -
-                                        </button>
-                                        <span className="font-black text-slate-800 text-sm w-4 text-center">{ticketQuantity}</span>
-                                        <button
-                                          onClick={() => { setTicketQuantity(prev => Math.min(availability.limit, prev + 1)); setIdempotencyKey(crypto.randomUUID()); }}
-                                          disabled={event.isSalesActive === false || ticketQuantity >= availability.limit}
-                                          className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-600 hover:bg-slate-100 active:scale-90 disabled:opacity-50 disabled:cursor-not-allowed"
-                                        >
-                                          +
-                                        </button>
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  {/* Enterprise bulk order guidance */}
-                                  {ticketQuantity >= availability.limit && availability.limit > 0 && (
-                                    <div className="p-3 rounded-2xl bg-indigo-50/90 border border-indigo-100 text-xs text-indigo-900 flex items-start gap-2.5">
-                                      <span className="material-symbols-outlined text-indigo-600 text-[18px] shrink-0 mt-0.5">info</span>
-                                      <p className="leading-relaxed">
-                                        Đã chọn tối đa <span className="font-bold">{availability.limit}</span> vé/đơn. Để đặt vé số lượng lớn cho đoàn/doanh nghiệp, vui lòng liên hệ trực tiếp Ban tổ chức.
-                                      </p>
-                                    </div>
-                                  )}
-
-                                  {/* Seat Selection: Only for Offline / In-Person Events */}
-                                  {!isOnline && (
-                                    <>
                                       <button
                                         type="button"
                                         onClick={() => setIsSeatModalOpen(true)}
-                                        disabled={event.isSalesActive === false}
-                                        className="w-full py-3.5 px-4 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-between transition group active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
+                                        className="text-[11px] text-[#5c46e5] font-bold hover:underline flex items-center gap-0.5 cursor-pointer"
                                       >
-                                        <div className="flex items-center gap-2.5">
-                                          <div className="w-7 h-7 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-600">
-                                            <Armchair className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                                          </div>
-                                          <span>
-                                            {selectedSeats.length > 0 
-                                              ? `Đã chọn ${selectedSeats.length} chỗ ngồi` 
-                                              : 'Xem sơ đồ & Chọn chỗ ngồi'}
-                                          </span>
-                                        </div>
-                                        <span className="text-[11px] font-semibold text-indigo-600 underline flex items-center gap-1">
-                                          {selectedSeats.length > 0 ? 'Đổi ghế' : 'Mở sơ đồ'}
-                                          <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                                        </span>
+                                        <span className="material-symbols-outlined text-xs">edit</span>
+                                        Đổi chỗ ngồi
                                       </button>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {selectedSeats.map(s => (
+                                        <span
+                                          key={s.id}
+                                          className="px-2.5 py-1 rounded-xl bg-indigo-600 text-white font-mono text-xs font-bold shadow-xs"
+                                        >
+                                          {s.id}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
 
-                                      {/* Selected seats badges */}
-                                      {selectedSeats.length > 0 && (
-                                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                                          <div className="flex items-center justify-between mb-2">
-                                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                                              Ghế đã giữ ({selectedSeats.length}):
-                                            </span>
-                                            <button 
-                                              type="button"
-                                              onClick={() => setSelectedSeats([])}
-                                              className="text-[10px] text-slate-400 hover:text-rose-500 font-bold transition"
-                                            >
-                                              Xóa chọn
-                                            </button>
-                                          </div>
-                                          <div className="flex flex-wrap gap-1.5">
-                                            {selectedSeats.map(s => (
-                                              <span 
-                                                key={s.id} 
-                                                className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-mono text-xs font-bold shadow-sm"
-                                              >
-                                                {s.id}
-                                              </span>
-                                            ))}
-                                          </div>
-                                        </div>
-                                      )}
-                                    </>
-                                  )}
-                                </>
-                              );
-                            })()
-                          ) : (
-                            <p className="text-slate-400 text-sm">Hết vé hoặc không có loại vé nào khả dụng.</p>
-                          )}
-                        </div>
+                                {/* Đổi vé cho Online */}
+                                {isOnline && (
+                                  <div className="pt-2 text-right border-t border-slate-200/60">
+                                    <button
+                                      type="button"
+                                      onClick={() => setIsOnlineTicketModalOpen(true)}
+                                      className="text-xs text-[#5c46e5] font-bold hover:underline flex items-center gap-1 justify-end ml-auto cursor-pointer"
+                                    >
+                                      <span className="material-symbols-outlined text-xs">edit</span>
+                                      Đổi loại vé / số lượng
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
 
-                        {availability.reason && <p className="text-amber-700 text-sm mb-4" role="status">{availability.reason}</p>}
+                              {regError && (
+                                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold">
+                                  {regError}
+                                </div>
+                              )}
 
-                        {regError && <div className="text-red-500 text-xs font-bold mb-4">{regError}</div>}
+                              {/* Tổng tiền */}
+                              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                                <div>
+                                  <span className="text-slate-400 text-xs font-bold block mb-0.5">Tổng thanh toán:</span>
+                                  <span className="text-3xl font-black text-slate-900 leading-none">
+                                    {formatPrice(getTotalAmount())}
+                                  </span>
+                                </div>
+                                <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-xl">
+                                  Đã xác nhận chọn vé
+                                </span>
+                              </div>
 
-                        <div className="flex items-center justify-between mb-6 pt-4 border-t border-slate-100">
-                          <span className="text-slate-500 font-bold">Tổng cộng:</span>
-                          <span className="text-2xl font-black text-slate-900">{formatPrice(getTotalAmount())}</span>
-                        </div>
+                              {/* Nút Tiến hành thanh toán */}
+                              <div className="flex gap-3 pt-2">
+                                <button
+                                  type="button"
+                                  onClick={handleRegister}
+                                  disabled={flowState === 'registering'}
+                                  className="flex-1 bg-gradient-to-r from-[#5c46e5] to-[#4d38da] hover:from-[#4d38da] hover:to-[#3e2abf] text-white py-4 rounded-2xl font-black text-sm transition shadow-lg shadow-indigo-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+                                >
+                                  <span className="material-symbols-outlined text-lg">payment</span>
+                                  <span>{getTotalAmount() > 0 ? 'Tiến hành thanh toán' : 'Đăng ký ngay'}</span>
+                                </button>
 
-                        <div className="flex gap-3">
-                          {event.isSalesActive === false ? (
-                            <button
-                              disabled
-                              className="flex-1 bg-amber-50 text-amber-700 border border-amber-200 py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 cursor-not-allowed"
-                            >
-                              <span className="material-symbols-outlined text-lg">pause_circle</span>
-                              Tạm ngưng bán vé
-                            </button>
-                          ) : user ? (
-                            <button
-                              onClick={handleRegister}
-                              disabled={!availability.canRegister || flowState === 'registering'}
-                              className="flex-1 bg-[#5c46e5] text-white py-4 rounded-2xl font-black text-sm hover:bg-[#4d38da] transition shadow-lg shadow-indigo-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              Đăng ký ngay
-                            </button>
-                          ) : (
-                            <button
-                              onClick={goToLogin}
-                              className="flex-1 bg-slate-900 text-white py-4 rounded-2xl font-black text-sm hover:bg-slate-800 transition"
-                            >
-                              Đăng nhập để đăng ký
-                            </button>
-                          )}
-
-                          <button
-                            onClick={toggleFavorite}
-                            className={`w-14 h-14 rounded-2xl border flex items-center justify-center shrink-0 transition-all active:scale-90 ${
-                              isFavorite
-                                ? 'bg-rose-50 border-rose-200 text-rose-500 shadow-sm shadow-rose-100/50'
-                                : 'bg-white border-slate-200 text-slate-400 hover:bg-slate-50'
-                            }`}
-                            title={isFavorite ? "Bỏ yêu thích" : "Yêu thích sự kiện"}
-                          >
-                            <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
-                          </button>
-                        </div>
+                                <button
+                                  onClick={toggleFavorite}
+                                  className={`w-14 h-14 rounded-2xl border flex items-center justify-center shrink-0 transition-all active:scale-90 ${
+                                    isFavorite
+                                      ? 'bg-rose-50 border-rose-200 text-rose-500 shadow-sm shadow-rose-100/50'
+                                      : 'bg-white border-slate-200 text-slate-400 hover:bg-slate-50'
+                                  }`}
+                                  title={isFavorite ? "Bỏ yêu thích" : "Yêu thích sự kiện"}
+                                >
+                                  <Heart className={`w-5 h-5 ${isFavorite ? 'fill-current' : ''}`} />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </Motion.div>
                     )}
 
@@ -1193,15 +1428,7 @@ const EventDetailPage = () => {
                   </div>
                 </div>
 
-                {/* Sponsor Card */}
-                <div className="bg-orange-50 p-6 rounded-[32px] border border-orange-100 flex gap-4 items-center">
-                  <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm shrink-0">
-                    <span className="material-symbols-outlined text-orange-500">verified</span>
-                  </div>
-                  <p className="text-[13px] text-orange-900 font-medium leading-relaxed">
-                    Sự kiện chính thức được bảo trợ bởi <span className="font-black">Hiệp hội Công nghệ số Việt Nam (VINASA)</span>
-                  </p>
-                </div>
+
               </div>
             </aside>
           </div>
@@ -1222,6 +1449,104 @@ const EventDetailPage = () => {
           maxSeatsAllowed={availability.limit || 10}
           maxPerOrder={availability.limit || 10}
         />
+      )}
+
+      {/* Online Ticket Selection Modal */}
+      {isOnline && isOnlineTicketModalOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white rounded-[32px] w-full max-w-md p-6 sm:p-8 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
+              <div className="flex items-center gap-2.5">
+                <span className="material-symbols-outlined text-[#5c46e5] text-2xl">confirmation_number</span>
+                <h3 className="text-lg font-black text-slate-900">Chọn vé tham dự</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOnlineTicketModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-lg">close</span>
+              </button>
+            </div>
+
+            <div className="space-y-5">
+              {/* Chọn loại vé */}
+              <div className="space-y-2">
+                <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Chọn loại vé</label>
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {event.ticketTypes?.map(tt => {
+                    const reason = getTicketAvailabilityReason(tt, event);
+                    const isSelected = (selectedTicketTypeId || event.ticketTypes[0]?.id) === tt.id;
+                    return (
+                      <div
+                        key={tt.id}
+                        onClick={() => {
+                          if (!reason) setSelectedTicketTypeId(tt.id);
+                        }}
+                        className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                          isSelected
+                            ? 'border-[#5c46e5] bg-indigo-50/50 ring-2 ring-[#5c46e5]/10'
+                            : reason
+                              ? 'border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed'
+                              : 'border-slate-200 hover:border-indigo-200 bg-white'
+                        }`}
+                      >
+                        <div>
+                          <p className="font-bold text-slate-800 text-sm">{tt.name}</p>
+                          {reason && <p className="text-[11px] text-amber-600 font-semibold">{reason}</p>}
+                        </div>
+                        <span className="font-black text-[#5c46e5] text-sm">{formatPrice(tt.price)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Số lượng */}
+              <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                <span className="text-xs font-bold text-slate-600 uppercase">Số lượng vé</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setTicketQuantity(prev => Math.max(1, prev - 1))}
+                    className="w-8 h-8 rounded-full bg-white border border-slate-200 font-bold text-slate-700 flex items-center justify-center hover:bg-slate-100 active:scale-95 cursor-pointer"
+                  >
+                    -
+                  </button>
+                  <span className="font-black text-slate-900 text-base w-6 text-center">{ticketQuantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => setTicketQuantity(prev => Math.min(availability.limit || 10, prev + 1))}
+                    className="w-8 h-8 rounded-full bg-white border border-slate-200 font-bold text-slate-700 flex items-center justify-center hover:bg-slate-100 active:scale-95 cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              {/* Tổng cộng */}
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                <span className="text-sm font-bold text-slate-600">Tổng cộng:</span>
+                <span className="text-2xl font-black text-slate-900">{formatPrice(getTotalAmount())}</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectedTicketTypeId && event.ticketTypes?.[0]?.id) {
+                    setSelectedTicketTypeId(event.ticketTypes[0].id);
+                  }
+                  setHasOnlineConfirmed(true);
+                  setIsOnlineTicketModalOpen(false);
+                }}
+                className="w-full py-4 rounded-2xl bg-[#5c46e5] hover:bg-[#4d38da] text-white font-black text-sm transition shadow-lg shadow-indigo-200 cursor-pointer"
+              >
+                Xác nhận chọn vé
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
 
       {/* Contact Event Organizer Modal */}

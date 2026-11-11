@@ -27,7 +27,6 @@ import {
   CreditCard,
   Building,
   Check,
-  RotateCw,
   Loader2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -290,10 +289,10 @@ const VendorOrdersPage = () => {
     return { total, pending, active, completed, totalRevenue };
   }, [orders]);
 
-  // Xử lý tiếp nhận đơn đặt (Chuyển sang CONFIRMED)
+  // Xử lý tiếp nhận đơn đặt (Chuyển sang ACCEPTED)
   const handleConfirmOrder = async (orderId) => {
     try {
-      await marketplaceService.updateBookingStatus(orderId, 'CONFIRMED');
+      await marketplaceService.updateBookingStatus(orderId, 'ACCEPTED');
       toast.success(`Đã tiếp nhận và chốt lịch phục vụ cho đơn hàng: ${orderId}`);
       setConfirmingOrder(null);
       if (selectedDetailOrder?.id === orderId) {
@@ -358,16 +357,6 @@ const VendorOrdersPage = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={loadOrders}
-              disabled={isLoading}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/20 px-4 py-3.5 text-sm font-bold text-white backdrop-blur-md transition-all hover:bg-white/30 cursor-pointer disabled:opacity-50"
-              title="Làm mới dữ liệu từ hệ thống"
-            >
-              <RotateCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-              Đồng bộ
-            </button>
-
             <button
               onClick={() => navigate('/vendor/chat')}
               className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-bold text-primary shadow-lg shadow-blue-950/20 transition-all hover:bg-blue-50 active:translate-y-0 cursor-pointer"

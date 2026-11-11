@@ -1858,16 +1858,8 @@ const OrganizerEventsPage = () => {
                           <img alt={event.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" src={event.image} />
                         </div>
                         <div className="overflow-hidden">
-                          <div className="flex items-center gap-2">
-                            <p className="font-bold text-slate-900 group-hover:text-primary transition-colors truncate">{event.name}</p>
-                            {event.isOnline && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
-                                <span className="material-symbols-outlined text-[12px]">videocam</span>
-                                Online
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1 text-xs text-slate-500">
+                          <p className="font-bold text-slate-900 group-hover:text-primary transition-colors truncate">{event.name}</p>
+                          <div className="flex items-center gap-1 text-xs text-slate-500 mt-0.5">
                             <span className="material-symbols-outlined text-[14px]">
                               {event.isOnline ? 'videocam' : 'location_on'}
                             </span>
@@ -1944,13 +1936,6 @@ const OrganizerEventsPage = () => {
                           title="Chỉnh sửa thông tin"
                         >
                           <span className="material-symbols-outlined text-[18px]">edit</span>
-                        </button>
-                        <button
-                          onClick={() => handleEdit(event, 'schedule')}
-                          className="w-9 h-9 flex items-center justify-center bg-teal-50 text-teal-600 hover:bg-teal-600 hover:text-white rounded-xl transition-all shadow-sm hover:shadow-md active:scale-90"
-                          title="Lịch trình sự kiện (Timeline & Agenda)"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">calendar_month</span>
                         </button>
                         <button
                           onClick={() => handleAnalytics(event)}

@@ -17,7 +17,6 @@ import {
   DollarSign,
   Building2,
   Sparkles,
-  RotateCcw,
   FileText,
   Phone,
   Mail,
@@ -67,7 +66,14 @@ const AdminServicesPage = () => {
       setServices(Array.isArray(list) ? list : []);
     } catch (err) {
       console.error('Failed to load admin services from backend:', err);
-      toast.error('Không thể kết nối đến dịch vụ quản trị chợ.');
+      const status = err?.response?.status || err?.status || err?.apiError?.status;
+      if (status === 403) {
+        toast.error('Tài khoản hiện tại không có quyền Quản trị viên (403 Forbidden). Vui lòng đăng nhập lại tài khoản Admin.');
+      } else if (status === 401) {
+        toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại tài khoản Admin.');
+      } else {
+        toast.error(err?.response?.data?.message || err?.apiError?.message || 'Không thể kết nối đến dịch vụ quản trị chợ.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -239,13 +245,6 @@ const AdminServicesPage = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={refreshServices}
-              className="inline-flex items-center gap-2 rounded-2xl bg-white/10 border border-white/20 px-4 py-3 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20 active:scale-95"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Làm mới dữ liệu
-            </button>
             {stats.pending > 0 && (
               <button
                 onClick={() => setSelectedStatus('PENDING')}
@@ -539,7 +538,7 @@ const AdminServicesPage = () => {
                         {service.rating && (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600">
                             <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                            {service.rating} ({service.reviewCount || 0})
+                            {service.rating} ({service.reviewCount || 0}) đánh giá
                           </span>
                         )}
                       </div>

@@ -79,32 +79,49 @@ const formatServiceDate = (dateStr, startTime, endTime, isAllDay) => {
   }
 };
 
-const DEFAULT_ORGANIZER_EVENTS = [
-  {
-    id: 'e1111111-1111-1111-1111-111111111111',
-    name: 'Hội Nghị Công Nghệ & AI Summit 2026',
-    rawDate: '2026-11-20',
-    date: '20/11/2026',
-    venue: 'Trung tâm Hội nghị Quốc gia, Hà Nội',
-    attendees: '320 / 800 khách'
+const BOOKING_STATUS_CONFIG = {
+  REQUESTED: {
+    label: 'Chờ Vendor phản hồi',
+    badge: 'bg-amber-50 text-amber-700 border-amber-200'
   },
-  {
-    id: 'e2222222-2222-2222-2222-222222222222',
-    name: 'Lễ Trao Giải Vietnam Business Gala 2026',
-    rawDate: '2026-12-05',
-    date: '05/12/2026',
-    venue: 'Gem Center, TP. Hồ Chí Minh',
-    attendees: '180 / 450 khách'
+  ACCEPTED: {
+    label: 'Vendor đã tiếp nhận',
+    badge: 'bg-teal-50 text-teal-700 border-teal-200'
   },
-  {
-    id: 'e3333333-3333-3333-3333-333333333333',
-    name: 'Đại Nhạc Hội Prestige Live Music Festival',
-    rawDate: '2026-12-25',
-    date: '25/12/2026',
-    venue: 'Công viên Yên Sở, Hà Nội',
-    attendees: '850 / 2000 khách'
+  CONFIRMED: {
+    label: 'Đã cọc - Chuẩn bị',
+    badge: 'bg-blue-50 text-blue-700 border-blue-200'
+  },
+  IN_PROGRESS: {
+    label: 'Đang triển khai',
+    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200'
+  },
+  COMPLETED: {
+    label: 'Đã hoàn thành',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  },
+  CANCELLED: {
+    label: 'Đã hủy',
+    badge: 'bg-rose-50 text-rose-700 border-rose-200'
   }
-];
+};
+
+const formatBookingTime = (isoStr) => {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return isoStr;
+    return d.toLocaleString('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } catch {
+    return isoStr;
+  }
+};
 
 const OrganizerServicesPage = () => {
   const { user } = useAuth();
@@ -130,21 +147,37 @@ const OrganizerServicesPage = () => {
   const [hireModalService, setHireModalService] = useState(null);
   const [chatModalService, setChatModalService] = useState(null);
 
+  // Review Modal State
+  const [reviewModalBooking, setReviewModalBooking] = useState(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewHoverRating, setReviewHoverRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewTags, setReviewTags] = useState(['Đúng giờ', 'Thiết bị chuyên nghiệp']);
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [serviceReviews, setServiceReviews] = useState([]);
+  const [isLoadingReviews, setIsLoadingReviews] = useState(false);
+  const [reviewedBookingIds, setReviewedBookingIds] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('reviewed_booking_ids') || '[]');
+      return Array.isArray(stored) ? stored : [];
+    } catch {
+      return [];
+    }
+  });
+
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
 
-  const availableEvents = useMemo(() => {
-    return organizerEvents.length > 0 ? organizerEvents : DEFAULT_ORGANIZER_EVENTS;
-  }, [organizerEvents]);
+  const availableEvents = organizerEvents;
 
   // Hire Form State
   const [hireForm, setHireForm] = useState({
-    eventId: eventIdParam || DEFAULT_ORGANIZER_EVENTS[0].id,
+    eventId: eventIdParam || '',
     customEventName: eventNameParam || '',
-    executionDate: DEFAULT_ORGANIZER_EVENTS[0].rawDate,
+    executionDate: todayStr,
     startTime: '08:00',
     endTime: '17:00',
     isAllDay: false,
-    serviceDate: formatServiceDate(DEFAULT_ORGANIZER_EVENTS[0].rawDate, '08:00', '17:00', false),
+    serviceDate: formatServiceDate(todayStr, '08:00', '17:00', false),
     specialNotes: '',
     contactPhone: user?.phone || '',
     contactEmail: user?.email || ''
@@ -212,7 +245,27 @@ const OrganizerServicesPage = () => {
         marketplaceService.getServices({ status: 'ACTIVE' }),
         marketplaceService.getBookings(user?.id ? { organizerId: user.id } : {})
       ]);
-      setServices(Array.isArray(allServices) ? allServices : []);
+
+      const localReviews = typeof window !== 'undefined'
+        ? JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]')
+        : [];
+
+      const rawList = Array.isArray(allServices) ? allServices : [];
+      const updatedServices = rawList.map((srv) => {
+        const matching = localReviews.filter((r) => r.serviceId === srv.id);
+        if (matching.length > 0) {
+          const totalRating = matching.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
+          const computedAvg = Number((totalRating / matching.length).toFixed(1));
+          return {
+            ...srv,
+            rating: computedAvg,
+            reviewCount: Math.max(srv.reviewCount || 0, matching.length)
+          };
+        }
+        return srv;
+      });
+
+      setServices(updatedServices);
       setBookings(Array.isArray(myBookings) ? myBookings : []);
     } catch (err) {
       console.error('Failed to load marketplace data:', err);
@@ -220,6 +273,20 @@ const OrganizerServicesPage = () => {
       setIsLoading(false);
     }
   }, [user?.id]);
+
+  // Load reviews when opening a service detail
+  useEffect(() => {
+    if (detailService?.id) {
+      setIsLoadingReviews(true);
+      marketplaceService
+        .getServiceReviews(detailService.id)
+        .then((res) => setServiceReviews(Array.isArray(res) ? res : []))
+        .catch(() => setServiceReviews([]))
+        .finally(() => setIsLoadingReviews(false));
+    } else {
+      setServiceReviews([]);
+    }
+  }, [detailService?.id]);
 
   useEffect(() => {
     loadData();
@@ -324,8 +391,7 @@ const OrganizerServicesPage = () => {
   const openHireModal = (service, e) => {
     if (e) e.stopPropagation();
     setHireModalService(service);
-    const eventsList = organizerEvents.length > 0 ? organizerEvents : DEFAULT_ORGANIZER_EVENTS;
-    const selectedEvt = eventsList.find((evt) => evt.id === hireForm.eventId) || eventsList[0];
+    const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId) || organizerEvents[0];
     if (selectedEvt && hireForm.eventId !== 'CUSTOM') {
       const evtDate = selectedEvt.rawDate || hireForm.executionDate || todayStr;
       const formatted = formatServiceDate(evtDate, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
@@ -340,7 +406,7 @@ const OrganizerServicesPage = () => {
       const formatted = formatServiceDate(hireForm.executionDate || todayStr, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
       setHireForm((prev) => ({
         ...prev,
-        eventId: hireForm.eventId || eventsList[0].id,
+        eventId: hireForm.eventId || (organizerEvents[0]?.id || 'CUSTOM'),
         customEventName: eventNameParam || prev.customEventName || '',
         executionDate: prev.executionDate || todayStr,
         serviceDate: formatted
@@ -353,8 +419,7 @@ const OrganizerServicesPage = () => {
     e.preventDefault();
     if (!hireModalService) return;
 
-    const eventsList = organizerEvents.length > 0 ? organizerEvents : DEFAULT_ORGANIZER_EVENTS;
-    const selectedEvt = eventsList.find((evt) => evt.id === hireForm.eventId);
+    const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId);
     const eventName = selectedEvt ? selectedEvt.name : (hireForm.customEventName || 'Sự kiện chưa đặt tên');
     const eventLocation = selectedEvt ? selectedEvt.venue : 'Địa điểm theo thỏa thuận';
 
@@ -540,33 +605,11 @@ const OrganizerServicesPage = () => {
       {/* 3. TAB CONTENT: MARKETPLACE */}
       {activeTab === 'marketplace' && (
         <div className="space-y-6">
-          {/* Category Chips Bar */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
-            {SERVICE_CATEGORIES.map((cat) => {
-              const Icon = CATEGORY_ICONS[cat.id] || Layers;
-              const isSelected = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
-                    isSelected
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {cat.name}
-                </button>
-              );
-            })}
-          </div>
-
           {/* Search & Smart Filter Toolbar */}
           <div className="rounded-[28px] border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
               {/* Search */}
-              <div className="md:col-span-5 relative">
+              <div className="sm:col-span-2 lg:col-span-4 relative">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
@@ -577,8 +620,25 @@ const OrganizerServicesPage = () => {
                 />
               </div>
 
+              {/* Category Filter */}
+              <div className="sm:col-span-1 lg:col-span-3 relative">
+                <Layers className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="w-full pl-10 pr-8 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+                >
+                  {SERVICE_CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+              </div>
+
               {/* Price Range Filter */}
-              <div className="md:col-span-4 relative">
+              <div className="sm:col-span-1 lg:col-span-3 relative">
                 <DollarSign className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <select
                   value={priceRange}
@@ -594,7 +654,7 @@ const OrganizerServicesPage = () => {
               </div>
 
               {/* Sort By */}
-              <div className="md:col-span-3 relative">
+              <div className="sm:col-span-2 lg:col-span-2 relative">
                 <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <select
                   value={sortBy}
@@ -670,7 +730,7 @@ const OrganizerServicesPage = () => {
                       <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-white">
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md font-bold">
                           <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                          {service.rating || '5.0'} ({service.reviewCount || 0} đánh giá)
+                          {(Number(service.rating) || 5.0).toFixed(1)} ({service.reviewCount || 0}) đánh giá
                         </span>
                         <span className="px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md font-medium">
                           {service.capacity}
@@ -814,24 +874,18 @@ const OrganizerServicesPage = () => {
           ) : (
             <div className="space-y-3">
               {bookings.map((booking) => {
-                const statusBadge =
-                  booking.status === 'ACCEPTED'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : booking.status === 'CONFIRMED'
-                    ? 'bg-blue-50 text-blue-700 border-blue-200'
-                    : 'bg-amber-50 text-amber-700 border-amber-200';
-
-                const statusLabel =
-                  booking.status === 'ACCEPTED'
-                    ? 'Vendor đã đồng ý nhận lịch'
-                    : booking.status === 'CONFIRMED'
-                    ? 'Đã chốt hợp đồng'
-                    : 'Chờ Vendor phản hồi';
+                const statusCfg = BOOKING_STATUS_CONFIG[booking.status] || {
+                  label: booking.status || 'Chờ Vendor phản hồi',
+                  badge: 'bg-amber-50 text-amber-700 border-amber-200'
+                };
+                const isCancelled = booking.status === 'CANCELLED';
 
                 return (
                   <div
                     key={booking.id}
-                    className="p-5 rounded-[28px] border border-slate-200/80 bg-white shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition hover:border-indigo-200"
+                    className={`p-5 rounded-[28px] border bg-white shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition hover:border-indigo-200 ${
+                      isCancelled ? 'border-slate-200 opacity-75 bg-slate-50/60' : 'border-slate-200/80'
+                    }`}
                   >
                     <div className="space-y-2 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -839,11 +893,11 @@ const OrganizerServicesPage = () => {
                           {booking.id}
                         </span>
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${statusBadge}`}
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${statusCfg.badge}`}
                         >
-                          {statusLabel}
+                          {statusCfg.label}
                         </span>
-                        <span className="text-xs text-slate-400">&bull; {booking.createdAt}</span>
+                        <span className="text-xs text-slate-400">&bull; {formatBookingTime(booking.createdAt)}</span>
                       </div>
 
                       <h3 className="text-base font-black text-slate-900">
@@ -890,7 +944,31 @@ const OrganizerServicesPage = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* Nút Đánh giá dịch vụ khi hoàn thành */}
+                        {booking.status === 'COMPLETED' && (
+                          reviewedBookingIds.includes(booking.id) ? (
+                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold">
+                              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                              Đã đánh giá
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setReviewModalBooking(booking);
+                                setReviewRating(5);
+                                setReviewHoverRating(0);
+                                setReviewComment('');
+                                setReviewTags(['Đúng giờ', 'Thiết bị chuyên nghiệp']);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition cursor-pointer"
+                            >
+                              <Star className="h-3.5 w-3.5 fill-white text-white" />
+                              Đánh giá dịch vụ
+                            </button>
+                          )
+                        )}
+
                         <button
                           onClick={() => {
                             setChatModalService({
@@ -1088,6 +1166,95 @@ const OrganizerServicesPage = () => {
                 <p className="text-xs text-slate-600 bg-amber-50/50 border border-amber-200 p-3 rounded-xl">
                   {detailService.cancellationPolicy}
                 </p>
+              </div>
+
+              {/* Customer Reviews Section */}
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                    <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+                    Đánh giá từ các Nhà tổ chức ({serviceReviews.length})
+                  </h4>
+                  {serviceReviews.length > 0 && (
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+                      <span>
+                        {(serviceReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / serviceReviews.length).toFixed(1)}
+                      </span>
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      <span className="text-slate-400 font-normal">({serviceReviews.length} lượt đánh giá)</span>
+                    </div>
+                  )}
+                </div>
+
+                {isLoadingReviews ? (
+                  <div className="p-4 text-center text-xs text-slate-400">Đang tải đánh giá...</div>
+                ) : serviceReviews.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
+                    <p className="text-xs text-slate-500 font-medium">
+                      Chưa có đánh giá nào cho gói dịch vụ này. Hãy là người đầu tiên trải nghiệm và đánh giá chất lượng!
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                    {serviceReviews.map((rev, idx) => (
+                      <div
+                        key={rev.id || idx}
+                        className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-8 w-8 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-black shadow-sm">
+                              {(rev.organizerName || 'O').charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold text-slate-900">
+                                {rev.organizerName || 'Nhà tổ chức sự kiện'}
+                              </div>
+                              <div className="text-[11px] text-slate-400">
+                                {formatDate(rev.createdAt) || 'Vừa xong'}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star
+                                key={s}
+                                className={`h-3.5 w-3.5 ${
+                                  s <= (rev.rating || 5)
+                                    ? 'fill-amber-400 text-amber-400'
+                                    : 'text-slate-200'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {rev.tags && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {(Array.isArray(rev.tags) ? rev.tags : rev.tags.split(',')).map((t, tIdx) => {
+                              const tagStr = t.trim();
+                              if (!tagStr) return null;
+                              return (
+                                <span
+                                  key={tIdx}
+                                  className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold"
+                                >
+                                  ✓ {tagStr}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {rev.comment && (
+                          <p className="text-xs text-slate-600 bg-white p-2.5 rounded-xl border border-slate-100 italic leading-relaxed">
+                            "{rev.comment}"
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -1503,6 +1670,193 @@ const OrganizerServicesPage = () => {
                   </div>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 8. MODAL: ĐÁNH GIÁ DỊCH VỤ VENDOR */}
+      {reviewModalBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-lg rounded-[32px] bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setReviewModalBooking(null)}
+              className="absolute right-5 top-5 p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="space-y-5">
+              <div>
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold text-amber-700">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                  Nghiệm thu & Đánh giá dịch vụ
+                </div>
+                <h2 className="mt-2 text-xl font-black text-slate-900">
+                  Đánh giá chất lượng dịch vụ
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Nhận xét của bạn giúp đối tác cải thiện chất lượng và hỗ trợ các Nhà tổ chức khác lựa chọn dịch vụ tốt hơn.
+                </p>
+              </div>
+
+              {/* Booking Info Box */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-1.5 text-xs text-slate-700">
+                <div className="flex items-center justify-between font-bold text-slate-900 text-sm">
+                  <span>{reviewModalBooking.serviceName}</span>
+                  <span className="font-mono text-xs text-slate-400">{reviewModalBooking.id}</span>
+                </div>
+                <div><strong>Đối tác Vendor:</strong> {reviewModalBooking.vendorName}</div>
+                <div><strong>Sự kiện:</strong> {reviewModalBooking.eventName}</div>
+              </div>
+
+              {/* Star Rating Selector */}
+              <div className="space-y-2 text-center py-2">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Mức độ hài lòng của bạn
+                </label>
+                <div className="flex items-center justify-center gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const activeStar = reviewHoverRating || reviewRating;
+                    const isFilled = star <= activeStar;
+                    return (
+                      <button
+                        key={star}
+                        type="button"
+                        onMouseEnter={() => setReviewHoverRating(star)}
+                        onMouseLeave={() => setReviewHoverRating(0)}
+                        onClick={() => setReviewRating(star)}
+                        className="p-1 transition-transform hover:scale-125 focus:outline-none cursor-pointer"
+                      >
+                        <Star
+                          className={`h-8 w-8 transition ${
+                            isFilled
+                              ? 'fill-amber-400 text-amber-400 drop-shadow'
+                              : 'text-slate-300'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs font-bold text-amber-600">
+                  {reviewRating === 5 && 'Xuất sắc & Rất chuyên nghiệp ⭐⭐⭐⭐⭐'}
+                  {reviewRating === 4 && 'Dịch vụ tốt, đúng yêu cầu ⭐⭐⭐⭐'}
+                  {reviewRating === 3 && 'Hài lòng, tạm ổn ⭐⭐⭐'}
+                  {reviewRating === 2 && 'Cần cải thiện chất lượng ⭐⭐'}
+                  {reviewRating === 1 && 'Chưa đạt yêu cầu ⭐'}
+                </p>
+              </div>
+
+              {/* Quick Feedback Tags */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Điểm bạn ấn tượng
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {['Đúng giờ', 'Thiết bị chuyên nghiệp', 'Nhiệt tình & chu đáo', 'Đúng kịch bản', 'Giá cả hợp lý', 'Hỗ trợ kỹ thuật tốt'].map((tag) => {
+                    const isSelected = reviewTags.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          setReviewTags((prev) =>
+                            prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+                          );
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer border ${
+                          isSelected
+                            ? 'bg-amber-100 text-amber-800 border-amber-300'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {isSelected ? '✓ ' : '+ '}{tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Comment Box */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Nhận xét chi tiết
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Chia sẻ trải nghiệm của bạn về sự chuẩn bị, chất lượng trang thiết bị hoặc nhân sự của Vendor..."
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  className="w-full p-3 text-xs sm:text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-amber-500 transition"
+                />
+              </div>
+
+              {/* Modal Actions */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setReviewModalBooking(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 transition cursor-pointer"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmittingReview}
+                  onClick={async () => {
+                    try {
+                      setIsSubmittingReview(true);
+                      const reviewPayload = {
+                        bookingId: reviewModalBooking.id,
+                        serviceId: reviewModalBooking.serviceId,
+                        serviceName: reviewModalBooking.serviceName,
+                        vendorId: reviewModalBooking.vendorId,
+                        vendorName: reviewModalBooking.vendorName,
+                        organizerId: user?.id,
+                        organizerName: user?.fullName || 'Organizer',
+                        rating: reviewRating,
+                        tags: reviewTags,
+                        comment: reviewComment,
+                        createdAt: new Date().toISOString()
+                      };
+
+                      await marketplaceService.submitReview(reviewPayload);
+
+                      const nextReviewed = [...reviewedBookingIds, reviewModalBooking.id];
+                      setReviewedBookingIds(nextReviewed);
+
+                      // Instantly update services state for immediate visual feedback
+                      setServices((prev) =>
+                        prev.map((s) => {
+                          if (s.id === reviewModalBooking.serviceId) {
+                            const newCount = (s.reviewCount || 0) + 1;
+                            const newRating = Number((((s.rating || 5) * (s.reviewCount || 0) + reviewRating) / newCount).toFixed(1));
+                            return { ...s, reviewCount: newCount, rating: newRating };
+                          }
+                          return s;
+                        })
+                      );
+
+                      if (detailService?.id === reviewModalBooking.serviceId) {
+                        setServiceReviews((prev) => [reviewPayload, ...prev]);
+                      }
+
+                      toast.success(`🎉 Cảm ơn bạn đã gửi đánh giá cho đối tác ${reviewModalBooking.vendorName}!`);
+                      setReviewModalBooking(null);
+                      await loadData();
+                    } catch (err) {
+                      toast.error('Có lỗi khi gửi đánh giá');
+                    } finally {
+                      setIsSubmittingReview(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold hover:bg-amber-600 shadow-md shadow-amber-500/20 transition cursor-pointer disabled:opacity-50"
+                >
+                  <Star className="h-4 w-4 fill-white" />
+                  Gửi đánh giá
+                </button>
+              </div>
             </div>
           </div>
         </div>

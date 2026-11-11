@@ -6,21 +6,21 @@ import {
   BriefcaseBusiness,
   CalendarRange,
   ChartColumnBig,
-  MessageSquareText,
+  MessageSquare,
   ShoppingBag,
   Star,
   TrendingUp,
   Users,
   Layers,
-  RotateCw,
-  Loader2
+  Loader2,
+  Plus
 } from 'lucide-react';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { useAuth } from '@/stores/useAuth';
 
 const quickActions = [
   { title: 'Đăng ký dịch vụ mới', desc: 'Mở gói kinh doanh mới cho mùa lễ hội', icon: BriefcaseBusiness },
-  { title: 'Xem chat với organizer', desc: 'Trao đổi trực tiếp yêu cầu với ban tổ chức', icon: MessageSquareText },
+  { title: 'Xem chat với organizer', desc: 'Trao đổi trực tiếp yêu cầu với ban tổ chức', icon: MessageSquare },
   { title: 'Gợi ý AI tối ưu', desc: 'Cập nhật giá và lịch phục vụ phù hợp', icon: Bot },
 ];
 
@@ -177,37 +177,43 @@ const VendorDashboardPage = () => {
 
   return (
     <div className="space-y-8 pb-12">
-      <section className="rounded-[32px] border border-slate-200 bg-gradient-to-br from-indigo-600 via-blue-600 to-sky-500 p-6 text-white shadow-xl shadow-indigo-500/20 sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-blue-100">
-              <CalendarRange className="h-3.5 w-3.5" />
-              Dashboard Vendor
-            </p>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              Chào mừng quay lại, {user?.fullName || 'Vendor'} 👋
+      <section className="relative overflow-hidden rounded-[32px] border border-white/15 bg-gradient-to-br from-indigo-900 via-indigo-800 to-blue-900 p-7 sm:p-9 text-white shadow-2xl shadow-indigo-950/25">
+        {/* Ambient background depth elements */}
+        <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute right-1/3 -bottom-16 h-64 w-64 rounded-full bg-sky-400/15 blur-3xl" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.08),transparent_70%)]" />
+
+        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.15em] text-indigo-100 backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+              <span>Cổng Đối Tác Cung Ứng</span>
+            </div>
+
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl text-white">
+              Chào mừng trở lại, <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-100 to-sky-200">{user?.fullName || 'Đối Tác Vendor'}</span>
             </h1>
-            <p className="mt-3 max-w-xl text-sm text-blue-100 sm:text-base">
-              Theo dõi doanh thu thực tế, điều phối đơn đặt dịch vụ và hiệu suất gói thầu trên Sàn Prestige Planner.
+
+            <p className="max-w-2xl text-xs sm:text-sm text-indigo-100/90 leading-relaxed font-medium">
+              Trung tâm điều phối dịch vụ và theo dõi doanh thu thực tế. Quản lý gói cung ứng và kết nối trực tiếp cùng các Ban Tổ Chức sự kiện trên nền tảng.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
-              onClick={loadDashboardData}
-              disabled={isLoading}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/15 px-4 py-3 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/25 cursor-pointer disabled:opacity-50"
-              title="Đồng bộ dữ liệu thời gian thực"
+              onClick={() => navigate('/vendor/orders')}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-xs sm:text-sm font-bold text-white backdrop-blur-md transition-all hover:bg-white/20 active:scale-95 cursor-pointer shadow-sm"
             >
-              <RotateCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-              Đồng bộ
+              <ShoppingBag className="h-4 w-4" />
+              <span>Xem đơn đặt ({bookings.length})</span>
             </button>
 
             <button
               onClick={() => navigate('/vendor/services')}
-              className="inline-flex items-center justify-center rounded-2xl bg-white px-5 py-3 text-sm font-bold text-primary shadow-lg shadow-blue-950/10 transition hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-xs sm:text-sm font-bold text-indigo-900 shadow-lg shadow-black/15 transition-all hover:bg-slate-50 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
             >
-              + Tạo gói dịch vụ
+              <Plus className="h-4 w-4 text-indigo-600" />
+              <span>Tạo gói dịch vụ</span>
             </button>
           </div>
         </div>

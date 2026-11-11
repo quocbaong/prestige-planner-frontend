@@ -4,11 +4,10 @@ import {
   LayoutDashboard,
   BriefcaseBusiness,
   ShoppingBag,
-  MessageSquareText,
+  MessageSquare,
   Bot,
   BarChart3,
   HelpCircle,
-  Sparkles,
 } from 'lucide-react';
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
@@ -92,7 +91,7 @@ const VendorSidebar = ({ isCollapsed = false }) => {
     { icon: LayoutDashboard, label: 'Tổng quan', path: '/vendor/dashboard' },
     { icon: BriefcaseBusiness, label: 'Dịch vụ', path: '/vendor/services' },
     { icon: ShoppingBag, label: 'Đơn hàng', path: '/vendor/orders' },
-    { icon: MessageSquareText, label: 'Tin nhắn', path: '/vendor/chat', badge: chatUnreadCount },
+    { icon: MessageSquare, label: 'Tin nhắn', path: '/vendor/chat', badge: chatUnreadCount },
     { icon: Bot, label: 'AI hỗ trợ', path: '/vendor/ai' },
     { icon: BarChart3, label: 'Báo cáo', path: '/vendor/reports' },
     { icon: HelpCircle, label: 'Hỗ trợ', path: '/vendor/help' },
@@ -140,31 +139,6 @@ const VendorSidebar = ({ isCollapsed = false }) => {
           );
         })}
       </nav>
-
-      {/* AI banner */}
-      {!isCollapsed ? (
-        <div className="mt-auto rounded-2xl border border-primary/10 bg-primary/5 p-4">
-          <div className="mb-2 flex items-center gap-2 text-primary">
-            <Sparkles className="h-4 w-4" />
-            <span className="text-xs font-bold uppercase tracking-[0.12em]">AI Vendor</span>
-          </div>
-          <p className="text-sm text-slate-600">Gợi ý tối ưu dịch vụ và tăng tỷ lệ booking hôm nay.</p>
-        </div>
-      ) : (
-        <div className="mt-auto relative group/vendorai flex justify-center py-2">
-          <button
-            onClick={() => navigate('/vendor/ai')}
-            title="AI Vendor"
-            className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition-colors"
-          >
-            <Sparkles className="h-5 w-5" />
-          </button>
-          <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl opacity-0 pointer-events-none group-hover/vendorai:opacity-100 group-hover/vendorai:pointer-events-auto transition-all duration-150 whitespace-nowrap z-50">
-            AI Vendor
-            <div className="absolute top-1/2 -left-1 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
-          </div>
-        </div>
-      )}
     </aside>
   );
 };
