@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { MessageSquare } from 'lucide-react';
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
 import { useAuth } from '@/stores/useAuth';
@@ -40,7 +41,7 @@ const OrganizerSidebar = ({ isCollapsed = false }) => {
     { icon: "dashboard", label: "Tổng quan", path: "/organizer/dashboard" },
     { icon: "calendar_month", label: "Sự kiện", path: "/organizer/events" },
     { icon: "storefront", label: "Chợ dịch vụ", path: "/organizer/services" },
-    { icon: "chat", label: "Tin nhắn & Chat", path: "/organizer/chat", badge: chatUnreadCount },
+    { icon: MessageSquare, label: "Tin nhắn", path: "/organizer/chat", badge: chatUnreadCount },
     { icon: "group", label: "Khách mời", path: "/organizer/attendees" },
     { icon: "event_note", label: "Lịch trình", path: "/organizer/schedule" },
     { icon: "timeline", label: "Dòng thời gian", path: "/organizer/timeline" },
@@ -90,7 +91,7 @@ const OrganizerSidebar = ({ isCollapsed = false }) => {
             ? location.pathname.startsWith('/organizer/events')
             : item.label === "Chợ dịch vụ"
             ? location.pathname.startsWith('/organizer/services')
-            : item.label === "Tin nhắn & Chat"
+            : item.label === "Tin nhắn"
             ? location.pathname.startsWith('/organizer/chat')
             : item.label === "Khách mời"
             ? location.pathname.startsWith('/organizer/attendees')
@@ -121,12 +122,16 @@ const OrganizerSidebar = ({ isCollapsed = false }) => {
                     : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-900 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
-                <span
-                  className={`material-symbols-outlined shrink-0 ${isCollapsed ? 'text-[24px]' : 'text-[22px]'}`}
-                  style={{ fontVariationSettings: isActive ? "'FILL' 1" : "'FILL' 0" }}
-                >
-                  {item.icon}
-                </span>
+                {typeof item.icon === 'string' ? (
+                  <span
+                    className={`material-symbols-outlined shrink-0 ${isCollapsed ? 'text-[24px]' : 'text-[22px]'}`}
+                    style={{ fontVariationSettings: isActive ? "'FILL' 1" : "'FILL' 0" }}
+                  >
+                    {item.icon}
+                  </span>
+                ) : (
+                  <item.icon className={`shrink-0 ${isCollapsed ? 'w-6 h-6' : 'w-[22px] h-[22px]'}`} />
+                )}
 
                 {!isCollapsed && (
                   <span className="font-headline text-sm truncate flex-1 text-left">{item.label}</span>

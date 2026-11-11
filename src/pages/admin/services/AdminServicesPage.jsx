@@ -66,7 +66,14 @@ const AdminServicesPage = () => {
       setServices(Array.isArray(list) ? list : []);
     } catch (err) {
       console.error('Failed to load admin services from backend:', err);
-      toast.error('Không thể kết nối đến dịch vụ quản trị chợ.');
+      const status = err?.response?.status || err?.status || err?.apiError?.status;
+      if (status === 403) {
+        toast.error('Tài khoản hiện tại không có quyền Quản trị viên (403 Forbidden). Vui lòng đăng nhập lại tài khoản Admin.');
+      } else if (status === 401) {
+        toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại tài khoản Admin.');
+      } else {
+        toast.error(err?.response?.data?.message || err?.apiError?.message || 'Không thể kết nối đến dịch vụ quản trị chợ.');
+      }
     } finally {
       setIsLoading(false);
     }

@@ -96,7 +96,7 @@ const Sidebar = ({ isCollapsed = false }) => {
   const menuItems = [
     { icon: LayoutDashboard, label: 'Tổng quan', path: '/admin/dashboard' },
     { icon: Calendar, label: 'Sự kiện', path: '/admin/events' },
-    { icon: BriefcaseBusiness, label: 'Duyệt dịch vụ', path: '/admin/services', badge: pendingCount },
+    { icon: BriefcaseBusiness, label: 'Dịch vụ', path: '/admin/services', badge: pendingCount },
     { icon: Megaphone, label: 'Phát tin', path: '/admin/broadcast' },
     { icon: ShieldAlert, label: 'Kiểm duyệt Chat', path: '/admin/chat-moderation' },
     { icon: MessageSquare, label: 'Phản hồi', path: '/admin/feedback' },

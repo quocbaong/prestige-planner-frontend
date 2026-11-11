@@ -363,23 +363,43 @@ const GlobalEventsPage = () => {
 
   return (
     <div className="p-6 sm:p-8 space-y-8 bg-[#f8fafc] min-h-screen font-sans animate-in fade-in duration-500">
-      {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 text-primary px-3 py-1 text-xs font-bold mb-2">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Hệ thống Quản trị Sự kiện</span>
+      {/* Header Banner */}
+      <section className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 p-6 text-white shadow-xl sm:p-8">
+        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-blue-200 backdrop-blur-md">
+              <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+              <span>Hệ thống Quản trị Sự kiện &bull; Trung tâm Điều phối</span>
+            </div>
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl">
+              Quản lý Sự kiện Toàn cầu
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+              Giám sát, kiểm duyệt chất lượng nội dung và điều phối tất cả các hoạt động sự kiện trên toàn bộ nền tảng.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            Quản lý Sự kiện Toàn cầu
-          </h1>
-          <p className="text-slate-500 max-w-2xl text-sm font-medium mt-1">
-            Giám sát, kiểm duyệt chất lượng nội dung và điều phối tất cả các hoạt động sự kiện trên toàn bộ nền tảng.
-          </p>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {stats.pendingEvents > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedStatus('Chờ phê duyệt');
+                  setAppliedFilters((prev) => ({ ...prev, status: 'Chờ phê duyệt' }));
+                  setCurrentPage(1);
+                }}
+                className="inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-400/20 transition hover:bg-amber-300 active:scale-95 cursor-pointer"
+              >
+                <Clock className="h-4 w-4" />
+                <span>Xử lý {stats.pendingEvents} sự kiện chờ duyệt</span>
+              </button>
+            )}
+          </div>
         </div>
 
-
-      </div>
+        {/* Decorative background glow */}
+        <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+      </section>
 
       {/* Core KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">

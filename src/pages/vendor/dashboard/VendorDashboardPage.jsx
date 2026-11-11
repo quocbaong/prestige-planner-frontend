@@ -6,7 +6,7 @@ import {
   BriefcaseBusiness,
   CalendarRange,
   ChartColumnBig,
-  MessageSquareText,
+  MessageSquare,
   ShoppingBag,
   Star,
   TrendingUp,
@@ -20,7 +20,7 @@ import { useAuth } from '@/stores/useAuth';
 
 const quickActions = [
   { title: 'Đăng ký dịch vụ mới', desc: 'Mở gói kinh doanh mới cho mùa lễ hội', icon: BriefcaseBusiness },
-  { title: 'Xem chat với organizer', desc: 'Trao đổi trực tiếp yêu cầu với ban tổ chức', icon: MessageSquareText },
+  { title: 'Xem chat với organizer', desc: 'Trao đổi trực tiếp yêu cầu với ban tổ chức', icon: MessageSquare },
   { title: 'Gợi ý AI tối ưu', desc: 'Cập nhật giá và lịch phục vụ phù hợp', icon: Bot },
 ];
 

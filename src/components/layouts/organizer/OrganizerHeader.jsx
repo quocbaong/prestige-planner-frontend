@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/stores/useAuth';
-import { User, Settings, LogOut, ChevronRight, Check } from 'lucide-react';
+import { User, Settings, LogOut, ChevronRight, Check, MessageSquare } from 'lucide-react';
 import UserProfileModal from '../../modals/UserProfileModal';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { notificationService } from '@/services/core/notificationService';
@@ -157,7 +157,7 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all relative cursor-pointer"
               title="Tin nhắn & Trao đổi với Vendor"
             >
-              <span className="material-symbols-outlined">chat</span>
+              <MessageSquare className="w-5 h-5 text-slate-600 dark:text-slate-400" />
               {chatUnreadCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 bg-indigo-600 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border border-white">
                   {chatUnreadCount > 99 ? '99+' : chatUnreadCount}

@@ -1946,13 +1946,6 @@ const OrganizerEventsPage = () => {
                           <span className="material-symbols-outlined text-[18px]">edit</span>
                         </button>
                         <button
-                          onClick={() => handleEdit(event, 'schedule')}
-                          className="w-9 h-9 flex items-center justify-center bg-teal-50 text-teal-600 hover:bg-teal-600 hover:text-white rounded-xl transition-all shadow-sm hover:shadow-md active:scale-90"
-                          title="Lịch trình sự kiện (Timeline & Agenda)"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">calendar_month</span>
-                        </button>
-                        <button
                           onClick={() => handleAnalytics(event)}
                           className="w-9 h-9 flex items-center justify-center bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white rounded-xl transition-all shadow-sm hover:shadow-md active:scale-90"
                           title="Phân tích"
