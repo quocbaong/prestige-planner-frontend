@@ -567,7 +567,7 @@ const VendorServicesPage = () => {
                   <div className="flex items-center gap-1 text-amber-500 font-bold">
                     <Star className="h-3.5 w-3.5 fill-current" />
                     <span>{service.rating}</span>
-                    <span className="font-normal text-slate-400">({service.reviewCount})</span>
+                    <span className="font-normal text-slate-400">({service.reviewCount || 0}) đánh giá</span>
                   </div>
                 </div>
 
@@ -1064,6 +1064,7 @@ const VendorServicesPage = () => {
                 <div className="flex items-center gap-1 text-amber-500 font-bold">
                   <Star className="h-4 w-4 fill-current" />
                   <span>{selectedDetailService.rating}</span>
+                  <span className="font-normal text-slate-400">({selectedDetailService.reviewCount || 0}) đánh giá</span>
                 </div>
               </div>
 

@@ -538,7 +538,7 @@ const AdminServicesPage = () => {
                         {service.rating && (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600">
                             <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                            {service.rating} ({service.reviewCount || 0})
+                            {service.rating} ({service.reviewCount || 0}) đánh giá
                           </span>
                         )}
                       </div>

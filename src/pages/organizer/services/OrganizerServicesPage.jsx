@@ -730,7 +730,7 @@ const OrganizerServicesPage = () => {
                       <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-white">
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md font-bold">
                           <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                          {(Number(service.rating) || 5.0).toFixed(1)} ({service.reviewCount || 0} đánh giá)
+                          {(Number(service.rating) || 5.0).toFixed(1)} ({service.reviewCount || 0}) đánh giá
                         </span>
                         <span className="px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md font-medium">
                           {service.capacity}
