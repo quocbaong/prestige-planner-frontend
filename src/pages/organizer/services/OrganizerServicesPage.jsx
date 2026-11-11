@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Store,
@@ -32,7 +32,8 @@ import {
   ChevronDown,
   Info,
   CalendarCheck,
-  ShoppingBag
+  ShoppingBag,
+  ExternalLink
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -41,6 +42,7 @@ import {
   SERVICE_STATUSES
 } from '@/services/vendor/marketplaceService';
 import { eventService } from '@/services/events/eventService';
+import { formatVendorSlaBadge } from '@/services/core/chatService';
 import { useAuth } from '@/stores/useAuth';
 
 const CATEGORY_ICONS = {
@@ -79,6 +81,7 @@ const formatServiceDate = (dateStr, startTime, endTime, isAllDay) => {
 
 const OrganizerServicesPage = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('marketplace'); // 'marketplace' | 'my_bookings' | 'saved'
   const [searchParams, setSearchParams] = useSearchParams();
   const eventIdParam = searchParams.get('eventId');
@@ -169,7 +172,7 @@ const OrganizerServicesPage = () => {
   // Chat/Consultation Form State
   const [chatMessage, setChatMessage] = useState('');
 
-  const [isLoading, setIsLoading] = useState(false);
+  const [, setIsLoading] = useState(false);
 
   // Load services and bookings
   const loadData = useCallback(async () => {
@@ -259,6 +262,7 @@ const OrganizerServicesPage = () => {
         return matchCategory && matchQuery && matchPrice;
       })
       .sort((a, b) => {
+        if (sortBy === 'recommended') return (b.rankScore || 0) - (a.rankScore || 0);
         if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
         if (sortBy === 'bookings') return (b.bookingsCount || 0) - (a.bookingsCount || 0);
         if (sortBy === 'price_asc') return a.price - b.price;
@@ -371,19 +375,38 @@ const OrganizerServicesPage = () => {
     }
   };
 
+  const buildChatNavigationState = (target, initialMsg = undefined) => {
+    if (!target) return null;
+    const trimmed = typeof initialMsg === 'string' && initialMsg.trim() ? initialMsg.trim() : undefined;
+    if (target.bookingId) {
+      return {
+        booking: { id: target.bookingId },
+        ...(trimmed ? { initialMessage: trimmed } : {}),
+      };
+    }
+    if (target.id) {
+      return {
+        service: target,
+        ...(trimmed ? { initialMessage: trimmed } : {}),
+      };
+    }
+    return null;
+  };
+
   // Submit Consultation / Message to Vendor
   const handleSendChatMessage = (e) => {
     e.preventDefault();
     if (!chatMessage.trim() || !chatModalService) return;
 
-    const targetService = chatModalService;
-    const initialMsg = chatMessage.trim();
-    toast.success(
-      `Đã gửi tin nhắn trao đổi tới nhà cung cấp ${targetService.vendorName}! Đang mở trang Tin nhắn...`
-    );
+    const navState = buildChatNavigationState(chatModalService, chatMessage);
+    if (!navState) {
+      toast.error('Không tìm thấy mã dịch vụ hoặc đơn đặt để mở cuộc trò chuyện.');
+      return;
+    }
+
     setChatMessage('');
     setChatModalService(null);
-    navigate('/organizer/chat', { state: { service: targetService, initialMessage: initialMsg } });
+    navigate('/organizer/chat', { state: navState });
   };
 
   const formatVND = (num) => {
@@ -547,6 +570,7 @@ const OrganizerServicesPage = () => {
                   onChange={(e) => setSortBy(e.target.value)}
                   className="w-full pl-10 pr-8 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
                 >
+                  <option value="recommended">Đề xuất uy tín & SLA</option>
                   <option value="rating">Đánh giá sao cao nhất</option>
                   <option value="bookings">Đặt nhiều nhất</option>
                   <option value="price_asc">Giá tăng dần</option>
@@ -626,19 +650,28 @@ const OrganizerServicesPage = () => {
                     {/* Card Body */}
                     <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                       <div className="space-y-2">
-                        {/* Vendor info line */}
-                        <div className="flex items-center gap-2">
-                          <img
-                            src={service.vendorAvatar}
-                            alt={service.vendorName}
-                            className="h-6 w-6 rounded-full object-cover border border-slate-200"
-                          />
-                          <span className="text-xs font-bold text-slate-700 truncate">
-                            {service.vendorName}
+                        {/* Vendor info line & SLA badge */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <img
+                              src={service.vendorAvatar}
+                              alt={service.vendorName}
+                              className="h-6 w-6 rounded-full object-cover border border-slate-200 shrink-0"
+                            />
+                            <span className="text-xs font-bold text-slate-700 truncate">
+                              {service.vendorName}
+                            </span>
+                            {service.vendorVerified && (
+                              <ShieldCheck className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                            )}
+                          </div>
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-bold shrink-0"
+                            title="Chỉ số SLA phản hồi trong 24 giờ của Nhà cung cấp"
+                          >
+                            <Clock className="h-3 w-3 text-indigo-600" />
+                            {formatVendorSlaBadge(service.vendorResponseRate, service.vendorAvgResponseMinutes)}
                           </span>
-                          {service.vendorVerified && (
-                            <ShieldCheck className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-                          )}
                         </div>
 
                         {/* Service Title */}
@@ -797,7 +830,10 @@ const OrganizerServicesPage = () => {
                         </div>
                         <div className="flex items-center gap-1.5">
                           <Building2 className="h-4 w-4 text-indigo-600 shrink-0" />
-                          <span><strong>Vendor:</strong> {booking.vendorName} ({booking.vendorPhone})</span>
+                          <span>
+                            <strong>Vendor:</strong> {booking.vendorName}
+                            {booking.vendorPhone ? ` (${booking.vendorPhone})` : ''}
+                          </span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <MapPin className="h-4 w-4 text-indigo-600 shrink-0" />
@@ -827,6 +863,9 @@ const OrganizerServicesPage = () => {
                         <button
                           onClick={() => {
                             setChatModalService({
+                              id: booking.serviceId,
+                              bookingId: booking.id,
+                              vendorId: booking.vendorId,
                               vendorName: booking.vendorName,
                               vendorPhone: booking.vendorPhone,
                               vendorEmail: booking.vendorEmail,
@@ -956,10 +995,15 @@ const OrganizerServicesPage = () => {
                       {detailService.vendorName}
                       <ShieldCheck className="h-4 w-4 text-blue-600" />
                     </div>
-                    <div className="text-xs text-slate-500 flex items-center gap-3 mt-0.5">
+                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2.5 mt-0.5">
                       <span>Đánh giá: <strong>{detailService.rating} ★</strong></span>
                       <span>&bull;</span>
                       <span>Đã phục vụ: <strong>{detailService.bookingsCount || 0} sự kiện</strong></span>
+                      <span>&bull;</span>
+                      <span className="inline-flex items-center gap-1 text-indigo-600 font-bold">
+                        <Clock className="h-3.5 w-3.5" />
+                        {formatVendorSlaBadge(detailService.vendorResponseRate, detailService.vendorAvgResponseMinutes)}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1350,17 +1394,30 @@ const OrganizerServicesPage = () => {
                 </div>
               </div>
 
-              {/* Direct Hotlines Card */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-                <div className="font-semibold text-slate-700 flex items-center gap-2">
-                  <Phone className="h-4 w-4 text-emerald-600" />
-                  Hotline / Zalo đối tác: <strong>{chatModalService.vendorPhone || '0912 345 678'}</strong>
+              {/* Contact / Escrow Protection Info Card */}
+              {chatModalService.vendorPhone || chatModalService.vendorEmail ? (
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                  {chatModalService.vendorPhone && (
+                    <div className="font-semibold text-slate-700 flex items-center gap-2">
+                      <Phone className="h-4 w-4 text-emerald-600" />
+                      Hotline / Zalo đối tác: <strong>{chatModalService.vendorPhone}</strong>
+                    </div>
+                  )}
+                  {chatModalService.vendorEmail && (
+                    <div className="text-slate-500 flex items-center gap-2">
+                      <Mail className="h-4 w-4 text-blue-600" />
+                      Email: {chatModalService.vendorEmail}
+                    </div>
+                  )}
                 </div>
-                <div className="text-slate-500 flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-blue-600" />
-                  Email: {chatModalService.vendorEmail || 'contact@vendor.vn'}
+              ) : (
+                <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-xs text-slate-700 flex items-start gap-2.5">
+                  <ShieldCheck className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" />
+                  <span>
+                    Thông tin liên hệ trực tiếp (SĐT / Email) của đối tác được bảo mật và sẽ mở khóa sau khi đơn đặt dịch vụ được xác nhận đặt cọc qua <strong>Quỹ Đảm Bảo (Escrow)</strong>.
+                  </span>
                 </div>
-              </div>
+              )}
 
               {/* Message Box */}
               <form onSubmit={handleSendChatMessage} className="space-y-3">
@@ -1382,9 +1439,14 @@ const OrganizerServicesPage = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      const targetService = chatModalService;
+                      const navState = buildChatNavigationState(chatModalService, chatMessage);
+                      if (!navState) {
+                        toast.error('Không tìm thấy mã dịch vụ hoặc đơn đặt để mở cuộc trò chuyện.');
+                        return;
+                      }
+                      setChatMessage('');
                       setChatModalService(null);
-                      navigate('/organizer/chat', { state: { service: targetService } });
+                      navigate('/organizer/chat', { state: navState });
                     }}
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer"
                   >

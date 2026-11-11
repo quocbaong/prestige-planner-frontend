@@ -29,6 +29,8 @@ import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { notificationService } from '@/services/core/notificationService';
+import { chatService } from '@/services/core/chatService';
+import { chatSocket } from '@/services/core/chatSocket';
 
 const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -37,6 +39,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout, updateUser } = useAuth();
@@ -50,48 +53,57 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     }
   };
 
+  const fetchChatUnreadCount = async () => {
+    try {
+      const count = await chatService.getUnreadCount();
+      setChatUnreadCount(count);
+    } catch {
+      // Ignore if chat service is unreachable
+    }
+  };
+
   useEffect(() => {
-    const initialLoad = setTimeout(fetchNotifications, 0);
+    const initialLoad = setTimeout(() => {
+      fetchNotifications();
+      fetchChatUnreadCount();
+    }, 0);
     const handleNotificationState = () => fetchNotifications();
     window.addEventListener('notification_state_changed', handleNotificationState);
-    const interval = setInterval(fetchNotifications, 30000);
+    const handleChatUnreadUpdated = () => fetchChatUnreadCount();
+    window.addEventListener('chat:unread-updated', handleChatUnreadUpdated);
+    const interval = setInterval(() => {
+      fetchNotifications();
+      fetchChatUnreadCount();
+    }, 30000);
     return () => {
       clearTimeout(initialLoad);
       window.removeEventListener('notification_state_changed', handleNotificationState);
+      window.removeEventListener('chat:unread-updated', handleChatUnreadUpdated);
       clearInterval(interval);
     };
   }, []);
 
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    return chatSocket.acquire(user.id);
+  }, [user?.id]);
+
   const unreadCount = notifications.filter(n => n.unread).length;
 
   // State form chỉnh sửa tài khoản
-  const [accountForm, setAccountForm] = useState({
-    fullName: '',
-    email: '',
-    phone: '',
-    businessName: '',
-    address: '',
-    category: '',
+  const buildAccountFormFromUser = (u) => ({
+    fullName: u?.fullName || 'Vendor Demo',
+    email: u?.email || 'vendor@demo.local',
+    phone: u?.phone || '0908 123 456',
+    businessName: u?.businessName || 'Prestige Sound & Stage Solutions',
+    address: u?.address || '120 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP.HCM',
+    category: u?.mainCategory || 'Âm thanh & Ánh sáng sân khấu',
     currentPassword: '',
     newPassword: '',
     confirmPassword: ''
   });
 
-  useEffect(() => {
-    if (user) {
-      setAccountForm({
-        fullName: user.fullName || 'Vendor Demo',
-        email: user.email || 'vendor@demo.local',
-        phone: user.phone || '0908 123 456',
-        businessName: user.businessName || 'Prestige Sound & Stage Solutions',
-        address: user.address || '120 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP.HCM',
-        category: user.mainCategory || 'Âm thanh & Ánh sáng sân khấu',
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: ''
-      });
-    }
-  }, [user, isEditAccountModalOpen]);
+  const [accountForm, setAccountForm] = useState(() => buildAccountFormFromUser(user));
 
   const getBreadcrumb = () => {
     const map = {
@@ -161,7 +173,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
         toast.success('Đã cập nhật thông tin tài khoản thành công!');
       }
       setIsEditAccountModalOpen(false);
-    } catch (err) {
+    } catch {
       toast.error('Có lỗi xảy ra khi cập nhật thông tin tài khoản!');
     }
   };
@@ -205,9 +217,11 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                 title="Tin nhắn & Trao đổi với Ban Tổ Chức"
               >
                 <MessageSquare className="h-4 w-4" />
-                <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border-2 border-white">
-                  2
-                </span>
+                {chatUnreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border-2 border-white">
+                    {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
+                  </span>
+                )}
               </button>
 
               <div className="relative">
@@ -277,6 +291,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                         type="button"
                         onClick={() => {
                           setIsProfileOpen(false);
+                          setAccountForm(buildAccountFormFromUser(user));
                           setIsEditAccountModalOpen(true);
                         }}
                         className="w-full flex items-center justify-between rounded-xl p-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-primary/5 hover:text-primary transition group"

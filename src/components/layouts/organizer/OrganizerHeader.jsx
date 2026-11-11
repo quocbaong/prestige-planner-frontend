@@ -5,6 +5,8 @@ import { User, Settings, LogOut, ChevronRight, Check } from 'lucide-react';
 import UserProfileModal from '../../modals/UserProfileModal';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { notificationService } from '@/services/core/notificationService';
+import { chatService } from '@/services/core/chatService';
+import { chatSocket } from '@/services/core/chatSocket';
 
 const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -12,6 +14,7 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   const [notifications, setNotifications] = useState([]);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -26,15 +29,38 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     }
   };
 
+  const fetchChatUnreadCount = async () => {
+    try {
+      const count = await chatService.getUnreadCount();
+      setChatUnreadCount(count);
+    } catch {
+      // Ignore if chat service is unreachable
+    }
+  };
+
   useEffect(() => {
-    const initialLoad = setTimeout(fetchUnreadCount, 0);
+    const initialLoad = setTimeout(() => {
+      fetchUnreadCount();
+      fetchChatUnreadCount();
+    }, 0);
     // Refresh every 30 seconds for dynamic feel
-    const interval = setInterval(fetchUnreadCount, 30000);
+    const interval = setInterval(() => {
+      fetchUnreadCount();
+      fetchChatUnreadCount();
+    }, 30000);
+    const handleChatUnreadUpdated = () => fetchChatUnreadCount();
+    window.addEventListener('chat:unread-updated', handleChatUnreadUpdated);
     return () => {
       clearTimeout(initialLoad);
       clearInterval(interval);
+      window.removeEventListener('chat:unread-updated', handleChatUnreadUpdated);
     };
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    return chatSocket.acquire(user.id);
+  }, [user?.id]);
 
   const unreadCount = notifications.filter(n => n.unread).length;
 
@@ -132,9 +158,11 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               title="Tin nhắn & Trao đổi với Vendor"
             >
               <span className="material-symbols-outlined">chat</span>
-              <span className="absolute -top-0.5 -right-0.5 bg-indigo-600 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border border-white">
-                3
-              </span>
+              {chatUnreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 bg-indigo-600 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border border-white">
+                  {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
+                </span>
+              )}
             </button>
 
             <div className="flex items-center gap-2 relative">

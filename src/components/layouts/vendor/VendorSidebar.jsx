@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -11,8 +11,11 @@ import {
 } from 'lucide-react';
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
+import { useAuth } from '@/stores/useAuth';
+import { chatService } from '@/services/core/chatService';
+import { chatSocket } from '@/services/core/chatSocket';
 
-const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, onClick }) => (
+const SidebarItem = ({ icon, label, active = false, isCollapsed = false, badge = 0, onClick }) => (
   <div className="relative group/vendoritem">
     <button
       onClick={onClick}
@@ -27,8 +30,19 @@ const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, o
           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
       }`}
     >
-      <Icon className="h-5 w-5 shrink-0" />
-      {!isCollapsed && <span className="text-sm font-semibold truncate">{label}</span>}
+      {React.createElement(icon, { className: 'h-5 w-5 shrink-0' })}
+      {!isCollapsed && <span className="text-sm font-semibold truncate flex-1">{label}</span>}
+      {badge > 0 && (
+        <span
+          className={`${
+            isCollapsed
+              ? 'absolute -top-1 -right-1 min-w-[16px] h-4 text-[9px] border border-white'
+              : 'min-w-[20px] h-5 text-[10px]'
+          } bg-indigo-600 text-white font-black rounded-full flex items-center justify-center px-1`}
+        >
+          {badge > 99 ? '99+' : badge}
+        </span>
+      )}
       {isCollapsed && active && (
         <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-primary rounded-r-full" />
       )}
@@ -43,14 +57,41 @@ const SidebarItem = ({ icon: Icon, label, active = false, isCollapsed = false, o
   </div>
 );
 
-const VendorSidebar = ({ isCollapsed = false, onToggle }) => {
+const VendorSidebar = ({ isCollapsed = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const fetchChatUnreadCount = async () => {
+      try {
+        const count = await chatService.getUnreadCount();
+        setChatUnreadCount(count);
+      } catch {
+        // Ignore if chat service is unreachable
+      }
+    };
+    const initialLoad = setTimeout(fetchChatUnreadCount, 0);
+    const interval = setInterval(fetchChatUnreadCount, 30000);
+    window.addEventListener('chat:unread-updated', fetchChatUnreadCount);
+    return () => {
+      clearTimeout(initialLoad);
+      clearInterval(interval);
+      window.removeEventListener('chat:unread-updated', fetchChatUnreadCount);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    return chatSocket.acquire(user.id);
+  }, [user?.id]);
 
   const menuItems = [
     { icon: LayoutDashboard, label: 'Tổng quan', path: '/vendor/dashboard' },
     { icon: BriefcaseBusiness, label: 'Dịch vụ', path: '/vendor/services' },
     { icon: ShoppingBag, label: 'Đơn hàng', path: '/vendor/orders' },
+    { icon: MessageSquareText, label: 'Tin nhắn', path: '/vendor/chat', badge: chatUnreadCount },
     { icon: Bot, label: 'AI hỗ trợ', path: '/vendor/ai' },
     { icon: BarChart3, label: 'Báo cáo', path: '/vendor/reports' },
     { icon: HelpCircle, label: 'Hỗ trợ', path: '/vendor/help' },
@@ -92,6 +133,7 @@ const VendorSidebar = ({ isCollapsed = false, onToggle }) => {
               label={item.label}
               active={isActive}
               isCollapsed={isCollapsed}
+              badge={item.badge || 0}
               onClick={() => navigate(item.path)}
             />
           );

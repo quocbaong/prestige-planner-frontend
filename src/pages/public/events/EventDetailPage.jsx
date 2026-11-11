@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { Heart, Armchair } from 'lucide-react';
+import { Heart, Armchair, MessageSquare, Send, X } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { TOPIC_LABELS } from '@/services/core/chatService';
 import { useAuth } from '@/stores/useAuth';
 import { eventService } from '@/services/events/eventService';
 import { registrationService } from '@/services/attendee/registrationService';
@@ -241,6 +243,40 @@ const EventDetailPage = () => {
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [hasOnlineConfirmed, setHasOnlineConfirmed] = useState(false);
   const [isOnlineTicketModalOpen, setIsOnlineTicketModalOpen] = useState(false);
+  const [isContactModalOpen, setIsContactModalOpen] = useState(false);
+  const [contactTopic, setContactTopic] = useState('TICKET_INFO');
+  const [contactMessage, setContactMessage] = useState('');
+
+  const handleOpenOrganizerChat = () => {
+    if (!user) {
+      goToLogin();
+      return;
+    }
+    if (user.role === 'ORGANIZER') {
+      navigate('/organizer/chat');
+      return;
+    }
+    if (user.role !== 'ATTENDEE') {
+      toast.error('Chỉ tài khoản Người tham gia mới có thể mở hỗ trợ sự kiện.');
+      return;
+    }
+    setIsContactModalOpen(true);
+  };
+
+  const handleSendOrganizerInquiry = (e) => {
+    e?.preventDefault();
+    if (!event?.id) return;
+    const trimmed = contactMessage.trim();
+    setIsContactModalOpen(false);
+    setContactMessage('');
+    navigate('/attendee/chat', {
+      state: {
+        event: { id: event.id, title: event.title },
+        topic: contactTopic || 'TICKET_INFO',
+        ...(trimmed ? { initialMessage: trimmed } : {}),
+      },
+    });
+  };
 
   const handleConfirmSeats = (seats, primaryTier) => {
     const validSeats = Array.isArray(seats) ? seats : [];
@@ -1352,6 +1388,18 @@ const EventDetailPage = () => {
                       </Motion.div>
                     )}
                   </AnimatePresence>
+
+                  {/* Contact Event Organizer Button */}
+                  <div className="mt-5 pt-4 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={handleOpenOrganizerChat}
+                      className="w-full py-3.5 px-4 rounded-2xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer"
+                    >
+                      <MessageSquare className="w-4 h-4 text-indigo-600" />
+                      <span>Liên hệ Ban tổ chức</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Location Card */}
@@ -1499,6 +1547,92 @@ const EventDetailPage = () => {
           </div>
         </div>,
         document.body
+      )}
+
+      {/* Contact Event Organizer Modal */}
+      {isContactModalOpen && event && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-lg rounded-[32px] bg-white p-6 sm:p-7 shadow-2xl space-y-4">
+            <button
+              type="button"
+              onClick={() => setIsContactModalOpen(false)}
+              className="absolute right-5 top-5 p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-600">
+                <MessageSquare className="w-6 h-6" />
+              </div>
+              <div className="min-w-0 pr-6">
+                <h3 className="text-base font-black text-slate-900">Liên hệ Ban tổ chức</h3>
+                <p className="text-xs text-slate-500 truncate">{event.title}</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSendOrganizerInquiry} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Chủ đề cần hỗ trợ
+                </label>
+                <select
+                  value={contactTopic}
+                  onChange={(e) => setContactTopic(e.target.value)}
+                  className="w-full p-3 text-sm font-semibold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
+                >
+                  {Object.entries(TOPIC_LABELS).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Nội dung câu hỏi cho Ban tổ chức
+                </label>
+                <textarea
+                  rows={4}
+                  placeholder="Nhập câu hỏi về hạng vé, lịch trình, quy định check-in hoặc đặt vé đoàn..."
+                  value={contactMessage}
+                  onChange={(e) => setContactMessage(e.target.value)}
+                  className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Nếu chưa mua vé, bạn có thể gửi tối đa 3 câu hỏi trước khi Ban tổ chức phản hồi.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSendOrganizerInquiry()}
+                  className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer"
+                >
+                  Mở hộp thư sự kiện
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsContactModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 transition cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black hover:bg-indigo-700 shadow-md transition cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Gửi & Mở Chat</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
