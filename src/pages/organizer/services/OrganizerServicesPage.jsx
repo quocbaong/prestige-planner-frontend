@@ -147,6 +147,22 @@ const OrganizerServicesPage = () => {
   const [hireModalService, setHireModalService] = useState(null);
   const [chatModalService, setChatModalService] = useState(null);
 
+  // Review Modal State
+  const [reviewModalBooking, setReviewModalBooking] = useState(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewHoverRating, setReviewHoverRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewTags, setReviewTags] = useState(['Đúng giờ', 'Thiết bị chuyên nghiệp']);
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [reviewedBookingIds, setReviewedBookingIds] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('reviewed_booking_ids') || '[]');
+      return Array.isArray(stored) ? stored : [];
+    } catch {
+      return [];
+    }
+  });
+
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const availableEvents = organizerEvents;
@@ -892,7 +908,31 @@ const OrganizerServicesPage = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* Nút Đánh giá dịch vụ khi hoàn thành */}
+                        {booking.status === 'COMPLETED' && (
+                          reviewedBookingIds.includes(booking.id) ? (
+                            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold">
+                              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                              Đã đánh giá
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setReviewModalBooking(booking);
+                                setReviewRating(5);
+                                setReviewHoverRating(0);
+                                setReviewComment('');
+                                setReviewTags(['Đúng giờ', 'Thiết bị chuyên nghiệp']);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition cursor-pointer"
+                            >
+                              <Star className="h-3.5 w-3.5 fill-white text-white" />
+                              Đánh giá dịch vụ
+                            </button>
+                          )
+                        )}
+
                         <button
                           onClick={() => {
                             setChatModalService({
@@ -1505,6 +1545,178 @@ const OrganizerServicesPage = () => {
                   </div>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 8. MODAL: ĐÁNH GIÁ DỊCH VỤ VENDOR */}
+      {reviewModalBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-lg rounded-[32px] bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setReviewModalBooking(null)}
+              className="absolute right-5 top-5 p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="space-y-5">
+              <div>
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold text-amber-700">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                  Nghiệm thu & Đánh giá dịch vụ
+                </div>
+                <h2 className="mt-2 text-xl font-black text-slate-900">
+                  Đánh giá chất lượng dịch vụ
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Nhận xét của bạn giúp đối tác cải thiện chất lượng và hỗ trợ các Nhà tổ chức khác lựa chọn dịch vụ tốt hơn.
+                </p>
+              </div>
+
+              {/* Booking Info Box */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-1.5 text-xs text-slate-700">
+                <div className="flex items-center justify-between font-bold text-slate-900 text-sm">
+                  <span>{reviewModalBooking.serviceName}</span>
+                  <span className="font-mono text-xs text-slate-400">{reviewModalBooking.id}</span>
+                </div>
+                <div><strong>Đối tác Vendor:</strong> {reviewModalBooking.vendorName}</div>
+                <div><strong>Sự kiện:</strong> {reviewModalBooking.eventName}</div>
+              </div>
+
+              {/* Star Rating Selector */}
+              <div className="space-y-2 text-center py-2">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Mức độ hài lòng của bạn
+                </label>
+                <div className="flex items-center justify-center gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const activeStar = reviewHoverRating || reviewRating;
+                    const isFilled = star <= activeStar;
+                    return (
+                      <button
+                        key={star}
+                        type="button"
+                        onMouseEnter={() => setReviewHoverRating(star)}
+                        onMouseLeave={() => setReviewHoverRating(0)}
+                        onClick={() => setReviewRating(star)}
+                        className="p-1 transition-transform hover:scale-125 focus:outline-none cursor-pointer"
+                      >
+                        <Star
+                          className={`h-8 w-8 transition ${
+                            isFilled
+                              ? 'fill-amber-400 text-amber-400 drop-shadow'
+                              : 'text-slate-300'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs font-bold text-amber-600">
+                  {reviewRating === 5 && 'Xuất sắc & Rất chuyên nghiệp ⭐⭐⭐⭐⭐'}
+                  {reviewRating === 4 && 'Dịch vụ tốt, đúng yêu cầu ⭐⭐⭐⭐'}
+                  {reviewRating === 3 && 'Hài lòng, tạm ổn ⭐⭐⭐'}
+                  {reviewRating === 2 && 'Cần cải thiện chất lượng ⭐⭐'}
+                  {reviewRating === 1 && 'Chưa đạt yêu cầu ⭐'}
+                </p>
+              </div>
+
+              {/* Quick Feedback Tags */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Điểm bạn ấn tượng
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {['Đúng giờ', 'Thiết bị chuyên nghiệp', 'Nhiệt tình & chu đáo', 'Đúng kịch bản', 'Giá cả hợp lý', 'Hỗ trợ kỹ thuật tốt'].map((tag) => {
+                    const isSelected = reviewTags.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          setReviewTags((prev) =>
+                            prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+                          );
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer border ${
+                          isSelected
+                            ? 'bg-amber-100 text-amber-800 border-amber-300'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {isSelected ? '✓ ' : '+ '}{tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Comment Box */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Nhận xét chi tiết
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Chia sẻ trải nghiệm của bạn về sự chuẩn bị, chất lượng trang thiết bị hoặc nhân sự của Vendor..."
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  className="w-full p-3 text-xs sm:text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-amber-500 transition"
+                />
+              </div>
+
+              {/* Modal Actions */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setReviewModalBooking(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 transition cursor-pointer"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmittingReview}
+                  onClick={async () => {
+                    try {
+                      setIsSubmittingReview(true);
+                      const reviewPayload = {
+                        bookingId: reviewModalBooking.id,
+                        serviceId: reviewModalBooking.serviceId,
+                        serviceName: reviewModalBooking.serviceName,
+                        vendorId: reviewModalBooking.vendorId,
+                        vendorName: reviewModalBooking.vendorName,
+                        organizerId: user?.id,
+                        organizerName: user?.fullName || 'Organizer',
+                        rating: reviewRating,
+                        tags: reviewTags,
+                        comment: reviewComment,
+                        createdAt: new Date().toISOString()
+                      };
+                      const existingReviews = JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]');
+                      existingReviews.unshift(reviewPayload);
+                      localStorage.setItem('vendor_service_reviews', JSON.stringify(existingReviews));
+
+                      const nextReviewed = [...reviewedBookingIds, reviewModalBooking.id];
+                      setReviewedBookingIds(nextReviewed);
+                      localStorage.setItem('reviewed_booking_ids', JSON.stringify(nextReviewed));
+
+                      toast.success(`🎉 Cảm ơn bạn đã gửi đánh giá cho đối tác ${reviewModalBooking.vendorName}!`);
+                      setReviewModalBooking(null);
+                    } catch (err) {
+                      toast.error('Có lỗi khi gửi đánh giá');
+                    } finally {
+                      setIsSubmittingReview(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold hover:bg-amber-600 shadow-md shadow-amber-500/20 transition cursor-pointer disabled:opacity-50"
+                >
+                  <Star className="h-4 w-4 fill-white" />
+                  Gửi đánh giá
+                </button>
+              </div>
             </div>
           </div>
         </div>
