@@ -154,6 +154,8 @@ const OrganizerServicesPage = () => {
   const [reviewComment, setReviewComment] = useState('');
   const [reviewTags, setReviewTags] = useState(['Đúng giờ', 'Thiết bị chuyên nghiệp']);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [serviceReviews, setServiceReviews] = useState([]);
+  const [isLoadingReviews, setIsLoadingReviews] = useState(false);
   const [reviewedBookingIds, setReviewedBookingIds] = useState(() => {
     try {
       const stored = JSON.parse(localStorage.getItem('reviewed_booking_ids') || '[]');
@@ -243,7 +245,27 @@ const OrganizerServicesPage = () => {
         marketplaceService.getServices({ status: 'ACTIVE' }),
         marketplaceService.getBookings(user?.id ? { organizerId: user.id } : {})
       ]);
-      setServices(Array.isArray(allServices) ? allServices : []);
+
+      const localReviews = typeof window !== 'undefined'
+        ? JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]')
+        : [];
+
+      const rawList = Array.isArray(allServices) ? allServices : [];
+      const updatedServices = rawList.map((srv) => {
+        const matching = localReviews.filter((r) => r.serviceId === srv.id);
+        if (matching.length > 0) {
+          const totalRating = matching.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
+          const computedAvg = Number((totalRating / matching.length).toFixed(1));
+          return {
+            ...srv,
+            rating: computedAvg,
+            reviewCount: Math.max(srv.reviewCount || 0, matching.length)
+          };
+        }
+        return srv;
+      });
+
+      setServices(updatedServices);
       setBookings(Array.isArray(myBookings) ? myBookings : []);
     } catch (err) {
       console.error('Failed to load marketplace data:', err);
@@ -251,6 +273,20 @@ const OrganizerServicesPage = () => {
       setIsLoading(false);
     }
   }, [user?.id]);
+
+  // Load reviews when opening a service detail
+  useEffect(() => {
+    if (detailService?.id) {
+      setIsLoadingReviews(true);
+      marketplaceService
+        .getServiceReviews(detailService.id)
+        .then((res) => setServiceReviews(Array.isArray(res) ? res : []))
+        .catch(() => setServiceReviews([]))
+        .finally(() => setIsLoadingReviews(false));
+    } else {
+      setServiceReviews([]);
+    }
+  }, [detailService?.id]);
 
   useEffect(() => {
     loadData();
@@ -694,7 +730,7 @@ const OrganizerServicesPage = () => {
                       <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-white">
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md font-bold">
                           <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                          {service.rating || '5.0'} ({service.reviewCount || 0} đánh giá)
+                          {(Number(service.rating) || 5.0).toFixed(1)} ({service.reviewCount || 0} đánh giá)
                         </span>
                         <span className="px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md font-medium">
                           {service.capacity}
@@ -1130,6 +1166,95 @@ const OrganizerServicesPage = () => {
                 <p className="text-xs text-slate-600 bg-amber-50/50 border border-amber-200 p-3 rounded-xl">
                   {detailService.cancellationPolicy}
                 </p>
+              </div>
+
+              {/* Customer Reviews Section */}
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                    <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+                    Đánh giá từ các Nhà tổ chức ({serviceReviews.length})
+                  </h4>
+                  {serviceReviews.length > 0 && (
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+                      <span>
+                        {(serviceReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / serviceReviews.length).toFixed(1)}
+                      </span>
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      <span className="text-slate-400 font-normal">({serviceReviews.length} lượt đánh giá)</span>
+                    </div>
+                  )}
+                </div>
+
+                {isLoadingReviews ? (
+                  <div className="p-4 text-center text-xs text-slate-400">Đang tải đánh giá...</div>
+                ) : serviceReviews.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
+                    <p className="text-xs text-slate-500 font-medium">
+                      Chưa có đánh giá nào cho gói dịch vụ này. Hãy là người đầu tiên trải nghiệm và đánh giá chất lượng!
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                    {serviceReviews.map((rev, idx) => (
+                      <div
+                        key={rev.id || idx}
+                        className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-8 w-8 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-black shadow-sm">
+                              {(rev.organizerName || 'O').charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold text-slate-900">
+                                {rev.organizerName || 'Nhà tổ chức sự kiện'}
+                              </div>
+                              <div className="text-[11px] text-slate-400">
+                                {formatDate(rev.createdAt) || 'Vừa xong'}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star
+                                key={s}
+                                className={`h-3.5 w-3.5 ${
+                                  s <= (rev.rating || 5)
+                                    ? 'fill-amber-400 text-amber-400'
+                                    : 'text-slate-200'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {rev.tags && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {(Array.isArray(rev.tags) ? rev.tags : rev.tags.split(',')).map((t, tIdx) => {
+                              const tagStr = t.trim();
+                              if (!tagStr) return null;
+                              return (
+                                <span
+                                  key={tIdx}
+                                  className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold"
+                                >
+                                  ✓ {tagStr}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {rev.comment && (
+                          <p className="text-xs text-slate-600 bg-white p-2.5 rounded-xl border border-slate-100 italic leading-relaxed">
+                            "{rev.comment}"
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -1695,16 +1820,31 @@ const OrganizerServicesPage = () => {
                         comment: reviewComment,
                         createdAt: new Date().toISOString()
                       };
-                      const existingReviews = JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]');
-                      existingReviews.unshift(reviewPayload);
-                      localStorage.setItem('vendor_service_reviews', JSON.stringify(existingReviews));
+
+                      await marketplaceService.submitReview(reviewPayload);
 
                       const nextReviewed = [...reviewedBookingIds, reviewModalBooking.id];
                       setReviewedBookingIds(nextReviewed);
-                      localStorage.setItem('reviewed_booking_ids', JSON.stringify(nextReviewed));
+
+                      // Instantly update services state for immediate visual feedback
+                      setServices((prev) =>
+                        prev.map((s) => {
+                          if (s.id === reviewModalBooking.serviceId) {
+                            const newCount = (s.reviewCount || 0) + 1;
+                            const newRating = Number((((s.rating || 5) * (s.reviewCount || 0) + reviewRating) / newCount).toFixed(1));
+                            return { ...s, reviewCount: newCount, rating: newRating };
+                          }
+                          return s;
+                        })
+                      );
+
+                      if (detailService?.id === reviewModalBooking.serviceId) {
+                        setServiceReviews((prev) => [reviewPayload, ...prev]);
+                      }
 
                       toast.success(`🎉 Cảm ơn bạn đã gửi đánh giá cho đối tác ${reviewModalBooking.vendorName}!`);
                       setReviewModalBooking(null);
+                      await loadData();
                     } catch (err) {
                       toast.error('Có lỗi khi gửi đánh giá');
                     } finally {

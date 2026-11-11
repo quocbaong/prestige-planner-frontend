@@ -100,7 +100,24 @@ const VendorServicesPage = () => {
     try {
       setIsLoading(true);
       const list = await marketplaceService.getVendorServices(statusFilter, user?.id);
-      setServices(Array.isArray(list) ? list : []);
+      const localReviews = typeof window !== 'undefined'
+        ? JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]')
+        : [];
+      const raw = Array.isArray(list) ? list : [];
+      const updated = raw.map((srv) => {
+        const matching = localReviews.filter((r) => r.serviceId === srv.id);
+        if (matching.length > 0) {
+          const totalRating = matching.reduce((sum, r) => sum + (Number(r.rating) || 5), 0);
+          const computedAvg = Number((totalRating / matching.length).toFixed(1));
+          return {
+            ...srv,
+            rating: computedAvg,
+            reviewCount: Math.max(srv.reviewCount || 0, matching.length)
+          };
+        }
+        return srv;
+      });
+      setServices(updated);
     } catch (err) {
       console.error('Failed to load vendor services:', err);
       toast.error('Không thể tải danh sách dịch vụ của bạn');
@@ -121,6 +138,21 @@ const VendorServicesPage = () => {
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [selectedDetailService, setSelectedDetailService] = useState(null);
   const [editingService, setEditingService] = useState(null);
+  const [vendorServiceReviews, setVendorServiceReviews] = useState([]);
+  const [isLoadingVendorReviews, setIsLoadingVendorReviews] = useState(false);
+
+  useEffect(() => {
+    if (selectedDetailService?.id) {
+      setIsLoadingVendorReviews(true);
+      marketplaceService
+        .getServiceReviews(selectedDetailService.id)
+        .then((res) => setVendorServiceReviews(Array.isArray(res) ? res : []))
+        .catch(() => setVendorServiceReviews([]))
+        .finally(() => setIsLoadingVendorReviews(false));
+    } else {
+      setVendorServiceReviews([]);
+    }
+  }, [selectedDetailService?.id]);
 
   // Form State cho "Gửi đăng ký dịch vụ"
   const [formData, setFormData] = useState({
@@ -1078,6 +1110,89 @@ const VendorServicesPage = () => {
                     <span className="text-slate-400">Chính sách hủy:</span>
                     <p className="mt-0.5 font-bold text-slate-800">{selectedDetailService.cancellationPolicy}</p>
                   </div>
+                </div>
+
+                {/* Đánh giá từ Nhà tổ chức */}
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                      Đánh giá từ khách hàng ({vendorServiceReviews.length})
+                    </h4>
+                    {vendorServiceReviews.length > 0 && (
+                      <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                        ⭐ {(vendorServiceReviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / vendorServiceReviews.length).toFixed(1)}
+                      </span>
+                    )}
+                  </div>
+
+                  {isLoadingVendorReviews ? (
+                    <div className="text-center py-3 text-xs text-slate-400">Đang tải đánh giá...</div>
+                  ) : vendorServiceReviews.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center">
+                      <p className="text-xs text-slate-500">Chưa có đánh giá nào từ các Nhà tổ chức.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                      {vendorServiceReviews.map((rev, idx) => (
+                        <div
+                          key={rev.id || idx}
+                          className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="h-7 w-7 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold">
+                                {(rev.organizerName || 'O').charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <div className="text-xs font-bold text-slate-900">
+                                  {rev.organizerName || 'Nhà tổ chức sự kiện'}
+                                </div>
+                                <div className="text-[10px] text-slate-400">
+                                  {rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('vi-VN') : ''}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={`h-3 w-3 ${
+                                    s <= (rev.rating || 5)
+                                      ? 'fill-amber-400 text-amber-400'
+                                      : 'text-slate-200'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          {rev.tags && (
+                            <div className="flex flex-wrap gap-1">
+                              {(Array.isArray(rev.tags) ? rev.tags : rev.tags.split(',')).map((t, tIdx) => {
+                                const tagStr = t.trim();
+                                if (!tagStr) return null;
+                                return (
+                                  <span
+                                    key={tIdx}
+                                    className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-medium"
+                                  >
+                                    ✓ {tagStr}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {rev.comment && (
+                            <p className="text-xs text-slate-600 bg-white p-2.5 rounded-xl border border-slate-100 italic leading-relaxed">
+                              "{rev.comment}"
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
