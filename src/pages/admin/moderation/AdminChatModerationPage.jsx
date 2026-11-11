@@ -16,14 +16,14 @@ import toast from 'react-hot-toast';
 import { chatService, formatMessageTime, formatFileSize, ROLE_LABELS } from '@/services/core/chatService';
 
 const STATUS_TABS = [
+  { key: 'ALL', label: 'Tất cả' },
   { key: 'OPEN', label: 'Chờ xử lý' },
   { key: 'RESOLVED', label: 'Đã xử lý' },
   { key: 'DISMISSED', label: 'Đã bỏ qua' },
-  { key: 'ALL', label: 'Tất cả' },
 ];
 
 const AdminChatModerationPage = () => {
-  const [statusFilter, setStatusFilter] = useState('OPEN');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [reports, setReports] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [redactTarget, setRedactTarget] = useState(null);
@@ -143,15 +143,6 @@ const AdminChatModerationPage = () => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={loadReports}
-          disabled={isLoading}
-          className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer self-start"
-        >
-          <RotateCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin text-[#0066ff]' : ''}`} />
-          <span>Làm mới</span>
-        </button>
       </div>
 
       {/* Filter Tabs */}

@@ -2707,9 +2707,6 @@ const ChatPage = ({ role: propRole }) => {
                         <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                           {activeConversation.partnerName}
                         </h3>
-                        <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0066ff] dark:bg-blue-950/60 dark:text-blue-300">
-                          {activeConversation.contractStatus}
-                        </span>
                         {activeConversation.contextType === 'EVENT' && activeConversation.partnerBadge && (
                           <span
                             className={`hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
