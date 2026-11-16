@@ -13,7 +13,6 @@ import {
   HelpCircle,
   BriefcaseBusiness,
   ShoppingBag,
-  Bot,
   Search,
   Smile,
   Send,
@@ -146,7 +145,6 @@ const ChatPage = ({ role: propRole }) => {
         { id: 'services', label: 'Dịch vụ', path: '/vendor/services', icon: BriefcaseBusiness },
         { id: 'orders', label: 'Đơn hàng', path: '/vendor/orders', icon: ShoppingBag },
         { id: 'chat', label: 'Tin nhắn', path: '/vendor/chat', icon: MessageSquare },
-        { id: 'ai', label: 'AI hỗ trợ', path: '/vendor/ai', icon: Bot },
         { id: 'reports', label: 'Báo cáo', path: '/vendor/reports', icon: BarChart3 },
         { id: 'help', label: 'Hỗ trợ', path: '/vendor/help', icon: HelpCircle },
       ];
