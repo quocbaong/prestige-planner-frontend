@@ -788,9 +788,9 @@ const GlobalEventsPage = () => {
         )}
       </div>
 
-      {/* Bottom Area - AI Insights & Distribution */}
+      {/* Bottom Area - Pending Approval Queue & Distribution */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pb-8">
-        {/* AI Banner */}
+        {/* Pending Approval Filter Banner */}
         <div className="lg:col-span-2 relative overflow-hidden bg-gradient-to-br from-primary via-indigo-600 to-purple-600 rounded-[28px] p-8 sm:p-10 flex flex-col justify-between text-white shadow-xl shadow-primary/10 min-h-[280px]">
           <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-white/10 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/3 pointer-events-none" />
           <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-blue-400/20 rounded-full blur-[60px] translate-y-1/3 -translate-x-1/4 pointer-events-none" />
@@ -798,13 +798,13 @@ const GlobalEventsPage = () => {
           <div className="relative z-10">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-md mb-6">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>Gợi ý từ AI Hệ thống</span>
+              <span>Bộ lọc kiểm duyệt thủ công</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight mb-3 leading-tight">
-              Tự động rà soát & phát hiện vi phạm
+              Rà soát & kiểm duyệt sự kiện chờ duyệt
             </h2>
             <p className="text-white/85 text-sm sm:text-base font-normal leading-relaxed max-w-xl mb-6">
-              Hệ thống AI liên tục giám sát chất lượng sự kiện mới, phân tích nội dung và hình ảnh để cảnh báo các sự kiện có dấu hiệu vi phạm chính sách cộng đồng.
+              Lọc nhanh danh sách các sự kiện đang ở trạng thái chờ phê duyệt để quản trị viên kiểm tra nội dung, đảm bảo tuân thủ tiêu chuẩn trước khi công khai trên sàn.
             </p>
           </div>
 
