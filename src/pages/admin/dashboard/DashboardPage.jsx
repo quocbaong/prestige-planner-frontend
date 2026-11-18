@@ -138,6 +138,7 @@ const DashboardPage = () => {
 
   // Modals & Interactive States
   const [selectedActivity, setSelectedActivity] = useState(null);
+  const [showAllActivities, setShowAllActivities] = useState(false);
   const [isAddDeadlineOpen, setIsAddDeadlineOpen] = useState(false);
   const [customDeadlines, setCustomDeadlines] = useState([]);
   const [newDeadline, setNewDeadline] = useState({
@@ -372,8 +373,10 @@ const DashboardPage = () => {
 
     // 1. Booking activity
     bookings.forEach((b) => {
+      const timestamp = b.createdAt ? new Date(b.createdAt).getTime() : 0;
       list.push({
         id: `bkg-${b.id}`,
+        timestamp,
         icon: Ticket,
         color: 'bg-blue-100 text-blue-600',
         title: `Nhà tổ chức "${b.organizerName || 'Prestige Events JSC'}" đã gửi đơn thuê dịch vụ "${b.serviceName}".`,
@@ -386,8 +389,14 @@ const DashboardPage = () => {
     events.forEach((e) => {
       const attendees = Number(e.currentAttendees ?? e.current_attendees) || 0;
       const capacity = Number(e.maxAttendees ?? e.max_attendees) || 0;
+      const timestamp = e.createdAt
+        ? new Date(e.createdAt).getTime()
+        : e.startDate
+        ? new Date(e.startDate).getTime()
+        : 0;
       list.push({
         id: `evt-${e.id}`,
+        timestamp,
         icon: CalendarIcon,
         color: 'bg-indigo-100 text-indigo-600',
         title: `Sự kiện "${e.title}" đã phát hành và ghi nhận ${attendees.toLocaleString('vi-VN')} khách tham dự.`,
@@ -398,8 +407,10 @@ const DashboardPage = () => {
 
     // 3. User activity
     users.slice(0, 2).forEach((u) => {
+      const timestamp = u.createdAt ? new Date(u.createdAt).getTime() : 0;
       list.push({
         id: `usr-${u.id || u.userId || u.email}`,
+        timestamp,
         icon: Users2,
         color: 'bg-emerald-100 text-emerald-600',
         title: `Tài khoản ${u.email} (${u.role || 'Người dùng'}) đã kết nối vào hệ thống.`,
@@ -407,6 +418,9 @@ const DashboardPage = () => {
         detail: `Hồ sơ tài khoản ${u.email} đã được kích hoạt thành công trên phân hệ ${u.role}. Trạng thái xác minh: Đạt chuẩn.`
       });
     });
+
+    // Sắp xếp các hoạt động mới nhất lên đầu
+    list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
     return list;
   }, [bookings, events, users]);
@@ -842,12 +856,15 @@ const DashboardPage = () => {
               <h2 className="text-xl font-bold text-slate-900">Hoạt động gần đây</h2>
               <p className="text-sm text-slate-500">Nhật ký sự kiện và đơn đặt dịch vụ mới nhất</p>
             </div>
-            <button
-              onClick={() => navigate('/admin/notifications')}
-              className="rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 transition cursor-pointer"
-            >
-              Xem tất cả
-            </button>
+            {activities.length > 4 && (
+              <button
+                type="button"
+                onClick={() => setShowAllActivities((prev) => !prev)}
+                className="rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 transition cursor-pointer"
+              >
+                {showAllActivities ? 'Thu gọn' : 'Xem tất cả'}
+              </button>
+            )}
           </div>
           <div className="space-y-1.5">
             {activities.length === 0 ? (
@@ -855,7 +872,7 @@ const DashboardPage = () => {
                 Chưa có hoạt động mới ghi nhận
               </div>
             ) : (
-              activities.map((act) => (
+              (showAllActivities ? activities : activities.slice(0, 4)).map((act) => (
                 <ActivityItem
                   key={act.id}
                   icon={act.icon}
