@@ -428,28 +428,55 @@ const OrganizerSchedulePage = () => {
           return (
             <>
               {/* Highlight Card */}
-              <div className="lg:col-span-2 bg-[#f8fafc] rounded-[2.5rem] overflow-hidden flex flex-col md:flex-row relative shadow-sm border border-slate-100 group">
-                <div className="p-8 md:p-10 flex-1 z-10 bg-white md:bg-transparent">
-                  <span className="inline-block bg-[#5c46e5] text-white text-[10px] font-black px-4 py-1.5 rounded-full mb-6 uppercase tracking-widest shadow-sm">Điểm nhấn sắp tới</span>
-                  <h3 className="text-3xl font-black text-slate-900 mb-4 font-headline tracking-tight leading-tight">{upcomingEvent ? upcomingEvent.title : 'Đại nhạc hội Indigo Summer 2026'}</h3>
-                  <p className="text-slate-600 font-medium mb-8 max-w-md leading-relaxed">{upcomingEvent ? upcomingEvent.shortDesc || upcomingEvent.description : 'Sự kiện âm nhạc lớn nhất năm với sự góp mặt của hơn 20 nghệ sĩ nổi tiếng toàn quốc.'}</p>
+              <div className="lg:col-span-2 bg-white rounded-[2.5rem] p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 hover:shadow-xl transition-all duration-500 group">
+                <div className="flex-1 flex flex-col justify-between min-w-0 w-full">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-600 text-xs font-bold px-3.5 py-1.5 rounded-full mb-4 uppercase tracking-wider">
+                      <span className="material-symbols-outlined text-[16px]">stars</span>
+                      Điểm nhấn sắp tới
+                    </span>
+                    <h3 className="text-2xl md:text-3xl font-black text-slate-900 mb-3 font-headline tracking-tight leading-snug break-words line-clamp-2" title={upcomingEvent?.title}>
+                      {upcomingEvent ? upcomingEvent.title : 'Đại nhạc hội Indigo Summer 2026'}
+                    </h3>
+                    <p className="text-slate-500 font-medium mb-6 leading-relaxed line-clamp-2 break-words text-sm">
+                      {upcomingEvent ? upcomingEvent.shortDesc || upcomingEvent.description : 'Sự kiện âm nhạc lớn nhất năm với sự góp mặt của hơn 20 nghệ sĩ nổi tiếng toàn quốc.'}
+                    </p>
+                  </div>
 
-                  <div className="flex flex-wrap gap-4">
-                    <div className="flex items-center gap-2 bg-white px-5 py-2.5 rounded-xl shadow-sm border border-slate-100 font-bold text-slate-700 text-sm">
-                      <span className="material-symbols-outlined text-primary text-[18px]">calendar_today</span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="inline-flex items-center gap-2 bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-100 font-bold text-slate-700 text-xs shadow-xs">
+                      <span className="material-symbols-outlined text-indigo-600 text-[18px]">calendar_today</span>
                       {upcomingEvent && upcomingEvent.startDate ? new Date(upcomingEvent.startDate).toLocaleDateString('vi-VN') : '15 - 17 Tháng 4'}
                     </div>
-                    <div className="flex items-center gap-2 bg-white px-5 py-2.5 rounded-xl shadow-sm border border-slate-100 font-bold text-slate-700 text-sm">
-                      <span className="material-symbols-outlined text-primary text-[18px]">group</span>
+                    <div className="inline-flex items-center gap-2 bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-100 font-bold text-slate-700 text-xs shadow-xs">
+                      <span className="material-symbols-outlined text-indigo-600 text-[18px]">group</span>
                       {upcomingEvent ? `${upcomingEvent.maxAttendees || 500} Khách` : '2,500 Khách'}
                     </div>
+                    {upcomingEvent?.venue && (
+                      <div className="inline-flex items-center gap-2 bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-100 font-bold text-slate-700 text-xs shadow-xs max-w-[200px]">
+                        <span className="material-symbols-outlined text-indigo-600 text-[18px] shrink-0">location_on</span>
+                        <span className="truncate">{upcomingEvent.venue}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
-                {/* Image Background for right side */}
-                <div className="md:w-2/5 md:absolute right-0 top-0 bottom-0 overflow-hidden relative min-h-[250px]">
-                  {/* Gradient fade to blend image with left side */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-white via-white/80 to-transparent z-10 hidden md:block"></div>
-                  <img src={upcomingEvent && upcomingEvent.bannerUrl ? upcomingEvent.bannerUrl : "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&q=80&w=800"} alt="Concert" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000" />
+
+                {/* Right Media Frame */}
+                <div className="w-full md:w-[280px] lg:w-[320px] h-[200px] md:h-[220px] rounded-3xl overflow-hidden shrink-0 shadow-sm border border-slate-100 relative group-hover:shadow-md transition-all duration-500 bg-slate-100">
+                  <img
+                    src={upcomingEvent && upcomingEvent.bannerUrl ? upcomingEvent.bannerUrl : "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&q=80&w=800"}
+                    alt={upcomingEvent?.title || 'Sự kiện'}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    onError={(e) => {
+                      e.currentTarget.src = "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&q=80&w=800";
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent pointer-events-none" />
+                  <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white text-[11px] font-bold">
+                    <span className="bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-xl border border-white/20 truncate max-w-[180px]">
+                      {upcomingEvent?.category || 'Sự kiện'}
+                    </span>
+                  </div>
                 </div>
               </div>
 
