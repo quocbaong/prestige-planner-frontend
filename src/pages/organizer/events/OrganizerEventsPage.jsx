@@ -2049,27 +2049,6 @@ const OrganizerEventsPage = () => {
           </div>
         )}
       </div>
-
-      {/* Promotion / Tips Card */}
-      <div className="mt-12 grid grid-cols-1 md:grid-cols-5 gap-6">
-        <div className="md:col-span-3 bg-gradient-to-br from-[#6366f1] to-[#4338ca] rounded-2xl p-8 text-white relative overflow-hidden group shadow-xl shadow-indigo-100">
-          <div className="relative z-10 max-w-ml">
-            <h4 className="text-2xl font-bold mb-3">Tăng hiệu quả bán vé với Trí tuệ Nhân tạo</h4>
-            <p className="text-indigo-100 mb-6 opacity-90 leading-relaxed">Sử dụng công cụ phân tích xu hướng mới để dự đoán lượng khách mời và tối ưu hóa giá vé theo thời gian thực.</p>
-            <button className="bg-white text-indigo-600 px-8 py-3 rounded-full font-bold text-sm hover:bg-indigo-50 active:scale-95 transition-all shadow-lg">Tìm hiểu thêm</button>
-          </div>
-          <span className="material-symbols-outlined absolute -bottom-10 -right-10 text-[200px] text-white/10 group-hover:rotate-12 transition-transform duration-700" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
-        </div>
-        <div className="md:col-span-2 bg-slate-100 rounded-2xl p-8 flex flex-col justify-center border border-slate-200/50">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="h-12 w-12 rounded-full bg-amber-100 flex items-center justify-center text-amber-600">
-              <span className="material-symbols-outlined">tips_and_updates</span>
-            </div>
-            <h5 className="font-bold text-slate-900">Mẹo quản lý</h5>
-          </div>
-          <p className="text-sm text-slate-600 leading-relaxed">Đừng quên gửi email xác nhận cho khách mời ít nhất 48 giờ trước khi sự kiện bắt đầu để đảm bảo tỉ lệ tham dự cao nhất.</p>
-        </div>
-      </div>
     </div>
   );
 };
