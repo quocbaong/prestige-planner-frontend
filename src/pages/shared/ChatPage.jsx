@@ -54,6 +54,10 @@ import logoIcon from '@/assets/logo-icon.png';
 import OrganizerHeader from '@/components/layouts/organizer/OrganizerHeader';
 import VendorHeader from '@/components/layouts/vendor/VendorHeader';
 import AttendeeHeader from '@/components/layouts/attendee/AttendeeHeader';
+import { AiChatTabEntry } from '@/components/ai/AiChatTabEntry.jsx';
+import { AiConversationPanel } from '@/components/ai/AiConversationPanel.jsx';
+import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
+import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
 import {
   chatService,
   createClientMessageId,
@@ -80,6 +84,14 @@ import {
   autoAwaySettingsToForm,
   isAutoAwayCurrentlyActive,
 } from '@/services/core/chatProductivity';
+import {
+  isAiConversation,
+  filterHumanConversations,
+  applyConversationUpdatedToList,
+  applyMessageNewUnknownConversation,
+  mergeHumanConversationState,
+  skipFetchForAiConversation,
+} from './chatPageListGuards.js';
 
 const QUICK_EMOJIS = ['😊', '👍', '❤️', '🔥', '🎉', '🚀', '⭐', '🤝', '📋', '👌'];
 
@@ -137,6 +149,17 @@ const ChatPage = ({ role: propRole }) => {
     if (location.pathname.startsWith('/attendee')) return 'ATTENDEE';
     return user?.role || 'ORGANIZER';
   }, [propRole, location.pathname, user?.role]);
+
+  // 'Prestige Planner AI' entry: ATTENDEE/ORGANIZER only, and only when both the build flag and the aiChat
+  // capability are on (absent, not locked, otherwise). AI conversations never enter the human list or quotas.
+  const aiCapabilities = useAiCapabilities();
+  const showAiEntry =
+    (currentRole === 'ATTENDEE' || currentRole === 'ORGANIZER') &&
+    isAiBuildEnabled(import.meta.env) &&
+    aiCapabilities.states?.aiChat?.enabled === true;
+  const aiDeepLink = new URLSearchParams(location.search).get('ai') === '1' || location.state?.openAi === true;
+  const [aiChoice, setAiChoice] = useState({ key: location.key, open: aiDeepLink });
+  const aiOpen = showAiEntry && (aiChoice.key === location.key ? aiChoice.open : aiDeepLink);
 
   const navMenuItems = useMemo(() => {
     if (currentRole === 'VENDOR') {
@@ -245,6 +268,8 @@ const ChatPage = ({ role: propRole }) => {
   const skipAutoScrollRef = useRef(false);
   const listRequestRef = useRef(0);
   const conversationsRef = useRef([]);
+  // AI_CHAT ids seen on this page: their message:new frames never fetch a human conversation detail.
+  const knownAiConversationIdsRef = useRef(new Set());
   const activeConvIdRef = useRef(null);
   const recentFilterRef = useRef(recentFilter);
   const messageLoadRequestRef = useRef(new Map());
@@ -514,8 +539,9 @@ const ChatPage = ({ role: propRole }) => {
 
   const mapConversationWithPresence = useCallback(
     (rawConv, existing = null) => {
+      if (!rawConv || rawConv.type === 'AI_CHAT') return null;
       const mapped = mapConversation(rawConv, user?.id, currentRole, existing);
-      if (!mapped) return null;
+      if (!mapped || mapped.type === 'AI_CHAT') return null;
       const cachedPresence = chatSocket.getPresence(mapped.partnerId);
       if (cachedPresence) {
         return {
@@ -579,13 +605,8 @@ const ChatPage = ({ role: propRole }) => {
   // Upsert a single backend conversation row into state
   const upsertConversationState = useCallback(
     (rawConv) => {
-      if (!rawConv?.id) return;
-      setConversations((prev) => {
-        const existing = prev.find((c) => c.id === rawConv.id) || null;
-        const mapped = mapConversationWithPresence(rawConv, existing);
-        if (!existing) return [mapped, ...prev];
-        return prev.map((c) => (c.id === rawConv.id ? mapped : c));
-      });
+      if (!rawConv?.id || isAiConversation(rawConv)) return;
+      setConversations((prev) => mergeHumanConversationState(prev, rawConv, mapConversationWithPresence));
     },
     [mapConversationWithPresence]
   );
@@ -647,37 +668,40 @@ const ChatPage = ({ role: propRole }) => {
       const data = await chatService.listConversations({ filter: recentFilter, limit: 50 });
       if (requestId !== listRequestRef.current) return;
       const rawList = Array.isArray(data?.conversations) ? data.conversations : [];
+      const humanRawList = filterHumanConversations(rawList);
 
       setNextCursor(data?.nextCursor || null);
       setHasMoreConversations(Boolean(data?.hasMore));
 
       setConversations((prev) => {
         const prevById = new Map(prev.map((c) => [c.id, c]));
-        return rawList.map((raw) =>
-          mapConversationWithPresence(raw, prevById.get(raw.id) || null)
-        );
+        return humanRawList
+          .map((raw) => mapConversationWithPresence(raw, prevById.get(raw.id) || null))
+          .filter(Boolean);
       });
 
       setActiveConvId((prevId) => {
-        if (targetConversationId && rawList.some((c) => c.id === targetConversationId)) {
+        if (targetConversationId && humanRawList.some((c) => c.id === targetConversationId)) {
           return targetConversationId;
         }
-        if (prevId && rawList.some((c) => c.id === prevId)) {
+        if (prevId && humanRawList.some((c) => c.id === prevId)) {
           return prevId;
         }
-        return targetConversationId || rawList[0]?.id || null;
+        return targetConversationId || humanRawList[0]?.id || null;
       });
       setNowTick(Date.now());
 
       // If targetConversationId was not in the first page, fetch its detail directly
-      if (targetConversationId && !rawList.some((c) => c.id === targetConversationId)) {
+      if (targetConversationId && !humanRawList.some((c) => c.id === targetConversationId)) {
         try {
           const detail = await chatService.getConversation(targetConversationId);
           if (requestId === listRequestRef.current && detail?.conversation) {
-            upsertConversationState({
-              ...detail.conversation,
-              participants: detail.participants || [],
-            });
+            if (!isAiConversation(detail.conversation)) {
+              upsertConversationState({
+                ...detail.conversation,
+                participants: detail.participants || [],
+              });
+            }
           }
         } catch {
           // Ignore if detail fetch fails
@@ -721,13 +745,17 @@ const ChatPage = ({ role: propRole }) => {
       });
       if (requestId !== listRequestRef.current) return;
       const rawList = Array.isArray(data?.conversations) ? data.conversations : [];
+      const humanRawList = filterHumanConversations(rawList);
       setNextCursor(data?.nextCursor || null);
       setHasMoreConversations(Boolean(data?.hasMore));
 
       setConversations((prev) => {
         const byId = new Map(prev.map((c) => [c.id, c]));
-        for (const raw of rawList) {
-          byId.set(raw.id, mapConversationWithPresence(raw, byId.get(raw.id) || null));
+        for (const raw of humanRawList) {
+          const mapped = mapConversationWithPresence(raw, byId.get(raw.id) || null);
+          if (mapped && !isAiConversation(mapped)) {
+            byId.set(raw.id, mapped);
+          }
         }
         return Array.from(byId.values());
       });
@@ -744,8 +772,8 @@ const ChatPage = ({ role: propRole }) => {
   }, [conversations, activeConvId]);
 
   useEffect(() => {
-    activeConvIdRef.current = activeConversation?.id || activeConvId || null;
-  }, [activeConversation?.id, activeConvId]);
+    activeConvIdRef.current = aiOpen ? null : activeConversation?.id || activeConvId || null;
+  }, [activeConversation?.id, activeConvId, aiOpen]);
 
   // Catch-up sync via GET /conversations/{id}/messages?sinceSeq=...
   const syncConversationSinceSeq = useCallback(
@@ -959,29 +987,34 @@ const ChatPage = ({ role: propRole }) => {
 
       const existingConv = conversationsRef.current.find((c) => c.id === convId);
       if (!existingConv) {
+        if (skipFetchForAiConversation(knownAiConversationIdsRef.current, rawMsg)) return;
         chatService
           .getConversation(convId)
           .then((detail) => {
             if (!detail?.conversation) return;
+            if (isAiConversation(detail.conversation)) {
+              knownAiConversationIdsRef.current.add(convId);
+              return;
+            }
             const mappedConv = mapConversationWithPresence({
               ...detail.conversation,
               participants: detail.participants || [],
             });
+            if (!mappedConv || isAiConversation(mappedConv)) return;
             const convWithMsg = {
               ...mappedConv,
               messages: mergeMessagesBySeq(mappedConv.messages || [], [mapped]),
             };
             if (recentFilterRef.current === 'pinned' && !convWithMsg.isPinned) return;
-            setConversations((prev) => {
-              if (prev.some((c) => c.id === convId)) {
-                return prev.map((c) =>
-                  c.id === convId
-                    ? { ...c, messages: mergeMessagesBySeq(c.messages || [], [mapped]) }
-                    : c
-                );
-              }
-              return [convWithMsg, ...prev];
-            });
+            setConversations((prev) =>
+              applyMessageNewUnknownConversation(
+                prev,
+                detail.conversation,
+                convWithMsg,
+                recentFilterRef.current,
+                mergeMessagesBySeq
+              )
+            );
           })
           .catch(() => {});
         return;
@@ -1070,43 +1103,15 @@ const ChatPage = ({ role: propRole }) => {
     const unsubConvUpdated = chatSocket.on('conversation:updated', (payload) => {
       const raw = payload?.conversation || payload;
       if (!raw?.id) return;
+      if (raw.type === 'AI_CHAT' || isAiConversation(raw)) return;
       const isCurrentlyActive = raw.id === activeConvIdRef.current;
 
       setConversations((prev) => {
-        const existing = prev.find((c) => c.id === raw.id) || null;
-        const mapped = mapConversationWithPresence(raw, existing);
-        if (!mapped) return prev;
-
-        if (recentFilterRef.current === 'pinned' && !mapped.isPinned) {
-          return prev.filter((c) => c.id !== raw.id);
-        }
-        if (recentFilterRef.current === 'unread' && mapped.unreadCount <= 0 && !isCurrentlyActive) {
-          return prev.filter((c) => c.id !== raw.id);
-        }
-        if (
-          recentFilterRef.current === 'open' &&
-          (mapped.contextType !== 'EVENT' || mapped.handlingStatus !== 'OPEN') &&
-          !isCurrentlyActive
-        ) {
-          return prev.filter((c) => c.id !== raw.id);
-        }
-        if (
-          recentFilterRef.current === 'pre_sale' &&
-          (mapped.contextType !== 'EVENT' || mapped.partnerBadge !== 'PRE_SALE') &&
-          !isCurrentlyActive
-        ) {
-          return prev.filter((c) => c.id !== raw.id);
-        }
-        if (
-          recentFilterRef.current === 'ticket_holder' &&
-          (mapped.contextType !== 'EVENT' || mapped.partnerBadge !== 'TICKET_HOLDER') &&
-          !isCurrentlyActive
-        ) {
-          return prev.filter((c) => c.id !== raw.id);
-        }
-
-        if (!existing) return [mapped, ...prev];
-        return prev.map((c) => (c.id === raw.id ? mapped : c));
+        if (raw.type === 'AI_CHAT' || isAiConversation(raw)) return prev;
+        return applyConversationUpdatedToList(prev, raw, mapConversationWithPresence, {
+          recentFilter: recentFilterRef.current,
+          isCurrentlyActive,
+        });
       });
       if (isCurrentlyActive) {
         setNowTick(Date.now());
@@ -1228,7 +1233,7 @@ const ChatPage = ({ role: propRole }) => {
 
   // Trigger initial load when switching conversations, and only mark read up to contiguously displayed seq
   useEffect(() => {
-    if (!activeConversation?.id) return;
+    if (aiOpen || !activeConversation?.id) return;
     const convId = activeConversation.id;
     if (!activeConversation.messagesLoaded) {
       loadConversationMessages(convId);
@@ -1276,6 +1281,7 @@ const ChatPage = ({ role: propRole }) => {
     activeDisplayedSeq,
     loadConversationMessages,
     computeUnreadCountAfterRead,
+    aiOpen,
   ]);
 
   // Load older messages using `beforeSeq` cursor
@@ -1601,6 +1607,12 @@ const ChatPage = ({ role: propRole }) => {
     setNowTick(Date.now());
     setActiveConvId(id);
     setMaskedWarningBanner(false);
+    setAiChoice({ key: location.key, open: false });
+  };
+
+  const handleSelectAi = () => {
+    if (activeConversation?.id) stopOutgoingTyping(activeConversation.id);
+    setAiChoice({ key: location.key, open: true });
   };
 
   const handleComposerChange = (nextValue) => {
@@ -2434,6 +2446,7 @@ const ChatPage = ({ role: propRole }) => {
 
             {/* Conversation Items List */}
             <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 no-scrollbar">
+              {showAiEntry && <AiChatTabEntry active={aiOpen} onSelect={handleSelectAi} />}
               {isLoadingList && conversations.length === 0 ? (
                 <div className="py-12 text-center text-slate-400">
                   <RotateCw className="h-6 w-6 mx-auto mb-2 animate-spin text-[#0066ff]" />
@@ -2481,7 +2494,7 @@ const ChatPage = ({ role: propRole }) => {
               ) : (
                 <>
                   {filteredConversations.map((conv) => {
-                    const isActive = conv.id === activeConvId;
+                    const isActive = !aiOpen && conv.id === activeConvId;
 
                     return (
                       <div
@@ -2657,7 +2670,12 @@ const ChatPage = ({ role: propRole }) => {
           {/* COLUMN 2: CENTER MAIN CHAT STREAM                        */}
           {/* ======================================================== */}
           <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
-            {!activeConversation ? (
+            {aiOpen ? (
+              <AiConversationPanel
+                variant="tab"
+                className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden"
+              />
+            ) : !activeConversation ? (
               <div className="flex flex-1 flex-col items-center justify-center p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 shadow-xs">
                 <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-50 text-[#0066ff] mb-4">
                   <MessageSquare className="h-8 w-8" />
@@ -3456,7 +3474,7 @@ const ChatPage = ({ role: propRole }) => {
           {/* ======================================================== */}
           {/* COLUMN 3: RIGHT COLLAPSIBLE SIDEBAR                      */}
           {/* ======================================================== */}
-          {isDetailSidebarOpen && activeConversation && (
+          {isDetailSidebarOpen && !aiOpen && activeConversation && (
             <div className="flex w-72 2xl:w-80 shrink-0 flex-col rounded-2xl bg-white p-4 shadow-xs dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-y-auto no-scrollbar animate-in slide-in-from-right duration-200">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
