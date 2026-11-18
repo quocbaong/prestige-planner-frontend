@@ -205,138 +205,178 @@ const OrganizerSchedulePage = () => {
 
         {/* Days Header */}
         {viewMode !== 'day' && (
-          <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/30">
-            {['THỨ 2', 'THỨ 3', 'THỨ 4', 'THỨ 5', 'THỨ 6', 'THỨ 7', 'CHỦ NHẬT'].map((day, i) => (
-              <div key={i} className={`py-3 text-center text-[10px] font-black uppercase tracking-widest ${i === 6 ? 'text-primary' : 'text-slate-400'}`}>
-                {day}
+          <div className="overflow-x-auto custom-scrollbar">
+            <div className="min-w-[700px] lg:min-w-full">
+              <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/30">
+                {['THỨ 2', 'THỨ 3', 'THỨ 4', 'THỨ 5', 'THỨ 6', 'THỨ 7', 'CHỦ NHẬT'].map((day, i) => (
+                  <div key={i} className={`py-3 text-center text-[10px] font-black uppercase tracking-widest ${i === 6 ? 'text-primary' : 'text-slate-400'}`}>
+                    {day}
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
           </div>
         )}
 
         {/* Days Grid - Month View */}
         {viewMode === 'month' && (
-          <div className="grid grid-cols-7 auto-rows-[85px] xl:auto-rows-[100px] divide-x divide-y divide-slate-100/60">
-            {days.map((dayObj, i) => (
-              <Motion.div
-                key={i}
-                whileHover={dayObj.events && dayObj.events.length > 0 ? { scale: 1.02, zIndex: 10 } : {}}
-                onClick={() => dayObj.events && dayObj.events.length > 0 && setSelectedDay(dayObj)}
-                className={`p-2 xl:p-3 relative transition-all duration-200 group
-                    ${(dayObj.isPrevMonth || dayObj.isNextMonth) ? 'bg-slate-50/30' : 'bg-white'}
-                    ${dayObj.events && dayObj.events.length > 0
-                    ? 'cursor-pointer hover:bg-indigo-50/60'
-                    : ''}
-                  `}
-              >
-                <div className="flex justify-between items-start">
-                  <div className="flex items-center gap-2">
-                    {dayObj.isToday ? (
-                      <span className="w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-200">
-                        {dayObj.date}
-                      </span>
-                    ) : (
-                      <span className={`font-bold text-sm ml-1 ${(dayObj.isPrevMonth || dayObj.isNextMonth) ? 'text-slate-300' : 'text-slate-700'}`}>
-                        {dayObj.date}
-                      </span>
-                    )}
-                  </div>
-                  {dayObj.hasDot && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-1"></span>
-                  )}
-                </div>
+          <div className="overflow-x-auto custom-scrollbar">
+            <div className="min-w-[700px] lg:min-w-full">
+              <div className="grid grid-cols-7 auto-rows-[85px] xl:auto-rows-[100px] divide-x divide-y divide-slate-100/60">
+                {days.map((dayObj, i) => (
+                  <Motion.div
+                    key={i}
+                    whileHover={dayObj.events && dayObj.events.length > 0 ? { scale: 1.02, zIndex: 10 } : {}}
+                    onClick={() => dayObj.events && dayObj.events.length > 0 && setSelectedDay(dayObj)}
+                    className={`p-2 xl:p-3 relative transition-all duration-200 group
+                        ${(dayObj.isPrevMonth || dayObj.isNextMonth) ? 'bg-slate-50/30' : 'bg-white'}
+                        ${dayObj.events && dayObj.events.length > 0
+                        ? 'cursor-pointer hover:bg-indigo-50/60'
+                        : ''}
+                      `}
+                  >
+                    <div className="flex justify-between items-start">
+                      <div className="flex items-center gap-2">
+                        {dayObj.isToday ? (
+                          <span className="w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-200">
+                            {dayObj.date}
+                          </span>
+                        ) : (
+                          <span className={`font-bold text-sm ml-1 ${(dayObj.isPrevMonth || dayObj.isNextMonth) ? 'text-slate-300' : 'text-slate-700'}`}>
+                            {dayObj.date}
+                          </span>
+                        )}
+                      </div>
+                      {dayObj.hasDot && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-1"></span>
+                      )}
+                    </div>
 
-                {/* Event Dot Indicators */}
-                {dayObj.events && dayObj.events.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1 px-1">
-                    {dayObj.events.slice(0, 3).map((event, idx) => (
-                      <span
-                        key={idx}
-                        className={`w-2 h-2 rounded-full inline-block ${event.style.includes('bg-primary') ? 'bg-primary' :
-                            event.style.includes('fuchsia') ? 'bg-fuchsia-400' :
-                              event.style.includes('indigo') ? 'bg-indigo-400' :
-                                'bg-slate-400'
-                          }`}
-                      />
-                    ))}
-                    {dayObj.events.length > 3 && (
-                      <span className="text-[9px] font-black text-slate-400">+{dayObj.events.length - 3}</span>
+                    {/* Event Dot Indicators */}
+                    {dayObj.events && dayObj.events.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1 px-1">
+                        {dayObj.events.slice(0, 3).map((event, idx) => (
+                          <span
+                            key={idx}
+                            className={`w-2 h-2 rounded-full inline-block ${event.style.includes('bg-primary') ? 'bg-primary' :
+                                event.style.includes('fuchsia') ? 'bg-fuchsia-400' :
+                                  event.style.includes('indigo') ? 'bg-indigo-400' :
+                                    'bg-slate-400'
+                              }`}
+                          />
+                        ))}
+                        {dayObj.events.length > 3 && (
+                          <span className="text-[9px] font-black text-slate-400">+{dayObj.events.length - 3}</span>
+                        )}
+                      </div>
                     )}
-                  </div>
-                )}
-              </Motion.div>
-            ))}
+                  </Motion.div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
         {/* Days Grid - Week View */}
         {viewMode === 'week' && (
-          <div className="grid grid-cols-7 min-h-[300px] xl:min-h-[400px] divide-x divide-slate-100/60 bg-white">
-            {(() => {
-              const startOfWeek = new Date(currentDate);
-              const day = startOfWeek.getDay();
-              const diff = (day === 0 ? 6 : day - 1);
-              startOfWeek.setDate(startOfWeek.getDate() - diff);
+          <div className="overflow-x-auto custom-scrollbar">
+            <div className="min-w-[700px] lg:min-w-full">
+              <div className="grid grid-cols-7 min-h-[300px] xl:min-h-[400px] divide-x divide-slate-100/60 bg-white">
+                {(() => {
+                  const startOfWeek = new Date(currentDate);
+                  const day = startOfWeek.getDay();
+                  const diff = (day === 0 ? 6 : day - 1);
+                  startOfWeek.setDate(startOfWeek.getDate() - diff);
 
-              return Array.from({ length: 7 }).map((_, i) => {
-                const d = new Date(startOfWeek);
-                d.setDate(d.getDate() + i);
-                const existingDay = days.find(dayObj =>
-                  dayObj.fullDate.getDate() === d.getDate() &&
-                  dayObj.fullDate.getMonth() === d.getMonth()
-                );
-                return existingDay || { date: d.getDate().toString(), fullDate: d, events: [] };
-              }).map((dayObj, i) => (
-                <div key={i} className="p-4 relative group transition-colors hover:bg-slate-50/50">
-                  <div className="flex justify-between items-start mb-6">
-                    <div className="flex items-center gap-2">
-                      {dayObj.isToday ? (
-                        <div className="flex items-center gap-3">
-                          <span className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-black text-lg shadow-md shadow-indigo-200">
-                            {dayObj.date}
-                          </span>
-                          <span className="text-[10px] font-black text-primary uppercase tracking-widest">Hôm nay</span>
-                        </div>
-                      ) : (
-                        <span className="font-black text-xl text-slate-700 ml-1">
-                          {dayObj.date}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Events */}
-                  <div className="space-y-3 mt-2">
-                    {dayObj.events && dayObj.events.map((event, idx) => (
-                      <Motion.div
-                        key={idx}
-                        whileHover={{ scale: 1.02 }}
-                        className={`px-4 py-3 rounded-2xl text-sm cursor-pointer transition-all ${event.style}`}
-                      >
-                        <div className="font-bold mb-1">{event.title}</div>
-                        {event.time && <div className="text-xs opacity-80 font-medium">{event.time}</div>}
-                        {event.location && (
-                          <div className="flex items-center gap-1 mt-2 opacity-90">
-                            <span className="material-symbols-outlined text-[14px]">{event.icon || 'location_on'}</span>
-                            <span className="text-xs font-medium truncate">{event.location}</span>
-                          </div>
-                        )}
-                        {event.subtitle && <div className="text-xs opacity-70 font-medium mt-1">{event.subtitle}</div>}
-                        {event.avatars && (
-                          <div className="flex items-center gap-1 mt-3">
-                            <div className="flex -space-x-2">
-                              <img src="https://i.pravatar.cc/100?u=1" className="w-6 h-6 rounded-full border-2 border-white" alt="avatar" />
-                              <img src="https://i.pravatar.cc/100?u=2" className="w-6 h-6 rounded-full border-2 border-white" alt="avatar" />
+                  return Array.from({ length: 7 }).map((_, i) => {
+                    const d = new Date(startOfWeek);
+                    d.setDate(d.getDate() + i);
+                    const existingDay = days.find(dayObj =>
+                      dayObj.fullDate.getDate() === d.getDate() &&
+                      dayObj.fullDate.getMonth() === d.getMonth()
+                    );
+                    return existingDay || { date: d.getDate().toString(), fullDate: d, events: [] };
+                  }).map((dayObj, i) => (
+                    <div key={i} className="p-3 xl:p-4 relative group transition-colors hover:bg-slate-50/50 min-w-0 flex flex-col">
+                      <div className="flex justify-between items-start mb-4">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {dayObj.isToday ? (
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-8 h-8 xl:w-9 xl:h-9 rounded-full bg-primary text-white flex items-center justify-center font-black text-sm xl:text-base shadow-sm shadow-indigo-200 shrink-0">
+                                {dayObj.date}
+                              </span>
+                              <span className="text-[10px] font-black text-primary uppercase tracking-widest truncate">Hôm nay</span>
                             </div>
-                            <span className="text-xs font-bold text-primary ml-1 bg-indigo-50 px-2 py-0.5 rounded-md">+2</span>
-                          </div>
-                        )}
-                      </Motion.div>
-                    ))}
-                  </div>
-                </div>
-              ));
-            })()}
+                          ) : (
+                            <span className="font-black text-lg xl:text-xl text-slate-700 ml-1">
+                              {dayObj.date}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Events */}
+                      <div className="space-y-2.5 mt-1 min-w-0 w-full">
+                        {dayObj.events && dayObj.events.map((event, idx) => {
+                          const isPrimary = event.style && event.style.includes('bg-primary');
+                          return (
+                            <Motion.div
+                              key={idx}
+                              whileHover={{ scale: 1.02 }}
+                              className={`p-3 rounded-2xl text-xs cursor-pointer transition-all min-w-0 w-full overflow-hidden shadow-xs hover:shadow-md ${event.style}`}
+                            >
+                              <div
+                                className="font-bold text-[13px] leading-snug mb-1 line-clamp-2 break-all break-words [overflow-wrap:anywhere]"
+                                title={event.title}
+                              >
+                                {event.title}
+                              </div>
+
+                              {event.time && (
+                                <div className="text-[11px] opacity-85 font-semibold flex items-center gap-1 mb-1.5 truncate">
+                                  <span className="material-symbols-outlined text-[13px] shrink-0">schedule</span>
+                                  <span className="truncate">{event.time}</span>
+                                </div>
+                              )}
+
+                              {event.location && (
+                                <div className="flex items-center gap-1 opacity-90 min-w-0 mb-1.5">
+                                  <span className="material-symbols-outlined text-[13px] shrink-0">{event.icon || 'location_on'}</span>
+                                  <span className="text-[11px] font-medium truncate min-w-0" title={event.location}>{event.location}</span>
+                                </div>
+                              )}
+
+                              {event.subtitle && (
+                                <div
+                                  className="text-[11px] opacity-75 font-medium leading-relaxed line-clamp-2 break-all break-words [overflow-wrap:anywhere] mt-1"
+                                  title={event.subtitle}
+                                >
+                                  {event.subtitle}
+                                </div>
+                              )}
+
+                              {event.avatars && (
+                                <div className="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-current/15">
+                                  <div className="flex -space-x-1.5 shrink-0">
+                                    <img src="https://i.pravatar.cc/100?u=1" className="w-5 h-5 rounded-full border border-white shadow-xs" alt="avatar" />
+                                    <img src="https://i.pravatar.cc/100?u=2" className="w-5 h-5 rounded-full border border-white shadow-xs" alt="avatar" />
+                                  </div>
+                                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                                    isPrimary ? 'bg-white/20 text-white backdrop-blur-xs' : 'bg-slate-200/80 text-slate-700'
+                                  }`}>
+                                    +2
+                                  </span>
+                                </div>
+                              )}
+                            </Motion.div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ));
+                })()}
+              </div>
+            </div>
           </div>
         )}
 
@@ -389,14 +429,14 @@ const OrganizerSchedulePage = () => {
                               key={ev.id || idx}
                               initial={{ opacity: 0, x: -10 }}
                               animate={{ opacity: 1, x: 0 }}
-                              className="absolute top-3 left-0 right-10 p-5 rounded-2xl bg-white border border-slate-200 shadow-[0_4px_20px_rgba(0,0,0,0.05)] text-slate-800 z-10 hover:shadow-lg hover:border-primary/30 transition-all cursor-pointer group"
+                              className="absolute top-3 left-0 right-10 p-5 rounded-2xl bg-white border border-slate-200 shadow-[0_4px_20px_rgba(0,0,0,0.05)] text-slate-800 z-10 hover:shadow-lg hover:border-primary/30 transition-all cursor-pointer group min-w-0"
                             >
-                              <div className="flex justify-between items-start">
-                                <div>
-                                  <div className="font-black text-lg mb-1 font-headline group-hover:text-primary transition-colors">{ev.title}</div>
-                                  <div className="text-xs text-slate-500 font-medium flex items-center gap-2">
-                                    <span className="material-symbols-outlined text-[14px]">schedule</span>
-                                    {startTimeStr} - {endTimeStr} • {ev.venue || ev.city || 'Online'}
+                              <div className="flex justify-between items-start min-w-0">
+                                <div className="min-w-0 flex-1 pr-4">
+                                  <div className="font-black text-lg mb-1 font-headline group-hover:text-primary transition-colors line-clamp-1 break-all break-words" title={ev.title}>{ev.title}</div>
+                                  <div className="text-xs text-slate-500 font-medium flex items-center gap-2 truncate min-w-0">
+                                    <span className="material-symbols-outlined text-[14px] shrink-0">schedule</span>
+                                    <span className="truncate">{startTimeStr} - {endTimeStr} • {ev.venue || ev.city || 'Online'}</span>
                                   </div>
                                 </div>
                                 <div className="flex -space-x-2">
@@ -588,9 +628,9 @@ const OrganizerSchedulePage = () => {
                               'bg-slate-400'
                         }`} />
 
-                      <div className="bg-white rounded-2xl py-3.5 px-5 pl-7 border border-slate-200/60 shadow-sm group-hover:shadow-xl group-hover:shadow-indigo-500/10 transition-all duration-300">
-                        <div className="flex justify-between items-start mb-1.5">
-                          <h5 className="font-black text-slate-800 text-sm leading-snug group-hover:text-primary transition-colors pr-2">{event.title}</h5>
+                      <div className="bg-white rounded-2xl py-3.5 px-5 pl-7 border border-slate-200/60 shadow-sm group-hover:shadow-xl group-hover:shadow-indigo-500/10 transition-all duration-300 min-w-0">
+                        <div className="flex justify-between items-start mb-1.5 min-w-0">
+                          <h5 className="font-black text-slate-800 text-sm leading-snug group-hover:text-primary transition-colors pr-2 line-clamp-2 break-all break-words min-w-0 flex-1" title={event.title}>{event.title}</h5>
                           {event.time && (
                             <span className="text-[9px] font-black bg-slate-50 px-1.5 py-0.5 rounded-lg border border-slate-100 text-slate-500 shadow-sm shrink-0 mt-0.5">
                               {event.time.split(' - ')[0]}
@@ -598,11 +638,11 @@ const OrganizerSchedulePage = () => {
                           )}
                         </div>
 
-                        <div className="flex flex-wrap gap-x-5 gap-y-2">
+                        <div className="flex flex-wrap gap-x-5 gap-y-2 min-w-0">
                           {event.location && (
-                            <div className="flex items-center gap-1.5 text-slate-500">
-                              <span className="material-symbols-outlined text-[16px] text-primary">location_on</span>
-                              <span className="text-xs font-bold">{event.location}</span>
+                            <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
+                              <span className="material-symbols-outlined text-[16px] text-primary shrink-0">location_on</span>
+                              <span className="text-xs font-bold truncate max-w-[200px]" title={event.location}>{event.location}</span>
                             </div>
                           )}
                           {event.time && (
