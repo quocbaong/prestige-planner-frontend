@@ -6,9 +6,9 @@
  * aiChatApi, chatSocket, useAuth, and useAiCapabilities.
  *
  * References:
- * - Implementation Plan §8.1, §9 (P2 FE)
+ * - Implementation Plan §8.1, §9 (AI chat FE)
  * - Business Spec §4, §16, §17, AC-01, AC-02, AC-61, BR-04
- * - API Contract §8, §9, §15.1, §15.3, P0 History redaction
+ * - API Contract §8, §9, §15.1, §15.3, History redaction
  * - User Decisions 13 & 14
  */
 

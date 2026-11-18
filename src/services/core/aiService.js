@@ -5,7 +5,7 @@
  * to the application's Axios HTTP client instance and Vite build-time environment variables.
  *
  * References:
- * - Implementation Plan §8.1, §8.3, §9 P1/P2 FE
+ * - Implementation Plan §8.1, §8.3, §9 (AI FE)
  * - API Contract §3, §12
  */
 

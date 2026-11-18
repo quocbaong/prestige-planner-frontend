@@ -4,9 +4,9 @@
  *
  * Built against committed contract fixtures. No network calls, no live integration.
  * References:
- * - Implementation Plan §8.1, §9 (P0 FE)
- * - Business Spec §16, P0 history decision, AC-61
- * - API Contract §9, §15.3, P0 History redaction
+ * - Implementation Plan §8.1, §9 (AI run state FE)
+ * - Business Spec §16, history decision, AC-61
+ * - API Contract §9, §15.3, History redaction
  */
 
 export const RUN_STATUSES = Object.freeze({

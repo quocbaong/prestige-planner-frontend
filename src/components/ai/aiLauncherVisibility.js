@@ -15,7 +15,7 @@ export function shouldShowAiLauncher({ user, pathname, aiChatEnabled, buildEnabl
 }
 
 /**
- * Opens the AI popup from anywhere (e.g. a future 'Hỏi AI về sự kiện' button, P3) without prop drilling.
+ * Opens the AI popup from anywhere (e.g. a future 'Hỏi AI về sự kiện' button) without prop drilling.
  * The launcher subscribes; with no launcher mounted (hidden) the call is a no-op.
  */
 const listeners = new Set();

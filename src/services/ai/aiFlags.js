@@ -5,7 +5,7 @@
  * Fails closed (defaults to false) when missing, undefined, or not strictly 'true'.
  *
  * References:
- * - Implementation Plan §9 P1 FE
+ * - Implementation Plan §9 (capabilities and usage FE)
  * - API Contract §12
  */
 
