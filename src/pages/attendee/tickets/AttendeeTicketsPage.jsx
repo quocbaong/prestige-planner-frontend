@@ -29,6 +29,7 @@ import {
   User,
   Sparkles,
   Lock,
+  Smartphone,
   X
 } from 'lucide-react';
 import { registrationService } from '@/services/attendee/registrationService';

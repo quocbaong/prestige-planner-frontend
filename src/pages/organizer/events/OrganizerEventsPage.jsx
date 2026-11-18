@@ -1672,7 +1672,7 @@ const OrganizerEventsPage = () => {
       </div>
 
       {/* Filters Area */}
-      <div className="bg-slate-50 rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4 border border-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
           {/* Status Filter Dropdown */}
           <div className="relative">
@@ -1781,13 +1781,12 @@ const OrganizerEventsPage = () => {
         <div className="relative group">
           <button
             onClick={() => setIsSortOpen(!isSortOpen)}
-            className="flex items-center justify-between gap-3 bg-white px-4 py-2.5 rounded-full border border-slate-200 shadow-sm hover:border-primary/30 transition-colors w-80"
+            className="flex items-center gap-2.5 bg-white px-4 py-2 rounded-full border border-slate-200 shadow-sm hover:border-primary/30 hover:bg-slate-50 transition-all text-sm font-medium"
           >
-            <div className="flex items-center gap-2 overflow-hidden">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">Sắp xếp:</span>
-              <span className="text-sm font-bold text-slate-900 truncate">{sortOption}</span>
-            </div>
-            <span className={`material-symbols-outlined text-slate-400 transition-transform duration-300 ${isSortOpen ? 'rotate-180' : ''}`}>expand_more</span>
+            <span className="material-symbols-outlined text-sm text-slate-400">sort</span>
+            <span className="text-slate-500 whitespace-nowrap">Sắp xếp:</span>
+            <span className="font-bold text-slate-900 truncate">{sortOption}</span>
+            <span className={`material-symbols-outlined text-slate-400 text-sm transition-transform duration-300 ${isSortOpen ? 'rotate-180' : ''}`}>expand_more</span>
           </button>
 
           <AnimatePresence>
