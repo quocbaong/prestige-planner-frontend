@@ -16,7 +16,6 @@ import {
   CheckCircle2,
   Clock,
   ChevronRight,
-  Bot,
   PieChart as PieChartIcon,
   Loader2,
   FileText
@@ -813,26 +812,23 @@ const VendorReportsPage = () => {
         </div>
       </section>
 
-      {/* 5. Gợi ý thông minh từ AI Vendor */}
+      {/* 5. Gợi ý chung (tĩnh) */}
       <section className="rounded-[30px] border border-primary/20 bg-gradient-to-r from-indigo-50/80 via-blue-50/50 to-sky-50/80 p-6 shadow-sm">
         <div className="flex items-start gap-4">
           <div className="rounded-2xl bg-primary p-3 text-white shadow-md shadow-primary/30">
-            <Bot className="h-6 w-6" />
+            <Sparkles className="h-6 w-6" />
           </div>
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                AI Business Assistant Insights
-              </span>
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                Phân tích dữ liệu thực tế
+                Gợi ý chung (tĩnh)
               </span>
             </div>
             <h3 className="text-base font-bold text-slate-900">
               Chiến lược tối ưu doanh thu cho dịch vụ của bạn
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed max-w-4xl">
-              Dựa trên dữ liệu booking thực tế từ các Organizer, nhu cầu đặt các gói dịch vụ chất lượng cao đang tăng trưởng mạnh. Đề xuất: Vendor nên duy trì tốc độ phản hồi nhanh, cập nhật hình ảnh dự án thực tế sau các buổi diễn để nâng cao tỷ lệ hoàn tất hợp đồng và nhận thêm đánh giá 5 sao.
+              Nhu cầu đặt các gói dịch vụ chất lượng cao thường có xu hướng tăng trưởng. Đề xuất: Vendor nên duy trì tốc độ phản hồi nhanh, cập nhật hình ảnh dự án sau các buổi diễn để nâng cao tỷ lệ hoàn tất hợp đồng và nhận thêm đánh giá 5 sao.
             </p>
           </div>
         </div>

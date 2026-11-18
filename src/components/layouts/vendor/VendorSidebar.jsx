@@ -5,7 +5,6 @@ import {
   BriefcaseBusiness,
   ShoppingBag,
   MessageSquare,
-  Bot,
   BarChart3,
   HelpCircle,
 } from 'lucide-react';
@@ -92,7 +91,6 @@ const VendorSidebar = ({ isCollapsed = false }) => {
     { icon: BriefcaseBusiness, label: 'Dịch vụ', path: '/vendor/services' },
     { icon: ShoppingBag, label: 'Đơn hàng', path: '/vendor/orders' },
     { icon: MessageSquare, label: 'Tin nhắn', path: '/vendor/chat', badge: chatUnreadCount },
-    { icon: Bot, label: 'AI hỗ trợ', path: '/vendor/ai' },
     { icon: BarChart3, label: 'Báo cáo', path: '/vendor/reports' },
     { icon: HelpCircle, label: 'Hỗ trợ', path: '/vendor/help' },
   ];

@@ -8,6 +8,7 @@ import LandingPage from '@/pages/public/landing/LandingPage';
 import OrganizerLayout from '@/components/layouts/organizer/OrganizerLayout';
 import VendorLayout from '@/components/layouts/vendor/VendorLayout';
 import { useAuth } from '@/stores/useAuth';
+import { AiChatLauncher } from '@/components/ai/AiChatLauncher.jsx';
 
 // Fallback hiển thị bên trong <Outlet/> của layout, nên không dùng h-screen
 // (sẽ đẩy tràn vùng nội dung) — khác với spinner toàn trang của ProtectedRoute.
@@ -187,7 +188,6 @@ const AppRouter = () => {
           <Route path="dashboard" element={<VendorDashboardPage />} />
           <Route path="services" element={<VendorServicesPage />} />
           <Route path="orders" element={<VendorOrdersPage />} />
-          <Route path="ai" element={<VendorDashboardPage />} />
           <Route path="reports" element={<VendorReportsPage />} />
           <Route path="settings" element={<VendorSettingsPage />} />
           <Route path="help" element={<SupportPage />} />
@@ -222,6 +222,8 @@ const AppRouter = () => {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      {/* Floating AI button: every route, signed-in ATTENDEE only; renders nothing otherwise. */}
+      <AiChatLauncher />
     </Router>
   );
 };
