@@ -20,7 +20,10 @@ import {
   ChevronsRight,
   ChevronDown,
   Sparkles,
-  PieChart
+  PieChart,
+  User,
+  Users,
+  Settings
 } from 'lucide-react';
 
 const FilterDropdown = ({ label, value, onChange, options }) => (
@@ -149,12 +152,17 @@ const GlobalEventsPage = () => {
                   : 'Đã hoàn tất';
         const joined = Number(event.currentAttendees || 0);
         const total = Number(event.maxAttendees || 0);
+        const orgName = event.organizerName || event.organizer?.name || event.organizer?.organizationName || event.organizer?.fullName || event.organizationName || 'Prestige Events JSC';
         return {
           dbId: event.id,
           id: event.slug || event.id,
           name: event.title,
           image: eventService.getEventImageUrl(event) || 'https://images.unsplash.com/photo-1540575861501-7ad05823c9f5?auto=format&fit=crop&q=80&w=200',
-          organizer: { name: event.organizerName || '—', role: 'Verified', avatar: 'https://ui-avatars.com/api/?name=Organizer' },
+          organizer: {
+            name: orgName,
+            role: 'Verified',
+            avatar: event.organizer?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(orgName)}&background=6366f1&color=fff&size=128`
+          },
           status: { text: statusText },
           joined: { current: joined, total, percent: total ? Math.round((joined / total) * 100) : 0 },
           date: event.startDate ? new Date(event.startDate).toLocaleDateString('vi-VN') : '--',
@@ -590,22 +598,52 @@ const GlobalEventsPage = () => {
             </div>
           ) : (
             <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/75">
-                  <th className="px-6 py-4 w-12">
+              <thead className="bg-slate-50/90 border-y border-slate-200/80 sticky top-0 z-10 select-none">
+                <tr className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                  <th className="px-6 py-4.5 w-12">
                     <input
                       type="checkbox"
-                      className="rounded-lg accent-primary w-4 h-4 cursor-pointer"
+                      className="rounded-md accent-primary w-4 h-4 cursor-pointer transition-all"
                       checked={events.length > 0 && selectedIds.length === events.length}
                       onChange={handleToggleSelectAll}
                     />
                   </th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider">Sự kiện & ID</th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider">Người tổ chức</th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider">Trạng thái</th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider text-center">Tham gia</th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider">Thời gian</th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase text-slate-400 tracking-wider text-right">Thao tác</th>
+                  <th className="px-6 py-4.5 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 text-slate-600">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Sự kiện & ID</span>
+                    </div>
+                  </th>
+                  <th className="px-6 py-4.5 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 text-slate-600">
+                      <User className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Người tổ chức</span>
+                    </div>
+                  </th>
+                  <th className="px-6 py-4.5 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 text-slate-600">
+                      <Activity className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Trạng thái</span>
+                    </div>
+                  </th>
+                  <th className="px-6 py-4.5 whitespace-nowrap text-center">
+                    <div className="flex items-center justify-center gap-1.5 text-slate-600">
+                      <Users className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Tham gia</span>
+                    </div>
+                  </th>
+                  <th className="px-6 py-4.5 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 text-slate-600">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Thời gian</span>
+                    </div>
+                  </th>
+                  <th className="px-6 py-4.5 whitespace-nowrap text-right">
+                    <div className="flex items-center justify-end gap-1.5 text-slate-600">
+                      <Settings className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Thao tác</span>
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -680,7 +718,7 @@ const GlobalEventsPage = () => {
                         <p className="text-xs font-bold text-slate-800">{row.date}</p>
                         <p className="text-[11px] text-slate-400 font-medium mt-0.5">{row.time}</p>
                       </td>
-                      <td className="px-6 py-5" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-6 py-5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-1.5">
                           {row.status.text === 'Chờ phê duyệt' && (
                             <button
