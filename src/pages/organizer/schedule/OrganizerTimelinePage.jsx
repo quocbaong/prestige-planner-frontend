@@ -226,6 +226,28 @@ const OrganizerTimelinePage = () => {
     return 'UPCOMING';
   };
 
+  // Get contextual Vietnamese event status
+  const getEventStatusText = (ev) => {
+    if (!ev) return '';
+    if (ev.status === 'DRAFT') return 'Bản nháp';
+    if (ev.status === 'CANCELLED') return 'Đã hủy';
+
+    const now = Date.now();
+    const start = ev.startDate ? Date.parse(ev.startDate) : null;
+    const end = ev.endDate ? Date.parse(ev.endDate) : (start ? start + 4 * 3600 * 1000 : null);
+
+    if (ev.status === 'COMPLETED' || (end && end < now)) {
+      return 'Đã kết thúc';
+    }
+    if (start && end && start <= now && now <= end) {
+      return 'Đang diễn ra';
+    }
+    if (start && start > now) {
+      return 'Sắp diễn ra';
+    }
+    return 'Đang mở';
+  };
+
   // Open modal for create or edit
   const handleOpenModal = (item = null) => {
     if (item) {
@@ -353,9 +375,7 @@ const OrganizerTimelinePage = () => {
                 <option value="">Chưa có sự kiện nào</option>
               ) : (
                 events.map(ev => {
-                  const statusText = ev.status === 'PUBLISHED' ? 'Đã xuất bản' :
-                                     ev.status === 'LIVE' ? 'Đang diễn ra' :
-                                     ev.status === 'COMPLETED' ? 'Đã kết thúc' : 'Bản nháp';
+                  const statusText = getEventStatusText(ev);
                   const dateText = ev.startDate ? new Date(ev.startDate).toLocaleDateString('vi-VN') : 'Chưa định ngày';
                   return (
                     <option key={ev.id} value={ev.id}>
@@ -379,9 +399,7 @@ const OrganizerTimelinePage = () => {
         <div className="min-w-0 max-w-3xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold mb-3 border border-indigo-100/60">
             <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
-            {activeEvent.status === 'PUBLISHED' ? 'Sự kiện Đã Công Bố' :
-             activeEvent.status === 'LIVE' ? 'Sự kiện Đang Diễn Ra' :
-             activeEvent.status === 'COMPLETED' ? 'Sự kiện Đã Hoàn Thành' : 'Sự kiện Bản Nháp'}
+            Sự kiện {getEventStatusText(activeEvent)}
           </div>
 
           <h2
