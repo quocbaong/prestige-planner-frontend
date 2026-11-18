@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { eventService } from '@/services/events/eventService';
 
 const OrganizerSchedulePage = () => {
+  const navigate = useNavigate();
   const [viewMode, setViewMode] = useState('month');
   const [currentDate, setCurrentDate] = useState(new Date()); // Ngày hiện tại thực tế
   const [selectedDay, setSelectedDay] = useState(null); // for modal
@@ -464,90 +466,175 @@ const OrganizerSchedulePage = () => {
           const upcomingEvent = realEvents.find(e => new Date(e.startDate) >= new Date()) || realEvents[0];
           const completedCount = realEvents.filter(e => e.status === 'COMPLETED').length;
           const pendingCount = realEvents.filter(e => e.status === 'PUBLISHED' || e.status === 'DRAFT').length;
+          const totalAttendees = realEvents.reduce((sum, e) => sum + (e.maxAttendees || e.currentAttendees || 0), 0);
+          const completionRate = realEvents.length > 0 ? Math.round((completedCount / realEvents.length) * 100) : 0;
 
           return (
             <>
-              {/* Highlight Card */}
-              <div className="lg:col-span-2 bg-white rounded-[2.5rem] p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 hover:shadow-xl transition-all duration-500 group">
-                <div className="flex-1 flex flex-col justify-between min-w-0 w-full">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-600 text-xs font-bold px-3.5 py-1.5 rounded-full mb-4 uppercase tracking-wider">
-                      <span className="material-symbols-outlined text-[16px]">stars</span>
+              {/* Highlight Card - Large Hero Banner Design */}
+              <div className="lg:col-span-2 bg-white rounded-[2.5rem] overflow-hidden shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 hover:shadow-xl transition-all duration-500 group flex flex-col justify-between">
+                {/* Large Top Banner */}
+                <div className="w-full h-[200px] sm:h-[230px] md:h-[250px] relative overflow-hidden bg-slate-900 shrink-0">
+                  <img
+                    src={upcomingEvent && upcomingEvent.bannerUrl ? upcomingEvent.bannerUrl : "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200"}
+                    alt={upcomingEvent?.title || 'Sự kiện'}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000"
+                    onError={(e) => {
+                      e.currentTarget.src = "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200";
+                    }}
+                  />
+                  {/* Subtle top and bottom gradients */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/30 pointer-events-none" />
+
+                  {/* Badges on Banner */}
+                  <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-md text-primary text-xs font-black px-4 py-1.5 rounded-full shadow-md uppercase tracking-wider">
+                      <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>stars</span>
                       Điểm nhấn sắp tới
                     </span>
-                    <h3 className="text-2xl md:text-3xl font-black text-slate-900 mb-3 font-headline tracking-tight leading-snug break-words line-clamp-2" title={upcomingEvent?.title}>
+
+                    {upcomingEvent?.category && (
+                      <span className="bg-slate-900/70 backdrop-blur-md text-white border border-white/20 text-xs font-bold px-3.5 py-1.5 rounded-full shadow-sm">
+                        {upcomingEvent.category}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Bottom overlay tag */}
+                  <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between text-white text-xs font-bold">
+                    <span className="inline-flex items-center gap-1.5 bg-black/40 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-white/10">
+                      <span className="material-symbols-outlined text-[16px] text-amber-400">calendar_today</span>
+                      {upcomingEvent && upcomingEvent.startDate ? new Date(upcomingEvent.startDate).toLocaleDateString('vi-VN') : '15 - 17 Tháng 4'}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 bg-emerald-500/90 backdrop-blur-md text-white px-3.5 py-1.5 rounded-xl border border-emerald-400/30">
+                      <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                      Sắp diễn ra
+                    </span>
+                  </div>
+                </div>
+
+                {/* Card Body */}
+                <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between">
+                  <div>
+                    <h3
+                      className="text-xl sm:text-2xl font-black text-slate-900 mb-2.5 font-headline tracking-tight leading-snug break-all break-words line-clamp-2 group-hover:text-primary transition-colors"
+                      title={upcomingEvent?.title}
+                    >
                       {upcomingEvent ? upcomingEvent.title : 'Đại nhạc hội Indigo Summer 2026'}
                     </h3>
-                    <p className="text-slate-500 font-medium mb-6 leading-relaxed line-clamp-2 break-words text-sm">
-                      {upcomingEvent ? upcomingEvent.shortDesc || upcomingEvent.description : 'Sự kiện âm nhạc lớn nhất năm với sự góp mặt của hơn 20 nghệ sĩ nổi tiếng toàn quốc.'}
+
+                    <p className="text-slate-600 font-medium leading-relaxed line-clamp-2 break-all break-words text-xs sm:text-sm mb-5">
+                      {upcomingEvent ? upcomingEvent.shortDesc || upcomingEvent.description || 'Chưa có mô tả chi tiết cho sự kiện này.' : 'Sự kiện âm nhạc lớn nhất năm với sự góp mặt của hơn 20 nghệ sĩ nổi tiếng toàn quốc.'}
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="inline-flex items-center gap-2 bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-100 font-bold text-slate-700 text-xs shadow-xs">
-                      <span className="material-symbols-outlined text-indigo-600 text-[18px]">calendar_today</span>
-                      {upcomingEvent && upcomingEvent.startDate ? new Date(upcomingEvent.startDate).toLocaleDateString('vi-VN') : '15 - 17 Tháng 4'}
+                  {/* Pills List - Rộng rãi, hiển thị đầy đủ thông tin */}
+                  <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-slate-100">
+                    <div className="inline-flex items-center gap-2 bg-slate-50 hover:bg-slate-100/80 px-3.5 py-2 rounded-xl border border-slate-200/60 font-bold text-slate-700 text-xs shadow-2xs transition-colors">
+                      <span className="material-symbols-outlined text-primary text-[17px]">calendar_today</span>
+                      <span>
+                        {upcomingEvent && upcomingEvent.startDate ? new Date(upcomingEvent.startDate).toLocaleDateString('vi-VN') : '15 - 17 Tháng 4'}
+                      </span>
                     </div>
-                    <div className="inline-flex items-center gap-2 bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-100 font-bold text-slate-700 text-xs shadow-xs">
-                      <span className="material-symbols-outlined text-indigo-600 text-[18px]">group</span>
-                      {upcomingEvent ? `${upcomingEvent.maxAttendees || 500} Khách` : '2,500 Khách'}
+
+                    <div className="inline-flex items-center gap-2 bg-slate-50 hover:bg-slate-100/80 px-3.5 py-2 rounded-xl border border-slate-200/60 font-bold text-slate-700 text-xs shadow-2xs transition-colors">
+                      <span className="material-symbols-outlined text-primary text-[17px]">group</span>
+                      <span>
+                        {upcomingEvent ? `${upcomingEvent.maxAttendees || 500} Khách` : '2,500 Khách'}
+                      </span>
                     </div>
+
                     {upcomingEvent?.venue && (
-                      <div className="inline-flex items-center gap-2 bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-100 font-bold text-slate-700 text-xs shadow-xs max-w-[200px]">
-                        <span className="material-symbols-outlined text-indigo-600 text-[18px] shrink-0">location_on</span>
-                        <span className="truncate">{upcomingEvent.venue}</span>
+                      <div className="inline-flex items-center gap-2 bg-slate-50 hover:bg-slate-100/80 px-3.5 py-2 rounded-xl border border-slate-200/60 font-bold text-slate-700 text-xs shadow-2xs transition-colors max-w-full">
+                        <span className="material-symbols-outlined text-primary text-[17px] shrink-0">location_on</span>
+                        <span title={upcomingEvent.venue}>
+                          {upcomingEvent.venue}
+                        </span>
                       </div>
                     )}
                   </div>
                 </div>
-
-                {/* Right Media Frame */}
-                <div className="w-full md:w-[280px] lg:w-[320px] h-[200px] md:h-[220px] rounded-3xl overflow-hidden shrink-0 shadow-sm border border-slate-100 relative group-hover:shadow-md transition-all duration-500 bg-slate-100">
-                  <img
-                    src={upcomingEvent && upcomingEvent.bannerUrl ? upcomingEvent.bannerUrl : "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&q=80&w=800"}
-                    alt={upcomingEvent?.title || 'Sự kiện'}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                    onError={(e) => {
-                      e.currentTarget.src = "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&q=80&w=800";
-                    }}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent pointer-events-none" />
-                  <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white text-[11px] font-bold">
-                    <span className="bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-xl border border-white/20 truncate max-w-[180px]">
-                      {upcomingEvent?.category || 'Sự kiện'}
-                    </span>
-                  </div>
-                </div>
               </div>
 
-              {/* Stats Card */}
-              <div className="bg-[#5c46e5] rounded-[2.5rem] p-8 md:p-10 text-white shadow-xl shadow-indigo-200 relative overflow-hidden group cursor-pointer flex flex-col justify-between">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10 group-hover:bg-white/20 transition-all duration-500"></div>
+              {/* Stats Card - Balanced, Rich, No Empty Gaps */}
+              <div className="bg-[#5c46e5] rounded-[2.5rem] p-6 sm:p-7 text-white shadow-xl shadow-indigo-200/50 relative overflow-hidden group flex flex-col justify-between">
+                <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16 group-hover:bg-white/15 transition-all duration-700 pointer-events-none"></div>
 
-                <div>
-                  <p className="text-[10px] font-black opacity-80 uppercase tracking-widest mb-2">Thống kê nhanh</p>
-                  <h3 className="text-2xl font-black mb-8 font-headline">Dự án hoạt động</h3>
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[10px] font-black opacity-85 uppercase tracking-widest text-indigo-100">Thống kê hoạt động</span>
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                  </div>
+                  <h3 className="text-xl sm:text-2xl font-black mb-5 font-headline tracking-tight">Tổng quan sự kiện</h3>
 
-                  <div className="grid grid-cols-2 gap-6 mb-8">
-                    <div>
-                      <p className="text-4xl font-black mb-1">{realEvents.length}</p>
-                      <p className="text-xs font-medium opacity-80">Tổng sự kiện</p>
+                  {/* 4-Grid Metrics */}
+                  <div className="grid grid-cols-2 gap-3 mb-5">
+                    <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/10 hover:bg-white/15 transition-colors">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-indigo-100">Tổng sự kiện</span>
+                        <span className="material-symbols-outlined text-[17px] text-white/80">calendar_month</span>
+                      </div>
+                      <p className="text-2xl sm:text-3xl font-black text-white">{realEvents.length}</p>
                     </div>
-                    <div>
-                      <p className="text-xl font-bold mb-1 pt-3">{completedCount}</p>
-                      <p className="text-[10px] font-medium opacity-80 uppercase tracking-wider">Đã hoàn thành</p>
+
+                    <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/10 hover:bg-white/15 transition-colors">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-indigo-100">Đã xong</span>
+                        <span className="material-symbols-outlined text-[17px] text-emerald-300">task_alt</span>
+                      </div>
+                      <p className="text-2xl sm:text-3xl font-black text-white">{completedCount}</p>
+                    </div>
+
+                    <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/10 hover:bg-white/15 transition-colors">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-indigo-100">Sắp tới</span>
+                        <span className="material-symbols-outlined text-[17px] text-amber-300">schedule</span>
+                      </div>
+                      <p className="text-2xl sm:text-3xl font-black text-white">{pendingCount}</p>
+                    </div>
+
+                    <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/10 hover:bg-white/15 transition-colors">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-indigo-100">Quy mô khách</span>
+                        <span className="material-symbols-outlined text-[17px] text-purple-200">group</span>
+                      </div>
+                      <p className="text-xl sm:text-2xl font-black text-white truncate">
+                        {totalAttendees > 0 ? totalAttendees.toLocaleString('vi-VN') : '2,500'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Progress Bar Widget */}
+                  <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/10 mb-4">
+                    <div className="flex items-center justify-between text-xs font-bold mb-2">
+                      <span className="text-indigo-100 flex items-center gap-1.5">
+                        <span className="material-symbols-outlined text-[16px] text-emerald-300">trending_up</span>
+                        Tiến độ hoàn thành
+                      </span>
+                      <span className="font-black text-emerald-300">{completionRate}%</span>
+                    </div>
+                    <div className="w-full bg-black/25 h-2.5 rounded-full overflow-hidden p-0.5">
+                      <div
+                        className="bg-gradient-to-r from-emerald-400 to-teal-300 h-full rounded-full transition-all duration-1000 shadow-sm"
+                        style={{ width: `${Math.max(6, completionRate)}%` }}
+                      />
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-white/20 pt-6">
-                  <div>
-                    <p className="text-3xl font-black mb-1">{pendingCount}</p>
-                    <p className="text-[10px] font-medium opacity-80 uppercase tracking-wider">Đang chờ</p>
+                {/* Footer Action */}
+                <div className="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-100">
+                    <span className="material-symbols-outlined text-[16px] text-white">event_available</span>
+                    <span>{pendingCount} sự kiện cần quản lý</span>
                   </div>
-                  <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center backdrop-blur-md group-hover:bg-white group-hover:text-primary transition-all duration-300 shadow-inner">
-                    <span className="material-symbols-outlined">trending_up</span>
-                  </div>
+                  <button
+                    onClick={() => navigate('/organizer/events')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-primary font-bold text-xs hover:bg-indigo-50 transition-all shadow-sm group-hover:translate-x-0.5"
+                  >
+                    <span>Quản lý</span>
+                    <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                  </button>
                 </div>
               </div>
             </>
