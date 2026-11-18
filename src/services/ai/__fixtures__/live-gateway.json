@@ -1,0 +1,278 @@
+{
+  "_source": "Real responses captured in a browser through the local Gateway (http://localhost:8080) on 2026-11-18 during the FE-07 live pass. Each case keeps the request detail that caused it.",
+  "idempotencyKeyTooLong": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chat/ai/conversations",
+      "headers": {
+        "Idempotency-Key": "ai-conv-90526d1f-1415-4e55-be3c-554174410dd2-general-1794957159550-py1tknf"
+      },
+      "body": {
+        "locale": "vi-VN"
+      }
+    },
+    "status": 422,
+    "body": {
+      "code": "AI_INPUT_INVALID",
+      "message": "Invalid Idempotency-Key",
+      "correlationId": "1e01bda4-0756-4908-98d8-30de6ec26291",
+      "details": []
+    }
+  },
+  "historyLastPage": {
+    "request": {
+      "method": "GET",
+      "path": "/api/v1/chat/conversations/{id}/messages?limit=50"
+    },
+    "status": 200,
+    "body": {
+      "messages": [
+        {
+          "id": "5a0d3ba9-1abe-42e5-acff-6588629921aa",
+          "conversation_id": "ce7f4fa6-98e1-497c-a996-46a5aeb604cd",
+          "seq": "2",
+          "sender_id": "AI_ASSISTANT",
+          "sender_role": "AI_ASSISTANT",
+          "client_message_id": "5a0d3ba9-1abe-42e5-acff-6588629921aa",
+          "kind": "TEXT",
+          "body": "Chào bạn! Tôi có thể hỗ trợ khi bạn tham dự sự kiện, nhưng chỉ trong phạm vi thông tin có nguồn:\n\n- **Lên kế hoạch & sắp xếp lịch trình** tham dự sự kiện\n- **Giải đáp thông tin** về sự kiện dựa trên tài liệu chính thức (chương trình, địa điểm, hướng dẫn tham dự…)\n- **Hỗ trợ chuẩn bị** (danh sách việc cần làm, câu hỏi cần hỏi ban tổ chức)\n\nTôi **không thể** xác nhận thay đổi chính sách, hoàn tiền, tình trạng còn chỗ hay giá vé nếu không có nguồn — khi thiếu thông tin, tôi sẽ nói rõ để bạn kiểm tra với ban tổ chức.\n\nBạn muốn hỏi về sự kiện cụ thể nào?",
+          "payload": {
+            "cards": [],
+            "runId": "e42fb23c-c827-4366-99e9-6d1bf3958b1b",
+            "turnId": "6f574d4c-2023-455b-81f4-54e20f6d5d1d",
+            "outcome": "ANSWERED",
+            "citations": [],
+            "schemaVersion": 1
+          },
+          "moderation_status": "CLEAN",
+          "created_at": "2026-11-17T23:15:09.725Z",
+          "contentStatus": "AVAILABLE"
+        },
+        {
+          "id": "86937c44-2ccd-4910-a8d3-b587c729ea49",
+          "conversation_id": "ce7f4fa6-98e1-497c-a996-46a5aeb604cd",
+          "seq": "1",
+          "sender_id": "90526d1f-1415-4e55-be3c-554174410dd2",
+          "sender_role": "ATTENDEE",
+          "client_message_id": "c77f4a2a-1b78-4186-ac2e-b15ed7adfd34",
+          "kind": "TEXT",
+          "body": "Xin chào, Prestige Planner giúp tôi những gì khi tham dự sự kiện? Trả lời ngắn gọn.",
+          "payload": null,
+          "moderation_status": "CLEAN",
+          "created_at": "2026-11-17T23:15:06.668Z",
+          "aiTurn": {
+            "id": "6f574d4c-2023-455b-81f4-54e20f6d5d1d",
+            "currentRun": {
+              "id": "e42fb23c-c827-4366-99e9-6d1bf3958b1b",
+              "turnId": "6f574d4c-2023-455b-81f4-54e20f6d5d1d",
+              "attempt": 1,
+              "status": "SUCCEEDED",
+              "deliveryStatus": "COMMITTED",
+              "retryOfRunId": null,
+              "errorCode": null,
+              "retryable": null,
+              "deadlineAt": "2026-11-17T23:16:36.668Z",
+              "messageId": "5a0d3ba9-1abe-42e5-acff-6588629921aa",
+              "version": 3,
+              "createdAt": "2026-11-17T23:15:06.668Z",
+              "updatedAt": "2026-11-17T23:15:09.725Z"
+            },
+            "acceptedMessageId": "5a0d3ba9-1abe-42e5-acff-6588629921aa"
+          }
+        }
+      ],
+      "hasMore": false,
+      "nextBeforeSeq": null
+    }
+  },
+  "socketTurn": {
+    "_note": "One sent question: the POST and its 201, then the Socket.IO frames in real arrival order as [event, payload]. ai:status QUEUED arrived before the user's own message:new.",
+    "sendRequest": {
+      "method": "POST",
+      "path": "/api/v1/chat/conversations/{id}/messages",
+      "body": {
+        "clientMessageId": "017de822-5b78-494c-809a-deb8dbdd29c0",
+        "kind": "TEXT",
+        "body": "Một câu: có nên mang sạc dự phòng khi đi sự kiện không?"
+      }
+    },
+    "sendResponse": {
+      "status": 201,
+      "body": {
+        "message": {
+          "id": "181b34c8-ef84-418b-aa88-185725c7faea",
+          "conversation_id": "ce7f4fa6-98e1-497c-a996-46a5aeb604cd",
+          "seq": "9",
+          "sender_id": "90526d1f-1415-4e55-be3c-554174410dd2",
+          "sender_role": "ATTENDEE",
+          "client_message_id": "017de822-5b78-494c-809a-deb8dbdd29c0",
+          "kind": "TEXT",
+          "body": "Một câu: có nên mang sạc dự phòng khi đi sự kiện không?",
+          "payload": null,
+          "moderation_status": "CLEAN",
+          "created_at": "2026-11-17T23:21:55.171Z"
+        },
+        "aiRun": {
+          "id": "ce01199f-35bb-4832-845a-3fc3d45d1fb2",
+          "turnId": "a788eeb4-d0ee-4923-af84-ba670dd312d5",
+          "attempt": 1,
+          "status": "QUEUED",
+          "deliveryStatus": "PENDING",
+          "retryOfRunId": null,
+          "errorCode": null,
+          "retryable": null,
+          "deadlineAt": "2026-11-17T23:23:25.171Z",
+          "messageId": null,
+          "version": 1,
+          "createdAt": "2026-11-17T23:21:55.171Z",
+          "updatedAt": "2026-11-17T23:21:55.171Z"
+        },
+        "correlationId": "e5fe1740-01a8-4325-82b3-45168bbdaa8e"
+      }
+    },
+    "frames": [
+      [
+        "ai:status",
+        {
+          "conversationId": "ce7f4fa6-98e1-497c-a996-46a5aeb604cd",
+          "turnId": "a788eeb4-d0ee-4923-af84-ba670dd312d5",
+          "runId": "ce01199f-35bb-4832-845a-3fc3d45d1fb2",
+          "attempt": 1,
+          "status": "QUEUED",
+          "deliveryStatus": "PENDING",
+          "version": 1,
+          "updatedAt": "2026-11-17T23:21:55.171Z"
+        }
+      ],
+      [
+        "message:new",
+        {
+          "message": {
+            "id": "181b34c8-ef84-418b-aa88-185725c7faea",
+            "conversation_id": "ce7f4fa6-98e1-497c-a996-46a5aeb604cd",
+            "seq": "9",
+            "sender_id": "90526d1f-1415-4e55-be3c-554174410dd2",
+            "sender_role": "ATTENDEE",
+            "client_message_id": "017de822-5b78-494c-809a-deb8dbdd29c0",
+            "kind": "TEXT",
+            "body": "Một câu: có nên mang sạc dự phòng khi đi sự kiện không?",
+            "payload": null,
+            "moderation_status": "CLEAN",
+            "created_at": "2026-11-17T23:21:55.171Z"
+          }
+        }
+      ],
+      [
+        "ai:status",
+        {
+          "conversationId": "ce7f4fa6-98e1-497c-a996-46a5aeb604cd",
+          "turnId": "a788eeb4-d0ee-4923-af84-ba670dd312d5",
+          "runId": "ce01199f-35bb-4832-845a-3fc3d45d1fb2",
+          "attempt": 1,
+          "status": "RUNNING",
+          "deliveryStatus": "PENDING",
+          "version": 2,
+          "updatedAt": "2026-11-17T23:21:57.801Z"
+        }
+      ],
+      [
+        "message:new",
+        {
+          "message": {
+            "id": "b12ecae6-28e6-433c-a3a8-3ba848a36089",
+            "conversation_id": "ce7f4fa6-98e1-497c-a996-46a5aeb604cd",
+            "seq": "10",
+            "sender_id": "AI_ASSISTANT",
+            "sender_role": "AI_ASSISTANT",
+            "client_message_id": "b12ecae6-28e6-433c-a3a8-3ba848a36089",
+            "kind": "TEXT",
+            "body": "Có — mang sạc dự phòng là lựa chọn hợp lý để đảm bảo thiết bị đủ pin, nhưng bạn nên kiểm tra quy định của ban tổ chức và của địa điểm về vật dụng được mang vào.",
+            "payload": {
+              "cards": [],
+              "runId": "ce01199f-35bb-4832-845a-3fc3d45d1fb2",
+              "turnId": "a788eeb4-d0ee-4923-af84-ba670dd312d5",
+              "outcome": "ANSWERED",
+              "citations": [],
+              "schemaVersion": 1
+            },
+            "moderation_status": "CLEAN",
+            "created_at": "2026-11-17T23:21:58.830Z"
+          }
+        }
+      ],
+      [
+        "ai:status",
+        {
+          "conversationId": "ce7f4fa6-98e1-497c-a996-46a5aeb604cd",
+          "turnId": "a788eeb4-d0ee-4923-af84-ba670dd312d5",
+          "runId": "ce01199f-35bb-4832-845a-3fc3d45d1fb2",
+          "attempt": 1,
+          "status": "SUCCEEDED",
+          "deliveryStatus": "COMMITTED",
+          "version": 3,
+          "updatedAt": "2026-11-17T23:21:58.830Z"
+        }
+      ]
+    ]
+  },
+  "createReplayOfArchived": {
+    "_note": "After the conversation was archived, reopening replayed the stored create Idempotency-Key and got the creation snapshot (aiLifecycle OPEN) of a conversation that is ARCHIVED on the server.",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chat/ai/conversations",
+      "headers": {
+        "Idempotency-Key": "conv-95218d0d-1ef8-4d5f-ac47-e1880aba4043"
+      },
+      "body": {
+        "locale": "vi-VN"
+      }
+    },
+    "status": 200,
+    "body": {
+      "id": "31068071-df4c-4b4e-8a23-161098265cae",
+      "type": "AI_CHAT",
+      "locale": "vi-VN",
+      "context": null,
+      "version": 1,
+      "createdAt": "2026-11-17T23:22:57.492Z",
+      "updatedAt": "2026-11-17T23:22:57.492Z",
+      "aiLifecycle": "OPEN"
+    }
+  },
+  "sendToArchived": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chat/conversations/{id}/messages"
+    },
+    "status": 409,
+    "body": {
+      "code": "CONVERSATION_ARCHIVED",
+      "message": "Conversation is archived",
+      "correlationId": "b8becc4c-86b2-45e4-a21a-e7f053f45fec",
+      "details": []
+    }
+  },
+  "quotaExceeded": {
+    "_note": "Retry-After exists only as a header (exposed by Gateway CORS); the body has no seconds. The UI showed the reopen time 27s after the response.",
+    "request": {
+      "method": "POST",
+      "path": "/api/v1/chat/conversations/{id}/messages"
+    },
+    "status": 429,
+    "headers": {
+      "retry-after": "27",
+      "access-control-expose-headers": "X-Correlation-Id, Retry-After, Location"
+    },
+    "body": {
+      "code": "AI_QUOTA_EXCEEDED",
+      "message": "AI quota exceeded",
+      "correlationId": "3489b254-98bb-4753-9cfc-ba7fd21306fe",
+      "details": [
+        {
+          "field": "quota",
+          "reason": "BURST_LIMIT"
+        }
+      ]
+    }
+  }
+}
