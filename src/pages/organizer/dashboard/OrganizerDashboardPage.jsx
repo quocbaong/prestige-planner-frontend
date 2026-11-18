@@ -393,28 +393,6 @@ const OrganizerDashboardPage = () => {
               ))}
             </div>
           </div>
-
-          <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 rounded-[2.5rem] text-white relative overflow-hidden shadow-2xl">
-            <div className="absolute top-[-50px] right-[-50px] w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl"></div>
-            <h3 className="text-xs font-black mb-4 relative z-10 uppercase tracking-widest opacity-80">Gói dịch vụ</h3>
-            <div className="flex items-center justify-between mb-2 relative z-10">
-              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Dung lượng</span>
-              <span className="text-xs font-black text-indigo-400">85%</span>
-            </div>
-            <div className="w-full bg-white/5 rounded-full h-1.5 mb-6 relative z-10 overflow-hidden shadow-inner">
-              <Motion.div
-                initial={{ width: 0 }}
-                animate={{ width: '85%' }}
-                transition={{ duration: 1.5, ease: "easeOut" }}
-                className="bg-gradient-to-r from-indigo-500 to-blue-400 h-full rounded-full shadow-[0_0_15px_rgba(79,70,229,0.5)]"
-              ></Motion.div>
-            </div>
-            <div className="flex justify-center relative z-10">
-              <button className="px-8 py-2.5 bg-white text-indigo-600 rounded-xl text-[11px] font-black hover:bg-indigo-50 hover:scale-105 hover:-translate-y-0.5 hover:shadow-[0_10px_20px_rgba(79,70,229,0.3)] transition-all duration-300 uppercase tracking-widest active:scale-95">
-                Nâng cấp ngay
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </div>
