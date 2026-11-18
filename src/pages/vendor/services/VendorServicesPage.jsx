@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { eventService } from '@/services/events/eventService';
 import { useAuth } from '@/stores/useAuth';
@@ -19,7 +20,6 @@ import {
   Users,
   Calendar,
   Layers,
-  Sparkles,
   ArrowUpDown,
   Tag,
   DollarSign,
@@ -31,14 +31,22 @@ import {
   Check,
   TrendingUp,
   Image as ImageIcon,
-  Upload
+  Upload,
+  MessageSquare,
+  ShoppingBag,
+  MapPin,
+  Phone,
+  Volume2,
+  Newspaper,
+  Handshake,
+  Send
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 // Danh mục dịch vụ chuẩn theo mô hình Sàn giao dịch dịch vụ sự kiện
 const CATEGORIES = [
   { id: 'all', name: 'Tất cả danh mục', icon: Layers, count: 6 },
-  { id: 'sound_light', name: 'Âm thanh & Ánh sáng', icon: Sparkles, count: 2 },
+  { id: 'sound_light', name: 'Âm thanh & Ánh sáng', icon: Volume2, count: 2 },
   { id: 'stage_decor', name: 'Sân khấu & Trang trí', icon: Layers, count: 1 },
   { id: 'mc_host', name: 'MC & Hoạt náo', icon: Users, count: 1 },
   { id: 'media_photo', name: 'Quay phim & Chụp ảnh', icon: ImageIcon, count: 1 },
@@ -89,7 +97,20 @@ const statusStyles = {
 
 const VendorServicesPage = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [activeMainTab, setActiveMainTab] = useState('my_services'); // 'my_services' | 'market_requests'
   const [services, setServices] = useState([]);
+  const [marketRequests, setMarketRequests] = useState([]);
+  const [selectedRequestForProposal, setSelectedRequestForProposal] = useState(null);
+  const [isSubmittingProposal, setIsSubmittingProposal] = useState(false);
+  const [proposalForm, setProposalForm] = useState({
+    proposedPrice: '',
+    depositAmount: '',
+    scopeOfWork: '',
+    linkedServiceId: '',
+    notes: '',
+  });
+
   const [isLoading, setIsLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -99,7 +120,10 @@ const VendorServicesPage = () => {
   const loadServices = useCallback(async () => {
     try {
       setIsLoading(true);
-      const list = await marketplaceService.getVendorServices(statusFilter, user?.id);
+      const [list, reqs] = await Promise.all([
+        marketplaceService.getVendorServices(statusFilter, user?.id),
+        marketplaceService.getServiceRequests()
+      ]);
       const localReviews = typeof window !== 'undefined'
         ? JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]')
         : [];
@@ -118,6 +142,7 @@ const VendorServicesPage = () => {
         return srv;
       });
       setServices(updated);
+      setMarketRequests(Array.isArray(reqs) ? reqs : []);
     } catch (err) {
       console.error('Failed to load vendor services:', err);
       toast.error('Không thể tải danh sách dịch vụ của bạn');
@@ -128,11 +153,73 @@ const VendorServicesPage = () => {
 
   useEffect(() => {
     loadServices();
-    const unsubscribe = marketplaceService.subscribe(() => {
-      loadServices();
-    });
-    return () => unsubscribe();
+    const unsubServices = marketplaceService.subscribe(() => loadServices());
+    const unsubRequests = marketplaceService.subscribeRequests(() => loadServices());
+    const unsubProposals = marketplaceService.subscribeProposals(() => loadServices());
+    return () => {
+      unsubServices();
+      unsubRequests();
+      unsubProposals();
+    };
   }, [loadServices]);
+
+  // Handlers for Reverse Marketplace / RFP Proposals
+  const handleOpenProposalModal = (req) => {
+    setSelectedRequestForProposal(req);
+    const estPrice = req.budget || '';
+    setProposalForm({
+      proposedPrice: estPrice,
+      depositAmount: estPrice ? Math.round(Number(estPrice) * 0.3) : '',
+      scopeOfWork: '',
+      linkedServiceId: '',
+      notes: '',
+    });
+  };
+
+  const handleSubmitProposal = async (e) => {
+    e.preventDefault();
+    if (!proposalForm.proposedPrice || Number(proposalForm.proposedPrice) <= 0) {
+      toast.error('Vui lòng nhập giá chào thầu hợp lệ');
+      return;
+    }
+    if (!proposalForm.scopeOfWork.trim()) {
+      toast.error('Vui lòng mô tả phương án và thiết bị/dịch vụ bạn sẽ cung cấp');
+      return;
+    }
+
+    try {
+      setIsSubmittingProposal(true);
+      await marketplaceService.submitProposal({
+        requestId: selectedRequestForProposal.id,
+        vendorId: user?.id || 'VEN-001',
+        vendorName: user?.fullName || 'Đối Tác Cung Cấp Uy Tín',
+        vendorPhone: user?.phone || '0987654321',
+        vendorEmail: user?.email || 'vendor@prestige.vn',
+        vendorAvatar: user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100',
+        vendorRating: 5.0,
+        proposedPrice: Number(proposalForm.proposedPrice),
+        depositAmount: Number(proposalForm.depositAmount) || Math.round(Number(proposalForm.proposedPrice) * 0.3),
+        scopeOfWork: proposalForm.scopeOfWork.trim(),
+        serviceId: proposalForm.linkedServiceId || null,
+      });
+
+      toast.success(`🎉 Đã gửi báo giá tới Nhà tổ chức ${selectedRequestForProposal.organizerName} thành công!`);
+      setSelectedRequestForProposal(null);
+      await loadServices();
+    } catch (err) {
+      toast.error(err?.message || 'Có lỗi khi gửi báo giá');
+    } finally {
+      setIsSubmittingProposal(false);
+    }
+  };
+
+  const handleChatWithOrganizer = (req) => {
+    const navState = {
+      organizer: { id: req.organizerId, name: req.organizerName },
+      initialMessage: `Chào ${req.organizerName}, tôi là đại diện của ${user?.fullName || 'Nhà cung cấp'}. Chúng tôi đã xem bài đăng tìm kiếm "${req.title}" cho sự kiện "${req.eventName}" và muốn trao đổi tư vấn giải pháp chi tiết cho sự kiện của bạn.`
+    };
+    navigate('/vendor/chat', { state: navState });
+  };
 
   // Modals
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -232,6 +319,30 @@ const VendorServicesPage = () => {
     const totalBookings = services.reduce((acc, curr) => acc + (curr.bookingsCount || 0), 0);
     return { total, active, pending, totalBookings };
   }, [services]);
+
+  const formatVND = (price) => {
+    if (!price && price !== 0) return '0 ₫';
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+  };
+
+  const filteredRequests = useMemo(() => {
+    return marketRequests.filter((req) => {
+      const matchCategory =
+        selectedCategory === 'all' || req.category === selectedCategory;
+      const query = searchQuery.trim().toLowerCase();
+      const matchSearch =
+        !query ||
+        req.title?.toLowerCase().includes(query) ||
+        req.eventName?.toLowerCase().includes(query) ||
+        req.organizerName?.toLowerCase().includes(query) ||
+        req.description?.toLowerCase().includes(query);
+      return matchCategory && matchSearch;
+    });
+  }, [marketRequests, selectedCategory, searchQuery]);
+
+  const openRequestsCount = useMemo(() => {
+    return marketRequests.filter((r) => r.status === 'OPEN').length;
+  }, [marketRequests]);
 
   // Hành động Bật/Tắt trạng thái nhận khách
   const handleToggleStatus = async (id) => {
@@ -427,7 +538,56 @@ const VendorServicesPage = () => {
         </div>
       </section>
 
-      {/* 2. Bộ lọc, tìm kiếm và phân loại danh mục */}
+      {/* Main Tabs Navigation: Gói dịch vụ của tôi vs Bảng tin nhu cầu Organizer */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-2">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setActiveMainTab('my_services')}
+            className={`relative flex items-center gap-2.5 rounded-2xl px-5 py-3 text-sm font-bold transition-all ${
+              activeMainTab === 'my_services'
+                ? 'bg-primary text-white shadow-md shadow-primary/25'
+                : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200'
+            }`}
+          >
+            <BriefcaseBusiness className="h-4 w-4" />
+            <span>Gói dịch vụ của tôi</span>
+            <span
+              className={`ml-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                activeMainTab === 'my_services'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {services.length}
+            </span>
+          </button>
+
+          <button
+            onClick={() => setActiveMainTab('market_requests')}
+            className={`relative flex items-center gap-2.5 rounded-2xl px-5 py-3 text-sm font-bold transition-all ${
+              activeMainTab === 'market_requests'
+                ? 'bg-primary text-white shadow-md shadow-primary/25'
+                : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200'
+            }`}
+          >
+            <Newspaper className="h-4 w-4" />
+            <span>Bảng tin nhu cầu từ Nhà tổ chức</span>
+            <span
+              className={`ml-1 rounded-full px-2 py-0.5 text-xs font-black ${
+                activeMainTab === 'market_requests'
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              {openRequestsCount} mới
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {activeMainTab === 'my_services' && (
+        <>
+          {/* 2. Bộ lọc, tìm kiếm và phân loại danh mục */}
       <section className="flex flex-col gap-3 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         {/* Tìm kiếm */}
         <div className="relative flex-1">
@@ -700,6 +860,227 @@ const VendorServicesPage = () => {
           >
             Đặt lại bộ lọc
           </button>
+        </div>
+      )}
+        </>
+      )}
+
+      {/* ======================================================== */}
+      {/* BẢNG TIN NHU CẦU TỪ NHÀ TỔ CHỨC (REVERSE MARKETPLACE) */}
+      {/* ======================================================== */}
+      {activeMainTab === 'market_requests' && (
+        <div className="space-y-6">
+          {/* Danh mục lọc & Tìm kiếm */}
+          <section className="flex flex-col gap-3 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Tìm bài đăng theo tên sự kiện, từ khóa, nhà tổ chức..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+                <Layers className="h-3.5 w-3.5 text-slate-500" />
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+                >
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {/* Danh sách bài đăng nhu cầu */}
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-800">Danh sách yêu cầu tìm dịch vụ từ Nhà tổ chức</h2>
+              <span className="text-xs font-medium text-slate-500">
+                Hiển thị {filteredRequests.length} bài đăng
+              </span>
+            </div>
+
+            {filteredRequests.length === 0 ? (
+              <div className="rounded-[32px] border border-dashed border-slate-300 bg-white p-12 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                  <Search className="h-6 w-6" />
+                </div>
+                <h3 className="mt-4 text-base font-bold text-slate-800">Chưa có bài đăng nhu cầu nào phù hợp</h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Hãy thử đổi từ khóa tìm kiếm hoặc chọn danh mục khác.
+                </p>
+                <button
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('all');
+                  }}
+                  className="mt-4 rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                >
+                  Đặt lại bộ lọc
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-6 md:grid-cols-2">
+                {filteredRequests.map((req) => {
+                  const isOpen = req.status === 'OPEN';
+                  return (
+                    <div
+                      key={req.id}
+                      className="flex flex-col justify-between rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm transition hover:shadow-md"
+                    >
+                      <div className="space-y-4">
+                        {/* Header Card: Category, Status, Date */}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-xl bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+                            <Layers className="h-3 w-3" />
+                            {req.categoryName || 'Dịch vụ sự kiện'}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                isOpen
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              <span className={`h-1.5 w-1.5 rounded-full ${isOpen ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                              {isOpen ? 'Đang nhận báo giá' : req.status === 'FULFILLED' ? 'Đã chốt đối tác' : 'Đã đóng'}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              {new Date(req.createdAt).toLocaleDateString('vi-VN')}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Tiêu đề bài đăng */}
+                        <h3 className="text-lg font-bold text-slate-900 leading-snug">
+                          {req.title}
+                        </h3>
+
+                        {/* Thông tin sự kiện & Nhà tổ chức */}
+                        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 space-y-2 text-xs text-slate-600">
+                          <div className="flex items-center gap-2 font-medium text-slate-800">
+                            <span className="font-bold text-slate-500">Sự kiện:</span>
+                            <span className="truncate">{req.eventName}</span>
+                          </div>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-slate-500">
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                              {req.eventDate}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                              <span className="truncate max-w-[200px]">{req.eventVenue}</span>
+                            </span>
+                            {req.expectedAttendees && (
+                              <span className="inline-flex items-center gap-1">
+                                <Users className="h-3.5 w-3.5 text-slate-400" />
+                                {req.expectedAttendees} khách
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between border-t border-slate-200/60 pt-2">
+                            <div className="flex items-center gap-2">
+                              <img
+                                src={req.organizerAvatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100'}
+                                alt={req.organizerName}
+                                className="h-5 w-5 rounded-full object-cover"
+                              />
+                              <span className="font-bold text-slate-700">{req.organizerName}</span>
+                            </div>
+                            {req.organizerPhone && (
+                              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                                <Phone className="h-3 w-3" />
+                                {req.organizerPhone}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Mô tả chi tiết */}
+                        <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
+                          {req.description}
+                        </p>
+
+                        {/* Danh mục thiết bị/hạng mục mong muốn */}
+                        {req.requiredItems && req.requiredItems.length > 0 && (
+                          <div>
+                            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                              Hạng mục yêu cầu:
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {req.requiredItems.map((item, idx) => (
+                                <span
+                                  key={idx}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50/70 border border-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
+                                >
+                                  <Check className="h-3 w-3 text-indigo-500" />
+                                  {item}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Ngân sách kỳ vọng & Báo giá đã nhận */}
+                        <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+                          <div>
+                            <span className="block text-[11px] text-slate-400">Ngân sách dự kiến:</span>
+                            <span className="text-base font-black text-emerald-600">
+                              {formatVND(req.budget)}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="block text-[11px] text-slate-400">Số lượng báo giá:</span>
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700">
+                              <FileText className="h-3.5 w-3.5 text-primary" />
+                              {req.proposalCount || 0} báo giá
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Nút hành động */}
+                      <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
+                        <button
+                          type="button"
+                          onClick={() => handleChatWithOrganizer(req)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5 text-primary" />
+                          Nhắn tin thương lượng
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenProposalModal(req)}
+                          disabled={!isOpen}
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition shadow-sm ${
+                            isOpen
+                              ? 'bg-primary text-white hover:bg-primary/95 shadow-primary/20'
+                              : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                          }`}
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          Gửi báo giá / Đề xuất
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
@@ -1350,6 +1731,194 @@ const VendorServicesPage = () => {
                   className="rounded-2xl bg-primary px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition-all"
                 >
                   Lưu thay đổi
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL: Gửi báo giá / Đề xuất phương án cho bài đăng nhu cầu */}
+      {/* ======================================================== */}
+      {selectedRequestForProposal && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-sm animate-fade-in">
+          <div className="relative flex w-full max-w-2xl max-h-[90vh] flex-col rounded-[28px] border border-slate-200 bg-white shadow-2xl overflow-hidden">
+            {/* Header */}
+            <div className="flex items-start justify-between border-b border-slate-100 bg-white px-6 py-5 sm:px-8 shrink-0">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-3 py-0.5 text-xs font-bold text-amber-700">
+                  <Handshake className="h-3.5 w-3.5" />
+                  Đấu thầu / Đề xuất dịch vụ sự kiện
+                </span>
+                <h2 className="text-xl font-black text-slate-900 sm:text-2xl">
+                  Gửi Báo Giá & Phương Án Cung Cấp
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Gửi giải pháp của bạn trực tiếp tới Nhà tổ chức <strong>{selectedRequestForProposal.organizerName}</strong> cho sự kiện "{selectedRequestForProposal.eventName}".
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedRequestForProposal(null)}
+                className="rounded-full border border-slate-200 p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleSubmitProposal} className="flex flex-1 flex-col overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-6 py-5 sm:px-8 space-y-5">
+                {/* Tóm tắt yêu cầu từ Organizer */}
+                <div className="rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50/70 to-indigo-50/70 p-4">
+                  <p className="text-xs font-bold text-blue-900">
+                    Bài đăng: {selectedRequestForProposal.title}
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-600 sm:grid-cols-3">
+                    <div>
+                      <span className="text-slate-400 block">Ngày sự kiện:</span>
+                      <strong className="text-slate-700">{selectedRequestForProposal.eventDate}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Địa điểm:</span>
+                      <strong className="text-slate-700 truncate block">{selectedRequestForProposal.eventVenue}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Ngân sách dự kiến:</span>
+                      <strong className="text-emerald-700 font-bold">{formatVND(selectedRequestForProposal.budget)}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Gói dịch vụ sẵn có đính kèm (nếu có) */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700">
+                    Gói dịch vụ mẫu đính kèm (Tùy chọn)
+                  </label>
+                  <select
+                    value={proposalForm.linkedServiceId}
+                    onChange={(e) => {
+                      const sId = e.target.value;
+                      const matched = services.find((s) => s.id === sId);
+                      setProposalForm((prev) => ({
+                        ...prev,
+                        linkedServiceId: sId,
+                        proposedPrice: matched ? matched.price : prev.proposedPrice,
+                        depositAmount: matched ? Math.round(matched.price * ((matched.depositRate || 30) / 100)) : prev.depositAmount,
+                        scopeOfWork: matched ? `${matched.name}\nBao gồm: ${matched.includedItems?.join(', ') || ''}\n${matched.description}` : prev.scopeOfWork,
+                      }));
+                    }}
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 cursor-pointer"
+                  >
+                    <option value="">-- Tùy chỉnh thiết kế phương án mới theo yêu cầu --</option>
+                    {services.map((srv) => (
+                      <option key={srv.id} value={srv.id}>
+                        {srv.name} — {formatVND(srv.price)} ({srv.categoryName})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-slate-400">
+                    Bạn có thể chọn một gói dịch vụ đang sẵn có của mình để tự động điền giá và nội dung, sau đó tùy chỉnh linh hoạt cho phù hợp với bài đăng.
+                  </p>
+                </div>
+
+                {/* Giá chào thầu & Tiền cọc */}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700">
+                      Giá chào thầu trọn gói (VNĐ) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      step={50000}
+                      placeholder="VD: 22000000"
+                      value={proposalForm.proposedPrice}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const num = Number(val);
+                        setProposalForm((prev) => ({
+                          ...prev,
+                          proposedPrice: val,
+                          depositAmount: val ? Math.round(num * 0.3) : '',
+                        }));
+                      }}
+                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                    />
+                    {proposalForm.proposedPrice ? (
+                      <p className="text-[11px] font-bold text-emerald-600">
+                        {formatVND(proposalForm.proposedPrice)}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700">
+                      Số tiền đặt cọc cam kết (VNĐ) (Thường là 30%)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="VD: 6600000"
+                      value={proposalForm.depositAmount}
+                      onChange={(e) => setProposalForm({ ...proposalForm, depositAmount: e.target.value })}
+                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                    />
+                    {proposalForm.depositAmount ? (
+                      <p className="text-[11px] font-bold text-slate-500">
+                        Tương đương {proposalForm.proposedPrice ? Math.round((Number(proposalForm.depositAmount) / Number(proposalForm.proposedPrice)) * 100) : 30}% giá trị hợp đồng
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Phương án chi tiết & Thiết bị */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700">
+                    Mô tả phương án & Thiết bị cung cấp <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    required
+                    rows={4}
+                    placeholder="VD: - Cung cấp dàn Line Array 4 sub, 4 top&#10;- Màn hình LED P3 cabin nhôm đúc 6m x 3.5m hiển thị sắc nét&#10;- 4 Mic Shure ULX-D chính hãng&#10;- 2 Kỹ sư âm thanh & ánh sáng trực 8h-18h..."
+                    value={proposalForm.scopeOfWork}
+                    onChange={(e) => setProposalForm({ ...proposalForm, scopeOfWork: e.target.value })}
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 leading-relaxed"
+                  />
+                  <p className="text-[11px] text-slate-400">
+                    Hãy nêu rõ giải pháp kỹ thuật, nhân sự túc trực và cam kết bàn giao đúng giờ để nâng cao tỷ lệ được Nhà tổ chức chọn thầu.
+                  </p>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/90 px-6 py-4 sm:px-8 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSelectedRequestForProposal(null)}
+                  className="rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingProposal}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-primary px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition-all disabled:opacity-50"
+                >
+                  {isSubmittingProposal ? (
+                    <>
+                      <Clock className="h-4 w-4 animate-spin" />
+                      Đang gửi đề xuất...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4" />
+                      Gửi Báo Giá Ngay
+                    </>
+                  )}
                 </button>
               </div>
             </form>
