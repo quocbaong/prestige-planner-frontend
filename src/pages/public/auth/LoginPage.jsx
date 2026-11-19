@@ -1,20 +1,12 @@
 import React, { useState } from 'react';
-import { Mail, Lock, Eye, EyeOff, Check, Loader2, ShieldCheck, Calendar, Ticket, Store } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, Check, Loader2 } from 'lucide-react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useGoogleLogin } from '@react-oauth/google';
 import toast from 'react-hot-toast';
 import { bookingReturnPath } from '@/lib/booking';
 import { useAuth } from '@/stores/useAuth';
-import { DEMO_ACCOUNTS } from '@/constants/demoAccounts';
 import ForgotPasswordModal from '@/components/auth/ForgotPasswordModal';
 import logo from '@/assets/logo.png';
-
-const roleIcons = {
-  ADMIN: ShieldCheck,
-  ORGANIZER: Calendar,
-  ATTENDEE: Ticket,
-  VENDOR: Store,
-};
 
 const LoginPage = () => {
   const [email, setEmail] = useState('');
@@ -35,16 +27,6 @@ const LoginPage = () => {
     !googleClientId.includes('your-google-client-id') &&
     googleClientId.trim() !== ''
   );
-
-  const selectedAccount = DEMO_ACCOUNTS.find(
-    (acc) => acc.email.toLowerCase() === email.trim().toLowerCase()
-  );
-
-  const handleSelectDemo = (acc) => {
-    setEmail(acc.email);
-    setPassword(acc.password);
-    setError('');
-  };
 
   const handlePostLoginRedirect = (loggedUser) => {
     const queryRedirect = new URLSearchParams(location.search).get('redirect');
@@ -307,48 +289,6 @@ const LoginPage = () => {
               )}
             </button>
           </form>
-
-          {/* Quick 4-role switcher card */}
-          <div className="mt-4 p-3 bg-slate-50/90 border border-slate-200/80 rounded-2xl">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                Chọn tài khoản đăng nhập (4 Roles)
-              </span>
-              <span className="text-[11px] text-slate-400 font-medium">Click để chọn</span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {DEMO_ACCOUNTS.map((acc) => {
-                const isSelected = email.toLowerCase() === acc.email.toLowerCase();
-                const IconComponent = roleIcons[acc.role] || ShieldCheck;
-                return (
-                  <button
-                    key={acc.role}
-                    type="button"
-                    onClick={() => handleSelectDemo(acc)}
-                    className={`px-2 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center justify-center gap-1.5 cursor-pointer ${
-                      isSelected
-                        ? acc.activeColor
-                        : acc.badgeColor
-                    }`}
-                    title={`${acc.name} - ${acc.description}`}
-                  >
-                    <IconComponent className="w-3.5 h-3.5 shrink-0" />
-                    <span>{acc.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {selectedAccount && (
-              <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500">
-                <span className="font-medium text-slate-700 truncate max-w-[210px]">
-                  {selectedAccount.name}
-                </span>
-                <span className="font-semibold text-indigo-600">
-                  {selectedAccount.role}
-                </span>
-              </div>
-            )}
-          </div>
 
           <p className="mt-4 text-center text-xs sm:text-sm text-gray-500 font-medium">
             Chưa có tài khoản?{' '}
