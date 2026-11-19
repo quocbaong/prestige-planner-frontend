@@ -80,39 +80,39 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
 
   return (
     <>
-      <header className="h-[var(--topbar-height)] border-b border-slate-50 bg-white sticky top-0 z-[100] px-8 flex items-center justify-between">
+      <header className="sticky top-0 z-50 h-16 border-b border-slate-200 bg-white/80 backdrop-blur-xl px-5 sm:px-6 lg:px-8 flex items-center justify-between">
         {/* Left: Toggle & Search Bar */}
-        <div className="flex-1 max-w-[440px] flex items-center gap-3">
+        <div className="flex items-center gap-3">
           {onToggleSidebar && (
             <button
               type="button"
               onClick={onToggleSidebar}
-              className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0"
+              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
               title={isSidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="h-4 w-4" />
             </button>
           )}
-          <div className="relative w-full group">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-400 group-focus-within:text-indigo-600 transition-all" />
+          <div className="hidden w-[260px] md:flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-slate-500">
+            <Search className="h-4 w-4 text-slate-400 shrink-0" />
             <input
               type="text"
               placeholder="Tìm kiếm sự kiện..."
-              className="w-full bg-slate-50 border-none rounded-2xl py-3 pl-12 pr-4 text-[14px] font-medium text-slate-700 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-100 transition-all outline-none"
+              className="w-full border-none bg-transparent text-xs font-medium outline-none placeholder:text-slate-400 text-slate-700"
             />
           </div>
         </div>
 
         {/* Middle: Custom Navigation Links for Attendee Header */}
-        <nav className="hidden xl:flex items-center gap-10">
+        <nav className="hidden lg:flex items-center gap-6 xl:gap-8">
           {navLinks.map((link) => (
             <button
               key={link.label}
               onClick={() => navigate(link.path)}
-              className={`text-[14px] font-black tracking-tight transition-all pb-1 border-b-2 ${
+              className={`text-xs font-bold tracking-tight transition-all pb-1 border-b-2 cursor-pointer ${
                 location.pathname === link.path
-                ? 'text-indigo-600 border-indigo-600'
-                : 'text-slate-400 border-transparent hover:text-slate-600'
+                  ? 'text-indigo-600 border-indigo-600'
+                  : 'text-slate-500 border-transparent hover:text-slate-800'
               }`}
             >
               {link.label}
@@ -121,21 +121,21 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
         </nav>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-4 sm:gap-6">
+        <div className="flex items-center gap-2.5">
           {/* Chat / Support Icon */}
           <button
             type="button"
             onClick={() => navigate('/attendee/chat')}
-            className={`p-2 rounded-xl transition-all relative cursor-pointer ${
+            className={`relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition cursor-pointer hover:text-indigo-600 hover:border-indigo-200 ${
               location.pathname.startsWith('/attendee/chat')
-                ? 'text-indigo-600 bg-indigo-50'
-                : 'text-slate-400 hover:bg-slate-50 hover:text-indigo-600'
+                ? 'bg-indigo-50 text-indigo-600 border-indigo-200'
+                : ''
             }`}
             title="Tin nhắn hỗ trợ sự kiện"
           >
-            <MessageSquare className="w-6 h-6" />
+            <MessageSquare className="h-4 w-4" />
             {chatUnreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border border-white">
+              <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border-2 border-white">
                 {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
               </span>
             )}
@@ -147,20 +147,20 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               type="button"
               data-notification-trigger="true"
               onClick={() => setIsNotifOpen(!isNotifOpen)}
-              className={`p-2 rounded-xl transition-all relative cursor-pointer ${isNotifOpen ? 'text-indigo-600 bg-indigo-50' : 'text-slate-400 hover:bg-slate-50'}`}
+              className={`relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition cursor-pointer ${
+                isNotifOpen ? 'bg-indigo-50 text-indigo-600 border-indigo-200' : ''
+              }`}
               title="Thông báo"
             >
-              <Bell className="w-6 h-6" />
+              <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border border-white animate-pulse">
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-black min-w-[16px] h-4 rounded-full flex items-center justify-center px-1 border-2 border-white animate-pulse">
                   {unreadCount}
                 </span>
               )}
             </button>
             <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} onNotificationStateChanged={fetchNotifications} />
           </div>
-
-
 
           {/* User Profile Capsule Trigger and Dropdown */}
           <div className="relative">
@@ -170,12 +170,12 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               className="flex items-center gap-3 rounded-full border border-slate-200 bg-slate-50 px-2 py-1.5 hover:bg-slate-100 transition cursor-pointer"
             >
               {/* Custom Avatar with premium initials layout */}
-              <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm bg-gradient-to-tr from-indigo-500 to-purple-600 text-white ring-2 ring-indigo-100 group-hover:ring-indigo-300 transition-all overflow-hidden shadow-sm">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 text-xs font-bold text-white shadow-sm shrink-0">
                 {getInitials(user?.fullName)}
               </div>
-              <div className="hidden text-left text-sm md:block pr-1.5">
-                <div className="font-semibold text-slate-800 leading-tight">{user?.fullName || 'Người tham gia'}</div>
-                <div className="text-xs text-slate-500">
+              <div className="hidden text-left text-xs md:block pr-1.5">
+                <div className="font-semibold text-slate-800 leading-tight truncate max-w-[160px]">{user?.fullName || 'Khách Hàng Tham Gia'}</div>
+                <div className="text-[11px] text-slate-500 truncate">
                   {user?.role === 'ATTENDEE' ? 'Thành viên Prestige Planner' : 'Khách mời'}
                 </div>
               </div>
