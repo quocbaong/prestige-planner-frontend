@@ -12,6 +12,7 @@
 import api from '@/lib/axios';
 import { createAiApi } from '../ai/aiApi.js';
 import { createAiChatApi, mapAiMessage } from '../ai/aiChatApi.js';
+import { createAiKnowledgeApi } from '../ai/aiKnowledgeApi.js';
 import { isAiBuildEnabled } from '../ai/aiFlags.js';
 
 const aiEnabled = isAiBuildEnabled(import.meta.env);
@@ -19,8 +20,10 @@ const aiEnabled = isAiBuildEnabled(import.meta.env);
 export const aiService = createAiApi(api, { aiEnabled });
 export const aiChatService = createAiChatApi(api, { aiEnabled });
 export const aiChatApi = aiChatService;
+export const aiKnowledgeApi = createAiKnowledgeApi(api, { aiEnabled });
 
 aiService.chat = aiChatService;
+aiService.knowledge = aiKnowledgeApi;
 
 export { mapAiMessage };
 
