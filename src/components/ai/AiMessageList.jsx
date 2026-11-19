@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import DOMPurify from 'dompurify';
-import { Sparkles, Clock, ShieldAlert } from 'lucide-react';
+import { Sparkles, Clock } from 'lucide-react';
 import { TURN_UI_STATES, deriveTurnUiState } from '@/services/ai/aiRunState.js';
 import { AiTurnStatus } from './AiTurnStatus.jsx';
 
@@ -67,6 +67,7 @@ function UserBubble({ message }) {
   );
 }
 
+// Source chips are intentionally not shown: the chat displays only the answer text (owner decision 2026-11-19).
 function AssistantBubble({ message }) {
   const time = formatChatTime(message?.createdAt);
   const isRedacted = message?.contentStatus === 'REDACTED';
@@ -93,16 +94,17 @@ function AssistantBubble({ message }) {
         <div className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-2xl rounded-tl-xs px-4 py-3 border border-slate-200/80 dark:border-slate-700/80 shadow-sm text-xs sm:text-sm leading-relaxed">
           {isRedacted ? (
             <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 italic text-xs py-0.5">
-              <ShieldAlert className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
               <span>Nội dung không còn khả dụng</span>
             </div>
           ) : (
-            <div
-              className="break-words leading-relaxed [&_pre]:bg-slate-200 [&_pre]:dark:bg-slate-900 [&_pre]:p-2 [&_pre]:rounded [&_pre]:text-xs [&_pre]:font-mono [&_pre]:overflow-x-auto [&_code]:bg-slate-200/70 [&_code]:dark:bg-slate-700/70 [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-xs [&_code]:font-mono"
-              dangerouslySetInnerHTML={{
-                __html: formatMessageContent(message?.body || message?.text),
-              }}
-            />
+            <>
+              <div
+                className="break-words leading-relaxed [&_pre]:bg-slate-200 [&_pre]:dark:bg-slate-900 [&_pre]:p-2 [&_pre]:rounded [&_pre]:text-xs [&_pre]:font-mono [&_pre]:overflow-x-auto [&_code]:bg-slate-200/70 [&_code]:dark:bg-slate-700/70 [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-xs [&_code]:font-mono"
+                dangerouslySetInnerHTML={{
+                  __html: formatMessageContent(message?.body || message?.text),
+                }}
+              />
+            </>
           )}
         </div>
 
@@ -127,7 +129,6 @@ export function AiMessageList({
   className = '',
 }) {
   const endRef = useRef(null);
-
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, turns, error]);
@@ -180,7 +181,9 @@ export function AiMessageList({
           return (
             <div key={key} className="space-y-3">
               {turn.userMessage && <UserBubble message={turn.userMessage} />}
-              {turn.assistantMessage && <AssistantBubble message={turn.assistantMessage} />}
+              {turn.assistantMessage && (
+                <AssistantBubble message={turn.assistantMessage} />
+              )}
               {showTurnStatus && (
                 <div className="pl-9 pr-2">
                   <AiTurnStatus
