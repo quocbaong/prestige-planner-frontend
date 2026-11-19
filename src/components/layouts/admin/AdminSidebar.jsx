@@ -11,9 +11,12 @@ import {
   Megaphone,
   MessageSquare,
   ShieldAlert,
+  BookOpen,
 } from 'lucide-react';
 import { useState, useEffect, createElement } from 'react';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
+import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
+import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
 
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
@@ -68,6 +71,9 @@ const Sidebar = ({ isCollapsed = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [pendingCount, setPendingCount] = useState(0);
+  const capabilities = useAiCapabilities();
+  const knowledgeEnabled =
+    isAiBuildEnabled(import.meta.env) && capabilities?.states?.knowledge?.enabled === true;
 
   useEffect(() => {
     marketplaceService
@@ -99,6 +105,9 @@ const Sidebar = ({ isCollapsed = false }) => {
     { icon: BriefcaseBusiness, label: 'Dịch vụ', path: '/admin/services', badge: pendingCount },
     { icon: Megaphone, label: 'Phát tin', path: '/admin/broadcast' },
     { icon: ShieldAlert, label: 'Kiểm duyệt Chat', path: '/admin/chat-moderation' },
+    ...(knowledgeEnabled
+      ? [{ icon: BookOpen, label: 'Nguồn tri thức AI', path: '/admin/knowledge' }]
+      : []),
     { icon: MessageSquare, label: 'Phản hồi', path: '/admin/feedback' },
     { icon: Users, label: 'Quản lý người dùng', path: '/admin/users' },
     { icon: BarChart3, label: 'Báo cáo', path: '/admin/reports' },

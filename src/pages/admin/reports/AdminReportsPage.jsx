@@ -914,7 +914,7 @@ const AdminReportsPage = () => {
                   </div>
                 </div>
 
-                {/* AI Advice Card */}
+                {/* Advice Card */}
                 <div className="bg-gradient-to-br from-indigo-900 to-slate-950 text-white p-8 rounded-[2.5rem] shadow-xl shadow-indigo-100 flex flex-col justify-between relative overflow-hidden">
                   <div className="absolute right-0 bottom-0 translate-y-12 translate-x-12 opacity-10">
                     <Zap className="w-80 h-80 text-white" />
@@ -925,7 +925,7 @@ const AdminReportsPage = () => {
                       <Zap className="w-6 h-6 text-amber-400" />
                     </div>
                     <span className="text-[10px] font-black uppercase tracking-widest text-indigo-300">
-                      Khuyến nghị của Hệ thống AI
+                      Gợi ý hệ thống (tĩnh)
                     </span>
                     <h3 className="text-2xl font-black leading-snug tracking-tight">
                       Khai thác tối đa Doanh thu từ Công nghệ & Âm nhạc
@@ -942,10 +942,10 @@ const AdminReportsPage = () => {
                   </div>
 
                   <button
-                    onClick={() => showToast('Đang tối ưu hóa phân tích dữ liệu AI...')}
+                    onClick={() => showToast('Đang tối ưu hóa phân tích dữ liệu...')}
                     className="w-full bg-white text-slate-950 font-black py-4 rounded-2xl hover:bg-slate-100 active:scale-95 transition-all shadow-lg cursor-pointer"
                   >
-                    Xem chi tiết Phân tích AI
+                    Xem chi tiết Phân tích
                   </button>
                 </div>
               </div>

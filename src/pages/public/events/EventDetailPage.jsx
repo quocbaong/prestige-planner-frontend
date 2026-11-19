@@ -2,12 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { Heart, Armchair, MessageSquare, Send, X } from 'lucide-react';
+import { Heart, Armchair, MessageSquare, Send, X, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { TOPIC_LABELS } from '@/services/core/chatService';
 import { useAuth } from '@/stores/useAuth';
 import { eventService } from '@/services/events/eventService';
 import { registrationService } from '@/services/attendee/registrationService';
+import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
+import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
+import { openAiPopup } from '@/components/ai/aiLauncherVisibility.js';
+import { getAiEventEntryState } from '@/components/ai/aiEventEntry.js';
 import LandingNavbar from '@/components/common/LandingNavbar';
 import LandingFooter from '@/components/common/LandingFooter';
 import { bookingAvailability } from '@/lib/booking';
@@ -562,6 +566,26 @@ const EventDetailPage = () => {
     },
   } });
 
+  const capabilities = useAiCapabilities();
+  const aiEntryState = getAiEventEntryState({
+    user,
+    role: user?.role,
+    aiChatEnabled: user ? capabilities.states?.aiChat?.enabled === true : true,
+    buildEnabled: isAiBuildEnabled(import.meta.env),
+  });
+
+  const handleAskAiAboutEvent = () => {
+    if (aiEntryState === 'login') {
+      navigate('/login', {
+        state: { from: `${location.pathname}${location.search || ''}` },
+      });
+      return;
+    }
+    if (aiEntryState === 'open' && event?.id) {
+      openAiPopup({ eventId: event.id });
+    }
+  };
+
   const handleRegister = async () => {
     if (!user) {
       goToLogin();
@@ -967,7 +991,7 @@ const EventDetailPage = () => {
             {/* Right Sidebar */}
             <aside className="lg:w-[420px] w-full relative">
               <div
-                className="lg:sticky lg:top-[120px] space-y-8 z-40"
+                className="lg:sticky lg:top-[120px] space-y-8 z-20"
                 style={{ alignSelf: 'flex-start', height: 'fit-content' }}
               >
                 {/* Interactive Registration Card */}
@@ -1389,8 +1413,19 @@ const EventDetailPage = () => {
                     )}
                   </AnimatePresence>
 
-                  {/* Contact Event Organizer Button */}
-                  <div className="mt-5 pt-4 border-t border-slate-100">
+                  {/* Contact Event Organizer & Ask AI Buttons */}
+                  <div className="mt-5 pt-4 border-t border-slate-100 space-y-2.5">
+                    {aiEntryState !== 'hidden' && (
+                      <button
+                        type="button"
+                        onClick={handleAskAiAboutEvent}
+                        className="w-full py-3.5 px-4 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-200/80 hover:border-indigo-300 text-indigo-700 text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer"
+                      >
+                        <Sparkles className="w-4 h-4 text-indigo-600" aria-hidden="true" />
+                        <span>Hỏi AI về sự kiện</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={handleOpenOrganizerChat}

@@ -27,3 +27,6 @@ dist-ssr
 .env
 .codegraph
 .agents
+
+# Docs (kept locally, not committed)
+/docs/

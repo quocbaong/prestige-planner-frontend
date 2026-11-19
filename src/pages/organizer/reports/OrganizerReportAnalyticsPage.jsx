@@ -189,8 +189,8 @@ const OrganizerReportAnalyticsPage = () => {
 
   const lineData = viewMode === 'thu' ? activeLineDataThu : activeLineDataGio;
 
-  // AI Phân tích chuyên sâu cho Mật độ tham dự
-  const attendanceAiAnalysis = React.useMemo(() => {
+  // Gợi ý tính bằng quy tắc từ dữ liệu mật độ tham dự (không phải AI)
+  const attendanceRuleInsights = React.useMemo(() => {
     if (!lineData || lineData.length === 0) return null;
 
     const entriesWithTotal = lineData.map(item => {
@@ -246,8 +246,8 @@ const OrganizerReportAnalyticsPage = () => {
     }
   }, [lineData, viewMode]);
 
-  // AI Phân tích chuyên sâu cho Phân khúc đối tượng
-  const audienceAiAnalysis = React.useMemo(() => {
+  // Gợi ý tính bằng quy tắc từ phân khúc đối tượng (không phải AI)
+  const audienceRuleInsights = React.useMemo(() => {
     if (!activeAudienceSegs || activeAudienceSegs.length === 0) return null;
 
     const sorted = [...activeAudienceSegs].sort((a, b) => b.pct - a.pct);
@@ -563,18 +563,18 @@ const OrganizerReportAnalyticsPage = () => {
             </ResponsiveContainer>
           </div>
 
-          {/* AI Insight */}
-          {attendanceAiAnalysis && (
+          {/* Rule-based insight */}
+          {attendanceRuleInsights && (
             <div className="mt-4 bg-indigo-50/60 rounded-2xl p-4 px-5 border border-indigo-100">
               <div className="flex items-center gap-2 mb-2">
-                <span className="material-symbols-outlined text-indigo-600 text-[18px]">auto_awesome</span>
-                <span className="text-xs font-black text-indigo-600 uppercase tracking-widest">Gợi ý AI</span>
+                <span className="material-symbols-outlined text-indigo-600 text-[18px]">rule</span>
+                <span className="text-xs font-black text-indigo-600 uppercase tracking-widest">Gợi ý theo quy tắc</span>
               </div>
               <p className="text-xs text-indigo-950 font-bold mb-2.5">
-                {attendanceAiAnalysis.summary}
+                {attendanceRuleInsights.summary}
               </p>
               <ul className="space-y-1.5 text-[11px] text-indigo-900/80 font-medium list-disc list-inside">
-                {attendanceAiAnalysis.insights.map((item, idx) => (
+                {attendanceRuleInsights.insights.map((item, idx) => (
                   <li key={idx}>
                     <strong className="text-indigo-950">{item.title}:</strong> {item.desc}
                   </li>
@@ -703,18 +703,18 @@ const OrganizerReportAnalyticsPage = () => {
             );
           })()}
 
-          {/* AI insight */}
-          {audienceAiAnalysis && (
+          {/* Rule-based insight */}
+          {audienceRuleInsights && (
             <div className="mt-5 bg-[#F6F4FE] rounded-[24px] p-5 px-6 border border-violet-100">
               <div className="flex items-center gap-2 mb-2">
-                <span className="material-symbols-outlined text-[#7C3AED] text-[18px]">auto_awesome</span>
-                <span className="text-xs font-black text-[#7C3AED] uppercase tracking-widest">Gợi ý AI</span>
+                <span className="material-symbols-outlined text-[#7C3AED] text-[18px]">rule</span>
+                <span className="text-xs font-black text-[#7C3AED] uppercase tracking-widest">Gợi ý theo quy tắc</span>
               </div>
               <p className="text-xs text-violet-950 font-bold mb-2.5">
-                {audienceAiAnalysis.summary}
+                {audienceRuleInsights.summary}
               </p>
               <ul className="space-y-1.5 text-[11px] text-violet-900/80 font-medium list-disc list-inside">
-                {audienceAiAnalysis.insights.map((item, idx) => (
+                {audienceRuleInsights.insights.map((item, idx) => (
                   <li key={idx}>
                     <strong className="text-violet-950">{item.title}:</strong> {item.desc}
                   </li>

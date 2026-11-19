@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight,
-  Bot,
   BriefcaseBusiness,
   CalendarRange,
   ChartColumnBig,
@@ -12,6 +11,7 @@ import {
   TrendingUp,
   Users,
   Layers,
+  Lightbulb,
   Loader2,
   Plus
 } from 'lucide-react';
@@ -21,7 +21,7 @@ import { useAuth } from '@/stores/useAuth';
 const quickActions = [
   { title: 'Đăng ký dịch vụ mới', desc: 'Mở gói kinh doanh mới cho mùa lễ hội', icon: BriefcaseBusiness },
   { title: 'Xem chat với organizer', desc: 'Trao đổi trực tiếp yêu cầu với ban tổ chức', icon: MessageSquare },
-  { title: 'Gợi ý AI tối ưu', desc: 'Cập nhật giá và lịch phục vụ phù hợp', icon: Bot },
+  { title: 'Tối ưu giá và lịch', desc: 'Cập nhật giá và lịch phục vụ phù hợp', icon: CalendarRange },
 ];
 
 const VendorDashboardPage = () => {
@@ -302,14 +302,14 @@ const VendorDashboardPage = () => {
           </div>
 
           <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="mb-3 text-lg font-bold text-slate-900">AI gợi ý hôm nay</h3>
+            <h3 className="mb-3 text-lg font-bold text-slate-900">Mẹo cho nhà cung cấp</h3>
             <div className="rounded-2xl bg-gradient-to-r from-indigo-50 to-sky-50 p-4">
               <div className="flex items-center gap-2 text-primary">
-                <Bot className="h-4 w-4" />
-                <span className="text-xs font-bold uppercase tracking-[0.12em]">Smart suggestion</span>
+                <Lightbulb className="h-4 w-4" />
+                <span className="text-xs font-bold uppercase tracking-[0.12em]">Mẹo chung</span>
               </div>
               <p className="mt-2 text-sm leading-6 text-slate-700">
-                Thêm hình ảnh thực tế chất lượng cao và các gói âm thanh ánh sáng cho mùa sự kiện cuối năm để tăng tỷ lệ chốt đơn tới 35%.
+                Thêm hình ảnh thực tế chất lượng cao và các gói âm thanh ánh sáng cho mùa sự kiện cuối năm để khách hàng dễ hình dung dịch vụ hơn.
               </p>
             </div>
           </div>

@@ -8,6 +8,7 @@ import LandingPage from '@/pages/public/landing/LandingPage';
 import OrganizerLayout from '@/components/layouts/organizer/OrganizerLayout';
 import VendorLayout from '@/components/layouts/vendor/VendorLayout';
 import { useAuth } from '@/stores/useAuth';
+import { AiChatLauncher } from '@/components/ai/AiChatLauncher.jsx';
 
 // Fallback hiển thị bên trong <Outlet/> của layout, nên không dùng h-screen
 // (sẽ đẩy tràn vùng nội dung) — khác với spinner toàn trang của ProtectedRoute.
@@ -48,6 +49,7 @@ const AdminReportsPage = lazyPage(() => import('@/pages/admin/reports/AdminRepor
 const AdminFinancePage = lazyPage(() => import('@/pages/admin/finance/AdminFinancePage'));
 const AdminServicesPage = lazyPage(() => import('@/pages/admin/services/AdminServicesPage'));
 const AdminChatModerationPage = lazyPage(() => import('@/pages/admin/moderation/AdminChatModerationPage'));
+const AdminKnowledgePage = lazyPage(() => import('@/pages/admin/knowledge/AdminKnowledgePage'));
 
 const AttendeeDashboardPage = lazyPage(() => import('@/pages/attendee/dashboard/AttendeeDashboardPage'));
 const AttendeeTicketsPage = lazyPage(() => import('@/pages/attendee/tickets/AttendeeTicketsPage'));
@@ -70,6 +72,7 @@ const OrganizerReportTemplatesPage = lazyPage(() => import('@/pages/organizer/re
 const OrganizerFinancePage = lazyPage(() => import('@/pages/organizer/finance/OrganizerFinancePage'));
 const OrganizerEventFinancePage = lazyPage(() => import('@/pages/organizer/finance/OrganizerEventFinancePage'));
 const OrganizerSettingsPage = lazyPage(() => import('@/pages/organizer/settings/OrganizerSettingsPage'));
+const OrganizerKnowledgePage = lazyPage(() => import('@/pages/organizer/knowledge/OrganizerKnowledgePage'));
 const CreateEventPage = lazyPage(() => import('@/pages/organizer/events/CreateEventPage'));
 const OrganizerServicesPage = lazyPage(() => import('@/pages/organizer/services/OrganizerServicesPage'));
 
@@ -135,6 +138,7 @@ const AppRouter = () => {
           <Route path="broadcast" element={<BroadcastPage />} />
           <Route path="feedback" element={<FeedbackPage />} />
           <Route path="chat-moderation" element={<AdminChatModerationPage />} />
+          <Route path="knowledge" element={<AdminKnowledgePage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="users" element={<UserManagementPage />} />
           <Route path="guests" element={<Navigate to="/admin/users" replace />} />
@@ -176,6 +180,7 @@ const AppRouter = () => {
           <Route path="reports/templates" element={<OrganizerReportTemplatesPage />} />
           <Route path="finance" element={<OrganizerFinancePage />} />
           <Route path="finance/:id" element={<OrganizerEventFinancePage />} />
+          <Route path="knowledge" element={<OrganizerKnowledgePage />} />
           <Route path="settings" element={<OrganizerSettingsPage />} />
           <Route path="help" element={<SupportPage />} />
           <Route path="notifications" element={<NotificationPage />} />
@@ -187,7 +192,6 @@ const AppRouter = () => {
           <Route path="dashboard" element={<VendorDashboardPage />} />
           <Route path="services" element={<VendorServicesPage />} />
           <Route path="orders" element={<VendorOrdersPage />} />
-          <Route path="ai" element={<VendorDashboardPage />} />
           <Route path="reports" element={<VendorReportsPage />} />
           <Route path="settings" element={<VendorSettingsPage />} />
           <Route path="help" element={<SupportPage />} />
@@ -222,6 +226,8 @@ const AppRouter = () => {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      {/* Floating AI button: every route, signed-in ATTENDEE only; renders nothing otherwise. */}
+      <AiChatLauncher />
     </Router>
   );
 };

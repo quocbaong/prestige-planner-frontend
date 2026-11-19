@@ -111,7 +111,6 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
       '/vendor/services': ['Dịch vụ', 'Quản lý dịch vụ'],
       '/vendor/orders': ['Đơn hàng', 'Quản lý đơn'],
       '/vendor/chat': ['Chat', 'Tin nhắn'],
-      '/vendor/ai': ['AI', 'Trợ lý thông minh'],
       '/vendor/reports': ['Báo cáo', 'Phân tích'],
       '/vendor/settings': ['Cài đặt', 'Tài khoản'],
     };

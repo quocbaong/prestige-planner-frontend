@@ -51,7 +51,7 @@ const OrganizerReportPage = () => {
             <p className="text-sm font-medium leading-relaxed mb-4 text-slate-500">
               {tab.id === 'analytics'
                 ? 'Xem KPI tổng quan, heatmap tham dự, phễu chuyển đổi và so sánh hiệu suất giữa các sự kiện.'
-                : 'Khám phá thư viện mẫu báo cáo có sẵn, tạo báo cáo AI và xuất dữ liệu nhanh theo định dạng PDF, Excel, CSV.'}
+                : 'Khám phá thư viện mẫu báo cáo có sẵn và xuất dữ liệu nhanh theo định dạng PDF, Excel, CSV.'}
             </p>
             <button className="flex items-center gap-1.5 text-sm font-black text-indigo-600 transition-all hover:gap-2.5">
               Đi đến trang

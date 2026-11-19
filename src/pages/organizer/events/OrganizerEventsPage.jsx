@@ -348,7 +348,7 @@ const OrganizerEventsPage = () => {
       }
       await loadEventSchedules(event.id);
       showNotification('Đã áp dụng lịch trình mẫu thành công!', 'success');
-    } catch (err) {
+    } catch {
       showNotification('Lỗi áp dụng lịch trình mẫu', 'error');
     } finally {
       setScheduleSubmitting(false);
@@ -359,11 +359,11 @@ const OrganizerEventsPage = () => {
     setModalConfig({ isOpen: true, type: 'delete', event });
   };
 
-  const generateAiAdvice = (event, sellThroughRate, totalSold, totalCapacity) => {
+  const generateRuleBasedAdvice = (event, sellThroughRate, totalSold, totalCapacity) => {
     if (!event || !event.ticketTypes || event.ticketTypes.length === 0) {
       return {
-        title: "💡 Khởi tạo hạng vé để bắt đầu phân tích",
-        text: "Sự kiện hiện chưa được thiết lập hạng vé mở bán. Hãy vào mục chỉnh sửa để thêm các hạng vé và giá bán, AI sẽ tự động phân tích cơ cấu doanh thu và đưa ra giải pháp tiếp thị tối ưu nhất cho bạn."
+        title: "💡 Khởi tạo hạng vé để xem gợi ý theo quy tắc",
+        text: "Sự kiện hiện chưa được thiết lập hạng vé mở bán. Hãy vào mục chỉnh sửa để thêm các hạng vé và giá bán để hệ thống tổng hợp gợi ý tiếp thị theo quy tắc bán vé."
       };
     }
 
@@ -392,18 +392,18 @@ const OrganizerEventsPage = () => {
 
     if (sellThroughRate >= 80) {
       return {
-        title: "🔥 Đạt hiệu suất bán vé cao (AI Copilot Advice)",
-        text: `Chào nhà tổ chức! AI Copilot nhận thấy sự kiện "${event.name}" đang có sức hút cực kỳ bùng nổ với tỷ lệ lấp đầy tổng thể đạt ${sellThroughRate}%. Hạng vé "${best.name}" là điểm sáng lớn nhất khi đạt tỷ lệ lấp đầy ${bestPct}%. Với thời gian ${daysLeftText.toLowerCase()}, nhu cầu tham dự đang ở mức đỉnh điểm.\n\n👉 Đề xuất chiến lược từ AI:\n1. Cân nhắc bổ sung thêm 5-10% số lượng vé cho hạng vé "${best.name}" nếu điều kiện địa điểm cho phép.\n2. Gửi ngay Email hướng dẫn check-in và sơ đồ vị trí cho ${totalSold} khách tham dự để đảm bảo khâu vận hành diễn ra mượt mà nhất.`
+        title: "🔥 Đạt hiệu suất bán vé cao (Gợi ý theo quy tắc)",
+        text: `Chào nhà tổ chức! Hệ thống ghi nhận sự kiện "${event.name}" đang có sức hút cực kỳ bùng nổ với tỷ lệ lấp đầy tổng thể đạt ${sellThroughRate}%. Hạng vé "${best.name}" là điểm sáng lớn nhất khi đạt tỷ lệ lấp đầy ${bestPct}%. Với thời gian ${daysLeftText.toLowerCase()}, nhu cầu tham dự đang ở mức đỉnh điểm.\n\n👉 Đề xuất chiến lược (theo quy tắc):\n1. Cân nhắc bổ sung thêm 5-10% số lượng vé cho hạng vé "${best.name}" nếu điều kiện địa điểm cho phép.\n2. Gửi ngay Email hướng dẫn check-in và sơ đồ vị trí cho ${totalSold} khách tham dự để đảm bảo khâu vận hành diễn ra mượt mà nhất.`
       };
     } else if (sellThroughRate >= 40) {
       return {
-        title: "📈 Tốc độ bán vé ổn định (AI Copilot Advice)",
-        text: `Chào nhà tổ chức! AI Copilot nhận thấy sự kiện "${event.name}" đang duy trì nhịp độ bán vé khá ổn định ở mức ${sellThroughRate}%. Trong đó, hạng vé "${best.name}" đang dẫn đầu doanh thu với tỷ lệ lấp đầy ${bestPct}%. Tuy nhiên, hạng vé "${slowest.name}" đang bán khá chậm (chỉ đạt ${slowestPct}%).\n\n👉 Đề xuất chiến lược từ AI:\n1. Tạo chiến dịch Email Marketing gửi riêng cho nhóm khách hàng quan tâm sự kiện với ưu đãi giảm giá 10% độc quyền cho hạng vé "${slowest.name}".\n2. Cập nhật banner sự kiện và thêm thông báo "Chỉ còn ${totalCapacity - totalSold} vé cuối cùng" để tạo tâm lý khan hiếm (FOMO) kích thích người mua hành động.`
+        title: "📈 Tốc độ bán vé ổn định (Gợi ý theo quy tắc)",
+        text: `Chào nhà tổ chức! Hệ thống ghi nhận sự kiện "${event.name}" đang duy trì nhịp độ bán vé khá ổn định ở mức ${sellThroughRate}%. Trong đó, hạng vé "${best.name}" đang dẫn đầu doanh thu với tỷ lệ lấp đầy ${bestPct}%. Tuy nhiên, hạng vé "${slowest.name}" đang bán khá chậm (chỉ đạt ${slowestPct}%).\n\n👉 Đề xuất chiến lược (theo quy tắc):\n1. Tạo chiến dịch Email Marketing gửi riêng cho nhóm khách hàng quan tâm sự kiện với ưu đãi giảm giá 10% độc quyền cho hạng vé "${slowest.name}".\n2. Cập nhật banner sự kiện và thêm thông báo "Chỉ còn ${totalCapacity - totalSold} vé cuối cùng" để tạo tâm lý khan hiếm (FOMO) kích thích người mua hành động.`
       };
     } else {
       return {
-        title: "💡 Đề xuất đẩy mạnh truyền thông (AI Copilot Advice)",
-        text: `Chào nhà tổ chức! Phân tích của AI Copilot cho thấy sự kiện "${event.name}" đang gặp khó khăn trong việc tiếp cận khách hàng khi tỷ lệ lấp đầy mới đạt ${sellThroughRate}%. Hạng vé "${slowest.name}" có tỷ lệ bán vé rất thấp (${slowestPct}%).\n\n👉 Đề xuất chiến lược từ AI:\n1. Áp dụng ngay chương trình Flash Sale "Mua 2 Tặng 1" hoặc giảm giá 15% giới hạn trong 24h đối với hạng vé "${slowest.name}".\n2. Đẩy mạnh tiếp cận bằng cách chia sẻ nội dung giới thiệu diễn giả/hoạt động nổi bật của sự kiện lên các hội nhóm cộng đồng liên quan đến lĩnh vực của sự kiện.`
+        title: "💡 Đề xuất đẩy mạnh truyền thông (Gợi ý theo quy tắc)",
+        text: `Chào nhà tổ chức! Thống kê bán vé cho thấy sự kiện "${event.name}" đang gặp khó khăn trong việc tiếp cận khách hàng khi tỷ lệ lấp đầy mới đạt ${sellThroughRate}%. Hạng vé "${slowest.name}" có tỷ lệ bán vé rất thấp (${slowestPct}%).\n\n👉 Đề xuất chiến lược (theo quy tắc):\n1. Áp dụng ngay chương trình Flash Sale "Mua 2 Tặng 1" hoặc giảm giá 15% giới hạn trong 24h đối với hạng vé "${slowest.name}".\n2. Đẩy mạnh tiếp cận bằng cách chia sẻ nội dung giới thiệu diễn giả/hoạt động nổi bật của sự kiện lên các hội nhóm cộng đồng liên quan đến lĩnh vực của sự kiện.`
       };
     }
   };
@@ -1579,25 +1579,25 @@ const OrganizerEventsPage = () => {
                             </div>
                           </div>
 
-                          {/* AI Copilot Insight Panel */}
+                          {/* Rule-based Advice Panel */}
                           {loadingAi ? (
                             <div className="p-6 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-indigo-500/20 text-slate-100 flex flex-col items-center justify-center gap-3 relative overflow-hidden h-32 shadow-xl shadow-indigo-950/10">
                               <div className="flex items-center gap-2.5">
                                 <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping"></span>
                                 <span className="text-xs font-black uppercase tracking-widest text-indigo-300 flex items-center gap-1.5">
-                                  <span className="material-symbols-outlined text-sm animate-spin">neurology</span>
-                                  AI Copilot Analysis
+                                  <span className="material-symbols-outlined text-sm animate-spin">sync</span>
+                                  Gợi ý theo quy tắc
                                 </span>
                               </div>
-                              <p className="text-[11px] font-bold text-slate-400 animate-pulse">Đang quét vé bán chạy nhất & tính toán chiến lược tối ưu...</p>
+                              <p className="text-[11px] font-bold text-slate-400 animate-pulse">Đang tính toán số liệu vé & tổng hợp gợi ý theo quy tắc...</p>
                             </div>
                           ) : (() => {
-                            const advice = generateAiAdvice(modalConfig.event, sellThroughRate, totalSold, totalCapacity);
+                            const advice = generateRuleBasedAdvice(modalConfig.event, sellThroughRate, totalSold, totalCapacity);
                             return (
                               <div className="p-6 rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-500/30 text-slate-100 shadow-xl shadow-indigo-500/10 flex gap-5 items-start relative overflow-hidden group">
                                 <div className="absolute -right-16 -top-16 w-36 h-36 bg-primary/10 rounded-full blur-3xl group-hover:bg-primary/20 transition-all duration-500"></div>
                                 <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center shrink-0 shadow-lg text-indigo-400">
-                                  <span className="material-symbols-outlined text-2xl animate-pulse">neurology</span>
+                                  <span className="material-symbols-outlined text-2xl animate-pulse">lightbulb</span>
                                 </div>
                                 <div className="space-y-2 flex-1">
                                   <div className="flex justify-between items-center">
@@ -1605,12 +1605,16 @@ const OrganizerEventsPage = () => {
                                       {advice.title}
                                     </h5>
                                     <span className="px-2 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 animate-pulse">
-                                      AI Smart Advice
+                                      Gợi ý theo quy tắc
                                     </span>
                                   </div>
                                   <p className="text-xs font-bold text-slate-300 leading-relaxed whitespace-pre-line">
                                     {advice.text}
                                   </p>
+                                  <div className="pt-2 border-t border-indigo-500/20 flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
+                                    <span className="material-symbols-outlined text-xs text-indigo-400">info</span>
+                                    <span>Lưu ý: Các gợi ý được tính toán tự động dựa trên quy tắc bán vé.</span>
+                                  </div>
                                 </div>
                               </div>
                             );
