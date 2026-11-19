@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { adminEventService } from '@/services/admin/adminEventService';
 import { eventService } from '@/services/events/eventService';
 import StatCard from '@/components/ui/StatCard';
@@ -78,7 +78,7 @@ const getStatusInfo = (statusText) => {
 
 const GlobalEventsPage = () => {
   const [loading, setLoading] = useState(true);
-  const [events, setEvents] = useState([]);
+  const [allEvents, setAllEvents] = useState([]);
   const [stats, setStats] = useState({
     totalEvents: 0,
     totalEventsTrend: "+12%",
@@ -94,27 +94,12 @@ const GlobalEventsPage = () => {
     { name: "Khác", percent: 0, color: "bg-gray-300" }
   ]);
 
-  const [pagination, setPagination] = useState({
-    currentPage: 1,
-    totalPages: 1,
-    totalItems: 0,
-    pageSize: 10
-  });
-
-  // Filter States
+  // Filter States (Direct Live Filtering)
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Tất cả hạng mục");
   const [selectedOrganizerRole, setSelectedOrganizerRole] = useState("Tất cả cấp độ");
   const [selectedStatus, setSelectedStatus] = useState("Tất cả trạng thái");
   const [currentPage, setCurrentPage] = useState(1);
-
-  // Active filters applied to API call
-  const [appliedFilters, setAppliedFilters] = useState({
-    search: "",
-    category: "Tất cả hạng mục",
-    organizerRole: "Tất cả cấp độ",
-    status: "Tất cả trạng thái"
-  });
 
   // Selection states for bulk actions
   const [selectedIds, setSelectedIds] = useState([]);
@@ -138,7 +123,6 @@ const GlobalEventsPage = () => {
       const fetchedEvents = Array.isArray(payload) ? payload : payload?.events || [];
       const fetchedStats = Array.isArray(payload) ? null : payload?.stats;
       const fetchedCategories = Array.isArray(payload) ? null : payload?.categories;
-      const fetchedPagination = Array.isArray(payload) ? null : payload?.pagination;
       const mappedEvents = fetchedEvents.map((event) => {
         const hasEnded = event.endDate && Date.parse(event.endDate) <= Date.now();
         const hasStarted = event.startDate && Date.parse(event.startDate) <= Date.now();
@@ -157,10 +141,11 @@ const GlobalEventsPage = () => {
           dbId: event.id,
           id: event.slug || event.id,
           name: event.title,
+          category: event.category || 'Khác',
           image: eventService.getEventImageUrl(event) || 'https://images.unsplash.com/photo-1540575861501-7ad05823c9f5?auto=format&fit=crop&q=80&w=200',
           organizer: {
             name: orgName,
-            role: 'Verified',
+            role: event.organizerRole || 'Verified',
             avatar: event.organizer?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(orgName)}&background=6366f1&color=fff&size=128`
           },
           status: { text: statusText },
@@ -169,14 +154,8 @@ const GlobalEventsPage = () => {
           time: event.startDate ? new Date(event.startDate).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '--',
         };
       });
-      const search = appliedFilters.search.trim().toLowerCase();
-      const filteredEvents = mappedEvents.filter((event) => {
-        const matchesSearch = !search || `${event.name} ${event.id}`.toLowerCase().includes(search);
-        const matchesStatus = appliedFilters.status === 'Tất cả trạng thái'
-          || event.status.text === appliedFilters.status;
-        return matchesSearch && matchesStatus;
-      });
-      setEvents(filteredEvents.slice((currentPage - 1) * 10, currentPage * 10));
+
+      setAllEvents(mappedEvents);
       setStats((current) => ({
         ...current,
         totalEvents: mappedEvents.length,
@@ -203,45 +182,65 @@ const GlobalEventsPage = () => {
           color: colorMap[cat.name] || "bg-gray-300"
         })));
       }
-
-      setPagination(fetchedPagination || {
-        currentPage,
-        pageSize: 10,
-        totalItems: filteredEvents.length,
-        totalPages: Math.max(1, Math.ceil(filteredEvents.length / 10)),
-      });
     } catch (error) {
       console.error('Lỗi khi tải danh sách sự kiện', error);
     } finally {
       setLoading(false);
     }
-  }, [appliedFilters, currentPage]);
+  }, []);
 
   useEffect(() => {
     fetchEvents();
   }, [fetchEvents]);
 
-  const handleApplyFilters = () => {
-    setCurrentPage(1);
-    setAppliedFilters({
-      search: searchQuery,
-      category: selectedCategory,
-      organizerRole: selectedOrganizerRole,
-      status: selectedStatus
+  // Live filter computation directly from inputs
+  const filteredEvents = useMemo(() => {
+    const search = searchQuery.trim().toLowerCase();
+    return allEvents.filter((event) => {
+      const matchesSearch = !search || `${event.name} ${event.id}`.toLowerCase().includes(search);
+      const matchesCategory =
+        selectedCategory === "Tất cả hạng mục" ||
+        (event.category && (
+          event.category.toLowerCase().includes(selectedCategory.toLowerCase()) ||
+          selectedCategory.toLowerCase().includes(event.category.toLowerCase())
+        ));
+      const matchesRole =
+        selectedOrganizerRole === "Tất cả cấp độ" ||
+        event.organizer?.role === selectedOrganizerRole;
+      const matchesStatus =
+        selectedStatus === "Tất cả trạng thái" ||
+        event.status.text === selectedStatus;
+      return matchesSearch && matchesCategory && matchesRole && matchesStatus;
     });
-  };
+  }, [allEvents, searchQuery, selectedCategory, selectedOrganizerRole, selectedStatus]);
+
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(filteredEvents.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+
+  const events = useMemo(() => {
+    return filteredEvents.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize);
+  }, [filteredEvents, safeCurrentPage, pageSize]);
+
+  const pagination = useMemo(() => ({
+    currentPage: safeCurrentPage,
+    pageSize,
+    totalItems: filteredEvents.length,
+    totalPages
+  }), [safeCurrentPage, pageSize, filteredEvents.length, totalPages]);
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+    selectedCategory !== "Tất cả hạng mục" ||
+    selectedOrganizerRole !== "Tất cả cấp độ" ||
+    selectedStatus !== "Tất cả trạng thái"
+  );
 
   const handleResetFilters = () => {
     setSearchQuery("");
     setSelectedCategory("Tất cả hạng mục");
     setSelectedOrganizerRole("Tất cả cấp độ");
     setSelectedStatus("Tất cả trạng thái");
-    setAppliedFilters({
-      search: "",
-      category: "Tất cả hạng mục",
-      organizerRole: "Tất cả cấp độ",
-      status: "Tất cả trạng thái"
-    });
     setCurrentPage(1);
   };
 
@@ -393,7 +392,6 @@ const GlobalEventsPage = () => {
                 type="button"
                 onClick={() => {
                   setSelectedStatus('Chờ phê duyệt');
-                  setAppliedFilters((prev) => ({ ...prev, status: 'Chờ phê duyệt' }));
                   setCurrentPage(1);
                 }}
                 className="inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-400/20 transition hover:bg-amber-300 active:scale-95 cursor-pointer"
@@ -454,7 +452,7 @@ const GlobalEventsPage = () => {
       </div>
 
       {/* Search & Filter Toolbar */}
-      <div className="bg-white p-6 rounded-[28px] border border-slate-200/80 shadow-sm space-y-4">
+      <div className="bg-white p-6 rounded-[28px] border border-slate-200/80 shadow-sm">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-bold text-slate-500">Tìm kiếm sự kiện</span>
@@ -463,64 +461,56 @@ const GlobalEventsPage = () => {
                 type="text"
                 placeholder="Nhập tên, mô tả hoặc ID..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') handleApplyFilters(); }}
-                className="w-full bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-2xl py-3 pl-11 pr-4 text-sm font-semibold text-slate-800 placeholder:text-slate-400 outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all"
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-2xl py-3 pl-11 pr-9 text-sm font-semibold text-slate-800 placeholder:text-slate-400 outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all"
               />
               <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setCurrentPage(1);
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 transition"
+                  title="Xóa tìm kiếm"
+                >
+                  <XCircle className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
 
           <FilterDropdown
             label="Hạng mục"
             value={selectedCategory}
-            onChange={setSelectedCategory}
+            onChange={(val) => {
+              setSelectedCategory(val);
+              setCurrentPage(1);
+            }}
             options={["Tất cả hạng mục", "Hội thảo", "Âm nhạc", "Thể thao", "Khác"]}
           />
           <FilterDropdown
             label="Cấp độ tổ chức"
             value={selectedOrganizerRole}
-            onChange={setSelectedOrganizerRole}
+            onChange={(val) => {
+              setSelectedOrganizerRole(val);
+              setCurrentPage(1);
+            }}
             options={["Tất cả cấp độ", "Platinum", "Verified", "Standard"]}
           />
           <FilterDropdown
             label="Trạng thái kiểm duyệt"
             value={selectedStatus}
-            onChange={setSelectedStatus}
+            onChange={(val) => {
+              setSelectedStatus(val);
+              setCurrentPage(1);
+            }}
             options={["Tất cả trạng thái", "Sắp diễn ra", "Đang diễn ra", "Đã hoàn tất", "Chờ phê duyệt", "Bị đình chỉ"]}
           />
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
-          <div className="text-xs font-semibold text-slate-500 flex items-center gap-2">
-            {appliedFilters.search || appliedFilters.category !== "Tất cả hạng mục" || appliedFilters.status !== "Tất cả trạng thái" ? (
-              <span className="inline-flex items-center gap-1.5 text-primary font-bold">
-                <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                Đang áp dụng bộ lọc tùy chỉnh
-              </span>
-            ) : (
-              <span>Hiển thị tất cả sự kiện trên hệ thống</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 self-end sm:self-auto">
-            {(searchQuery || selectedCategory !== "Tất cả hạng mục" || selectedOrganizerRole !== "Tất cả cấp độ" || selectedStatus !== "Tất cả trạng thái") && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="px-4 py-2.5 rounded-2xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Đặt lại
-              </button>
-            )}
-            <button
-              onClick={handleApplyFilters}
-              className="bg-primary hover:bg-primary-hover text-white px-6 py-2.5 rounded-2xl font-bold text-xs transition-all flex items-center gap-2 shadow-lg shadow-primary/20 active:scale-95 cursor-pointer"
-            >
-              <Filter className="w-3.5 h-3.5 fill-current" />
-              Áp dụng lọc
-            </button>
-          </div>
         </div>
       </div>
 
@@ -582,11 +572,11 @@ const GlobalEventsPage = () => {
               </div>
               <p className="text-base font-bold text-slate-800">Không tìm thấy sự kiện nào</p>
               <p className="text-xs font-medium text-slate-400 max-w-sm">
-                {appliedFilters.search || appliedFilters.category !== "Tất cả hạng mục" || appliedFilters.status !== "Tất cả trạng thái"
+                {hasActiveFilters
                   ? "Không có sự kiện nào phù hợp với bộ lọc hiện tại. Hãy thử đặt lại để xem tất cả."
                   : "Hệ thống chưa ghi nhận sự kiện nào trên nền tảng."}
               </p>
-              {(appliedFilters.search || appliedFilters.category !== "Tất cả hạng mục" || appliedFilters.status !== "Tất cả trạng thái") && (
+              {hasActiveFilters && (
                 <button
                   onClick={handleResetFilters}
                   className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition cursor-pointer"
