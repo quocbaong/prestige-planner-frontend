@@ -48,8 +48,8 @@ const OrganizerSidebar = ({ isCollapsed = false }) => {
     { icon: "storefront", label: "Chợ dịch vụ", path: "/organizer/services" },
     { icon: MessageSquare, label: "Tin nhắn", path: "/organizer/chat", badge: chatUnreadCount },
     { icon: "group", label: "Khách mời", path: "/organizer/attendees" },
-    { icon: "event_note", label: "Lịch trình", path: "/organizer/schedule" },
-    { icon: "timeline", label: "Dòng thời gian", path: "/organizer/timeline" },
+    { icon: "timeline", label: "Dòng thời gian", path: "/organizer/schedule" },
+    { icon: "event_note", label: "Lịch trình", path: "/organizer/timeline" },
     { icon: "analytics", label: "Báo cáo", path: "/organizer/reports" },
     { icon: "payments", label: "Tài chính", path: "/organizer/finance" },
     ...(knowledgeEnabled
@@ -103,9 +103,9 @@ const OrganizerSidebar = ({ isCollapsed = false }) => {
             ? location.pathname.startsWith('/organizer/chat')
             : item.label === "Khách mời"
             ? location.pathname.startsWith('/organizer/attendees')
-            : item.label === "Lịch trình"
-            ? location.pathname.startsWith('/organizer/schedule')
             : item.label === "Dòng thời gian"
+            ? location.pathname.startsWith('/organizer/schedule')
+            : item.label === "Lịch trình"
             ? location.pathname.startsWith('/organizer/timeline')
             : item.label === "Báo cáo"
             ? location.pathname.startsWith('/organizer/reports')

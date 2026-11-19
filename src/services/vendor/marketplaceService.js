@@ -49,6 +49,8 @@ export const SERVICE_STATUSES = {
 
 const SYNC_EVENT_NAME = 'marketplace_services_updated';
 const BOOKINGS_SYNC_EVENT_NAME = 'marketplace_bookings_updated';
+const REQUESTS_SYNC_EVENT_NAME = 'marketplace_requests_updated';
+const PROPOSALS_SYNC_EVENT_NAME = 'marketplace_proposals_updated';
 
 const notifyServiceUpdate = () => {
   if (typeof window !== 'undefined') {
@@ -62,6 +64,28 @@ const notifyBookingUpdate = () => {
     window.dispatchEvent(new CustomEvent(BOOKINGS_SYNC_EVENT_NAME));
   }
 };
+
+const notifyRequestUpdate = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(REQUESTS_SYNC_EVENT_NAME));
+  }
+};
+
+const notifyProposalUpdate = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PROPOSALS_SYNC_EVENT_NAME));
+  }
+};
+
+// Clear any obsolete mock RFP cache
+if (typeof window !== 'undefined') {
+  try {
+    localStorage.removeItem('marketplace_service_requests');
+    localStorage.removeItem('marketplace_service_proposals');
+  } catch {
+    // ignore
+  }
+}
 
 export const formatDate = (dateStr) => {
   if (!dateStr) return '';
@@ -205,78 +229,104 @@ export const marketplaceService = {
 
   // Submit review for a service booking
   submitReview: async (reviewData) => {
-    let result = null;
-    try {
-      const response = await api.post('/marketplace/reviews', {
-        bookingId: reviewData.bookingId,
-        serviceId: reviewData.serviceId,
-        serviceName: reviewData.serviceName,
-        vendorId: reviewData.vendorId,
-        vendorName: reviewData.vendorName,
-        organizerId: reviewData.organizerId,
-        organizerName: reviewData.organizerName,
-        rating: reviewData.rating,
-        tags: Array.isArray(reviewData.tags) ? reviewData.tags.join(', ') : (reviewData.tags || ''),
-        comment: reviewData.comment || ''
-      });
-      result = response.data;
-    } catch (err) {
-      console.warn('Backend review API call failed, saving to local sync:', err);
-    }
-
-    // Local storage sync as reliable cache/fallback
-    if (typeof window !== 'undefined') {
-      const localReview = result || {
-        id: 'REV-' + Date.now(),
-        ...reviewData,
-        tags: Array.isArray(reviewData.tags) ? reviewData.tags.join(', ') : (reviewData.tags || ''),
-        createdAt: new Date().toISOString()
-      };
-      const existingReviews = JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]');
-      const filtered = existingReviews.filter(r => r.bookingId !== reviewData.bookingId);
-      filtered.unshift(localReview);
-      localStorage.setItem('vendor_service_reviews', JSON.stringify(filtered));
-
-      // Mark booking as reviewed
-      const reviewedIds = JSON.parse(localStorage.getItem('reviewed_booking_ids') || '[]');
-      if (!reviewedIds.includes(reviewData.bookingId)) {
-        reviewedIds.push(reviewData.bookingId);
-        localStorage.setItem('reviewed_booking_ids', JSON.stringify(reviewedIds));
-      }
-    }
-
+    const response = await api.post('/marketplace/reviews', {
+      bookingId: reviewData.bookingId,
+      serviceId: reviewData.serviceId,
+      serviceName: reviewData.serviceName,
+      vendorId: reviewData.vendorId,
+      vendorName: reviewData.vendorName,
+      organizerId: reviewData.organizerId,
+      organizerName: reviewData.organizerName,
+      rating: reviewData.rating,
+      tags: Array.isArray(reviewData.tags) ? reviewData.tags.join(', ') : (reviewData.tags || ''),
+      comment: reviewData.comment || ''
+    });
     notifyServiceUpdate();
     notifyBookingUpdate();
-    return result;
+    return response.data;
   },
 
   // Get reviews for a service
   getServiceReviews: async (serviceId) => {
-    let remoteReviews = [];
     try {
       const response = await api.get(`/marketplace/services/${serviceId}/reviews`);
-      if (Array.isArray(response.data)) {
-        remoteReviews = response.data;
-      }
+      return response.data || [];
     } catch {
-      // ignore
+      return [];
     }
+  },
 
-    let localReviews = [];
-    if (typeof window !== 'undefined') {
-      const stored = JSON.parse(localStorage.getItem('vendor_service_reviews') || '[]');
-      localReviews = stored.filter(r => r.serviceId === serviceId);
+  // ==========================================
+  // Reverse Marketplace / RFP: Service Requests & Proposals
+  // ==========================================
+
+  // Get service requests (Organizer & Vendor)
+  getServiceRequests: async (filters = {}) => {
+    const params = {};
+    if (filters.organizerId) params.organizerId = filters.organizerId;
+    if (filters.categoryId && filters.categoryId !== 'all') params.categoryId = filters.categoryId;
+    if (filters.status && filters.status !== 'ALL') params.status = filters.status;
+    if (filters.search && filters.search.trim()) params.search = filters.search.trim();
+
+    const response = await api.get('/marketplace/requests', { params });
+    return response.data || [];
+  },
+
+  getServiceRequestById: async (id) => {
+    const response = await api.get(`/marketplace/requests/${id}`);
+    return response.data;
+  },
+
+  createServiceRequest: async (requestData) => {
+    const response = await api.post('/marketplace/requests', requestData);
+    notifyRequestUpdate();
+    return response.data;
+  },
+
+  updateServiceRequestStatus: async (id, status) => {
+    const response = await api.patch(`/marketplace/requests/${id}/status`, { status });
+    notifyRequestUpdate();
+    return response.data;
+  },
+
+  deleteServiceRequest: async (id) => {
+    await api.delete(`/marketplace/requests/${id}`);
+    notifyRequestUpdate();
+    return true;
+  },
+
+  // Get proposals for a request (or by vendorId)
+  getServiceProposals: async (requestId = null, vendorId = null) => {
+    if (requestId) {
+      const response = await api.get(`/marketplace/requests/${requestId}/proposals`);
+      return response.data || [];
     }
+    if (vendorId) {
+      const response = await api.get('/marketplace/vendor/proposals');
+      return response.data || [];
+    }
+    return [];
+  },
 
-    // Merge without duplicates by bookingId or id
-    const map = new Map();
-    remoteReviews.forEach(r => map.set(r.bookingId || r.id, r));
-    localReviews.forEach(r => {
-      if (!map.has(r.bookingId || r.id)) {
-        map.set(r.bookingId || r.id, r);
-      }
+  // Vendor submits proposal / quote for a service request
+  submitProposal: async (proposalData) => {
+    const depositAmount = proposalData.depositAmount || Math.round((Number(proposalData.proposedPrice) || 0) * 0.3);
+    const response = await api.post(`/marketplace/requests/${proposalData.requestId}/proposals`, {
+      ...proposalData,
+      depositAmount
     });
-    return Array.from(map.values());
+    notifyProposalUpdate();
+    notifyRequestUpdate();
+    return response.data;
+  },
+
+  // Organizer accepts proposal -> auto convert to confirmed ServiceBooking
+  acceptProposal: async (request, proposal) => {
+    const response = await api.post(`/marketplace/proposals/${proposal.id}/accept`);
+    notifyProposalUpdate();
+    notifyRequestUpdate();
+    notifyBookingUpdate();
+    return response.data;
   },
 
   // Subscription helpers for cross-component sync
@@ -295,6 +345,24 @@ export const marketplaceService = {
     window.addEventListener(BOOKINGS_SYNC_EVENT_NAME, handler);
     return () => {
       window.removeEventListener(BOOKINGS_SYNC_EVENT_NAME, handler);
+    };
+  },
+
+  subscribeRequests: (callback) => {
+    if (typeof window === 'undefined') return () => {};
+    const handler = () => callback();
+    window.addEventListener(REQUESTS_SYNC_EVENT_NAME, handler);
+    return () => {
+      window.removeEventListener(REQUESTS_SYNC_EVENT_NAME, handler);
+    };
+  },
+
+  subscribeProposals: (callback) => {
+    if (typeof window === 'undefined') return () => {};
+    const handler = () => callback();
+    window.addEventListener(PROPOSALS_SYNC_EVENT_NAME, handler);
+    return () => {
+      window.removeEventListener(PROPOSALS_SYNC_EVENT_NAME, handler);
     };
   }
 };

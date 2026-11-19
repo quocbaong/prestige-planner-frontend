@@ -156,7 +156,7 @@ const OrganizerDashboardPage = () => {
         <p className="text-slate-500 font-semibold text-base opacity-80">Dưới đây là tóm tắt những gì đang diễn ra với các sự kiện của bạn.</p>
       </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
         {[
           { label: 'Tổng người tham dự', value: loading ? '...' : overview.totalAttendees.toLocaleString('vi-VN'), change: period === 'week' ? 'Trong tuần chọn' : `Năm ${selectedYear}`, icon: 'group', color: 'indigo' },
           { label: 'Doanh thu tổng', value: loading ? '...' : new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(overview.totalRevenue || 0), change: period === 'week' ? 'Trong tuần chọn' : `Năm ${selectedYear}`, icon: 'payments', color: 'purple' },
@@ -180,32 +180,6 @@ const OrganizerDashboardPage = () => {
             <h3 className="text-2xl font-black font-headline text-slate-900 relative z-10 tracking-tight">{card.value}</h3>
           </Motion.div>
         ))}
-
-        <Motion.div
-          whileHover={{ scale: 1.02 }}
-          className="bg-gradient-to-br from-[#4f46e5] to-[#4338ca] p-5 rounded-[2.5rem] shadow-[0_20px_50px_rgba(79,70,229,0.25)] flex flex-col justify-between text-white relative overflow-hidden group cursor-pointer"
-        >
-          {/* GIANT background star icons */}
-          <div className="absolute bottom-[-150px] right-[-100px] opacity-[0.12] group-hover:scale-110 group-hover:rotate-[30deg] transition-transform duration-1000">
-            <span className="material-symbols-outlined text-[500px] select-none" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
-          </div>
-          <div className="absolute top-[-20px] left-[-30px] opacity-[0.06] group-hover:-rotate-12 transition-transform duration-1000">
-            <span className="material-symbols-outlined text-[150px] select-none" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
-          </div>
-
-          <div className="z-10 relative">
-            <div className="flex items-center gap-2 mb-2">
-              <h3 className="text-base font-bold font-headline leading-tight">Mở rộng mạng lưới</h3>
-              <span className="material-symbols-outlined text-white/40 text-xl animate-pulse" style={{ fontVariationSettings: "'FILL' 1" }}>grade</span>
-            </div>
-            <p className="text-indigo-50 text-[10px] opacity-80 mb-4 font-medium leading-relaxed max-w-[140px]">
-              Mời thêm đối tác vào hệ thống chuyên nghiệp.
-            </p>
-            <button className="bg-white text-[#4f46e5] px-8 py-2.5 rounded-2xl text-[10px] font-black hover:bg-indigo-50 transition-all shadow-lg active:scale-95 uppercase tracking-widest">
-              Mời ngay
-            </button>
-          </div>
-        </Motion.div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -417,28 +391,6 @@ const OrganizerDashboardPage = () => {
                   </div>
                 </div>
               ))}
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 rounded-[2.5rem] text-white relative overflow-hidden shadow-2xl">
-            <div className="absolute top-[-50px] right-[-50px] w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl"></div>
-            <h3 className="text-xs font-black mb-4 relative z-10 uppercase tracking-widest opacity-80">Gói dịch vụ</h3>
-            <div className="flex items-center justify-between mb-2 relative z-10">
-              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Dung lượng</span>
-              <span className="text-xs font-black text-indigo-400">85%</span>
-            </div>
-            <div className="w-full bg-white/5 rounded-full h-1.5 mb-6 relative z-10 overflow-hidden shadow-inner">
-              <Motion.div
-                initial={{ width: 0 }}
-                animate={{ width: '85%' }}
-                transition={{ duration: 1.5, ease: "easeOut" }}
-                className="bg-gradient-to-r from-indigo-500 to-blue-400 h-full rounded-full shadow-[0_0_15px_rgba(79,70,229,0.5)]"
-              ></Motion.div>
-            </div>
-            <div className="flex justify-center relative z-10">
-              <button className="px-8 py-2.5 bg-white text-indigo-600 rounded-xl text-[11px] font-black hover:bg-indigo-50 hover:scale-105 hover:-translate-y-0.5 hover:shadow-[0_10px_20px_rgba(79,70,229,0.3)] transition-all duration-300 uppercase tracking-widest active:scale-95">
-                Nâng cấp ngay
-              </button>
             </div>
           </div>
         </div>

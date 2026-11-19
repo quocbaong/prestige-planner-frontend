@@ -1,288 +1,909 @@
-import React, { useState, useEffect } from 'react';
-import { motion as Motion } from 'framer-motion';
+import React, { useState, useEffect, useMemo } from 'react';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import { eventService } from '@/services/events/eventService';
+import { scheduleService } from '@/services/organizer/scheduleService';
+import toast from 'react-hot-toast';
+
+const DEFAULT_STAGES = [
+  {
+    id: 'sample-1',
+    sortOrder: 1,
+    title: 'Công tác Chuẩn bị & Kỹ thuật',
+    description: 'Kiểm tra kỹ thuật âm thanh, ánh sáng và bố trí không gian sảnh đón khách. Toàn bộ nhân sự vào vị trí trực chiến.',
+    startTime: '07:00',
+    endTime: '08:30',
+    icon: 'inventory_2',
+    speaker: '',
+    location: 'Sảnh chính',
+    personnel: '12 thành viên',
+    checklist: '15 checklist'
+  },
+  {
+    id: 'sample-2',
+    sortOrder: 2,
+    title: 'Check-in & Đón khách',
+    description: 'Mở cổng đón tiếp đại biểu, quét mã QR vé tham dự, phát tài liệu và hướng dẫn khách mời vào khu vực hội trường.',
+    startTime: '08:30',
+    endTime: '09:00',
+    icon: 'how_to_reg',
+    speaker: '',
+    location: 'Cổng A & Cổng B',
+    note: 'Luồng khách VIP đang tập trung cao tại cổng A. Yêu cầu tăng cường lễ tân hướng dẫn.'
+  },
+  {
+    id: 'sample-3',
+    sortOrder: 3,
+    title: 'Khai mạc Sự kiện',
+    description: 'Tiết mục văn nghệ mở màn, phát biểu khai mạc của Ban Giám đốc và nghi thức khởi động chương trình.',
+    startTime: '09:00',
+    endTime: '09:30',
+    icon: 'campaign',
+    speaker: 'Ban Tổ Chức',
+    location: 'Sân khấu chính'
+  },
+  {
+    id: 'sample-4',
+    sortOrder: 4,
+    title: 'Nội dung Trọng tâm & Thảo luận',
+    description: 'Phiên thuyết trình chuyên đề kết hợp tọa đàm bàn tròn, giải đáp thắc mắc và chia sẻ kinh nghiệm thực tiễn.',
+    startTime: '09:30',
+    endTime: '11:00',
+    icon: 'record_voice_over',
+    speaker: 'Diễn giả chuyên môn',
+    location: 'Hội trường lớn'
+  },
+  {
+    id: 'sample-5',
+    sortOrder: 5,
+    title: 'Bế mạc, Vinh danh & Networking',
+    description: 'Tổng kết nội dung sự kiện, vinh danh các cá nhân/tập thể tiêu biểu và tiệc trà giao lưu kết nối đối tác.',
+    startTime: '11:00',
+    endTime: '12:30',
+    icon: 'celebration',
+    speaker: '',
+    location: 'Khu vực tiệc'
+  }
+];
+
+const AVAILABLE_ICONS = [
+  { value: 'inventory_2', label: 'Chuẩn bị' },
+  { value: 'how_to_reg', label: 'Check-in' },
+  { value: 'campaign', label: 'Khai mạc' },
+  { value: 'record_voice_over', label: 'Thuyết trình' },
+  { value: 'groups', label: 'Thảo luận' },
+  { value: 'celebration', label: 'Bế mạc' },
+  { value: 'restaurant', label: 'Tiệc / Tea break' },
+  { value: 'star', label: 'Đặc biệt' }
+];
 
 const OrganizerTimelinePage = () => {
   const [events, setEvents] = useState([]);
-  const [, setLoading] = useState(true);
+  const [selectedEventId, setSelectedEventId] = useState(null);
+  const [schedules, setSchedules] = useState([]);
+  const [loadingEvents, setLoadingEvents] = useState(true);
+  const [loadingSchedules, setLoadingSchedules] = useState(false);
 
+  // Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    startTime: '08:00',
+    endTime: '09:00',
+    speaker: '',
+    location: '',
+    icon: 'inventory_2'
+  });
+
+  // Task checklist state
+  const [tasks, setTasks] = useState([
+    { id: 1, text: "Kiểm tra Micro diễn giả & màn hình LED", completed: true },
+    { id: 2, text: "Bật nhạc nền sảnh chính & phát thông báo", completed: true },
+    { id: 3, text: "Chuẩn bị quà tặng VIP & kỷ niệm chương", completed: false },
+    { id: 4, text: "Sắp xếp khu vực Tea break & Teatime", completed: false },
+  ]);
+
+  // Fetch all organizer events on mount
   useEffect(() => {
     const fetchEvents = async () => {
       try {
+        setLoadingEvents(true);
         const res = await eventService.getEvents();
-        setEvents(res.data || []);
+        const data = res?.data || [];
+        setEvents(data);
+
+        // Pre-select event from URL search params if provided
+        const params = new URLSearchParams(window.location.search);
+        const paramId = params.get('eventId');
+        const matched = data.find(e => String(e.id) === String(paramId));
+
+        if (matched) {
+          setSelectedEventId(matched.id);
+        } else if (data.length > 0) {
+          // Default to published / live event or the first event
+          const active = data.find(e => e.status === 'PUBLISHED' || e.status === 'LIVE') || data[0];
+          setSelectedEventId(active.id);
+        }
       } catch (err) {
-        console.error("Lỗi khi tải dữ liệu sự kiện cho Timeline:", err);
+        console.error("Lỗi khi tải danh sách sự kiện:", err);
+        toast.error("Không thể tải danh sách sự kiện");
       } finally {
-        setLoading(false);
+        setLoadingEvents(false);
       }
     };
     fetchEvents();
   }, []);
 
-  const activeEvent = events.find(e => e.status === 'PUBLISHED' || e.status === 'LIVE') || events[0] || {
-    title: 'Chưa có sự kiện',
-    venue: 'Địa điểm chưa cập nhật',
-    startDate: '',
-    currentAttendees: 0,
-    maxAttendees: 0
+  // Fetch schedules whenever selectedEventId changes
+  useEffect(() => {
+    if (!selectedEventId) {
+      setSchedules([]);
+      return;
+    }
+
+    const fetchSchedules = async () => {
+      try {
+        setLoadingSchedules(true);
+        const res = await scheduleService.getSchedules(selectedEventId);
+        if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
+          setSchedules(res.data);
+        } else {
+          setSchedules([]);
+        }
+      } catch (err) {
+        // If endpoint returns 404 or empty, fallback gracefully
+        setSchedules([]);
+      } finally {
+        setLoadingSchedules(false);
+      }
+    };
+
+    fetchSchedules();
+  }, [selectedEventId]);
+
+  // Find currently active event
+  const activeEvent = useMemo(() => {
+    return events.find(e => String(e.id) === String(selectedEventId)) || events[0] || {
+      id: null,
+      title: 'Chưa có sự kiện',
+      venue: 'Địa điểm chưa cập nhật',
+      city: '',
+      startDate: '',
+      endDate: '',
+      currentAttendees: 0,
+      maxAttendees: 500,
+      status: 'DRAFT'
+    };
+  }, [events, selectedEventId]);
+
+  // Merge real schedules with sample fallback if empty
+  const isRealData = schedules.length > 0;
+  const displaySchedules = isRealData ? schedules : DEFAULT_STAGES;
+
+  // Attendees & check-in metrics
+  const currentCount = activeEvent.currentAttendees || 0;
+  const maxCount = activeEvent.maxAttendees || 200;
+  const checkInPercent = maxCount > 0 ? Math.min(100, Math.round((currentCount / maxCount) * 100)) : 0;
+
+  // Format date helper
+  const formattedEventDate = activeEvent.startDate
+    ? new Date(activeEvent.startDate).toLocaleDateString('vi-VN', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      })
+    : 'Chưa xác định ngày';
+
+  // Format time range helper
+  const formatTimeRange = (item) => {
+    if (!item.startTime && !item.endTime) return 'Chưa định giờ';
+    const formatTime = (t) => {
+      if (!t) return '';
+      if (typeof t === 'string' && t.includes(':') && !t.includes('T') && !t.includes('-')) return t;
+      const d = new Date(t);
+      return isNaN(d.getTime()) ? t : d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    };
+    const start = formatTime(item.startTime);
+    const end = formatTime(item.endTime);
+    if (start && end) return `${start} - ${end}`;
+    return start || end;
   };
 
-  const currentCount = activeEvent.currentAttendees || 245;
-  const maxCount = activeEvent.maxAttendees || 400;
-  const checkInPercent = Math.min(100, Math.round((currentCount / maxCount) * 100));
+  // Determine stage status
+  const getStageStatus = (item, idx) => {
+    if (item.status) return item.status;
+    const now = new Date();
+    const start = item.startTime ? new Date(item.startTime) : null;
+    const end = item.endTime ? new Date(item.endTime) : null;
+
+    if (end && !isNaN(end.getTime()) && end < now) return 'COMPLETED';
+    if (start && end && !isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= now && now <= end) return 'IN_PROGRESS';
+    if (idx === 0) return 'IN_PROGRESS';
+    return 'UPCOMING';
+  };
+
+  // Get contextual Vietnamese event status
+  const getEventStatusText = (ev) => {
+    if (!ev) return '';
+    if (ev.status === 'DRAFT') return 'Bản nháp';
+    if (ev.status === 'CANCELLED') return 'Đã hủy';
+
+    const now = Date.now();
+    const start = ev.startDate ? Date.parse(ev.startDate) : null;
+    const end = ev.endDate ? Date.parse(ev.endDate) : (start ? start + 4 * 3600 * 1000 : null);
+
+    if (ev.status === 'COMPLETED' || (end && end < now)) {
+      return 'Đã kết thúc';
+    }
+    if (start && end && start <= now && now <= end) {
+      return 'Đang diễn ra';
+    }
+    if (start && start > now) {
+      return 'Sắp diễn ra';
+    }
+    return 'Đang mở';
+  };
+
+  // Open modal for create or edit
+  const handleOpenModal = (item = null) => {
+    if (item) {
+      setEditingItem(item);
+      setFormData({
+        title: item.title || '',
+        description: item.description || '',
+        startTime: item.startTime || '08:00',
+        endTime: item.endTime || '09:00',
+        speaker: item.speaker || '',
+        location: item.location || '',
+        icon: item.icon || 'inventory_2'
+      });
+    } else {
+      setEditingItem(null);
+      setFormData({
+        title: '',
+        description: '',
+        startTime: '08:00',
+        endTime: '09:00',
+        speaker: '',
+        location: activeEvent.venue || '',
+        icon: 'inventory_2'
+      });
+    }
+    setIsModalOpen(true);
+  };
+
+  // Submit Schedule Form
+  const handleSaveSchedule = async (e) => {
+    e.preventDefault();
+    if (!formData.title.trim()) {
+      toast.error('Vui lòng nhập tiêu đề mốc lịch trình');
+      return;
+    }
+    if (!activeEvent.id) {
+      toast.error('Vui lòng chọn sự kiện trước khi thêm lịch trình');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      if (editingItem && editingItem.id && !String(editingItem.id).startsWith('sample-')) {
+        await scheduleService.updateSchedule(activeEvent.id, editingItem.id, formData);
+        toast.success('Cập nhật mốc lịch trình thành công!');
+      } else {
+        await scheduleService.createSchedule(activeEvent.id, formData);
+        toast.success('Thêm mốc lịch trình thành công!');
+      }
+
+      // Re-fetch real schedules from backend
+      const res = await scheduleService.getSchedules(activeEvent.id);
+      if (res?.data && Array.isArray(res.data)) {
+        setSchedules(res.data);
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      console.warn("Backend API error, updating local state:", err);
+      // Fallback local update if offline or mock DB
+      const newItem = {
+        ...formData,
+        id: editingItem?.id || `local-${Date.now()}`,
+        sortOrder: displaySchedules.length + 1
+      };
+      if (editingItem) {
+        setSchedules(prev => prev.map(s => s.id === editingItem.id ? newItem : s));
+      } else {
+        setSchedules(prev => [...prev, newItem]);
+      }
+      toast.success(editingItem ? 'Đã lưu chỉnh sửa!' : 'Đã thêm mốc lịch trình mới!');
+      setIsModalOpen(false);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Delete schedule milestone
+  const handleDeleteSchedule = async (id) => {
+    if (!window.confirm('Bạn có chắc chắn muốn xóa mốc lịch trình này?')) return;
+    try {
+      if (!String(id).startsWith('sample-') && !String(id).startsWith('local-')) {
+        await scheduleService.deleteSchedule(activeEvent.id, id);
+      }
+      setSchedules(prev => prev.filter(item => item.id !== id));
+      toast.success('Đã xóa mốc lịch trình');
+    } catch (err) {
+      console.error("Lỗi khi xóa lịch trình:", err);
+      setSchedules(prev => prev.filter(item => item.id !== id));
+      toast.success('Đã xóa mốc lịch trình');
+    }
+  };
+
+  // Toggle tasks
+  const handleToggleTask = (taskId) => {
+    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, completed: !t.completed } : t));
+  };
 
   return (
-    <div className="p-6 lg:p-10 max-w-[1600px] mx-auto animate-in fade-in duration-700 bg-[#f8fafc] min-h-[calc(100vh-80px)]">
+    <div className="p-4 sm:p-6 lg:p-10 max-w-[1600px] mx-auto animate-in fade-in duration-500 bg-[#f8fafc] min-h-[calc(100vh-80px)]">
 
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-10 gap-6">
-        <div>
-          <h2 className="text-3xl font-black text-slate-900 font-headline tracking-tight mb-2">{activeEvent.title}</h2>
-          <p className="text-slate-500 font-medium text-sm">
-            Hành trình trải nghiệm từ chuẩn bị đến bế mạc • {activeEvent.startDate ? new Date(activeEvent.startDate).toLocaleDateString('vi-VN') : ''}
+      {/* ======================================================== */}
+      {/* EVENT SWITCHER BAR (BỘ CHỌN SỰ KIỆN) */}
+      {/* ======================================================== */}
+      <div className="bg-white rounded-3xl p-5 md:p-6 mb-8 border border-slate-100 shadow-[0_4px_25px_rgba(0,0,0,0.03)] flex items-center gap-4">
+        <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-primary shrink-0 shadow-xs">
+          <span className="material-symbols-outlined text-[24px]">event_available</span>
+        </div>
+        <div className="min-w-0 flex-1 max-w-2xl">
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Xem lịch trình theo sự kiện</span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+              {events.length} sự kiện
+            </span>
+          </div>
+
+          {/* Event Dropdown Selector */}
+          <div className="relative group w-full">
+            <select
+              value={selectedEventId || ''}
+              onChange={(e) => setSelectedEventId(e.target.value)}
+              disabled={loadingEvents || events.length === 0}
+              className="appearance-none w-full bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200 text-slate-900 font-extrabold text-sm sm:text-base rounded-2xl py-2.5 pl-4 pr-10 focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer outline-none truncate"
+            >
+              {events.length === 0 ? (
+                <option value="">Chưa có sự kiện nào</option>
+              ) : (
+                events.map(ev => {
+                  const statusText = getEventStatusText(ev);
+                  const dateText = ev.startDate ? new Date(ev.startDate).toLocaleDateString('vi-VN') : 'Chưa định ngày';
+                  return (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.title} — [{statusText}] — {dateText}
+                    </option>
+                  );
+                })
+              )}
+            </select>
+            <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-[22px] group-hover:text-primary transition-colors">
+              unfold_more
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ======================================================== */}
+      {/* ACTIVE EVENT HEADER */}
+      {/* ======================================================== */}
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-6">
+        <div className="min-w-0 max-w-3xl">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold mb-3 border border-indigo-100/60">
+            <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
+            Sự kiện {getEventStatusText(activeEvent)}
+          </div>
+
+          <h2
+            className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 font-headline tracking-tight mb-3 break-all break-words line-clamp-2"
+            title={activeEvent.title}
+          >
+            {activeEvent.title}
+          </h2>
+
+          <p className="text-slate-500 font-medium text-xs sm:text-sm flex flex-wrap items-center gap-2">
+            <span>Hành trình trải nghiệm từ chuẩn bị đến bế mạc</span>
+            <span>•</span>
+            <span className="font-bold text-slate-700">{formattedEventDate}</span>
+            {activeEvent.venue && (
+              <>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                  <span className="material-symbols-outlined text-[15px] text-primary">location_on</span>
+                  {activeEvent.venue}
+                </span>
+              </>
+            )}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button className="flex items-center gap-2 px-6 py-2.5 bg-white text-indigo-600 font-bold rounded-full border border-indigo-100 hover:bg-indigo-50 transition-all shadow-sm">
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            onClick={() => window.print()}
+            className="flex items-center gap-2 px-5 py-2.5 bg-white text-slate-700 font-bold text-xs sm:text-sm rounded-full border border-slate-200 hover:bg-slate-50 hover:text-primary transition-all shadow-xs"
+          >
             <span className="material-symbols-outlined text-[18px]">print</span>
             Xuất PDF
           </button>
-          <button className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white font-bold rounded-full shadow-md shadow-indigo-200 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all">
-            <span className="material-symbols-outlined text-[18px]">edit</span>
-            Chỉnh sửa
+
+          <button
+            onClick={() => handleOpenModal()}
+            className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white font-bold text-xs sm:text-sm rounded-full shadow-md shadow-indigo-200 hover:bg-primary/90 hover:-translate-y-0.5 transition-all"
+          >
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            Thêm mốc lịch trình
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-10">
+      {/* Informative alert if displaying default template */}
+      {!isRealData && activeEvent.id && (
+        <div className="mb-8 p-4 rounded-2xl bg-amber-50/70 border border-amber-200/60 flex items-start sm:items-center justify-between gap-4 text-amber-800 text-xs sm:text-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="material-symbols-outlined text-amber-600 text-[20px] shrink-0">lightbulb</span>
+            <span>
+              Sự kiện này đang áp dụng khung lịch trình chuẩn mẫu. Bạn có thể nhấn <strong>"Thêm mốc lịch trình"</strong> để tùy chỉnh chi tiết các giai đoạn.
+            </span>
+          </div>
+          <button
+            onClick={() => handleOpenModal()}
+            className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 transition-colors shadow-xs"
+          >
+            Tạo mốc ngay
+          </button>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* TIMELINE CONTENT & RIGHT SIDEBAR */}
+      {/* ======================================================== */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 lg:gap-10">
 
         {/* Main Timeline Column */}
-        <div className="xl:col-span-2 relative pl-4 lg:pl-0">
+        <div className="xl:col-span-2 relative pl-2 lg:pl-0">
 
           {/* Continuous Vertical Line */}
-          <div className="absolute left-8 lg:left-10 top-4 bottom-4 w-0.5 bg-indigo-100 z-0"></div>
+          <div className="absolute left-6 lg:left-8 top-6 bottom-6 w-0.5 bg-indigo-100 z-0"></div>
 
-          <div className="space-y-8 relative z-10">
-
-            {/* Timeline Item 1 */}
-            <Motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="flex gap-6">
-              <div className="w-16 h-16 shrink-0 rounded-2xl bg-white border border-indigo-100 flex items-center justify-center shadow-sm relative z-10">
-                <span className="material-symbols-outlined text-indigo-600 text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>inventory_2</span>
+          <div className="space-y-6 sm:space-y-8 relative z-10">
+            {loadingSchedules ? (
+              <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
+                <div className="w-10 h-10 border-4 border-indigo-200 border-t-primary rounded-full animate-spin mx-auto mb-3" />
+                <p className="text-sm font-bold text-slate-500">Đang tải lịch trình sự kiện...</p>
               </div>
-              <div className="flex-1 bg-white rounded-2xl p-6 shadow-sm border border-slate-100 border-l-4 border-l-indigo-400 relative overflow-hidden">
-                <div className="flex justify-between items-start mb-2">
-                  <span className="bg-indigo-50 text-indigo-600 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">Giai đoạn 1</span>
-                  <span className="text-slate-400 font-medium text-sm">07:00 - 08:30</span>
-                </div>
-                <h3 className="text-xl font-bold text-slate-900 mb-2">Công tác Chuẩn bị</h3>
-                <p className="text-slate-600 text-sm leading-relaxed mb-6">
-                  Kiểm tra kỹ thuật âm thanh, ánh sáng và bố trí không gian sảnh đón khách. Toàn bộ nhân sự vào vị trí trực chiến.
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  <div className="bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-100">
-                    <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mb-1">Trạng thái</p>
-                    <div className="flex items-center gap-1.5 text-sm font-bold text-emerald-600">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Hoàn thành
+            ) : displaySchedules.length === 0 ? (
+              <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
+                <span className="material-symbols-outlined text-slate-300 text-5xl mb-3">event_busy</span>
+                <h4 className="text-base font-bold text-slate-700 mb-1">Chưa có mốc lịch trình nào</h4>
+                <p className="text-xs text-slate-500 mb-4">Hãy thêm các giai đoạn hoạt động cho sự kiện này.</p>
+                <button
+                  onClick={() => handleOpenModal()}
+                  className="px-5 py-2.5 bg-primary text-white font-bold text-xs rounded-xl shadow-sm hover:bg-primary/90 transition-all"
+                >
+                  + Thêm mốc đầu tiên
+                </button>
+              </div>
+            ) : (
+              displaySchedules.map((item, idx) => {
+                const stageStatus = getStageStatus(item, idx);
+                const isCompleted = stageStatus === 'COMPLETED';
+                const isInProgress = stageStatus === 'IN_PROGRESS';
+
+                return (
+                  <Motion.div
+                    key={item.id || idx}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.08 }}
+                    className="flex gap-4 sm:gap-6 group"
+                  >
+                    {/* Milestone Icon Frame */}
+                    <div
+                      className={`w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-2xl flex items-center justify-center relative z-10 transition-all ${
+                        isInProgress
+                          ? 'bg-white border-2 border-indigo-600 shadow-md shadow-indigo-100'
+                          : isCompleted
+                          ? 'bg-emerald-50 border border-emerald-200 text-emerald-600 shadow-xs'
+                          : 'bg-white border border-slate-200 text-slate-400 shadow-xs'
+                      }`}
+                    >
+                      <span
+                        className={`material-symbols-outlined text-xl sm:text-2xl ${
+                          isInProgress ? 'text-indigo-600 font-bold' : isCompleted ? 'text-emerald-600' : 'text-slate-400'
+                        }`}
+                        style={{ fontVariationSettings: "'FILL' 1" }}
+                      >
+                        {item.icon || 'event'}
+                      </span>
+
+                      {/* Ping indicator for in-progress stage */}
+                      {isInProgress && (
+                        <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-3 w-3 bg-indigo-500"></span>
+                        </span>
+                      )}
                     </div>
-                  </div>
-                  <div className="bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-100">
-                    <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mb-1">Nhân sự</p>
-                    <p className="text-sm font-bold text-slate-700">12 thành viên</p>
-                  </div>
-                  <div className="bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-100">
-                    <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mb-1">Hạng mục</p>
-                    <p className="text-sm font-bold text-slate-700">15 checklist</p>
-                  </div>
-                </div>
-              </div>
-            </Motion.div>
 
-            {/* Timeline Item 2 - Active */}
-            <Motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="flex gap-6">
-              <div className="w-16 h-16 shrink-0 rounded-2xl bg-white border-2 border-indigo-600 flex items-center justify-center shadow-md shadow-indigo-100 relative z-10">
-                <span className="material-symbols-outlined text-indigo-600 text-2xl font-bold">how_to_reg</span>
-                <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-indigo-500"></span>
-                </span>
-              </div>
-              <div className="flex-1 bg-white rounded-2xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 border-l-4 border-l-indigo-600 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full blur-3xl -mr-10 -mt-10"></div>
-                <div className="flex justify-between items-start mb-2 relative z-10">
-                  <span className="bg-indigo-100 text-indigo-700 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">Giai đoạn 2</span>
-                  <span className="text-indigo-600 font-bold text-sm bg-indigo-50 px-3 py-1 rounded-full">Đang diễn ra</span>
-                </div>
-                <h3 className="text-xl font-bold text-slate-900 mb-6 relative z-10">Check-in & Đón khách</h3>
+                    {/* Milestone Card Content */}
+                    <div
+                      className={`flex-1 rounded-2xl p-5 sm:p-6 relative overflow-hidden transition-all ${
+                        isInProgress
+                          ? 'bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 border-l-4 border-l-indigo-600'
+                          : 'bg-white shadow-xs border border-slate-100/90 border-l-4 ' + (isCompleted ? 'border-l-emerald-500' : 'border-l-slate-300')
+                      }`}
+                    >
+                      {/* Top Badges & Actions */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 relative z-10">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider ${
+                              isInProgress
+                                ? 'bg-indigo-100 text-indigo-700'
+                                : isCompleted
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            Giai đoạn {idx + 1}
+                          </span>
 
-                <div className="mb-6 relative z-10">
-                  <div className="flex justify-between items-end mb-2">
-                    <span className="text-xs font-bold text-slate-500">Tỷ lệ khách đã đến</span>
-                    <span className="text-sm font-black text-slate-900">{currentCount} / {maxCount}</span>
-                  </div>
-                  <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-indigo-600 rounded-full transition-all duration-1000" style={{ width: `${checkInPercent}%` }}></div>
-                  </div>
-                </div>
+                          <span
+                            className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                              isInProgress
+                                ? 'bg-indigo-50 text-indigo-600'
+                                : isCompleted
+                                ? 'bg-emerald-50 text-emerald-600'
+                                : 'bg-slate-50 text-slate-400'
+                            }`}
+                          >
+                            {isInProgress ? 'Đang diễn ra' : isCompleted ? 'Hoàn thành' : 'Sắp diễn ra'}
+                          </span>
+                        </div>
 
-                <div className="bg-indigo-50/50 rounded-xl p-4 flex gap-3 border border-indigo-100 relative z-10">
-                  <span className="material-symbols-outlined text-indigo-600" style={{ fontVariationSettings: "'FILL' 1" }}>info</span>
-                  <p className="text-sm font-medium text-indigo-900">
-                    <span className="font-bold">Lưu ý:</span> Luồng khách VIP đang tập trung cao tại cổng A. Yêu cầu tăng cường lễ tân.
-                  </p>
-                </div>
-              </div>
-            </Motion.div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-slate-400 font-bold text-xs sm:text-sm flex items-center gap-1">
+                            <span className="material-symbols-outlined text-[15px]">schedule</span>
+                            {formatTimeRange(item)}
+                          </span>
 
-            {/* Timeline Item 3 */}
-            <Motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="flex gap-6">
-              <div className="w-16 h-16 shrink-0 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-sm relative z-10">
-                <span className="material-symbols-outlined text-slate-400 text-2xl">campaign</span>
-              </div>
-              <div className="flex-1 bg-white/60 rounded-2xl p-6 shadow-sm border border-slate-100">
-                <div className="flex justify-between items-start mb-2">
-                  <span className="bg-slate-100 text-slate-500 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">Giai đoạn 3</span>
-                  <span className="text-slate-400 font-medium text-sm">09:00 - 09:30</span>
-                </div>
-                <h3 className="text-xl font-bold text-slate-800 mb-4">Khai mạc Sự kiện</h3>
+                          {/* Action edit/delete buttons */}
+                          <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
+                            <button
+                              onClick={() => handleOpenModal(item)}
+                              className="p-1 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                              title="Chỉnh sửa mốc này"
+                            >
+                              <span className="material-symbols-outlined text-[16px]">edit</span>
+                            </button>
+                            <button
+                              onClick={() => handleDeleteSchedule(item.id)}
+                              className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                              title="Xóa mốc này"
+                            >
+                              <span className="material-symbols-outlined text-[16px]">delete</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
 
-                <div className="flex items-center gap-4">
-                  <img src="https://i.pravatar.cc/150?u=a042581f4e29026704d" alt="Speaker" className="w-14 h-14 rounded-full object-cover border-2 border-white shadow-sm" />
-                  <p className="text-slate-500 text-sm leading-relaxed max-w-sm">
-                    Phát biểu khai mạc bởi Giám đốc điều hành và nghi thức nhấn nút khởi động sự kiện.
-                  </p>
-                </div>
-              </div>
-            </Motion.div>
+                      {/* Title & Description */}
+                      <h3 className="text-lg sm:text-xl font-black text-slate-900 mb-2 relative z-10 break-all break-words">
+                        {item.title}
+                      </h3>
 
-            {/* Timeline Item 4 */}
-            <Motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="flex gap-6">
-              <div className="w-16 h-16 shrink-0 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-sm relative z-10">
-                <span className="material-symbols-outlined text-slate-400 text-2xl">record_voice_over</span>
-              </div>
-              <div className="flex-1 bg-white/60 rounded-2xl p-6 shadow-sm border border-slate-100">
-                <div className="flex justify-between items-start mb-2">
-                  <span className="bg-slate-100 text-slate-500 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">Giai đoạn 4</span>
-                  <span className="text-slate-400 font-medium text-sm">09:30 - 11:00</span>
-                </div>
-                <h3 className="text-xl font-bold text-slate-800 mb-4">Keynote: Tương lai AI</h3>
+                      <p className="text-slate-600 text-xs sm:text-sm leading-relaxed mb-4 relative z-10 break-all break-words">
+                        {item.description}
+                      </p>
 
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-purple-600 text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  </div>
-                  <p className="text-slate-600 text-sm font-medium">
-                    Diễn giả chính: TS. Nguyễn Thành Nam
-                  </p>
-                </div>
-              </div>
-            </Motion.div>
+                      {/* Location or Speaker if available */}
+                      {(item.speaker || item.location) && (
+                        <div className="flex flex-wrap items-center gap-2.5 mb-4 relative z-10">
+                          {item.speaker && (
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-purple-50 text-purple-700 text-xs font-bold border border-purple-100">
+                              <span className="material-symbols-outlined text-[14px]">person</span>
+                              {item.speaker}
+                            </div>
+                          )}
+                          {item.location && (
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 text-slate-600 text-xs font-bold border border-slate-100">
+                              <span className="material-symbols-outlined text-[14px] text-primary">location_on</span>
+                              {item.location}
+                            </div>
+                          )}
+                        </div>
+                      )}
 
-            {/* Timeline Item 5 */}
-            <Motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="flex gap-6 opacity-60">
-              <div className="w-16 h-16 shrink-0 rounded-2xl bg-transparent border-2 border-dashed border-slate-300 flex items-center justify-center relative z-10">
-                <span className="material-symbols-outlined text-slate-400 text-2xl">check_circle</span>
-              </div>
-              <div className="flex-1 bg-transparent rounded-2xl p-6 border-2 border-dashed border-slate-200">
-                <h3 className="text-xl font-bold text-slate-600 mb-2">Bế mạc & Trao giải</h3>
-                <p className="text-slate-500 text-sm">Tổng kết, vinh danh và tiệc trà giao lưu (Networking).</p>
-              </div>
-            </Motion.div>
+                      {/* Progress bar for check-in stage */}
+                      {item.title.toLowerCase().includes('check-in') && (
+                        <div className="mb-4 relative z-10 bg-slate-50/60 p-3.5 rounded-2xl border border-slate-100">
+                          <div className="flex justify-between items-end mb-2">
+                            <span className="text-xs font-bold text-slate-500">Tiến độ check-in khách mời</span>
+                            <span className="text-xs font-black text-slate-900">
+                              {currentCount} / {maxCount} khách ({checkInPercent}%)
+                            </span>
+                          </div>
+                          <div className="w-full h-2.5 bg-slate-200/60 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-indigo-600 rounded-full transition-all duration-1000"
+                              style={{ width: `${checkInPercent}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
 
+                      {/* Note or warning box if present */}
+                      {item.note && (
+                        <div className="bg-indigo-50/50 rounded-xl p-3.5 flex gap-2.5 border border-indigo-100 relative z-10">
+                          <span className="material-symbols-outlined text-indigo-600 text-[18px] shrink-0" style={{ fontVariationSettings: "'FILL' 1" }}>info</span>
+                          <p className="text-xs font-medium text-indigo-900 leading-relaxed">
+                            {item.note}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </Motion.div>
+                );
+              })
+            )}
           </div>
         </div>
 
-        {/* Right Sidebar Columns */}
+        {/* ======================================================== */}
+        {/* RIGHT SIDEBAR STATS & DETAILS */}
+        {/* ======================================================== */}
         <div className="space-y-6">
 
           {/* Overview Card */}
-          <div className="bg-gradient-to-br from-indigo-600 to-[#5c46e5] rounded-3xl p-8 text-white shadow-xl shadow-indigo-200/50 relative overflow-hidden">
+          <div className="bg-gradient-to-br from-indigo-600 to-[#5c46e5] rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-indigo-200/50 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
-            <h3 className="text-lg font-bold mb-8 relative z-10">Tổng quan thời gian</h3>
+            <h3 className="text-base sm:text-lg font-bold mb-6 relative z-10">Tổng quan thời gian</h3>
 
-            <div className="space-y-6 relative z-10 mb-8">
+            <div className="space-y-5 relative z-10 mb-6">
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md">
-                  <span className="material-symbols-outlined text-white">schedule</span>
+                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md shrink-0">
+                  <span className="material-symbols-outlined text-white text-[20px]">schedule</span>
                 </div>
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-indigo-100 mb-0.5">Tổng thời lượng</p>
-                  <p className="font-bold">5 giờ 30 phút</p>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-indigo-100 mb-0.5">Tổng số giai đoạn</p>
+                  <p className="font-bold text-sm sm:text-base">{displaySchedules.length} mốc lịch trình</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md">
-                  <span className="material-symbols-outlined text-white">history_toggle_off</span>
+                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md shrink-0">
+                  <span className="material-symbols-outlined text-white text-[20px]">group</span>
                 </div>
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-indigo-100 mb-0.5">Giai đoạn hiện tại</p>
-                  <p className="font-bold">Check-in ({checkInPercent}%)</p>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-indigo-100 mb-0.5">Khách tham dự</p>
+                  <p className="font-bold text-sm sm:text-base">{currentCount} / {maxCount} ({checkInPercent}%)</p>
                 </div>
               </div>
             </div>
 
-            <button className="w-full py-3.5 bg-white text-indigo-600 rounded-full font-bold text-sm hover:bg-indigo-50 transition-colors shadow-sm">
-              Xem báo cáo trực tiếp
+            <button
+              onClick={() => handleOpenModal()}
+              className="w-full py-3 bg-white text-indigo-600 rounded-full font-bold text-xs sm:text-sm hover:bg-indigo-50 transition-colors shadow-sm"
+            >
+              + Quản lý mốc lịch trình
             </button>
           </div>
 
           {/* Upcoming Tasks Card */}
-          <div className="bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100">
-            <div className="flex items-center gap-3 mb-6">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100">
+            <div className="flex items-center gap-3 mb-5">
               <span className="material-symbols-outlined text-indigo-600" style={{ fontVariationSettings: "'FILL' 1" }}>list_alt</span>
-              <h3 className="font-bold text-slate-900">Nhiệm vụ sắp tới</h3>
+              <h3 className="font-bold text-slate-900 text-sm sm:text-base">Nhiệm vụ trọng tâm</h3>
             </div>
 
-            <div className="space-y-3">
-              {[
-                { id: 1, text: "Kiểm tra Micro diễn giả" },
-                { id: 2, text: "Bật nhạc nền sảnh chính" },
-                { id: 3, text: "Chuẩn bị quà tặng VIP" },
-              ].map(task => (
-                <label key={task.id} className="flex items-center gap-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/70 transition-colors">
-                  <div className="w-5 h-5 rounded border border-slate-300 flex items-center justify-center bg-white"></div>
-                  <span className="text-sm font-medium text-slate-700">{task.text}</span>
+            <div className="space-y-2.5">
+              {tasks.map(task => (
+                <label
+                  key={task.id}
+                  onClick={() => handleToggleTask(task.id)}
+                  className="flex items-center gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/70 transition-colors"
+                >
+                  <input
+                    type="checkbox"
+                    checked={task.completed}
+                    onChange={() => {}}
+                    className="w-4 h-4 rounded text-primary focus:ring-primary border-slate-300 cursor-pointer"
+                  />
+                  <span className={`text-xs font-semibold ${task.completed ? 'line-through text-slate-400' : 'text-slate-700'}`}>
+                    {task.text}
+                  </span>
                 </label>
               ))}
             </div>
           </div>
 
           {/* Map Card */}
-          <div className="bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100">
-            <h3 className="font-bold text-slate-900 mb-6">Sơ đồ mặt bằng</h3>
-            <div className="relative">
-              {/* Map Image Container */}
-              <div className="relative rounded-2xl overflow-hidden group bg-slate-100 shadow-inner">
-                {/* Google Maps Embed */}
-                <iframe
-                  title="Event Location"
-                  src="https://maps.google.com/maps?q=GEM%20Center%20Ho%20Chi%20Minh&t=&z=15&ie=UTF8&iwloc=&output=embed"
-                  className="w-full h-48 border-0 grayscale-[30%] contrast-125"
-                  allowFullScreen=""
-                  loading="lazy"
-                ></iframe>
-
-                {/* Overlay to style the map and prevent accidental scrolling */}
-                <div className="absolute inset-0 bg-indigo-900/10 pointer-events-none group-hover:bg-transparent transition-colors duration-500"></div>
-
-                {/* Badge */}
-                <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-md text-[10px] font-black px-4 py-2 rounded-full uppercase tracking-wider text-slate-700 shadow-[0_2px_10px_rgba(0,0,0,0.1)] border border-slate-100 truncate max-w-[200px]">
-                  {activeEvent.venue || 'GEM Center'}
-                </div>
+          <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100">
+            <h3 className="font-bold text-slate-900 mb-4 text-sm sm:text-base">Địa điểm tổ chức</h3>
+            <div className="relative rounded-2xl overflow-hidden group bg-slate-100 shadow-inner">
+              <iframe
+                title="Event Location"
+                src={`https://maps.google.com/maps?q=${encodeURIComponent(activeEvent.venue || activeEvent.city || 'Việt Nam')}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
+                className="w-full h-44 border-0 grayscale-[20%] contrast-125"
+                allowFullScreen=""
+                loading="lazy"
+              />
+              <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur-md text-[11px] font-bold px-3 py-1.5 rounded-xl text-slate-800 shadow-sm border border-slate-100 truncate">
+                {activeEvent.venue || activeEvent.city || 'Chưa cập nhật địa điểm'}
               </div>
-
-              {/* Floating Add Button - Positioned exactly on the right edge */}
-              <button className="absolute top-1/2 right-0 translate-x-1/2 -translate-y-1/2 w-12 h-12 bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-indigo-700 hover:scale-110 transition-all z-10">
-                <span className="material-symbols-outlined font-bold text-xl">add</span>
-              </button>
             </div>
           </div>
 
         </div>
 
       </div>
+
+      {/* ======================================================== */}
+      {/* MODAL: THÊM / SỬA MỐC LỊCH TRÌNH */}
+      {/* ======================================================== */}
+      {isModalOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <Motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.95, opacity: 0 }}
+            className="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]"
+          >
+            {/* Modal Header */}
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-lg font-black text-slate-900 font-headline">
+                  {editingItem ? 'Chỉnh sửa mốc lịch trình' : 'Thêm mốc lịch trình mới'}
+                </h3>
+                <p className="text-xs text-slate-500 truncate max-w-xs" title={activeEvent.title}>
+                  Sự kiện: <strong>{activeEvent.title}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <form onSubmit={handleSaveSchedule} className="p-6 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Tiêu đề giai đoạn *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  placeholder="Ví dụ: Khai mạc Sự kiện, Gala Dinner..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Giờ bắt đầu
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.startTime}
+                    onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
+                    placeholder="08:00"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Giờ kết thúc
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.endTime}
+                    onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
+                    placeholder="09:30"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Diễn giả / Người phụ trách
+                </label>
+                <input
+                  type="text"
+                  value={formData.speaker}
+                  onChange={(e) => setFormData({ ...formData, speaker: e.target.value })}
+                  placeholder="Ví dụ: TS. Nguyễn Thành Nam, Ban Tổ Chức..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Khu vực / Địa điểm
+                </label>
+                <input
+                  type="text"
+                  value={formData.location}
+                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                  placeholder="Ví dụ: Sảnh chính, Hội trường tầng 2..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Biểu tượng (Icon)
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {AVAILABLE_ICONS.map(ic => (
+                    <button
+                      type="button"
+                      key={ic.value}
+                      onClick={() => setFormData({ ...formData, icon: ic.value })}
+                      className={`p-2.5 rounded-xl border flex flex-col items-center gap-1 transition-all ${
+                        formData.icon === ic.value
+                          ? 'bg-primary text-white border-primary shadow-xs'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[20px]">{ic.value}</span>
+                      <span className="text-[10px] font-bold truncate max-w-full">{ic.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Mô tả chi tiết nội dung
+                </label>
+                <textarea
+                  rows="3"
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="Mô tả các hoạt động cụ thể diễn ra trong giai đoạn này..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none"
+                />
+              </div>
+
+              {/* Modal Footer */}
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 transition-colors"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs transition-all shadow-sm shadow-indigo-200 disabled:opacity-50"
+                >
+                  {isSubmitting ? 'Đang lưu...' : editingItem ? 'Lưu thay đổi' : 'Thêm mốc mới'}
+                </button>
+              </div>
+            </form>
+          </Motion.div>
+        </div>,
+        document.body
+      )}
+
     </div>
   );
 };

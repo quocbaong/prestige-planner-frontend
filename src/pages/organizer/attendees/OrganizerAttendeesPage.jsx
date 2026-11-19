@@ -56,38 +56,75 @@ const OrganizerAttendeesPage = () => {
         ]);
 
         let allAttendees = [];
+        const now = new Date();
+
         events.forEach((ev, index) => {
           const regData = registrationsRes[index]?.data || [];
           const invData = invitationsRes[index]?.data || [];
           const expectedCount = ev.currentAttendees || 0;
 
-          const mappedRegs = regData.map(r => ({
-            id: `reg-${r.id || Math.random()}`,
-            realId: r.id,
-            eventId: ev.id,
-            name: r.attendeeName || 'Khách mời ẩn danh',
-            email: r.attendeeEmail || '',
-            event: ev.title,
-            ticketType: r.totalAmount > 0 ? 'VIP' : 'Thường',
-            status: r.status === 'CONFIRMED' || r.status === 'CHECKED_IN' ? 'Đã Check-in' : r.status === 'PENDING' ? 'Đang chờ' : 'Vắng mặt',
-            time: r.createdAt ? new Date(r.createdAt).toLocaleString('vi-VN', {hour: '2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}) : '--:--, --/--',
-            avatar: null,
-            type: 'registration'
-          }));
+          // Check if event has started / ended vs upcoming in the future
+          const eventStartDate = ev.startDate ? new Date(ev.startDate) : null;
+          const eventEndDate = ev.endDate ? new Date(ev.endDate) : (eventStartDate ? new Date(eventStartDate.getTime() + 4 * 3600000) : null);
+          const isFutureEvent = eventStartDate ? (eventStartDate > now) : false;
+          const isEventEnded = eventEndDate ? (eventEndDate < now) : false;
 
-          const mappedInvs = invData.map(inv => ({
-            id: `inv-${inv.id || Math.random()}`,
-            realId: inv.id,
-            eventId: ev.id,
-            name: inv.email ? inv.email.split('@')[0] : 'Khách mời',
-            email: inv.email || '',
-            event: ev.title,
-            ticketType: 'Thường',
-            status: inv.status === 'ACCEPTED' ? 'Đã Check-in' : inv.status === 'DECLINED' ? 'Vắng mặt' : 'Đang chờ',
-            time: inv.createdAt ? new Date(inv.createdAt).toLocaleString('vi-VN', {hour: '2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}) : '--:--, --/--',
-            avatar: null,
-            type: 'invitation'
-          }));
+          const mappedRegs = regData.map(r => {
+            let status = 'Chưa Check-in';
+            if (isFutureEvent) {
+              // Sự kiện chưa diễn ra -> Chắc chắn vé chưa thể Check-in
+              status = r.status === 'PENDING' ? 'Đang chờ' : 'Chưa Check-in';
+            } else if (r.status === 'CHECKED_IN') {
+              status = 'Đã Check-in';
+            } else if (r.status === 'CONFIRMED') {
+              status = isEventEnded ? 'Vắng mặt' : 'Chưa Check-in';
+            } else if (r.status === 'PENDING') {
+              status = 'Đang chờ';
+            } else {
+              status = 'Vắng mặt';
+            }
+
+            return {
+              id: `reg-${r.id || Math.random()}`,
+              realId: r.id,
+              eventId: ev.id,
+              name: r.attendeeName || 'Khách mời ẩn danh',
+              email: r.attendeeEmail || '',
+              event: ev.title,
+              ticketType: r.totalAmount > 0 ? 'VIP' : 'Thường',
+              status,
+              time: (status === 'Đã Check-in' && r.updatedAt) ? new Date(r.updatedAt).toLocaleString('vi-VN', {hour: '2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}) : '--:--',
+              avatar: null,
+              type: 'registration'
+            };
+          });
+
+          const mappedInvs = invData.map(inv => {
+            let status = 'Đang chờ';
+            if (isFutureEvent) {
+              status = inv.status === 'ACCEPTED' ? 'Chưa Check-in' : inv.status === 'DECLINED' ? 'Vắng mặt' : 'Đang chờ';
+            } else if (inv.status === 'ACCEPTED') {
+              status = isEventEnded ? 'Vắng mặt' : 'Chưa Check-in';
+            } else if (inv.status === 'DECLINED') {
+              status = 'Vắng mặt';
+            } else {
+              status = 'Đang chờ';
+            }
+
+            return {
+              id: `inv-${inv.id || Math.random()}`,
+              realId: inv.id,
+              eventId: ev.id,
+              name: inv.email ? inv.email.split('@')[0] : 'Khách mời',
+              email: inv.email || '',
+              event: ev.title,
+              ticketType: 'Thường',
+              status,
+              time: '--:--',
+              avatar: null,
+              type: 'invitation'
+            };
+          });
 
           let currentEvAttendees = [...mappedRegs, ...mappedInvs];
 
@@ -96,6 +133,19 @@ const OrganizerAttendeesPage = () => {
             for (let i = 0; i < diff; i++) {
               const simId = `sim-${ev.id}-${i}`;
               const isVip = i % 4 === 0;
+
+              let simStatus = 'Chưa Check-in';
+              if (isFutureEvent) {
+                // Sự kiện ngày đó chưa diễn ra -> vé luôn là "Chưa Check-in"
+                simStatus = 'Chưa Check-in';
+              } else if (isEventEnded) {
+                // Sự kiện đã kết thúc trong quá khứ -> mô phỏng có người tham dự, có người vắng mặt
+                simStatus = (i % 7 === 0) ? 'Vắng mặt' : 'Đã Check-in';
+              } else {
+                // Sự kiện đang diễn ra hôm nay -> một phần đã check-in
+                simStatus = (i % 2 === 0) ? 'Đã Check-in' : 'Chưa Check-in';
+              }
+
               currentEvAttendees.push({
                 id: simId,
                 realId: simId,
@@ -104,8 +154,8 @@ const OrganizerAttendeesPage = () => {
                 email: `khachhang${i + 101}@gmail.com`,
                 event: ev.title,
                 ticketType: isVip ? 'VIP' : 'Thường',
-                status: 'Đã Check-in',
-                time: ev.startDate ? new Date(ev.startDate).toLocaleString('vi-VN', {hour: '2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}) : '--:--, --/--',
+                status: simStatus,
+                time: simStatus === 'Đã Check-in' && ev.startDate ? new Date(ev.startDate).toLocaleString('vi-VN', {hour: '2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}) : '--:--',
                 avatar: null,
                 type: 'simulation'
               });
@@ -170,16 +220,17 @@ const OrganizerAttendeesPage = () => {
     { label: 'Tổng khách mời', value: totalCount.toLocaleString(), change: '+12%', icon: 'group', color: 'indigo', bg: 'bg-indigo-50', text: 'text-indigo-600' },
     { label: 'Khách mời VIP', value: vipCount.toLocaleString(), change: 'Ổn định', icon: 'star', color: 'amber', bg: 'bg-amber-50', text: 'text-amber-600' },
     { label: 'Đã Check-in', value: checkedInCount.toLocaleString(), change: totalCount > 0 ? `${Math.round((checkedInCount / totalCount) * 100)}%` : '0%', icon: 'how_to_reg', color: 'emerald', bg: 'bg-emerald-50', text: 'text-emerald-600' },
-    { label: 'Vé chưa dùng', value: unusedCount.toLocaleString(), change: totalCount > 0 ? `${Math.round((unusedCount / totalCount) * 100)}%` : '0%', icon: 'confirmation_number', color: 'rose', bg: 'bg-rose-50', text: 'text-rose-600' },
+    { label: 'Chưa Check-in', value: unusedCount.toLocaleString(), change: totalCount > 0 ? `${Math.round((unusedCount / totalCount) * 100)}%` : '0%', icon: 'confirmation_number', color: 'amber', bg: 'bg-amber-50', text: 'text-amber-600' },
   ];
 
-  const filters = ['Tất cả', 'VIP', 'Thường', 'Đã Check-in', 'Chưa tham gia'];
+  const filters = ['Tất cả', 'VIP', 'Thường', 'Đã Check-in', 'Chưa Check-in', 'Vắng mặt'];
 
   // Status Config
   const STATUS_CONFIG = {
     'Đã Check-in': { color: 'emerald', icon: 'check_circle', bg: 'bg-emerald-50', text: 'text-emerald-600' },
+    'Chưa Check-in': { color: 'amber', icon: 'schedule', bg: 'bg-amber-50', text: 'text-amber-600' },
     'Vắng mặt': { color: 'slate', icon: 'cancel', bg: 'bg-slate-50', text: 'text-slate-500' },
-    'Đang chờ': { color: 'amber', icon: 'schedule', bg: 'bg-amber-50', text: 'text-amber-600' }
+    'Đang chờ': { color: 'blue', icon: 'hourglass_empty', bg: 'bg-blue-50', text: 'text-blue-600' }
   };
 
   // Filtering Logic
@@ -193,7 +244,8 @@ const OrganizerAttendeesPage = () => {
         (activeFilter === 'VIP' && attendee.ticketType === 'VIP') ||
         (activeFilter === 'Thường' && attendee.ticketType === 'Thường') ||
         (activeFilter === 'Đã Check-in' && attendee.status === 'Đã Check-in') ||
-        (activeFilter === 'Chưa tham gia' && (attendee.status === 'Vắng mặt' || attendee.status === 'Đang chờ'));
+        (activeFilter === 'Chưa Check-in' && (attendee.status === 'Chưa Check-in' || attendee.status === 'Đang chờ')) ||
+        (activeFilter === 'Vắng mặt' && attendee.status === 'Vắng mặt');
 
       const matchesEvent = selectedEvent === 'Tất cả sự kiện' || attendee.event === selectedEvent;
 
@@ -511,17 +563,19 @@ const OrganizerAttendeesPage = () => {
                     </span>
                   </td>
                   <td className="px-6 py-4">
-                    <div className={`flex items-center gap-2 font-bold text-xs
-                      ${attendee.status === 'Đã Check-in' ? 'text-green-600' :
-                        attendee.status === 'Vắng mặt' ? 'text-slate-400' : 'text-primary'}`}>
+                    <div className={`flex items-center gap-2 font-bold text-xs ${
+                      attendee.status === 'Đã Check-in' ? 'text-green-600' :
+                      attendee.status === 'Chưa Check-in' ? 'text-amber-600' :
+                      attendee.status === 'Vắng mặt' ? 'text-slate-400' : 'text-primary'}`}>
                       <span className={`w-2 h-2 rounded-full ${
                         attendee.status === 'Đã Check-in' ? 'bg-green-500' :
+                        attendee.status === 'Chưa Check-in' ? 'bg-amber-500' :
                         attendee.status === 'Vắng mặt' ? 'bg-slate-300' : 'bg-primary'}`}></span>
                       {attendee.status}
                     </div>
                   </td>
                   <td className="px-6 py-4 text-sm text-slate-500 italic font-medium">
-                    {attendee.time}
+                    {attendee.time || '--:--'}
                   </td>
                   <td className="px-8 py-4 text-center relative">
                     <div className="flex justify-center">
