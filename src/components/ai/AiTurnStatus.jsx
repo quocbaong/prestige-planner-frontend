@@ -1,12 +1,10 @@
 import React from 'react';
 import {
   Loader2,
-  Clock,
   Sparkles,
   AlertCircle,
   RotateCw,
   Ban,
-  HelpCircle,
   ShieldAlert,
 } from 'lucide-react';
 import { TURN_UI_STATES, deriveTurnUiState } from '@/services/ai/aiRunState.js';
@@ -158,42 +156,17 @@ export function AiTurnStatus({
     // No role="status" here: the panel owns the single persistent aria-live region, and a live region
     // mounted together with its content is often not announced anyway.
     <div className={`text-xs ${className}`}>
-      {/* 1. Sending */}
-      {uiState === TURN_UI_STATES.SENDING && (
-        <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 py-1.5 px-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200/60 dark:border-slate-700/60">
-          <Loader2 className="w-4 h-4 animate-spin text-blue-500 shrink-0" aria-hidden="true" />
-          <span>Đang gửi...</span>
-        </div>
-      )}
-
-      {/* 2. Queued */}
-      {uiState === TURN_UI_STATES.QUEUED && (
-        <div className="flex items-center justify-between gap-3 text-slate-700 dark:text-slate-300 py-1.5 px-3 bg-amber-50/80 dark:bg-amber-950/40 rounded-lg border border-amber-200/80 dark:border-amber-800/60">
-          <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-            <span className="font-medium">Đang chờ xử lý</span>
-          </div>
-          {onCancel && (
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="text-xs px-2.5 py-0.5 rounded font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-800 transition cursor-pointer"
-              aria-label="Hủy yêu cầu"
-            >
-              Hủy
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* 3. Running */}
-      {uiState === TURN_UI_STATES.RUNNING && (
+      {/* 1-3. Sending, queued and running all read as one state to the user (owner decision 2026-11-19).
+          Cancel appears once the server has the turn (queued/running), as before. */}
+      {(uiState === TURN_UI_STATES.SENDING ||
+        uiState === TURN_UI_STATES.QUEUED ||
+        uiState === TURN_UI_STATES.RUNNING) && (
         <div className="flex items-center justify-between gap-3 text-slate-700 dark:text-slate-300 py-1.5 px-3 bg-blue-50/80 dark:bg-blue-950/40 rounded-lg border border-blue-200/80 dark:border-blue-800/60">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 animate-pulse shrink-0" aria-hidden="true" />
             <span className="font-medium">Đang soạn câu trả lời</span>
           </div>
-          {onCancel && (
+          {onCancel && uiState !== TURN_UI_STATES.SENDING && (
             <button
               type="button"
               onClick={handleCancel}
@@ -250,19 +223,6 @@ export function AiTurnStatus({
         <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400 py-1.5 px-3 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
           <Ban className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
           <span>Lượt hỏi đã bị hủy</span>
-        </div>
-      )}
-
-      {/* 7. Insufficient Evidence */}
-      {uiState === TURN_UI_STATES.INSUFFICIENT_EVIDENCE && (
-        <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300 py-2 px-3 bg-slate-50 dark:bg-slate-800/80 rounded-lg border border-slate-200 dark:border-slate-700">
-          <HelpCircle className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <span className="font-semibold">Không đủ dữ liệu để trả lời</span>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Hệ thống chưa tìm thấy đủ bằng chứng hoặc tài liệu xác thực để trả lời câu hỏi này.
-            </p>
-          </div>
         </div>
       )}
 

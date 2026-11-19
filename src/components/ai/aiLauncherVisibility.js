@@ -15,6 +15,15 @@ export function shouldShowAiLauncher({ user, pathname, aiChatEnabled, buildEnabl
 }
 
 /**
+ * The event context opened from an Event page ('Hỏi AI về sự kiện') lives only on that page: once the
+ * user navigates anywhere else the popup goes back to the general conversation (and 'Mới' then starts a
+ * general one). Same page with another query/hash keeps it.
+ */
+export function keepsEventContext(eventPath, pathname) {
+  return Boolean(eventPath) && String(pathname || '') === eventPath;
+}
+
+/**
  * Opens the AI popup from anywhere (e.g. a future 'Hỏi AI về sự kiện' button) without prop drilling.
  * The launcher subscribes; with no launcher mounted (hidden) the call is a no-op.
  */
