@@ -1,12 +1,12 @@
 /**
  * AI Service API client factory.
  *
- * Provides a Gateway-only HTTP client wrapper for P1 AI endpoints.
+ * Provides a Gateway-only HTTP client wrapper for the AI capabilities and usage endpoints.
  * Enforces fail-closed behavior, client-side input validation, capability fallback,
  * and safe error mapping without leaking raw server text or credentials.
  *
  * References:
- * - Implementation Plan §8.1, §8.3, §9 P1 FE
+ * - Implementation Plan §8.1, §8.3, §9 (capabilities and usage FE)
  * - API Contract §2, §4, §9, §15.4
  * - Business Spec §19.2
  */

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldShowAiLauncher, openAiPopup, onOpenAiPopup } from './aiLauncherVisibility.js';
+import { shouldShowAiLauncher, openAiPopup, onOpenAiPopup, keepsEventContext } from './aiLauncherVisibility.js';
 
 const attendee = { id: 'u1', role: 'ATTENDEE' };
 const on = { aiChatEnabled: true, buildEnabled: true };
@@ -45,4 +45,12 @@ test('openAiPopup reaches subscribers with a normalized eventId and stops after 
   off();
   openAiPopup({ eventId: 'after-off' });
   assert.deepEqual(seen, [{ eventId: null }, { eventId: '42' }, { eventId: null }]);
+});
+
+test('event context lives only on the Event page it was opened from', () => {
+  assert.equal(keepsEventContext('/events/abc', '/events/abc'), true);
+  assert.equal(keepsEventContext('/events/abc', '/events/other'), false);
+  assert.equal(keepsEventContext('/events/abc', '/attendee/dashboard'), false);
+  assert.equal(keepsEventContext(null, '/events/abc'), false);
+  assert.equal(keepsEventContext('', ''), false);
 });

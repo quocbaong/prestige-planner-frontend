@@ -65,7 +65,7 @@ export function mapAiMessage(raw, currentUserId) {
   // Contract requirement: seq MUST be kept as a string
   const seq = raw.seq !== undefined && raw.seq !== null ? String(raw.seq) : null;
 
-  // History Redaction (API §15.1, P0 History Redaction):
+  // History Redaction (API §15.1, History Redaction):
   // When contentStatus or moderation_status is REDACTED, body and payload MUST be null.
   const isRedacted =
     raw.contentStatus === 'REDACTED' ||

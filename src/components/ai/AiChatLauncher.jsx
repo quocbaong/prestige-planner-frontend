@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Sparkles, X, Maximize2 } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { Sparkles, X } from 'lucide-react';
 import { useAuth } from '@/stores/useAuth';
 import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
 import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
 import { AiConversationPanel } from './AiConversationPanel.jsx';
-import { shouldShowAiLauncher, onOpenAiPopup } from './aiLauncherVisibility.js';
+import { shouldShowAiLauncher, onOpenAiPopup, keepsEventContext } from './aiLauncherVisibility.js';
 
 // Below every modal/overlay in the app (they start at z-40) and toasts; above page content.
 const LAYER = 'z-30';
@@ -64,10 +64,13 @@ function AiChatPopup({ open, eventId, onClose, avoidDemoStrip, bottomInset }) {
         '--ai-safe-b': `max(0.5rem, env(safe-area-inset-bottom), ${bottomInset}px)`,
         '--ai-safe-r': 'max(1rem, env(safe-area-inset-right))',
       }}
+      // The page header is sticky above this layer (z-[100]), so the popup has a FIXED height (550px, never
+      // sized by its messages) capped to the space below the header: only a short window makes it shorter.
       className={`fixed ${LAYER} flex flex-col outline-none
-        bottom-[var(--ai-safe-b)] left-2 max-h-[calc(100dvh-var(--ai-safe-b)-0.5rem)] h-[min(85dvh,640px)]
+        bottom-[var(--ai-safe-b)] left-2 max-h-[calc(100dvh-var(--ai-safe-b)-var(--topbar-height)-0.5rem)] h-[min(85dvh,640px)]
         ${avoidDemoStrip ? 'right-20' : 'right-2'}
-        sm:left-auto sm:h-auto sm:bottom-[calc(var(--ai-safe-b)+4.5rem)]
+        sm:left-auto sm:h-[550px] sm:bottom-[calc(var(--ai-safe-b)+4.5rem)]
+        sm:max-h-[calc(100dvh-var(--ai-safe-b)-4.5rem-var(--topbar-height)-0.75rem)]
         ${avoidDemoStrip ? 'sm:right-24 md:right-28' : 'sm:right-[var(--ai-safe-r)]'}`}
     >
       <AiConversationPanel
@@ -75,16 +78,8 @@ function AiChatPopup({ open, eventId, onClose, avoidDemoStrip, bottomInset }) {
         eventId={eventId}
         variant="popup"
         onClose={onClose}
-        className="max-sm:w-full max-sm:h-full max-sm:max-h-none min-h-0 flex-1 sm:flex-none"
+        className="max-sm:w-full max-sm:h-full max-sm:max-h-none min-h-0 flex-1 sm:h-auto sm:max-h-none"
       />
-      <Link
-        to="/attendee/chat?ai=1"
-        onClick={onClose}
-        className="mt-1 self-end flex items-center gap-1 rounded-lg bg-white/95 dark:bg-slate-900/95 px-2.5 py-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-800 hover:underline"
-      >
-        <Maximize2 className="w-3 h-3" aria-hidden="true" />
-        Mở toàn trang
-      </Link>
     </div>
   );
 }
@@ -107,6 +102,7 @@ export function AiChatLauncher() {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [eventId, setEventId] = useState(null);
+  const [eventPath, setEventPath] = useState(null);
   const buttonRef = useRef(null);
   const wasOpenRef = useRef(false);
   const bottomInset = useBottomInset(visible && open);
@@ -128,6 +124,8 @@ export function AiChatLauncher() {
     () =>
       onOpenAiPopup(({ eventId: nextEventId }) => {
         setEventId(nextEventId);
+        // Read at call time: this listener is registered once, so the render's pathname would be stale.
+        setEventPath(nextEventId ? window.location.pathname : null);
         setMounted(true);
         setOpen(true);
       }),
@@ -135,6 +133,9 @@ export function AiChatLauncher() {
   );
 
   if (!visible) return null;
+
+  // Off the Event page the popup shows the general conversation (it re-keys on eventId).
+  const activeEventId = keepsEventContext(eventPath, pathname) ? eventId : null;
 
   // StickyDemoButton sits on the right edge, mid-height, on the landing page only: keep that strip free.
   const avoidDemoStrip = pathname === '/';
@@ -144,7 +145,7 @@ export function AiChatLauncher() {
       {mounted && (
         <AiChatPopup
           open={open}
-          eventId={eventId}
+          eventId={activeEventId}
           onClose={close}
           avoidDemoStrip={avoidDemoStrip}
           bottomInset={bottomInset}

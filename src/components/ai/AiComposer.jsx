@@ -1,5 +1,5 @@
-import React, { useRef, useEffect } from 'react';
-import { Send, Clock, Archive } from 'lucide-react';
+import React, { useRef } from 'react';
+import { Send, Archive } from 'lucide-react';
 
 export function AiComposer({
   draft = '',
@@ -12,14 +12,6 @@ export function AiComposer({
   className = '',
 }) {
   const textareaRef = useRef(null);
-
-  // Auto-resize textarea height as draft grows
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [draft]);
 
   if (isArchived) {
     return (
@@ -69,19 +61,15 @@ export function AiComposer({
 
   return (
     <div className={`p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 ${className}`}>
-      <div className="relative rounded-xl border border-slate-200 dark:border-slate-700 focus-within:border-blue-500 dark:focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 transition bg-slate-50/50 dark:bg-slate-800/50">
+      <div className="relative rounded border border-slate-200 dark:border-slate-700 focus-within:border-blue-500 dark:focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 transition bg-slate-50/50 dark:bg-slate-800/50">
         <textarea
           ref={textareaRef}
           value={draft}
           onChange={(e) => onChangeDraft && onChangeDraft(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={
-            isTurnActive
-              ? 'Đang chờ AI phản hồi... Bạn vẫn có thể soạn nội dung câu hỏi tiếp theo'
-              : 'Nhập câu hỏi cho Prestige Planner AI... (Enter để gửi, Shift+Enter để xuống dòng)'
-          }
+          placeholder="Nhập câu hỏi cho Prestige Planner AI..."
           rows={2}
-          className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-transparent outline-none resize-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 leading-relaxed"
+          className="block w-full h-[48px] overflow-y-auto px-3.5 py-2.5 text-xs sm:text-sm bg-transparent outline-none resize-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 leading-relaxed"
           aria-label="Soạn tin nhắn cho AI"
         />
 
@@ -98,13 +86,6 @@ export function AiComposer({
             >
               {draft.length}/4000
             </span>
-
-            {isTurnActive && (
-              <span className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1 font-medium">
-                <Clock className="w-3 h-3 animate-spin shrink-0" aria-hidden="true" />
-                <span>Đang xử lý</span>
-              </span>
-            )}
           </div>
 
           <button

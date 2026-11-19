@@ -1,17 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, BookOpen } from 'lucide-react';
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
 import { useAuth } from '@/stores/useAuth';
 import { chatService } from '@/services/core/chatService';
 import { chatSocket } from '@/services/core/chatSocket';
+import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
+import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
 
 const OrganizerSidebar = ({ isCollapsed = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const capabilities = useAiCapabilities();
+  const knowledgeEnabled =
+    isAiBuildEnabled(import.meta.env) && capabilities?.states?.knowledge?.enabled === true;
 
   useEffect(() => {
     const fetchChatUnreadCount = async () => {
@@ -47,6 +52,9 @@ const OrganizerSidebar = ({ isCollapsed = false }) => {
     { icon: "timeline", label: "Dòng thời gian", path: "/organizer/timeline" },
     { icon: "analytics", label: "Báo cáo", path: "/organizer/reports" },
     { icon: "payments", label: "Tài chính", path: "/organizer/finance" },
+    ...(knowledgeEnabled
+      ? [{ icon: BookOpen, label: "Nguồn tri thức AI", path: "/organizer/knowledge" }]
+      : []),
     { icon: "help", label: "Hỗ trợ", path: "/organizer/help" },
   ];
 
@@ -103,6 +111,8 @@ const OrganizerSidebar = ({ isCollapsed = false }) => {
             ? location.pathname.startsWith('/organizer/reports')
             : item.label === "Tài chính"
             ? location.pathname.startsWith('/organizer/finance')
+            : item.label === "Nguồn tri thức AI"
+            ? location.pathname.startsWith('/organizer/knowledge')
             : item.label === "Hỗ trợ"
             ? location.pathname.startsWith('/organizer/help')
             : location.pathname === item.path || (item.path === '/organizer/dashboard' && location.pathname === '/organizer');
