@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { feedbackService } from '@/services/attendee/feedbackService';
 import {
   MessageSquare,
@@ -80,7 +81,8 @@ const FeedbackPage = () => {
       await feedbackService.action({
         feedbackId: item.id,
         actionType: actionType,
-        replyText: text
+        replyText: text,
+        item: item
       });
 
       // Reset Modal state
@@ -97,10 +99,10 @@ const FeedbackPage = () => {
         actionType === 'HIDE' ? 'Đã ẩn nội dung vi phạm khỏi hệ thống!' :
         actionType === 'REPLY' ? 'Đã gửi phản hồi tới người dùng thành công!' :
         'Đã xử lý phản hồi thành công!';
-      alert(successMsg);
+      toast.success(successMsg);
     } catch (error) {
       console.error('Lỗi khi xử lý phản hồi', error);
-      alert('Không thể thực hiện thao tác xử lý. Vui lòng thử lại!');
+      toast.error('Không thể thực hiện thao tác xử lý. Vui lòng thử lại!');
     } finally {
       setActionSubmitting(false);
     }

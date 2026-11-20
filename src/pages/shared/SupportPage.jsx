@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/stores/useAuth';
 import { feedbackService } from '@/services/attendee/feedbackService';
@@ -18,7 +19,8 @@ import {
   Store,
   ShieldCheck,
   CalendarCheck,
-  CheckCircle2
+  CheckCircle2,
+  Clock
 } from 'lucide-react';
 
 const SupportPage = () => {
@@ -47,7 +49,27 @@ const SupportPage = () => {
   const [ticketMessage, setTicketMessage] = useState('');
   const [ticketSubmitting, setTicketSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [userTickets, setUserTickets] = useState([]);
   const supportTicketCreationSupported = true;
+
+  const loadUserTickets = () => {
+    try {
+      const all = JSON.parse(localStorage.getItem('prestige_platform_feedbacks') || '[]');
+      setUserTickets(all);
+    } catch {
+      setUserTickets([]);
+    }
+  };
+
+  useEffect(() => {
+    loadUserTickets();
+    window.addEventListener('storage', loadUserTickets);
+    window.addEventListener('notification_state_changed', loadUserTickets);
+    return () => {
+      window.removeEventListener('storage', loadUserTickets);
+      window.removeEventListener('notification_state_changed', loadUserTickets);
+    };
+  }, []);
 
   const roleDisplayName = role === 'ADMIN'
     ? 'Quản trị viên'
@@ -154,7 +176,7 @@ const SupportPage = () => {
   const handleTicketSubmit = async (e) => {
     e.preventDefault();
     if (!ticketSubject.trim() || !ticketMessage.trim() || !ticketCategory) {
-      alert('Vui lòng điền đầy đủ tiêu đề, danh mục sự cố và mô tả chi tiết!');
+      toast.error('Vui lòng điền đầy đủ tiêu đề, danh mục sự cố và mô tả chi tiết!');
       return;
     }
 
@@ -212,18 +234,20 @@ const SupportPage = () => {
       };
 
       await feedbackService.create(newTicket);
+      loadUserTickets();
 
       setSubmitSuccess(true);
       setTicketSubject('');
       setTicketCategory('');
       setTicketMessage('');
 
+      toast.success('Đã gửi yêu cầu hỗ trợ thành công!');
       setTimeout(() => {
         setSubmitSuccess(false);
       }, 6000);
     } catch (err) {
       console.error('Lỗi khi gửi yêu cầu hỗ trợ:', err);
-      alert('Không thể gửi yêu cầu hỗ trợ lúc này. Vui lòng thử lại sau!');
+      toast.error('Không thể gửi yêu cầu hỗ trợ lúc này. Vui lòng thử lại sau!');
     } finally {
       setTicketSubmitting(false);
     }
@@ -641,6 +665,50 @@ const SupportPage = () => {
                </div>
             </div>
           </div>
+
+          {/* Recent Submitted Tickets & Admin Responses */}
+          {userTickets.length > 0 && (
+            <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100/50 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-primary" /> Yêu Cầu Đã Gửi Của Bạn ({userTickets.length})
+                </h3>
+              </div>
+              <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                {userTickets.map((t) => (
+                  <div key={t.id} className="p-4 rounded-2xl border border-slate-100 bg-slate-50/60 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-800 line-clamp-1">
+                        {t.message?.split(':')[0] || t.name}
+                      </span>
+                      <span
+                        className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${
+                          t.status === 'RESOLVED'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : t.status === 'IN_PROGRESS'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : 'bg-purple-50 text-purple-700 border-purple-200'
+                        }`}
+                      >
+                        {t.status === 'RESOLVED'
+                          ? 'Đã giải quyết'
+                          : t.status === 'IN_PROGRESS'
+                          ? 'Đang xử lý'
+                          : 'Chờ xử lý'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 line-clamp-2">{t.message}</p>
+                    {t.adminReply && (
+                      <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 text-xs font-medium text-emerald-900 mt-2">
+                        <span className="font-bold text-emerald-700">Phản hồi của Admin: </span>
+                        {t.adminReply}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

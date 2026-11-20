@@ -52,9 +52,14 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
 
   useEffect(() => {
     const initialLoad = setTimeout(fetchNotifications, 0);
+    const handleNotificationState = () => fetchNotifications();
+    window.addEventListener('notification_state_changed', handleNotificationState);
+    window.addEventListener('storage', handleNotificationState);
     const interval = setInterval(fetchNotifications, 30000);
     return () => {
       clearTimeout(initialLoad);
+      window.removeEventListener('notification_state_changed', handleNotificationState);
+      window.removeEventListener('storage', handleNotificationState);
       clearInterval(interval);
     };
   }, []);

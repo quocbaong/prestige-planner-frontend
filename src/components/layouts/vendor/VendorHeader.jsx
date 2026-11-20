@@ -69,6 +69,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     }, 0);
     const handleNotificationState = () => fetchNotifications();
     window.addEventListener('notification_state_changed', handleNotificationState);
+    window.addEventListener('storage', handleNotificationState);
     const handleChatUnreadUpdated = () => fetchChatUnreadCount();
     window.addEventListener('chat:unread-updated', handleChatUnreadUpdated);
     const interval = setInterval(() => {
@@ -78,6 +79,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     return () => {
       clearTimeout(initialLoad);
       window.removeEventListener('notification_state_changed', handleNotificationState);
+      window.removeEventListener('storage', handleNotificationState);
       window.removeEventListener('chat:unread-updated', handleChatUnreadUpdated);
       clearInterval(interval);
     };

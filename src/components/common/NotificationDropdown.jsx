@@ -358,6 +358,8 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
                       navigate('/admin/services');
                     } else if (selectedNotif.actionLabel === 'CHI TIẾT VÉ') {
                       navigate('/attendee/tickets');
+                    } else if (selectedNotif.actionLabel === 'XEM PHẢN HỒI') {
+                      navigate('/support');
                     }
                   }}
                   className="flex-1 py-4 bg-primary hover:bg-primary-hover text-white font-black text-xs uppercase tracking-[0.2em] rounded-2xl shadow-lg shadow-primary/20 transition-all active:scale-95"

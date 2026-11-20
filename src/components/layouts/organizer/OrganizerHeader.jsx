@@ -43,6 +43,9 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
       fetchUnreadCount();
       fetchChatUnreadCount();
     }, 0);
+    const handleNotificationState = () => fetchUnreadCount();
+    window.addEventListener('notification_state_changed', handleNotificationState);
+    window.addEventListener('storage', handleNotificationState);
     // Refresh every 30 seconds for dynamic feel
     const interval = setInterval(() => {
       fetchUnreadCount();
@@ -53,6 +56,8 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     return () => {
       clearTimeout(initialLoad);
       clearInterval(interval);
+      window.removeEventListener('notification_state_changed', handleNotificationState);
+      window.removeEventListener('storage', handleNotificationState);
       window.removeEventListener('chat:unread-updated', handleChatUnreadUpdated);
     };
   }, []);
