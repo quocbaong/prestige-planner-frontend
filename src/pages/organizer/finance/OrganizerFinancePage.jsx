@@ -183,8 +183,12 @@ const OrganizerFinancePage = () => {
       if (timeRange === 'yearly') {
         for (let i = 1; i <= 12; i++) {
           const monthStr = `${selectedYear}-${String(i).padStart(2, '0')}`;
-          const matchRev = revList.find((r) => r.groupLabel === monthStr);
-          const rev = matchRev ? matchRev.revenue : 0;
+          const rev = revList
+            .filter((r) => {
+              const k = r.groupKey || r.groupLabel || r.bucket;
+              return k && String(k).slice(0, 7) === monthStr;
+            })
+            .reduce((sum, r) => sum + Number(r.revenue || 0), 0);
 
           const monthTrans = transList.filter((t) => {
             if (!t.createdAt) return false;
@@ -210,8 +214,12 @@ const OrganizerFinancePage = () => {
             d.getDate()
           ).padStart(2, '0')}`;
 
-          const matchRev = revList.find((r) => r.groupLabel === dateStr);
-          const rev = matchRev ? matchRev.revenue : 0;
+          const rev = revList
+            .filter((r) => {
+              const k = r.groupKey || r.groupLabel || r.bucket;
+              return k && String(k).slice(0, 10) === dateStr;
+            })
+            .reduce((sum, r) => sum + Number(r.revenue || 0), 0);
 
           const dayTrans = transList.filter((t) => {
             if (!t.createdAt) return false;

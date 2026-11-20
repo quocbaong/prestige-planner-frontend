@@ -166,10 +166,11 @@ const VendorReportsPage = () => {
       { month: 'T12', monthNum: 11, revenue: 0, orders: 0 }
     ];
 
+    const currentYear = new Date().getFullYear();
     bookings.forEach((b) => {
       if (b.status === 'CANCELLED') return;
       const d = b.createdAt ? new Date(b.createdAt) : null;
-      if (d && !isNaN(d.getTime())) {
+      if (d && !isNaN(d.getTime()) && d.getFullYear() === currentYear) {
         const mIdx = d.getMonth();
         if (mIdx >= 0 && mIdx < 12) {
           months[mIdx].revenue += Number(b.quotedPrice) || 0;

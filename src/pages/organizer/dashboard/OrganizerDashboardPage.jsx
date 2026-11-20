@@ -31,10 +31,28 @@ const formatDateKey = (date) => {
   return `${yyyy}-${mm}-${dd}`;
 };
 
+const normalizeDayKey = (key) => (key ? String(key).slice(0, 10) : '');
+const normalizeMonthKey = (key) => (key ? String(key).slice(0, 7) : '');
+
+const getDefaultDateRange = () => {
+  const now = new Date();
+  const day = now.getDay();
+  // Monday of the current week (Sunday is 0)
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diffToMonday);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  return {
+    from: formatDateKey(monday),
+    to: formatDateKey(sunday)
+  };
+};
+
 const OrganizerDashboardPage = () => {
   const [period, setPeriod] = useState('month');
-  const [selectedYear, setSelectedYear] = useState('2026');
-  const [dateRange, setDateRange] = useState({ from: '2026-04-20', to: '2026-04-26' });
+  const [selectedYear, setSelectedYear] = useState(() => String(new Date().getFullYear()));
+  const [dateRange, setDateRange] = useState(getDefaultDateRange);
 
   const [overview, setOverview] = useState({ totalAttendees: 0, totalRevenue: 0, upcomingEvents: 0 });
   const [revenueData, setRevenueData] = useState([]);
@@ -54,14 +72,23 @@ const OrganizerDashboardPage = () => {
           dashboardService.getRevenue('event')
         ]);
 
-        let revenueList = revenueRes.data;
+        let revenueList = Array.isArray(revenueRes?.data) ? revenueRes.data : (revenueRes?.data?.data || []);
         let calculatedRevenue = 0;
         let calculatedAttendees = 0;
 
         if (period === 'week') {
           const dates = getDatesInRange(dateRange.from, dateRange.to);
-          const revenueMap = new Map(revenueList.map(item => [item.groupKey, Number(item.revenue)]));
-          const countMap = new Map(revenueList.map(item => [item.groupKey, Number(item.count || 0)]));
+          const revenueMap = new Map();
+          const countMap = new Map();
+
+          revenueList.forEach((item) => {
+            const rawKey = item.groupKey || item.groupLabel || item.bucket;
+            const normKey = normalizeDayKey(rawKey);
+            if (normKey) {
+              revenueMap.set(normKey, (revenueMap.get(normKey) || 0) + Number(item.revenue || 0));
+              countMap.set(normKey, (countMap.get(normKey) || 0) + Number(item.count || 0));
+            }
+          });
 
           revenueList = dates.map(date => {
             const key = formatDateKey(date);
@@ -78,9 +105,17 @@ const OrganizerDashboardPage = () => {
             };
           });
         } else if (period === 'month') {
-          const filteredItems = revenueList.filter(item => item.groupKey.startsWith(selectedYear));
-          const revenueMap = new Map(filteredItems.map(item => [item.groupKey, Number(item.revenue)]));
-          const countMap = new Map(filteredItems.map(item => [item.groupKey, Number(item.count || 0)]));
+          const revenueMap = new Map();
+          const countMap = new Map();
+
+          revenueList.forEach((item) => {
+            const rawKey = item.groupKey || item.groupLabel || item.bucket;
+            const normKey = normalizeMonthKey(rawKey);
+            if (normKey && normKey.startsWith(selectedYear)) {
+              revenueMap.set(normKey, (revenueMap.get(normKey) || 0) + Number(item.revenue || 0));
+              countMap.set(normKey, (countMap.get(normKey) || 0) + Number(item.count || 0));
+            }
+          });
 
           const monthsData = Array.from({ length: 12 }, (_, i) => {
             const m = String(i + 1).padStart(2, '0');
@@ -99,32 +134,37 @@ const OrganizerDashboardPage = () => {
           revenueList = monthsData;
         }
 
+        const rawEvents = Array.isArray(eventsRes?.data) ? eventsRes.data : (eventsRes?.data?.data || []);
         setOverview({
           totalAttendees: calculatedAttendees,
           totalRevenue: calculatedRevenue,
-          upcomingEvents: (eventsRes.data || []).filter(event => ['DRAFT', 'PUBLISHED', 'ON_SALE'].includes(event.status)).length
+          upcomingEvents: rawEvents.filter(event => ['DRAFT', 'PUBLISHED', 'ON_SALE'].includes(event.status)).length
         });
 
         const colors = ['from-indigo-500 to-indigo-600', 'from-blue-500 to-indigo-500', 'from-indigo-400 to-indigo-500', 'from-indigo-600 to-indigo-700', 'from-indigo-700 to-indigo-800'];
+        const maxRev = Math.max(...revenueList.map(r => Number(r.revenue) || 0), 0);
         const mappedRevenue = revenueList.map((item, i) => {
-          const maxRev = Math.max(...revenueList.map(r => r.revenue)) || 1;
-          const height = Math.max((item.revenue / maxRev) * 100, 5);
+          const revVal = Number(item.revenue) || 0;
+          const height = maxRev > 0 ? Math.max((revVal / maxRev) * 100, revVal > 0 ? 12 : 5) : 5;
           return {
             label: item.groupLabel,
             height: height,
             color: colors[i % colors.length],
-            value: new Intl.NumberFormat('vi-VN').format(item.revenue),
-            percent: `${Math.round(height)}%`
+            value: new Intl.NumberFormat('vi-VN').format(revVal),
+            percent: maxRev > 0 && revVal > 0 ? `${Math.round((revVal / maxRev) * 100)}%` : '0%'
           };
         });
         setRevenueData(mappedRevenue);
 
-        const eventRevenues = eventRevenueRes.data.reduce((acc, curr) => {
-          acc[curr.groupKey] = curr.revenue;
+        const rawEventRevenues = Array.isArray(eventRevenueRes?.data) ? eventRevenueRes.data : (eventRevenueRes?.data?.data || []);
+        const eventRevenues = rawEventRevenues.reduce((acc, curr) => {
+          const k = curr.groupKey || curr.groupLabel || curr.bucket;
+          if (k) acc[k] = Number(curr.revenue) || 0;
           return acc;
         }, {});
 
-        const sortedEvents = eventsRes.data
+        const sortedEvents = rawEvents
+          .slice()
           .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
           .slice(0, 3)
           .map(e => ({
@@ -199,9 +239,9 @@ const OrganizerDashboardPage = () => {
                       onChange={(e) => setSelectedYear(e.target.value)}
                       className="appearance-none bg-slate-50 border border-slate-100 text-slate-700 text-[10px] font-black py-2.5 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-4 focus:ring-indigo-500/10 cursor-pointer transition-all hover:bg-white hover:border-indigo-200"
                     >
-                      <option value="2026">Năm 2026</option>
-                      <option value="2025">Năm 2025</option>
-                      <option value="2024">Năm 2024</option>
+                      {[new Date().getFullYear(), new Date().getFullYear() - 1, new Date().getFullYear() - 2].map((y) => (
+                        <option key={y} value={String(y)}>Năm {y}</option>
+                      ))}
                     </select>
                     <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none group-hover:scale-110 transition-transform">event</span>
                   </div>

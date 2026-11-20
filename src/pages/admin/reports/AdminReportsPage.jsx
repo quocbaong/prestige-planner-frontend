@@ -178,30 +178,30 @@ const AdminReportsPage = () => {
 
   // ─── Real Revenue History (Last 6 Months) ──────────────────────────────────
   const revenueHistory = useMemo(() => {
-    const months = [
-      { month: 'Tháng 5', revenue: 0, commission: 0 },
-      { month: 'Tháng 6', revenue: 0, commission: 0 },
-      { month: 'Tháng 7', revenue: 0, commission: 0 },
-      { month: 'Tháng 8', revenue: 0, commission: 0 },
-      { month: 'Tháng 9', revenue: 0, commission: 0 },
-      { month: 'Tháng 10', revenue: 0, commission: 0 },
-    ];
+    const now = new Date();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({
+        month: `Tháng ${d.getMonth() + 1}`,
+        year: d.getFullYear(),
+        monthNum: d.getMonth() + 1,
+        revenue: 0,
+        commission: 0,
+      });
+    }
 
     bookings.forEach((b) => {
       if (b.status === 'CANCELLED') return;
       const d = b.createdAt ? new Date(b.createdAt) : null;
       if (d && !isNaN(d.getTime())) {
+        const y = d.getFullYear();
         const m = d.getMonth() + 1;
-        // Month 10 is index 5
-        if (m === 10) {
+        const target = months.find((entry) => entry.year === y && entry.monthNum === m);
+        if (target) {
           const revM = Number(((Number(b.quotedPrice) || 0) / 1000000).toFixed(1));
-          months[5].revenue += revM;
-          months[5].commission += Number((revM * 0.1).toFixed(1));
-        } else if (m >= 5 && m <= 9) {
-          const idx = m - 5;
-          const revM = Number(((Number(b.quotedPrice) || 0) / 1000000).toFixed(1));
-          months[idx].revenue += revM;
-          months[idx].commission += Number((revM * 0.1).toFixed(1));
+          target.revenue = Number((target.revenue + revM).toFixed(1));
+          target.commission = Number((target.commission + revM * 0.1).toFixed(1));
         }
       }
     });
