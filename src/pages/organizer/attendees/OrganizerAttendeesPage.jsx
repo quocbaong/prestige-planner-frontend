@@ -353,23 +353,23 @@ const OrganizerAttendeesPage = () => {
       {/* Page Header Area */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-2">Danh sách Khách mời</h1>
-          <p className="text-slate-500 max-w-2xl font-medium">Quản lý và theo dõi thông tin người tham dự cho tất cả các sự kiện hiện đang diễn ra trong hệ thống của bạn.</p>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight font-headline mb-1.5">Danh sách Khách mời</h1>
+          <p className="text-slate-500 max-w-2xl text-sm font-medium leading-relaxed">Quản lý và theo dõi thông tin người tham dự cho tất cả các sự kiện hiện đang diễn ra trong hệ thống của bạn.</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           <button
             onClick={handleExport}
-            className="flex items-center gap-2 bg-white text-slate-700 px-5 py-2.5 rounded-full font-semibold border-none shadow-sm hover:shadow-md hover:bg-slate-50 transition-all active:scale-95"
+            className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 px-4 py-2.5 rounded-xl font-bold text-sm border border-slate-200 hover:border-slate-300 shadow-xs transition-all active:scale-95 cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[20px]">ios_share</span>
-            Xuất danh sách (Excel)
+            <span className="material-symbols-outlined text-[19px] text-slate-500">ios_share</span>
+            <span>Xuất danh sách (Excel)</span>
           </button>
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-2 bg-primary text-white px-6 py-2.5 rounded-full font-semibold shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+            className="inline-flex items-center gap-2 bg-primary hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm hover:shadow transition-all active:scale-95 cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[20px]">person_add</span>
-            Thêm khách mời
+            <span className="material-symbols-outlined text-[19px]">person_add</span>
+            <span>Thêm khách mời</span>
           </button>
         </div>
       </div>

@@ -820,17 +820,17 @@ const OrganizerEventAttendeesPage = () => {
           />
           <button
             onClick={() => document.getElementById('attendee-import').click()}
-            className="flex items-center gap-2 px-8 py-3 bg-emerald-600 text-white rounded-full font-black text-sm hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 hover:shadow-emerald-200 hover:translate-y-[-2px] active:scale-95"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm transition-all shadow-sm hover:shadow active:scale-95 cursor-pointer"
           >
-            <span className="material-symbols-outlined text-lg">upload_file</span>
-            Nhập danh sách
+            <span className="material-symbols-outlined text-[19px]">upload_file</span>
+            <span>Nhập danh sách</span>
           </button>
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-2 px-8 py-3 bg-indigo-600 text-white rounded-full font-black text-sm hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 hover:shadow-indigo-200 hover:translate-y-[-2px] active:scale-95"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm transition-all shadow-sm hover:shadow active:scale-95 cursor-pointer"
           >
-            <span className="material-symbols-outlined text-lg">person_add</span>
-            Thêm khách mời
+            <span className="material-symbols-outlined text-[19px]">person_add</span>
+            <span>Thêm khách mời</span>
           </button>
         </div>
       </div>
