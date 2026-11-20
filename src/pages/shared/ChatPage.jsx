@@ -70,7 +70,6 @@ import {
   formatLastSeen,
   formatVendorSlaBadge,
   computeEffectiveConversationSla,
-  HANDLING_STATUS_LABELS,
   TOPIC_LABELS,
   MAX_ATTACHMENT_SIZE_BYTES,
   ALLOWED_ATTACHMENT_ACCEPT,
@@ -271,7 +270,6 @@ const ChatPage = ({ role: propRole }) => {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isDetailSidebarOpen, setIsDetailSidebarOpen] = useState(false);
   const [typingByConv, setTypingByConv] = useState({});
-  const [isUpdatingHandlingStatus, setIsUpdatingHandlingStatus] = useState(false);
   const [vendorSlaByVendorId, setVendorSlaByVendorId] = useState({});
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [pendingAttachment, setPendingAttachment] = useState(null);
@@ -1450,11 +1448,7 @@ const ChatPage = ({ role: propRole }) => {
       if ((onlyPinned || recentFilter === 'pinned') && !c.isPinned) return false;
 
       // Contextual Sub-filter
-      if (subFilterChip === 'open') {
-        if (c.contextType !== 'EVENT' || c.handlingStatus !== 'OPEN') return false;
-      } else if (subFilterChip === 'pre_sale') {
-        if (c.partnerBadge !== 'PRE_SALE') return false;
-      } else if (subFilterChip === 'ticket_holder') {
+      if (subFilterChip === 'ticket_holder') {
         if (c.partnerBadge !== 'TICKET_HOLDER') return false;
       } else if (subFilterChip === 'inquiry') {
         if (c.stage !== 'INQUIRY' && c.stage !== 'NEGOTIATION') return false;
@@ -1535,35 +1529,6 @@ const ChatPage = ({ role: propRole }) => {
     } catch (err) {
       setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, muted: !nextMuted } : c)));
       toast.error(getReadableChatError(err, 'Không thể cập nhật cài đặt thông báo.'));
-    }
-  };
-
-  // Update Organizer Event Support Handling Status (OPEN | ANSWERED | RESOLVED)
-  const handleUpdateHandlingStatus = async (nextStatus) => {
-    if (!activeConversation?.id || isUpdatingHandlingStatus) return;
-    const convId = activeConversation.id;
-    const prevStatus = activeConversation.handlingStatus;
-    if (prevStatus === nextStatus) return;
-
-    setIsUpdatingHandlingStatus(true);
-    setConversations((prev) =>
-      prev.map((c) => (c.id === convId ? { ...c, handlingStatus: nextStatus } : c))
-    );
-
-    try {
-      const res = await chatService.updateHandlingStatus(convId, nextStatus);
-      const updatedConv = res?.conversation ? mapConversationWithPresence(res.conversation, activeConversation) : null;
-      if (updatedConv) {
-        setConversations((prev) => prev.map((c) => (c.id === convId ? updatedConv : c)));
-      }
-      toast.success(`Đã chuyển trạng thái hỗ trợ sang: ${HANDLING_STATUS_LABELS[nextStatus] || nextStatus}`);
-    } catch (err) {
-      setConversations((prev) =>
-        prev.map((c) => (c.id === convId ? { ...c, handlingStatus: prevStatus } : c))
-      );
-      toast.error(getReadableChatError(err, 'Không thể cập nhật trạng thái xử lý hỗ trợ.'));
-    } finally {
-      setIsUpdatingHandlingStatus(false);
     }
   };
 
@@ -2519,105 +2484,6 @@ const ChatPage = ({ role: propRole }) => {
               </div>
             )}
 
-            {/* Single Horizontal Unified Filter Chips Row */}
-            <div className="flex items-center gap-1.5 px-0.5 mb-2 overflow-x-auto no-scrollbar">
-              {/* Chip: Chưa đọc */}
-              <button
-                type="button"
-                onClick={() => setOnlyUnread(!onlyUnread)}
-                className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border flex items-center gap-1 ${
-                  onlyUnread
-                    ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                    : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
-                }`}
-              >
-                <span>Chưa đọc</span>
-                {totalUnreadInSegment > 0 && (
-                  <span className={`h-3.5 min-w-[14px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${
-                    onlyUnread ? 'bg-white text-[#0066ff]' : 'bg-red-500 text-white'
-                  }`}>
-                    {totalUnreadInSegment > 99 ? '99+' : totalUnreadInSegment}
-                  </span>
-                )}
-              </button>
-
-              {/* Chip: Đã ghim */}
-              <button
-                type="button"
-                onClick={() => setOnlyPinned(!onlyPinned)}
-                className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border flex items-center gap-1 ${
-                  onlyPinned
-                    ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                    : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
-                }`}
-              >
-                <span>Đã ghim</span>
-              </button>
-
-              {/* Contextual Chips */}
-              {roleTargetTab === 'vendor' ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setSubFilterChip(subFilterChip === 'inquiry' ? null : 'inquiry')}
-                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border ${
-                      subFilterChip === 'inquiry'
-                        ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
-                    }`}
-                  >
-                    Đang trao đổi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSubFilterChip(subFilterChip === 'booked' ? null : 'booked')}
-                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border ${
-                      subFilterChip === 'booked'
-                        ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
-                    }`}
-                  >
-                    Đã đặt cọc
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setSubFilterChip(subFilterChip === 'open' ? null : 'open')}
-                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border ${
-                      subFilterChip === 'open'
-                        ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
-                    }`}
-                  >
-                    Chưa xử lý
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSubFilterChip(subFilterChip === 'pre_sale' ? null : 'pre_sale')}
-                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border ${
-                      subFilterChip === 'pre_sale'
-                        ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
-                    }`}
-                  >
-                    Hỏi trước mua
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSubFilterChip(subFilterChip === 'ticket_holder' ? null : 'ticket_holder')}
-                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border ${
-                      subFilterChip === 'ticket_holder'
-                        ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
-                    }`}
-                  >
-                    Đã mua vé
-                  </button>
-                </>
-              )}
-            </div>
 
             {/* Conversation Items List */}
             <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 no-scrollbar">
@@ -2643,21 +2509,7 @@ const ChatPage = ({ role: propRole }) => {
                 <div className="py-10 px-4 text-center text-slate-400 space-y-2">
                   <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-30 text-[#0066ff]" />
                   <p className="text-xs font-medium">
-                    {onlyUnread
-                      ? 'Không có cuộc trò chuyện chưa đọc nào'
-                      : onlyPinned
-                      ? 'Chưa có cuộc trò chuyện nào được ghim'
-                      : subFilterChip === 'open'
-                      ? 'Không có yêu cầu hỗ trợ sự kiện nào đang chờ xử lý'
-                      : subFilterChip === 'pre_sale'
-                      ? 'Chưa có câu hỏi tư vấn trước khi mua vé nào'
-                      : subFilterChip === 'ticket_holder'
-                      ? 'Chưa có hội thoại nào từ khách đã mua vé'
-                      : subFilterChip === 'inquiry'
-                      ? 'Chưa có đối tác nào đang trao đổi'
-                      : subFilterChip === 'booked'
-                      ? 'Chưa có hợp đồng nào đã đặt cọc'
-                      : roleTargetTab === 'attendee'
+                    {roleTargetTab === 'attendee'
                       ? 'Chưa có cuộc trò chuyện nào với khách tham gia'
                       : roleTargetTab === 'vendor'
                       ? 'Chưa có cuộc trò chuyện nào với đối tác cung cấp'
@@ -2732,16 +2584,6 @@ const ChatPage = ({ role: propRole }) => {
                             {conv.partnerBadge === 'PRE_SALE' && (
                               <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-950/60 dark:text-amber-300">
                                 Hỏi trước mua
-                              </span>
-                            )}
-                            {conv.contextType === 'EVENT' && conv.handlingStatus === 'RESOLVED' && (
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200">
-                                Đã giải quyết
-                              </span>
-                            )}
-                            {conv.contextType === 'EVENT' && conv.handlingStatus === 'OPEN' && (
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 bg-rose-50 text-rose-700 border border-rose-200/60 dark:bg-rose-950/60 dark:text-rose-300">
-                                Chưa xử lý
                               </span>
                             )}
                             {(conv.contextType === 'SERVICE' || conv.contextType === 'BOOKING') && (
@@ -3692,52 +3534,7 @@ const ChatPage = ({ role: propRole }) => {
                       <span>Chủ đề: {TOPIC_LABELS[activeConversation.topic] || activeConversation.topic}</span>
                     </div>
                   )}
-                  {activeConversation.contextType === 'EVENT' && (
-                    <div className="flex items-center gap-1.5 pt-1 text-[11px] text-slate-600 dark:text-slate-300">
-                      <Clock className="h-3 w-3 text-emerald-600" />
-                      <span>
-                        Trạng thái xử lý:{' '}
-                        <strong>
-                          {HANDLING_STATUS_LABELS[activeConversation.handlingStatus] ||
-                            activeConversation.handlingStatus}
-                        </strong>
-                      </span>
-                    </div>
-                  )}
                 </div>
-
-                {/* Organizer Support Ticket Handling Status Controls */}
-                {currentRole === 'ORGANIZER' && activeConversation.contextType === 'EVENT' && (
-                  <div className="pt-1 space-y-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Cập nhật trạng thái hỗ trợ
-                    </span>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {[
-                        { key: 'OPEN', label: 'Chưa xử lý' },
-                        { key: 'ANSWERED', label: 'Đã trả lời' },
-                        { key: 'RESOLVED', label: 'Đã giải quyết' },
-                      ].map((st) => {
-                        const isCurrent = activeConversation.handlingStatus === st.key;
-                        return (
-                          <button
-                            key={st.key}
-                            type="button"
-                            disabled={isUpdatingHandlingStatus || isCurrent}
-                            onClick={() => handleUpdateHandlingStatus(st.key)}
-                            className={`rounded-lg py-1.5 px-1.5 text-[10px] font-bold border transition cursor-pointer ${
-                              isCurrent
-                                ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                                : 'bg-white text-slate-600 border-slate-200 hover:border-blue-400 hover:text-[#0066ff] dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                            }`}
-                          >
-                            {st.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* Chính sách Bảo vệ Liên hệ */}
