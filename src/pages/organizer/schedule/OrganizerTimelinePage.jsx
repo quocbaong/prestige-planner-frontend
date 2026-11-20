@@ -427,16 +427,8 @@ const OrganizerTimelinePage = () => {
 
         <div className="flex items-center gap-3 shrink-0">
           <button
-            onClick={() => window.print()}
-            className="flex items-center gap-2 px-5 py-2.5 bg-white text-slate-700 font-bold text-xs sm:text-sm rounded-full border border-slate-200 hover:bg-slate-50 hover:text-primary transition-all shadow-xs"
-          >
-            <span className="material-symbols-outlined text-[18px]">print</span>
-            Xuất PDF
-          </button>
-
-          <button
             onClick={() => handleOpenModal()}
-            className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white font-bold text-xs sm:text-sm rounded-full shadow-md shadow-indigo-200 hover:bg-primary/90 hover:-translate-y-0.5 transition-all"
+            className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm hover:bg-primary/90 hover:shadow active:scale-95 transition-all cursor-pointer"
           >
             <span className="material-symbols-outlined text-[18px]">add</span>
             Thêm mốc lịch trình
