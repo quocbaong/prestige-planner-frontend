@@ -220,7 +220,7 @@ const EventSettingsTab = ({ event, setEvent, showToast }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-5 bg-slate-50/80 rounded-[2rem] border border-slate-100 space-y-3">
               <p className="text-sm font-black text-slate-900">Giới hạn khách mời</p>
-              <input type="number" value={settings.maxAttendees} onChange={e => setSettings({ ...settings, maxAttendees: parseInt(e.target.value) })} className="w-full bg-white border-2 border-slate-200 rounded-xl p-3 text-sm font-bold text-slate-800 outline-none focus:border-indigo-500" />
+              <input type="number" value={settings.maxAttendees} onChange={e => setSettings({ ...settings, maxAttendees: parseInt(e.target.value) })} className="w-full bg-white border-2 border-slate-200 rounded-lg p-3 text-sm font-bold text-slate-800 outline-none focus:border-indigo-500" />
             </div>
             <div className="p-5 bg-slate-50/80 rounded-[2rem] border border-slate-100 flex items-center justify-between">
               <div><p className="text-sm font-black text-slate-900">Danh sách chờ</p><p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-1">Kích hoạt khi hết chỗ</p></div>
@@ -378,9 +378,9 @@ const EmailTemplateTab = ({ event, allAttendees, showToast }) => {
                 {f.label}
               </label>
               {f.multiline ? (
-                <textarea rows={f.key === 'body' ? 6 : 3} value={template[f.key]} onChange={e => setTemplate({ ...template, [f.key]: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-xl p-3 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none resize-none leading-relaxed" placeholder={f.placeholder} />
+                <textarea rows={f.key === 'body' ? 6 : 3} value={template[f.key]} onChange={e => setTemplate({ ...template, [f.key]: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-lg p-3 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none resize-none leading-relaxed" placeholder={f.placeholder} />
               ) : (
-                <input type="text" value={template[f.key]} onChange={e => setTemplate({ ...template, [f.key]: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-xl p-3 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none" placeholder={f.placeholder} />
+                <input type="text" value={template[f.key]} onChange={e => setTemplate({ ...template, [f.key]: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-lg p-3 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none" placeholder={f.placeholder} />
               )}
             </div>
           ))}
@@ -391,7 +391,7 @@ const EmailTemplateTab = ({ event, allAttendees, showToast }) => {
               {['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'].map(c => (
                 <button key={c} onClick={() => setTemplate({ ...template, primaryColor: c })} className={`w-8 h-8 rounded-xl border-2 transition-all hover:scale-110 ${template.primaryColor === c ? 'border-slate-900 scale-110' : 'border-transparent'}`} style={{ backgroundColor: c }} />
               ))}
-              <input type="color" value={template.primaryColor} onChange={e => setTemplate({ ...template, primaryColor: e.target.value })} className="w-8 h-8 rounded-xl overflow-hidden cursor-pointer border-2 border-slate-200" title="Màu tùy chỉnh" />
+              <input type="color" value={template.primaryColor} onChange={e => setTemplate({ ...template, primaryColor: e.target.value })} className="w-8 h-8 rounded-lg overflow-hidden cursor-pointer border-2 border-slate-200" title="Màu tùy chỉnh" />
             </div>
           </div>
         </div>
@@ -942,7 +942,7 @@ const OrganizerEventAttendeesPage = () => {
                     <select
                       value={newAttendee.method}
                       onChange={e => setNewAttendee({ ...newAttendee, method: e.target.value })}
-                      className="w-full px-5 py-4 rounded-2xl bg-white border-2 border-slate-300 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-black text-slate-900 appearance-none cursor-pointer"
+                      className="w-full px-5 py-4 rounded-lg bg-white border-2 border-slate-300 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-black text-slate-900 appearance-none cursor-pointer"
                     >
                       <option value="Email">Email</option>
                       <option value="SMS">SMS</option>

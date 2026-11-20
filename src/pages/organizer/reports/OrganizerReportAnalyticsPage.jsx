@@ -407,13 +407,13 @@ const OrganizerReportAnalyticsPage = () => {
                     <div className="space-y-1.5">
                       <input
                         type="date"
-                        className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                        className="w-full bg-slate-50 border border-slate-100 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
                         value={customRange.start}
                         onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
                       />
                       <input
                         type="date"
-                        className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                        className="w-full bg-slate-50 border border-slate-100 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
                         value={customRange.end}
                         onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
                       />

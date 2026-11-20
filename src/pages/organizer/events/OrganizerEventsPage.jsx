@@ -1182,7 +1182,7 @@ const OrganizerEventsPage = () => {
                             required
                             value={newScheduleItem.startTime}
                             onChange={(e) => setNewScheduleItem(p => ({ ...p, startTime: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                           />
                         </div>
                         <div className="space-y-1">
@@ -1192,7 +1192,7 @@ const OrganizerEventsPage = () => {
                             required
                             value={newScheduleItem.endTime}
                             onChange={(e) => setNewScheduleItem(p => ({ ...p, endTime: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                           />
                         </div>
                         <div className="space-y-1 sm:col-span-2">
@@ -1216,7 +1216,7 @@ const OrganizerEventsPage = () => {
                             placeholder="Vd: TS. Nguyễn Văn A, Ban tổ chức..."
                             value={newScheduleItem.speaker}
                             onChange={(e) => setNewScheduleItem(p => ({ ...p, speaker: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                           />
                         </div>
                         <div className="space-y-1">
@@ -1226,7 +1226,7 @@ const OrganizerEventsPage = () => {
                             placeholder="Vd: Hội trường lớn, Sảnh A..."
                             value={newScheduleItem.location}
                             onChange={(e) => setNewScheduleItem(p => ({ ...p, location: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                           />
                         </div>
                       </div>
@@ -1271,7 +1271,7 @@ const OrganizerEventsPage = () => {
                           placeholder="Mô tả nội dung công việc diễn ra trong mốc thời gian này..."
                           value={newScheduleItem.description}
                           onChange={(e) => setNewScheduleItem(p => ({ ...p, description: e.target.value }))}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none"
                         />
                       </div>
 
@@ -1378,7 +1378,7 @@ const OrganizerEventsPage = () => {
                             placeholder="Ví dụ: Vé Phổ Thông, Vé VIP..."
                             value={newTicket.name}
                             onChange={e => setNewTicket(p => ({ ...p, name: e.target.value }))}
-                            className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
+                            className="w-full px-5 py-3 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
                           />
                         </div>
                         <div className="space-y-1.5">
@@ -1388,7 +1388,7 @@ const OrganizerEventsPage = () => {
                             placeholder="0 (Miễn phí)"
                             value={newTicket.price}
                             onChange={e => setNewTicket(p => ({ ...p, price: e.target.value }))}
-                            className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
+                            className="w-full px-5 py-3 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
                           />
                         </div>
                         <div className="space-y-1.5">
@@ -1399,7 +1399,7 @@ const OrganizerEventsPage = () => {
                             placeholder="Ví dụ: 100, 500..."
                             value={newTicket.totalQuantity}
                             onChange={e => setNewTicket(p => ({ ...p, totalQuantity: e.target.value }))}
-                            className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
+                            className="w-full px-5 py-3 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
                           />
                         </div>
                         <div className="space-y-1.5 col-span-2">
@@ -1409,7 +1409,7 @@ const OrganizerEventsPage = () => {
                             placeholder="Mặc định: 5 vé"
                             value={newTicket.maxPerOrder}
                             onChange={e => setNewTicket(p => ({ ...p, maxPerOrder: e.target.value }))}
-                            className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
+                            className="w-full px-5 py-3 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
                           />
                         </div>
                       </div>
@@ -1765,11 +1765,11 @@ const OrganizerEventsPage = () => {
                         >
                           <div className="space-y-1">
                             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">Từ ngày</label>
-                            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
                           </div>
                           <div className="space-y-1">
                             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">Đến ngày</label>
-                            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
                           </div>
                         </Motion.div>
                       )}

@@ -118,7 +118,7 @@ export function DocumentForm({
             disabled={!isCreate}
             value={values.sourceType}
             onChange={(e) => updateField('sourceType', e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500 focus:border-indigo-500 focus:outline-none"
           >
             {(isCreate ? allowedSourceTypes : KNOWLEDGE_SOURCE_TYPES).map((type) => (
               <option key={type} value={type}>
@@ -140,7 +140,7 @@ export function DocumentForm({
             disabled={!isCreate}
             value={values.scope}
             onChange={(e) => updateField('scope', e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500 focus:border-indigo-500 focus:outline-none"
           >
             {(isCreate ? allowedScopes : KNOWLEDGE_SCOPES).map((sc) => (
               <option key={sc} value={sc}>
@@ -195,7 +195,7 @@ export function DocumentForm({
               id="doc-event-id"
               value={values.eventId}
               onChange={(e) => updateField('eventId', e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             >
               <option value="">-- Chọn sự kiện của bạn --</option>
               {eventOptions.map((ev) => (
@@ -229,7 +229,7 @@ export function DocumentForm({
             id="doc-locale"
             value={values.locale}
             onChange={(e) => updateField('locale', e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
           >
             {KNOWLEDGE_LOCALES.map((loc) => (
               <option key={loc} value={loc}>
@@ -251,7 +251,7 @@ export function DocumentForm({
             type="datetime-local"
             value={values.effectiveFrom}
             onChange={(e) => updateField('effectiveFrom', e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
           />
           {fieldErrors.effectiveFrom && (
             <p className="mt-1 text-[11px] text-rose-600">{fieldErrors.effectiveFrom}</p>
@@ -267,7 +267,7 @@ export function DocumentForm({
             type="datetime-local"
             value={values.effectiveTo}
             onChange={(e) => updateField('effectiveTo', e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
           />
           {fieldErrors.effectiveTo && (
             <p className="mt-1 text-[11px] text-rose-600">{fieldErrors.effectiveTo}</p>

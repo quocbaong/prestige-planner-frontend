@@ -415,7 +415,7 @@ const AdminChatModerationPage = () => {
                   rows={3}
                   value={redactReason}
                   onChange={(e) => setRedactReason(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0066ff]"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#0066ff]"
                   placeholder="Nhập lý do ẩn tin nhắn..."
                 />
               </div>

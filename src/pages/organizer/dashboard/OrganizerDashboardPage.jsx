@@ -197,7 +197,7 @@ const OrganizerDashboardPage = () => {
                     <select
                       value={selectedYear}
                       onChange={(e) => setSelectedYear(e.target.value)}
-                      className="appearance-none bg-slate-50 border border-slate-100 text-slate-700 text-[10px] font-black py-2.5 pl-4 pr-10 rounded-2xl focus:outline-none focus:ring-4 focus:ring-indigo-500/10 cursor-pointer transition-all hover:bg-white hover:border-indigo-200"
+                      className="appearance-none bg-slate-50 border border-slate-100 text-slate-700 text-[10px] font-black py-2.5 pl-4 pr-10 rounded-lg focus:outline-none focus:ring-4 focus:ring-indigo-500/10 cursor-pointer transition-all hover:bg-white hover:border-indigo-200"
                     >
                       <option value="2026">Năm 2026</option>
                       <option value="2025">Năm 2025</option>
@@ -211,14 +211,14 @@ const OrganizerDashboardPage = () => {
                       type="date"
                       value={dateRange.from}
                       onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })}
-                      className="bg-white border-none text-[9px] font-black text-indigo-600 px-2.5 py-1.5 rounded-xl shadow-sm focus:ring-2 focus:ring-indigo-500/20 outline-none"
+                      className="bg-white border-none text-[9px] font-black text-indigo-600 px-2.5 py-1.5 rounded-lg shadow-sm focus:ring-2 focus:ring-indigo-500/20 outline-none"
                     />
                     <span className="text-slate-300 font-black text-xs">→</span>
                     <input
                       type="date"
                       value={dateRange.to}
                       onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })}
-                      className="bg-white border-none text-[9px] font-black text-indigo-600 px-2.5 py-1.5 rounded-xl shadow-sm focus:ring-2 focus:ring-indigo-500/20 outline-none"
+                      className="bg-white border-none text-[9px] font-black text-indigo-600 px-2.5 py-1.5 rounded-lg shadow-sm focus:ring-2 focus:ring-indigo-500/20 outline-none"
                     />
                   </div>
                 )}

@@ -33,7 +33,7 @@ const FilterDropdown = ({ label, value, onChange, options }) => (
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-2xl py-3 px-4 text-sm font-semibold text-slate-700 appearance-none outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all cursor-pointer"
+        className="w-full bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-lg py-3 px-4 text-sm font-semibold text-slate-700 appearance-none outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all cursor-pointer"
       >
         {options.map(opt => (
           <option key={opt} value={opt}>{opt}</option>

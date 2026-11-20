@@ -958,7 +958,7 @@ const AttendeeTicketsPage = () => {
                 <select
                   value={contactTopic}
                   onChange={(e) => setContactTopic(e.target.value)}
-                  className="w-full p-3 text-sm font-semibold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
+                  className="w-full p-3 text-sm font-semibold rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
                 >
                   {Object.entries(TOPIC_LABELS).map(([key, label]) => (
                     <option key={key} value={key}>
@@ -977,7 +977,7 @@ const AttendeeTicketsPage = () => {
                   placeholder="Nhập câu hỏi về vé, mã QR check-in, lịch trình sự kiện hoặc yêu cầu hỗ trợ hoàn/đổi vé..."
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
-                  className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full p-3 text-sm rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
 

@@ -338,7 +338,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                             placeholder="https://prestigeplanner.com"
                             value={formData.website}
                             onChange={(e) => setFormData({ ...formData, website: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                           />
                         </div>
                       </div>
@@ -352,7 +352,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                             placeholder="VD: Hội nghị doanh nghiệp, Gala Dinner..."
                             value={formData.category}
                             onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                           />
                         </div>
                       </div>
@@ -428,7 +428,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                           required
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
                     </div>
@@ -448,7 +448,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                             required
                             value={formData.fullName}
                             onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                           />
                         </div>
                       </div>
@@ -464,7 +464,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                             required
                             value={formData.email}
                             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                           />
                         </div>
                       </div>
@@ -479,7 +479,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                             type="tel"
                             value={formData.phone}
                             onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                           />
                         </div>
                       </div>
@@ -492,7 +492,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                             type="text"
                             value={formData.address}
                             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                           />
                         </div>
                       </div>
@@ -510,7 +510,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                           type="text"
                           value={formData.department}
                           onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
                     </div>
@@ -523,7 +523,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                           type="text"
                           readOnly
                           value={formData.permissions}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-100 py-2.5 pl-10 pr-4 text-sm text-slate-600 outline-none"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-100 py-2.5 pl-10 pr-4 text-sm text-slate-600 outline-none"
                         />
                       </div>
                     </div>
@@ -541,7 +541,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                             type="date"
                             value={formData.dob}
                             onChange={(e) => setFormData({ ...formData, dob: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                           />
                         </div>
                       </div>
@@ -551,7 +551,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                         <select
                           value={formData.gender}
                           onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         >
                           <option value="Nam">Nam</option>
                           <option value="Nữ">Nữ</option>
@@ -569,7 +569,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                           placeholder="VD: Âm nhạc, Công nghệ, Khởi nghiệp..."
                           value={formData.interests}
                           onChange={(e) => setFormData({ ...formData, interests: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
                     </div>
@@ -617,7 +617,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                       placeholder="••••••••"
                       value={formData.currentPassword}
                       onChange={(e) => setFormData({ ...formData, currentPassword: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                     />
                     <button
                       type="button"
@@ -638,7 +638,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                       placeholder="Tối thiểu 6 ký tự"
                       value={formData.newPassword}
                       onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                     />
                   </div>
                 </div>
@@ -652,7 +652,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                       placeholder="Nhập lại mật khẩu mới"
                       value={formData.confirmPassword}
                       onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                     />
                   </div>
                 </div>

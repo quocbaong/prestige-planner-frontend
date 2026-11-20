@@ -297,7 +297,7 @@ const BroadcastPage = () => {
                       <select
                         value={target}
                         onChange={(e) => setTarget(e.target.value)}
-                        className="w-full bg-slate-100 border-none rounded-2xl p-4 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none appearance-none cursor-pointer font-bold pr-10"
+                        className="w-full bg-slate-100 border-none rounded-lg p-4 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none appearance-none cursor-pointer font-bold pr-10"
                       >
                         <option>Tất cả người dùng</option>
                         <option>Chỉ nhà tổ chức</option>
@@ -445,7 +445,7 @@ const BroadcastPage = () => {
                              <select
                                value={selectedHour}
                                onChange={(e) => setSelectedHour(e.target.value)}
-                               className="bg-slate-100 rounded-xl p-2 text-xs font-bold text-slate-700 outline-none cursor-pointer hover:bg-slate-200/80 transition-colors"
+                               className="bg-slate-100 rounded-lg p-2 text-xs font-bold text-slate-700 outline-none cursor-pointer hover:bg-slate-200/80 transition-colors"
                              >
                                {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map(h => (
                                  <option key={h} value={h}>{h}</option>
@@ -455,7 +455,7 @@ const BroadcastPage = () => {
                              <select
                                value={selectedMinute}
                                onChange={(e) => setSelectedMinute(e.target.value)}
-                               className="bg-slate-100 rounded-xl p-2 text-xs font-bold text-slate-700 outline-none cursor-pointer hover:bg-slate-200/80 transition-colors"
+                               className="bg-slate-100 rounded-lg p-2 text-xs font-bold text-slate-700 outline-none cursor-pointer hover:bg-slate-200/80 transition-colors"
                              >
                                {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map(m => (
                                  <option key={m} value={m}>{m}</option>

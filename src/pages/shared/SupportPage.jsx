@@ -336,7 +336,7 @@ const SupportPage = () => {
                     type="number"
                     value={calcTickets}
                     onChange={(e) => setCalcTickets(e.target.value)}
-                    className="w-full bg-white/10 border border-white/10 rounded-xl p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                    className="w-full bg-white/10 border border-white/10 rounded-lg p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
                   />
                 </div>
                 <div className="space-y-2">
@@ -345,7 +345,7 @@ const SupportPage = () => {
                     type="number"
                     value={calcPrice}
                     onChange={(e) => setCalcPrice(e.target.value)}
-                    className="w-full bg-white/10 border border-white/10 rounded-xl p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                    className="w-full bg-white/10 border border-white/10 rounded-lg p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
                   />
                 </div>
                 <div className="space-y-2">
@@ -354,7 +354,7 @@ const SupportPage = () => {
                     type="number"
                     value={calcCommission}
                     onChange={(e) => setCalcCommission(e.target.value)}
-                    className="w-full bg-white/10 border border-white/10 rounded-xl p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                    className="w-full bg-white/10 border border-white/10 rounded-lg p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
                   />
                 </div>
               </div>
@@ -393,7 +393,7 @@ const SupportPage = () => {
                     type="number"
                     value={vendorContractValue}
                     onChange={(e) => setVendorContractValue(e.target.value)}
-                    className="w-full bg-white/10 border border-white/10 rounded-xl p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-cyan-500/50"
+                    className="w-full bg-white/10 border border-white/10 rounded-lg p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-cyan-500/50"
                   />
                 </div>
                 <div className="space-y-2">
@@ -402,7 +402,7 @@ const SupportPage = () => {
                     type="number"
                     value={vendorDepositRate}
                     onChange={(e) => setVendorDepositRate(e.target.value)}
-                    className="w-full bg-white/10 border border-white/10 rounded-xl p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-cyan-500/50"
+                    className="w-full bg-white/10 border border-white/10 rounded-lg p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-cyan-500/50"
                   />
                 </div>
                 <div className="space-y-2">
@@ -411,7 +411,7 @@ const SupportPage = () => {
                     type="number"
                     value={vendorFeeRate}
                     onChange={(e) => setVendorFeeRate(e.target.value)}
-                    className="w-full bg-white/10 border border-white/10 rounded-xl p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-cyan-500/50"
+                    className="w-full bg-white/10 border border-white/10 rounded-lg p-3.5 text-white font-bold text-sm outline-none focus:ring-2 focus:ring-cyan-500/50"
                   />
                 </div>
               </div>
@@ -500,7 +500,7 @@ const SupportPage = () => {
                   value={ticketSubject}
                   onChange={(e) => setTicketSubject(e.target.value)}
                   placeholder="Tóm tắt ngắn gọn vấn đề cần hỗ trợ..."
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
+                  className="w-full bg-slate-50 border border-slate-100 rounded-lg p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
                   required
                 />
               </div>
@@ -510,7 +510,7 @@ const SupportPage = () => {
                 <select
                   value={ticketCategory}
                   onChange={(e) => setTicketCategory(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all"
+                  className="w-full bg-slate-50 border border-slate-100 rounded-lg p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all"
                   required
                 >
                   <option value="">-- Chọn danh mục --</option>
@@ -527,7 +527,7 @@ const SupportPage = () => {
                   value={ticketMessage}
                   onChange={(e) => setTicketMessage(e.target.value)}
                   placeholder="Mô tả cụ thể sự cố bạn gặp phải để chúng tôi hỗ trợ nhanh nhất..."
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-slate-700 font-medium text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
+                  className="w-full bg-slate-50 border border-slate-100 rounded-lg p-3.5 text-slate-700 font-medium text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
                   required
                 />
               </div>

@@ -1079,7 +1079,7 @@ const CreateEventPage = () => {
                           type="time"
                           value={newSchedule.startTime}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, startTime: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
                         />
                       </div>
 
@@ -1092,7 +1092,7 @@ const CreateEventPage = () => {
                           type="time"
                           value={newSchedule.endTime}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, endTime: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
                         />
                       </div>
 
@@ -1106,7 +1106,7 @@ const CreateEventPage = () => {
                           placeholder="Ví dụ: Lễ Khai mạc & Giới thiệu đại biểu"
                           value={newSchedule.title}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, title: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
                         />
                       </div>
 
@@ -1120,7 +1120,7 @@ const CreateEventPage = () => {
                           placeholder="Ví dụ: TS. Nguyễn Văn A hoặc Ban Tổ Chức"
                           value={newSchedule.speaker}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, speaker: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
                         />
                       </div>
 
@@ -1134,7 +1134,7 @@ const CreateEventPage = () => {
                           placeholder="Ví dụ: Hội trường chính hoặc Sảnh A"
                           value={newSchedule.location}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, location: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
                         />
                       </div>
 
@@ -1148,7 +1148,7 @@ const CreateEventPage = () => {
                           placeholder="Mô tả cụ thể về nội dung diễn ra trong khoảng thời gian này..."
                           value={newSchedule.description}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, description: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-semibold text-slate-800 resize-none"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-semibold text-slate-800 resize-none"
                         />
                       </div>
                     </div>

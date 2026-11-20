@@ -634,7 +634,7 @@ const AdminFinancePage = () => {
                   placeholder="Tìm tài khoản, số TK, mã..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none focus:border-indigo-500 font-medium"
+                  className="pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:border-indigo-500 font-medium"
                 />
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               </div>
@@ -1087,7 +1087,7 @@ const AdminFinancePage = () => {
                   placeholder="Tìm giao dịch, sự kiện..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none focus:border-indigo-500 font-medium"
+                  className="pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:border-indigo-500 font-medium"
                 />
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               </div>
@@ -1240,7 +1240,7 @@ const AdminFinancePage = () => {
                   placeholder="Đã chuyển thành công qua Internet Banking"
                   value={adminNoteInput}
                   onChange={(e) => setAdminNoteInput(e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none"
+                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none"
                 />
               </div>
 
@@ -1339,7 +1339,7 @@ const AdminFinancePage = () => {
                   placeholder="Nhập lý do cụ thể (VD: Sai số tài khoản ngân hàng, tên không khớp...)"
                   value={adminNoteInput}
                   onChange={(e) => setAdminNoteInput(e.target.value)}
-                  className="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none"
+                  className="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none"
                 />
               </div>
 
@@ -1419,7 +1419,7 @@ const AdminFinancePage = () => {
                   placeholder="VD: Đã chuyển khoản hoàn tiền ngày 27/10/2026..."
                   value={refundNoteInput}
                   onChange={(e) => setRefundNoteInput(e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none"
+                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none"
                 />
               </div>
 
@@ -1510,7 +1510,7 @@ const AdminFinancePage = () => {
                   placeholder="VD: Sự kiện đã diễn ra thành công, không có khiếu nại"
                   value={escrowReasonInput}
                   onChange={(e) => setEscrowReasonInput(e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs outline-none font-medium"
+                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none font-medium"
                 />
               </div>
 

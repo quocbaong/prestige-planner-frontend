@@ -335,11 +335,11 @@ const SettingsPage = () => {
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">Publishable Key</label>
-                <input type="text" value={stripePub} onChange={(e) => setStripePub(e.target.value)} placeholder="pk_test_..." className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-mono outline-none focus:border-primary" />
+                <input type="text" value={stripePub} onChange={(e) => setStripePub(e.target.value)} placeholder="pk_test_..." className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-xs font-mono outline-none focus:border-primary" />
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">Secret Key</label>
-                <input type="password" value={stripeSec} onChange={(e) => setStripeSec(e.target.value)} placeholder="sk_test_..." className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-mono outline-none focus:border-primary" />
+                <input type="password" value={stripeSec} onChange={(e) => setStripeSec(e.target.value)} placeholder="sk_test_..." className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-xs font-mono outline-none focus:border-primary" />
               </div>
             </div>
             <div className="flex gap-3 pt-2">
@@ -371,11 +371,11 @@ const SettingsPage = () => {
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">SendGrid API Key</label>
-                <input type="password" value={sgApiKey} onChange={(e) => setSgApiKey(e.target.value)} placeholder="SG.xxxxxxxx..." className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-mono outline-none focus:border-primary" />
+                <input type="password" value={sgApiKey} onChange={(e) => setSgApiKey(e.target.value)} placeholder="SG.xxxxxxxx..." className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-xs font-mono outline-none focus:border-primary" />
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">Email gửi đi (Sender Identity)</label>
-                <input type="email" value={sgEmail} onChange={(e) => setSgEmail(e.target.value)} placeholder="noreply@prestigeplanner.com" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs outline-none focus:border-primary" />
+                <input type="email" value={sgEmail} onChange={(e) => setSgEmail(e.target.value)} placeholder="noreply@prestigeplanner.com" className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-xs outline-none focus:border-primary" />
               </div>
             </div>
             <div className="flex gap-3 pt-2">
@@ -513,7 +513,7 @@ const SettingsPage = () => {
                         placeholder="https://prestigeplanner.com"
                         value={organizerProfile.website}
                         onChange={(e) => setOrganizerProfile({ ...organizerProfile, website: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
@@ -529,7 +529,7 @@ const SettingsPage = () => {
                         placeholder="VD: Hội nghị doanh nghiệp, Gala Dinner..."
                         value={organizerProfile.category}
                         onChange={(e) => setOrganizerProfile({ ...organizerProfile, category: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
@@ -568,7 +568,7 @@ const SettingsPage = () => {
                           required
                           value={organizerProfile.representative}
                           onChange={(e) => setOrganizerProfile({ ...organizerProfile, representative: e.target.value })}
-                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                          className="w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
                         />
                       </div>
                     </div>
@@ -584,7 +584,7 @@ const SettingsPage = () => {
                           required
                           value={organizerProfile.phone}
                           onChange={(e) => setOrganizerProfile({ ...organizerProfile, phone: e.target.value })}
-                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                          className="w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
                         />
                       </div>
                     </div>
@@ -600,7 +600,7 @@ const SettingsPage = () => {
                           required
                           value={organizerProfile.email}
                           onChange={(e) => setOrganizerProfile({ ...organizerProfile, email: e.target.value })}
-                          className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                          className="w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
                         />
                       </div>
                     </div>
@@ -873,7 +873,7 @@ const SettingsPage = () => {
                           type="number"
                           value={sessionTimeout}
                           onChange={(e) => setSessionTimeout(e.target.value)}
-                          className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none pr-16"
+                          className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none pr-16"
                         />
                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">PHÚT</span>
                       </div>
@@ -886,7 +886,7 @@ const SettingsPage = () => {
                       <select
                         value={minPasswordLength}
                         onChange={(e) => setMinPasswordLength(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"
                       >
                         <option>8+ ký tự</option>
                         <option>10+ ký tự</option>

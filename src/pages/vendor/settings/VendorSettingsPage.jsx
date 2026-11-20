@@ -233,7 +233,7 @@ const VendorSettingsPage = () => {
                     required
                     value={profileData.businessName}
                     onChange={(e) => setProfileData({ ...profileData, businessName: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
                   />
                 </div>
 
@@ -244,7 +244,7 @@ const VendorSettingsPage = () => {
                     required
                     value={profileData.representative}
                     onChange={(e) => setProfileData({ ...profileData, representative: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
                   />
                 </div>
               </div>
@@ -257,7 +257,7 @@ const VendorSettingsPage = () => {
                     required
                     value={profileData.phone}
                     onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
                   />
                 </div>
 
@@ -268,7 +268,7 @@ const VendorSettingsPage = () => {
                     required
                     value={profileData.email}
                     onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
                   />
                 </div>
 
@@ -278,7 +278,7 @@ const VendorSettingsPage = () => {
                     type="text"
                     value={profileData.taxCode}
                     onChange={(e) => setProfileData({ ...profileData, taxCode: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-mono"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-mono"
                   />
                 </div>
               </div>
@@ -290,7 +290,7 @@ const VendorSettingsPage = () => {
                   required
                   value={profileData.address}
                   onChange={(e) => setProfileData({ ...profileData, address: e.target.value })}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
                 />
               </div>
 
@@ -301,7 +301,7 @@ const VendorSettingsPage = () => {
                     type="text"
                     value={profileData.mainCategory}
                     onChange={(e) => setProfileData({ ...profileData, mainCategory: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
                   />
                 </div>
 
@@ -311,7 +311,7 @@ const VendorSettingsPage = () => {
                     type="text"
                     value={profileData.experienceYears}
                     onChange={(e) => setProfileData({ ...profileData, experienceYears: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
                   />
                 </div>
               </div>
@@ -322,7 +322,7 @@ const VendorSettingsPage = () => {
                   rows={4}
                   value={profileData.bio}
                   onChange={(e) => setProfileData({ ...profileData, bio: e.target.value })}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white leading-relaxed"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white leading-relaxed"
                 />
               </div>
 
@@ -362,7 +362,7 @@ const VendorSettingsPage = () => {
                   <select
                     value={bankingData.bankName}
                     onChange={(e) => setBankingData({ ...bankingData, bankName: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-medium"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-medium"
                   >
                     {VIETNAM_BANKS.map((b) => (
                       <option key={b} value={b}>
@@ -380,7 +380,7 @@ const VendorSettingsPage = () => {
                       required
                       value={bankingData.accountNumber}
                       onChange={(e) => setBankingData({ ...bankingData, accountNumber: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-mono font-bold"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-mono font-bold"
                     />
                   </div>
 
@@ -391,7 +391,7 @@ const VendorSettingsPage = () => {
                       required
                       value={bankingData.accountHolder}
                       onChange={(e) => setBankingData({ ...bankingData, accountHolder: e.target.value.toUpperCase() })}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-bold"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-bold"
                     />
                   </div>
                 </div>
@@ -402,7 +402,7 @@ const VendorSettingsPage = () => {
                     type="text"
                     value={bankingData.branch}
                     onChange={(e) => setBankingData({ ...bankingData, branch: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
                   />
                 </div>
 

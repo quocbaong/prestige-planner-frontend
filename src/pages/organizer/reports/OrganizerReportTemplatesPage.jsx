@@ -331,7 +331,7 @@ const GenerateReportModal = ({ template, onClose }) => {
                               type="date"
                               value={customFrom}
                               onChange={e => setCustomFrom(e.target.value)}
-                              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-700 font-medium focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 transition-all"
+                              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 font-medium focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 transition-all"
                             />
                           </div>
                           <div>
@@ -340,7 +340,7 @@ const GenerateReportModal = ({ template, onClose }) => {
                               type="date"
                               value={customTo}
                               onChange={e => setCustomTo(e.target.value)}
-                              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-700 font-medium focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 transition-all"
+                              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 font-medium focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 transition-all"
                             />
                           </div>
                         </div>
@@ -901,7 +901,7 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, reportTotals = emptyOrg
                   <select
                     value={eventSelect}
                     onChange={(e) => setEventSelect(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3.5 text-xs text-slate-700 font-bold focus:outline-none focus:bg-white focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 transition-all cursor-pointer"
+                    className="w-full bg-slate-50 border border-slate-100 rounded-lg px-4 py-3.5 text-xs text-slate-700 font-bold focus:outline-none focus:bg-white focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 transition-all cursor-pointer"
                   >
                     <option value="all">Tất cả sự kiện của tôi</option>
                     {activeEvents && activeEvents.length > 0 ? (

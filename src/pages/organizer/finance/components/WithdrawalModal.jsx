@@ -303,7 +303,7 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
                       placeholder="Tối thiểu 10.000"
                       min="10000"
                       max={numBalance}
-                      className="w-full pl-4 pr-14 py-3.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-base font-extrabold outline-none transition-all dark:text-white font-mono"
+                      className="w-full pl-4 pr-14 py-3.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-lg text-base font-extrabold outline-none transition-all dark:text-white font-mono"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                     />
@@ -328,7 +328,7 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
                       </label>
                       <div className="relative">
                         <select
-                          className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-xs font-bold outline-none transition-all dark:text-white appearance-none"
+                          className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-lg text-xs font-bold outline-none transition-all dark:text-white appearance-none"
                           value={bankName}
                           onChange={(e) => setBankName(e.target.value)}
                         >
@@ -353,7 +353,7 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
                           type="text"
                           maxLength={30}
                           placeholder="VD: 0123456789"
-                          className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-xs font-bold outline-none transition-all dark:text-white font-mono"
+                          className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-lg text-xs font-bold outline-none transition-all dark:text-white font-mono"
                           value={bankAccount}
                           onChange={(e) => setBankAccount(e.target.value.replace(/\s+/g, ''))}
                         />
@@ -371,7 +371,7 @@ const WithdrawalModal = ({ isOpen, onClose, availableBalance = 0, onSuccess }) =
                           type="text"
                           maxLength={200}
                           placeholder="VD: NGUYEN VAN A"
-                          className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-2xl text-xs font-bold outline-none transition-all dark:text-white uppercase font-mono"
+                          className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 rounded-lg text-xs font-bold outline-none transition-all dark:text-white uppercase font-mono"
                           value={bankOwner}
                           onChange={(e) => setBankOwner(e.target.value.toUpperCase())}
                         />

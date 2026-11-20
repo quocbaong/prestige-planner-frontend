@@ -468,7 +468,7 @@ const VendorOrdersPage = () => {
           </div>
 
           {/* Sắp xếp */}
-          <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
             <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
             <select
               value={sortBy}

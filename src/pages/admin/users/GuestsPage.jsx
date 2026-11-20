@@ -428,7 +428,7 @@ const GuestsPage = () => {
                       <select
                         value={selectedCategory}
                         onChange={(e) => { setSelectedCategory(e.target.value); setCurrentPage(1); }}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-2.5 px-4 text-sm font-bold text-slate-700 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all cursor-pointer"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2.5 px-4 text-sm font-bold text-slate-700 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all cursor-pointer"
                       >
                         {categoriesList.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                       </select>
@@ -780,7 +780,7 @@ const GuestsPage = () => {
                       value={messageTitle}
                       onChange={e => setMessageTitle(e.target.value)}
                       placeholder="Ví dụ: Cảnh báo bảo mật / Ưu đãi đặc biệt..."
-                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 text-sm font-bold text-slate-900 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-600 transition-all outline-none"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg py-3 px-5 text-sm font-bold text-slate-900 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-600 transition-all outline-none"
                     />
                   </div>
                   <div className="space-y-2">

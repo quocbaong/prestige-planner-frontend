@@ -461,7 +461,7 @@ const OrganizerAttendeesPage = () => {
                         <select
                           value={selectedEvent}
                           onChange={(e) => { setSelectedEvent(e.target.value); setCurrentPage(1); }}
-                          className="appearance-none w-full bg-slate-50 border border-slate-100 rounded-xl py-2.5 px-4 pr-10 text-sm font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary/30 outline-none transition-all cursor-pointer"
+                          className="appearance-none w-full bg-slate-50 border border-slate-100 rounded-lg py-2.5 px-4 pr-10 text-sm font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary/30 outline-none transition-all cursor-pointer"
                         >
                           {eventsList.map(ev => <option key={ev} value={ev}>{ev}</option>)}
                         </select>

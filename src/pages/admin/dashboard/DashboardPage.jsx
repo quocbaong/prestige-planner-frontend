@@ -1014,7 +1014,7 @@ const DashboardPage = () => {
                   <select
                     value={newDeadline.time}
                     onChange={(e) => setNewDeadline((prev) => ({ ...prev, time: e.target.value }))}
-                    className="w-full text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 px-3.5 py-3 rounded-2xl focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all cursor-pointer"
+                    className="w-full text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 px-3.5 py-3 rounded-lg focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all cursor-pointer"
                   >
                     <option value="Hôm nay">Hôm nay</option>
                     <option value="Ngày mai">Ngày mai</option>
@@ -1032,7 +1032,7 @@ const DashboardPage = () => {
                     placeholder="Ví dụ: 17:00 hoặc 12/10"
                     value={newDeadline.date}
                     onChange={(e) => setNewDeadline((prev) => ({ ...prev, date: e.target.value }))}
-                    className="w-full text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 px-4 py-3 rounded-2xl focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                    className="w-full text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 px-4 py-3 rounded-lg focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                   />
                 </div>
               </div>

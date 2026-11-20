@@ -550,13 +550,13 @@ const AdminReportsPage = () => {
                       </p>
                       <input
                         type="date"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary outline-none transition-all"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary outline-none transition-all"
                         value={customRange.start}
                         onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
                       />
                       <input
                         type="date"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary outline-none transition-all"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary outline-none transition-all"
                         value={customRange.end}
                         onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
                       />
@@ -1224,7 +1224,7 @@ const AdminReportsPage = () => {
                     value={actionNotes}
                     onChange={(e) => setActionNotes(e.target.value)}
                     placeholder="Nhập lý do đình chỉ hoặc ghi chú nội bộ trước khi thực thi..."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs font-semibold text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-primary transition-all resize-none"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs font-semibold text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-primary transition-all resize-none"
                   />
                 </div>
               </div>
