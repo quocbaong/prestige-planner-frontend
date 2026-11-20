@@ -40,19 +40,19 @@ const SettingsPage = () => {
   const [activeTab, setActiveTab] = useState(user?.role === 'ORGANIZER' ? 'organizerProfile' : 'finance');
   const [loading, setLoading] = useState(true);
   const [organizerProfile, setOrganizerProfile] = useState({
-    companyName: user?.companyName || user?.businessName || 'Công ty Cổ phần Tổ chức Sự kiện Prestige',
-    representative: user?.fullName || 'Nguyễn Quốc Bảo',
-    phone: user?.phone || '0908 123 456',
-    email: user?.email || 'organizer@prestigeplanner.com',
-    website: user?.website || 'https://prestigeplanner.com',
-    taxCode: user?.taxCode || '0316998877',
-    address: user?.address || 'Quận 7, TP. Hồ Chí Minh',
-    category: user?.category || 'Hội nghị doanh nghiệp, Gala Dinner & Lễ hội âm nhạc'
+    companyName: user?.companyName || user?.businessName || '',
+    representative: user?.fullName || '',
+    phone: user?.phone || '',
+    email: user?.email || '',
+    website: user?.website || '',
+    taxCode: user?.taxCode || '',
+    address: user?.address || '',
+    category: user?.category || ''
   });
 
   useEffect(() => {
     if (user) {
-      const comp = user.companyName || user.businessName || 'Công ty Cổ phần Tổ chức Sự kiện Prestige';
+      const comp = user.companyName || user.businessName || '';
       setOrganizerProfile((prev) => ({
         ...prev,
         companyName: comp,
@@ -510,7 +510,7 @@ const SettingsPage = () => {
                       <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                       <input
                         type="url"
-                        placeholder="https://prestigeplanner.com"
+                        placeholder="https://"
                         value={organizerProfile.website}
                         onChange={(e) => setOrganizerProfile({ ...organizerProfile, website: e.target.value })}
                         className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-800 focus:border-primary focus:outline-none"

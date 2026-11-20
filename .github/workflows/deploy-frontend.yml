@@ -1,0 +1,128 @@
+name: Deploy frontend
+
+# Run by hand from the Actions tab; the branch picker chooses the code to build.
+# Build-time values (they end up in the public bundle, so they are Variables, not Secrets) live in
+# the "production" environment: VITE_API_URL, VITE_GOOGLE_CLIENT_ID, VITE_AI_ENABLED.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Roll back to a release still on the server (full 40-character SHA). Leave empty to build the selected branch."
+        required: false
+        default: ""
+      skip_deploy:
+        description: "Only test and build; do not touch the server."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-frontend-production
+  cancel-in-progress: false
+
+env:
+  # Caddy serves $WEB_ROOT/current; each deploy is a new folder under releases/ and the symlink
+  # switches in one step, so visitors never see a half-copied site.
+  WEB_ROOT: /srv/prestige-planner/frontend
+  KEEP_RELEASES: 5
+
+jobs:
+  build:
+    if: inputs.release == ''
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check build variables
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+        run: |
+          # An empty VITE_API_URL still builds, but the app throws on load and shows a blank page.
+          [ -n "$VITE_API_URL" ] || { echo "::error::Set the VITE_API_URL variable in the production environment"; exit 1; }
+          [ -n "$VITE_GOOGLE_CLIENT_ID" ] || echo "::warning::VITE_GOOGLE_CLIENT_ID is empty; Google sign-in will not work"
+      - run: npm run build
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_AI_ENABLED: ${{ vars.VITE_AI_ENABLED }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: >-
+      always() && !cancelled() && !inputs.skip_deploy &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Choose release
+        id: release
+        env:
+          ROLLBACK: ${{ inputs.release }}
+        run: |
+          if [ -n "$ROLLBACK" ]; then
+            if ! printf '%s' "$ROLLBACK" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "::error::release must be a full 40-character lowercase commit SHA"
+              exit 1
+            fi
+            echo "sha=$ROLLBACK" >> "$GITHUB_OUTPUT"
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.release.outputs.upload == 'true'
+        with:
+          name: dist
+          path: dist
+      - name: Configure SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Upload release
+        if: steps.release.outputs.upload == 'true'
+        env:
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          tar -czf - -C dist . \
+            | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$TARGET" \
+                "set -e; d='$WEB_ROOT/releases/$SHA'; rm -rf \"\$d.tmp\"; mkdir -p \"\$d.tmp\"; tar -xzf - -C \"\$d.tmp\"; rm -rf \"\$d\"; mv \"\$d.tmp\" \"\$d\""
+      - name: Switch to release
+        env:
+          TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$TARGET" sh -s -- "$WEB_ROOT" "$SHA" "$KEEP_RELEASES" <<'REMOTE'
+          set -eu
+          root=$1; sha=$2; keep=$3
+          [ -f "$root/releases/$sha/index.html" ] || { echo "Release $sha is not on the server" >&2; exit 1; }
+          # Build the new link beside the old one, then rename over it: the switch is atomic.
+          ln -sfn "releases/$sha" "$root/current.new"
+          mv -T "$root/current.new" "$root/current"
+          echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $sha" >> "$root/deploy-history"
+          # Keep the newest releases (the live one is always among them) for quick rollbacks.
+          ls -1t "$root/releases" | grep -vx "$sha" | tail -n +"$keep" | while read -r old; do
+            rm -rf "${root:?}/releases/$old"
+          done
+          echo "Live: $sha"
+          REMOTE

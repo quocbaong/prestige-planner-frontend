@@ -51,7 +51,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
     permissions: '',
     // Attendee specific
     dob: '',
-    gender: 'Nam',
+    gender: '',
     interests: '',
     // Security
     currentPassword: '',
@@ -62,22 +62,22 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
   // Sync state on open
   useEffect(() => {
     if (user && isOpen) {
-      const orgCompany = user.companyName || user.businessName || (currentRole === 'ORGANIZER' ? 'Công ty Cổ phần Tổ chức Sự kiện Prestige' : 'Prestige Sound & Stage Solutions');
+      const orgCompany = user.companyName || user.businessName || '';
       setFormData({
-        fullName: user.fullName || (currentRole === 'ADMIN' ? 'Quản Trị Viên Hệ Thống' : currentRole === 'ORGANIZER' ? 'Nguyễn Quốc Bảo' : currentRole === 'VENDOR' ? 'Đối Tác Cung Cấp Vendor' : 'Khách Hàng Thân Thiết'),
-        email: user.email || (currentRole === 'ADMIN' ? 'admin@prestigeplanner.com' : currentRole === 'ORGANIZER' ? 'organizer@prestigeplanner.com' : currentRole === 'VENDOR' ? 'vendor@prestigeplanner.com' : 'attendee@prestigeplanner.com'),
-        phone: user.phone || '0908 123 456',
-        address: user.address || (currentRole === 'ADMIN' ? 'Tòa nhà Prestige Tower, Quận 1, TP.HCM' : currentRole === 'ORGANIZER' ? 'Quận 7, TP. Hồ Chí Minh' : currentRole === 'VENDOR' ? '120 Nguyễn Thị Minh Khai, Quận 3, TP.HCM' : 'Quận Bình Thạnh, TP.HCM'),
+        fullName: user.fullName || '',
+        email: user.email || '',
+        phone: user.phone || '',
+        address: user.address || '',
         companyName: orgCompany,
         businessName: orgCompany,
-        taxCode: user.taxCode || (currentRole === 'ORGANIZER' ? '0316998877' : ''),
-        category: user.category || (currentRole === 'ORGANIZER' ? 'Hội nghị doanh nghiệp, Gala Dinner & Lễ hội âm nhạc' : 'Âm thanh, Ánh sáng & Sân khấu chuyên nghiệp'),
-        website: user.website || 'https://prestigeplanner.com',
-        department: user.department || 'Ban Điều Hành & An Ninh Hệ Thống',
+        taxCode: user.taxCode || '',
+        category: user.category || '',
+        website: user.website || '',
+        department: user.department || '',
         permissions: 'Toàn quyền Quản trị Tối cao (Super Admin)',
-        dob: user.dob || '1998-05-15',
-        gender: user.gender || 'Nam',
-        interests: user.interests || 'Âm nhạc, Công nghệ, Doanh nghiệp, Nghệ thuật biểu diễn',
+        dob: user.dob || '',
+        gender: user.gender || '',
+        interests: user.interests || '',
         currentPassword: '',
         newPassword: '',
         confirmPassword: ''
@@ -335,7 +335,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                           <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                           <input
                             type="url"
-                            placeholder="https://prestigeplanner.com"
+                            placeholder="https://"
                             value={formData.website}
                             onChange={(e) => setFormData({ ...formData, website: e.target.value })}
                             className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
@@ -553,6 +553,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                           onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                           className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         >
+                          <option value="">Chưa chọn</option>
                           <option value="Nam">Nam</option>
                           <option value="Nữ">Nữ</option>
                           <option value="Khác">Khác</option>

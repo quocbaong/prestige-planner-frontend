@@ -92,12 +92,12 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
 
   // State form chỉnh sửa tài khoản
   const buildAccountFormFromUser = (u) => ({
-    fullName: u?.fullName || 'Vendor Demo',
-    email: u?.email || 'vendor@demo.local',
-    phone: u?.phone || '0908 123 456',
-    businessName: u?.businessName || 'Prestige Sound & Stage Solutions',
-    address: u?.address || '120 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP.HCM',
-    category: u?.mainCategory || 'Âm thanh & Ánh sáng sân khấu',
+    fullName: u?.fullName || '',
+    email: u?.email || '',
+    phone: u?.phone || '',
+    businessName: u?.businessName || '',
+    address: u?.address || '',
+    category: u?.mainCategory || '',
     currentPassword: '',
     newPassword: '',
     confirmPassword: ''
