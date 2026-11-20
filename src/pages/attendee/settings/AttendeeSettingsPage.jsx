@@ -90,14 +90,18 @@ const AttendeeSettingsPage = () => {
 
   // Form State - Profile
   const [profileData, setProfileData] = useState({
-    fullName: user?.fullName || 'Nguyễn Minh Quân',
-    email: user?.email || 'attendee@prestigeplanner.com',
-    phone: user?.phone || '0912 345 678',
-    address: user?.address || 'Quận Bình Thạnh, TP. Hồ Chí Minh',
-    dob: user?.dob || '1998-05-15',
-    gender: user?.gender || 'Nam',
-    bio: user?.bio || 'Đam mê công nghệ, âm nhạc indie và các sự kiện triển lãm sáng tạo.',
-    selectedCategories: ['Hội thảo chuyên ngành & Tech Summit', 'Âm nhạc, Concert & Lễ hội ngoài trời', 'Workshop phát triển kỹ năng']
+    fullName: user?.fullName || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    address: user?.address || '',
+    dob: user?.dob || '',
+    gender: user?.gender || '',
+    bio: user?.bio || '',
+    selectedCategories: Array.isArray(user?.interests)
+      ? user.interests
+      : typeof user?.interests === 'string' && user.interests.trim()
+        ? user.interests.split(',').map((item) => item.trim()).filter(Boolean)
+        : []
   });
 
   // State - Upgrade Role Request
@@ -586,6 +590,7 @@ const AttendeeSettingsPage = () => {
                       onChange={(e) => setProfileData({ ...profileData, gender: e.target.value })}
                       className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-primary focus:outline-none bg-white"
                     >
+                      <option value="">Chưa chọn</option>
                       <option value="Nam">Nam</option>
                       <option value="Nữ">Nữ</option>
                       <option value="Khác">Khác / Không tiết lộ</option>
@@ -1338,7 +1343,7 @@ const AttendeeSettingsPage = () => {
                         <Globe className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                         <input
                           type="url"
-                          placeholder="https://prestigeplanner.com"
+                          placeholder="https://"
                           value={upgradeForm.website}
                           onChange={(e) => setUpgradeForm({ ...upgradeForm, website: e.target.value })}
                           className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"

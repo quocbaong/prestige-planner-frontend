@@ -46,16 +46,16 @@ const VendorSettingsPage = () => {
 
   // Form State - Hồ sơ doanh nghiệp
   const [profileData, setProfileData] = useState({
-    businessName: 'Prestige Sound & Stage Solutions',
-    representative: user?.fullName || 'Nguyễn Quốc Bảo',
-    phone: user?.phone || '0908 123 456',
-    email: user?.email || 'vendor@demo.local',
-    address: user?.address || '120 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP.HCM',
-    taxCode: user?.taxCode || '0316889988',
-    mainCategory: user?.mainCategory || 'Âm thanh & Ánh sáng sân khấu',
-    experienceYears: user?.experienceYears || '6 năm',
-    bio: user?.bio || 'Đơn vị cung cấp giải pháp âm thanh, ánh sáng và màn hình LED sự kiện chuyên nghiệp hàng đầu khu vực miền Nam. Đã phục vụ hơn 500+ sự kiện doanh nghiệp, hội nghị quốc tế và gala dinner cao cấp.',
-    website: user?.website || 'https://prestigesound.vn'
+    businessName: user?.businessName || user?.companyName || '',
+    representative: user?.fullName || '',
+    phone: user?.phone || '',
+    email: user?.email || '',
+    address: user?.address || '',
+    taxCode: user?.taxCode || '',
+    mainCategory: user?.mainCategory || '',
+    experienceYears: user?.experienceYears || '',
+    bio: user?.bio || '',
+    website: user?.website || ''
   });
 
   // Đồng bộ khi user trong AuthContext thay đổi
@@ -66,7 +66,7 @@ const VendorSettingsPage = () => {
         representative: user.fullName || prev.representative,
         email: user.email || prev.email,
         phone: user.phone || prev.phone,
-        businessName: user.businessName || prev.businessName,
+        businessName: user.businessName || user.companyName || prev.businessName,
         address: user.address || prev.address,
         mainCategory: user.mainCategory || prev.mainCategory,
       }));
