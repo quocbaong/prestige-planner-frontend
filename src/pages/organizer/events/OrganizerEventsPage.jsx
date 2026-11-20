@@ -1841,25 +1841,25 @@ const OrganizerEventsPage = () => {
               </div>
             </div>
           ) : (
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse table-auto">
               <thead>
                 <tr className="bg-slate-50/90 border-b border-slate-200">
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap min-w-[260px]">
+                  <th className="px-4 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider min-w-[200px]">
                     Tên Sự kiện
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap min-w-[130px]">
+                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap w-[105px]">
                     Ngày tổ chức
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap min-w-[130px]">
+                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap w-[115px]">
                     Trạng thái
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-center min-w-[110px]">
+                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-center w-[90px]">
                     Tham dự
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-right min-w-[130px]">
+                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-right w-[110px]">
                     Doanh thu
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-right pr-6 min-w-[240px]">
+                  <th className="px-4 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-right pr-4 w-[185px]">
                     Thao tác
                   </th>
                 </tr>
@@ -1867,12 +1867,12 @@ const OrganizerEventsPage = () => {
               <tbody className="divide-y divide-slate-100">
                 {paginatedEvents.map((event) => (
                   <tr key={event.id} className="hover:bg-slate-50/80 transition-colors group">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="h-11 w-11 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 shadow-xs bg-slate-100">
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 shadow-xs bg-slate-100">
                           <img alt={event.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src={event.image} />
                         </div>
-                        <div className="min-w-0 max-w-[280px]">
+                        <div className="min-w-0 flex-1 max-w-[220px] 2xl:max-w-xs">
                           <p className="font-bold text-slate-900 group-hover:text-primary transition-colors truncate text-sm" title={event.name}>
                             {event.name}
                           </p>
@@ -1885,7 +1885,7 @@ const OrganizerEventsPage = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3.5 whitespace-nowrap">
                       <div className="flex flex-col">
                         <span className="text-sm font-bold text-slate-800">
                           {event.date !== '--' ? event.date.split('/').slice(0, 2).join('/') : '--'}
@@ -1895,82 +1895,82 @@ const OrganizerEventsPage = () => {
                         </span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3.5 whitespace-nowrap">
                       {renderStatusBadge(event)}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                    <td className="px-3 py-3.5 whitespace-nowrap text-center">
                       <span className="inline-flex items-center gap-1 text-sm font-bold text-slate-700">
                         <span className="material-symbols-outlined text-[15px] text-slate-400">group</span>
                         {event.attendance}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                    <td className="px-3 py-3.5 whitespace-nowrap text-right">
                       <span className="text-sm font-black text-emerald-600 tabular-nums">{event.revenue}</span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right pr-6">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="px-4 py-3.5 whitespace-nowrap text-right pr-4">
+                      <div className="flex items-center justify-end gap-1">
                         {event.rawStatus === 'DRAFT' && event.isApproved && (
                           <button
                             onClick={() => handlePublish(event)}
-                            className="w-8.5 h-8.5 flex items-center justify-center bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                            className="w-8 h-8 flex items-center justify-center bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                             title="Mở bán vé (Xuất bản)"
                           >
-                            <span className="material-symbols-outlined text-[17px]">publish</span>
+                            <span className="material-symbols-outlined text-[16px]">publish</span>
                           </button>
                         )}
                         {event.rawStatus === 'DRAFT' && !event.isApproved && !event.isPendingApproval && (
                           <button
                             onClick={() => handleSubmitApproval(event)}
-                            className="w-8.5 h-8.5 flex items-center justify-center bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                            className="w-8 h-8 flex items-center justify-center bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                             title="Gửi yêu cầu duyệt"
                           >
-                            <span className="material-symbols-outlined text-[17px]">rule</span>
+                            <span className="material-symbols-outlined text-[16px]">rule</span>
                           </button>
                         )}
                         {event.rawStatus === 'DRAFT' && event.isPendingApproval && (
                           <button
                             disabled
-                            className="w-8.5 h-8.5 flex items-center justify-center bg-orange-50 text-orange-400 rounded-xl cursor-not-allowed"
+                            className="w-8 h-8 flex items-center justify-center bg-orange-50 text-orange-400 rounded-lg cursor-not-allowed"
                             title="Đang chờ duyệt"
                           >
-                            <span className="material-symbols-outlined text-[17px] animate-pulse">hourglass_empty</span>
+                            <span className="material-symbols-outlined text-[16px] animate-pulse">hourglass_empty</span>
                           </button>
                         )}
                         <button
                           onClick={() => navigate(`/organizer/services?eventId=${event.id}&eventName=${encodeURIComponent(event.name || '')}`)}
-                          className="w-8.5 h-8.5 flex items-center justify-center bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                          className="w-8 h-8 flex items-center justify-center bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                           title="Thuê & tìm dịch vụ cho sự kiện"
                         >
-                          <span className="material-symbols-outlined text-[17px]">storefront</span>
+                          <span className="material-symbols-outlined text-[16px]">storefront</span>
                         </button>
                         <button
                           onClick={() => navigate(`/organizer/events/${event.id}/attendees`)}
-                          className="w-8.5 h-8.5 flex items-center justify-center bg-purple-50 text-purple-600 hover:bg-purple-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                          className="w-8 h-8 flex items-center justify-center bg-purple-50 text-purple-600 hover:bg-purple-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                           title="Quản lý khách mời"
                         >
-                          <span className="material-symbols-outlined text-[17px]">group</span>
+                          <span className="material-symbols-outlined text-[16px]">group</span>
                         </button>
                         <button
                           onClick={() => handleEdit(event)}
-                          className="w-8.5 h-8.5 flex items-center justify-center bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 rounded-xl transition-all shadow-xs active:scale-90"
+                          className="w-8 h-8 flex items-center justify-center bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 rounded-lg transition-all shadow-xs active:scale-90"
                           title="Chỉnh sửa thông tin"
                         >
-                          <span className="material-symbols-outlined text-[17px]">edit</span>
+                          <span className="material-symbols-outlined text-[16px]">edit</span>
                         </button>
                         <button
                           onClick={() => handleAnalytics(event)}
-                          className="w-8.5 h-8.5 flex items-center justify-center bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                          className="w-8 h-8 flex items-center justify-center bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                           title="Phân tích"
                         >
-                          <span className="material-symbols-outlined text-[17px]">analytics</span>
+                          <span className="material-symbols-outlined text-[16px]">analytics</span>
                         </button>
                         {(event.rawStatus === 'DRAFT' || event.rawStatus === 'CANCELLED') && (
                           <button
                             onClick={() => handleDelete(event)}
-                            className="w-8.5 h-8.5 flex items-center justify-center bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                            className="w-8 h-8 flex items-center justify-center bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                             title="Xóa"
                           >
-                            <span className="material-symbols-outlined text-[17px]">delete</span>
+                            <span className="material-symbols-outlined text-[16px]">delete</span>
                           </button>
                         )}
                       </div>
