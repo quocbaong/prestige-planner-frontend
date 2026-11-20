@@ -74,7 +74,7 @@ const Header = ({ onToggleSidebar, isSidebarOpen = true }) => {
           <>
             <span className="text-slate-400 font-medium">Hệ thống</span>
             <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Kiểm duyệt phản hồi</span>
+            <span className="text-primary font-black uppercase tracking-wider text-sm">Xử lý phản hồi</span>
           </>
         );
       case '/admin/settings':

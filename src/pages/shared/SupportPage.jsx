@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/stores/useAuth';
+import { feedbackService } from '@/services/attendee/feedbackService';
 import {
   HelpCircle,
   BookOpen,
@@ -16,7 +17,8 @@ import {
   ArrowRight,
   Store,
   ShieldCheck,
-  CalendarCheck
+  CalendarCheck,
+  CheckCircle2
 } from 'lucide-react';
 
 const SupportPage = () => {
@@ -43,7 +45,9 @@ const SupportPage = () => {
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketCategory, setTicketCategory] = useState('');
   const [ticketMessage, setTicketMessage] = useState('');
-  const supportTicketCreationSupported = false;
+  const [ticketSubmitting, setTicketSubmitting] = useState(false);
+  const [submitSuccess, setSubmitSuccess] = useState(false);
+  const supportTicketCreationSupported = true;
 
   const roleDisplayName = role === 'ADMIN'
     ? 'Quản trị viên'
@@ -147,9 +151,82 @@ const SupportPage = () => {
 
   const currentFaqs = faqs[role] || faqs.ATTENDEE;
 
-  const handleTicketSubmit = (e) => {
+  const handleTicketSubmit = async (e) => {
     e.preventDefault();
-    window.alert('Tính năng gửi Support Ticket trực tiếp hiện đang trong lộ trình phát triển. Vui lòng liên hệ Hotline khẩn cấp để được hỗ trợ tức thì.');
+    if (!ticketSubject.trim() || !ticketMessage.trim() || !ticketCategory) {
+      alert('Vui lòng điền đầy đủ tiêu đề, danh mục sự cố và mô tả chi tiết!');
+      return;
+    }
+
+    try {
+      setTicketSubmitting(true);
+      const selectedCategory = getCategories().find((c) => c.value === ticketCategory);
+      const categoryLabel = selectedCategory?.label || ticketCategory;
+
+      let stdCategory = 'OTHER';
+      let stdColor = 'slate';
+      let stdSentiment = 'Trung lập';
+      let stdSeverity = 'Trung bình';
+
+      if (['TECH_ISSUE', 'SERVER_INFRA'].includes(ticketCategory)) {
+        stdCategory = 'TECH_ISSUE';
+        stdColor = 'slate';
+        stdSeverity = 'Cao';
+      } else if (['PAYMENT_PAYOUT', 'PAYMENT_ISSUE'].includes(ticketCategory)) {
+        stdCategory = 'PAYMENT';
+        stdColor = 'amber';
+        stdSentiment = 'Tiêu cực';
+        stdSeverity = 'Cao';
+      } else if (['SECURITY_ALERT', 'EVENT_APPROVAL'].includes(ticketCategory)) {
+        stdCategory = 'CONTENT_REPORT';
+        stdColor = 'red';
+        stdSentiment = 'Tiêu cực';
+        stdSeverity = 'Cao';
+      } else if (['ORDER_ISSUE', 'SERVICE_CATALOG', 'TICKETING'].includes(ticketCategory)) {
+        stdCategory = 'SERVICE_ORDER';
+        stdColor = 'purple';
+        stdSentiment = 'Trung lập';
+      } else {
+        stdCategory = 'SUGGESTION';
+        stdColor = 'blue';
+        stdSentiment = 'Tích cực';
+        stdSeverity = 'Thấp';
+      }
+
+      const newTicket = {
+        id: 'fb-' + Date.now(),
+        name: user?.fullName || roleDisplayName,
+        username: user?.email ? '@' + user.email.split('@')[0] : '@' + role.toLowerCase(),
+        avatarUrl:
+          user?.avatarUrl ||
+          `https://avatar.vercel.sh/${encodeURIComponent(user?.fullName || role)}.png`,
+        category: stdCategory,
+        categoryLabel: categoryLabel,
+        categoryColor: stdColor,
+        timeText: 'Vừa xong',
+        message: `${ticketSubject}: ${ticketMessage}`,
+        status: 'PENDING',
+        sentiment: stdSentiment,
+        severity: stdSeverity,
+        createdAt: new Date().toISOString(),
+      };
+
+      await feedbackService.create(newTicket);
+
+      setSubmitSuccess(true);
+      setTicketSubject('');
+      setTicketCategory('');
+      setTicketMessage('');
+
+      setTimeout(() => {
+        setSubmitSuccess(false);
+      }, 6000);
+    } catch (err) {
+      console.error('Lỗi khi gửi yêu cầu hỗ trợ:', err);
+      alert('Không thể gửi yêu cầu hỗ trợ lúc này. Vui lòng thử lại sau!');
+    } finally {
+      setTicketSubmitting(false);
+    }
   };
 
   const handleBotQuestionClick = (question, answer) => {
@@ -478,7 +555,7 @@ const SupportPage = () => {
         <div className="col-span-12 lg:col-span-4 space-y-8">
 
           {/* Submit Support Ticket Form */}
-          <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100/50 space-y-6">
+          <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100/50 space-y-6">
             <div>
               <h2 className="text-xl font-black text-slate-800 mb-1 flex items-center gap-2">
                 <MessageSquare className="w-5 h-5 text-indigo-600" />
@@ -487,11 +564,13 @@ const SupportPage = () => {
               <p className="text-xs text-slate-400 font-bold">Gửi khiếu nại, góp ý hoặc báo cáo sự cố trực tiếp tới Admin.</p>
             </div>
 
-            {!supportTicketCreationSupported && (
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-800 font-bold leading-relaxed">
-                Chức năng gửi ticket trực tiếp đang được nâng cấp cổng xử lý SLA. Biểu mẫu được lưu giữ để tham chiếu.
+            {submitSuccess && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-800 font-bold leading-relaxed flex items-center gap-3 animate-in fade-in duration-300">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <span>Đã gửi yêu cầu hỗ trợ thành công! Ban Quản Trị đã nhận được thông tin và sẽ phản hồi sớm nhất.</span>
               </div>
             )}
+
             <form onSubmit={handleTicketSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Tiêu đề yêu cầu</label>
@@ -500,7 +579,7 @@ const SupportPage = () => {
                   value={ticketSubject}
                   onChange={(e) => setTicketSubject(e.target.value)}
                   placeholder="Tóm tắt ngắn gọn vấn đề cần hỗ trợ..."
-                  className="w-full bg-slate-50 border border-slate-100 rounded-lg p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
+                  className="w-full bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
                   required
                 />
               </div>
@@ -510,7 +589,7 @@ const SupportPage = () => {
                 <select
                   value={ticketCategory}
                   onChange={(e) => setTicketCategory(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-100 rounded-lg p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all"
+                  className="w-full bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all cursor-pointer"
                   required
                 >
                   <option value="">-- Chọn danh mục --</option>
@@ -527,18 +606,18 @@ const SupportPage = () => {
                   value={ticketMessage}
                   onChange={(e) => setTicketMessage(e.target.value)}
                   placeholder="Mô tả cụ thể sự cố bạn gặp phải để chúng tôi hỗ trợ nhanh nhất..."
-                  className="w-full bg-slate-50 border border-slate-100 rounded-none p-3.5 text-slate-700 font-medium text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
+                  className="w-full bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-slate-700 font-medium text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
                   required
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={!supportTicketCreationSupported}
-                className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white rounded-xl font-black text-[11px] uppercase tracking-wider shadow-lg shadow-indigo-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                disabled={ticketSubmitting}
+                className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white rounded-xl font-black text-[11px] uppercase tracking-wider shadow-lg shadow-indigo-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
               >
-                {!supportTicketCreationSupported ? (
-                  <>Đang cập nhật</>
+                {ticketSubmitting ? (
+                  <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
                 ) : (
                   <>
                     <span>Gửi yêu cầu ngay</span>
