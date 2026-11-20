@@ -932,7 +932,7 @@ const AiReportGeneratorModal = ({ onClose, activeEvents, reportTotals = emptyOrg
                     value={promptText}
                     onChange={(e) => setPromptText(e.target.value)}
                     placeholder="Mô tả cụ thể báo cáo bạn muốn tạo. Ví dụ: Hãy phân tích kỹ hành vi bỏ giỏ hàng của khách hàng trong tháng 4 và đưa ra giải pháp giảm thiểu tối đa..."
-                    className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3.5 text-xs text-slate-700 font-bold placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 transition-all resize-none leading-relaxed"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 text-xs text-slate-700 font-bold placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 transition-all resize-none leading-relaxed"
                   />
                 </div>
 

@@ -380,7 +380,7 @@ const GuestsPage = () => {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full bg-white border border-slate-200 rounded-2xl py-3 pl-12 pr-4 focus:ring-4 focus:ring-primary/10 focus:border-primary placeholder:text-slate-400 text-sm font-medium outline-none transition-all"
+              className="w-full bg-white border border-slate-200 rounded-lg py-2.5 pl-12 pr-4 focus:ring-4 focus:ring-primary/10 focus:border-primary placeholder:text-slate-400 text-sm font-medium outline-none transition-all"
               placeholder="Tìm theo họ tên khách mời, email hoặc số điện thoại..."
               type="text"
             />

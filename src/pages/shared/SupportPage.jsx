@@ -268,7 +268,7 @@ const SupportPage = () => {
               placeholder="Nhập câu hỏi hoặc từ khóa tìm kiếm..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-14 pr-6 py-4.5 bg-white rounded-2xl text-slate-700 font-bold text-sm shadow-xl focus:ring-4 focus:ring-indigo-500/20 outline-none border-none transition-all placeholder:text-slate-400 placeholder:font-bold"
+              className="w-full pl-14 pr-6 py-4 bg-white rounded-lg text-slate-700 font-bold text-sm shadow-lg focus:ring-4 focus:ring-indigo-500/20 outline-none border border-slate-200/60 transition-all placeholder:text-slate-400 placeholder:font-bold"
             />
           </div>
         </div>

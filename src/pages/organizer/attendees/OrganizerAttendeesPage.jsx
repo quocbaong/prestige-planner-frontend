@@ -414,7 +414,7 @@ const OrganizerAttendeesPage = () => {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full bg-surface-container-lowest border-none rounded-xl py-3 pl-12 pr-4 focus:ring-2 focus:ring-primary/20 placeholder:text-slate-400 text-sm font-medium"
+              className="w-full bg-surface-container-lowest border border-slate-200/60 rounded-lg py-2.5 pl-12 pr-4 focus:ring-2 focus:ring-primary/20 placeholder:text-slate-400 text-sm font-medium"
               placeholder="Tìm theo tên khách mời, email hoặc mã vé..."
               type="text"
             />
@@ -741,7 +741,7 @@ const OrganizerAttendeesPage = () => {
                         value={newAttendee.name}
                         onChange={(e) => setNewAttendee({...newAttendee, name: e.target.value})}
                         type="text"
-                        className="w-full bg-slate-50/50 border border-slate-200 rounded-2xl py-4 px-5 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none placeholder:text-slate-400"
+                        className="w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none placeholder:text-slate-400"
                         placeholder="Ví dụ: Nguyễn Văn A"
                       />
                     </div>
@@ -756,7 +756,7 @@ const OrganizerAttendeesPage = () => {
                         value={newAttendee.email}
                         onChange={(e) => setNewAttendee({...newAttendee, email: e.target.value})}
                         type="email"
-                        className="w-full bg-slate-50/50 border border-slate-200 rounded-2xl py-4 px-5 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none placeholder:text-slate-400"
+                        className="w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none placeholder:text-slate-400"
                         placeholder="nguyenvana@gmail.com"
                       />
                     </div>
@@ -771,7 +771,7 @@ const OrganizerAttendeesPage = () => {
                           <select
                             value={newAttendee.event}
                             onChange={(e) => setNewAttendee({...newAttendee, event: e.target.value})}
-                            className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-2xl py-4 px-5 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
+                            className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
                           >
                             {eventsList.filter(ev => ev !== 'Tất cả sự kiện').map(ev => <option key={ev} value={ev}>{ev}</option>)}
                           </select>
@@ -789,7 +789,7 @@ const OrganizerAttendeesPage = () => {
                           <select
                             value={newAttendee.ticketType}
                             onChange={(e) => setNewAttendee({...newAttendee, ticketType: e.target.value})}
-                            className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-2xl py-4 px-5 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
+                            className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
                           >
                             <option value="Thường">Thường</option>
                             <option value="VIP">VIP</option>
@@ -806,14 +806,14 @@ const OrganizerAttendeesPage = () => {
                     <button
                       type="button"
                       onClick={() => setShowAddModal(false)}
-                      className="flex-1 py-4 rounded-2xl font-black text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:text-rose-500 hover:border-rose-200 transition-all active:scale-95 flex items-center justify-center gap-2"
+                      className="flex-1 py-3.5 rounded-lg font-black text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:text-rose-500 hover:border-rose-200 transition-all active:scale-95 flex items-center justify-center gap-2"
                     >
                       <span className="material-symbols-outlined text-xl">cancel</span>
                       Hủy bỏ
                     </button>
                     <button
                       type="submit"
-                      className="flex-[1.5] bg-primary text-white py-4 rounded-2xl font-black shadow-xl shadow-primary/30 hover:scale-[1.03] active:scale-[0.97] transition-all flex items-center justify-center gap-2"
+                      className="flex-[1.5] bg-primary text-white py-3.5 rounded-lg font-black shadow-xl shadow-primary/30 hover:scale-[1.03] active:scale-[0.97] transition-all flex items-center justify-center gap-2"
                     >
                       <span className="material-symbols-outlined text-xl">check_circle</span>
                       Xác nhận đăng ký

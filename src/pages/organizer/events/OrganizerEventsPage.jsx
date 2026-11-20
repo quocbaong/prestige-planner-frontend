@@ -824,7 +824,7 @@ const OrganizerEventsPage = () => {
                           required
                           value={createForm.title}
                           onChange={e => setCreateForm(p => ({ ...p, title: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2 col-span-2">
@@ -834,7 +834,7 @@ const OrganizerEventsPage = () => {
                           rows={3}
                           value={createForm.description}
                           onChange={e => setCreateForm(p => ({ ...p, description: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none"
                         />
                       </div>
                       <div className="space-y-2 col-span-2">
@@ -843,7 +843,7 @@ const OrganizerEventsPage = () => {
                           required
                           value={createForm.category}
                           onChange={e => setCreateForm(p => ({ ...p, category: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 bg-white"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 bg-white"
                         >
                           <option value="MUSIC">Âm nhạc</option>
                           <option value="TECH">Công nghệ</option>
@@ -862,7 +862,7 @@ const OrganizerEventsPage = () => {
                           required
                           value={createForm.venue}
                           onChange={e => setCreateForm(p => ({ ...p, venue: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -871,7 +871,7 @@ const OrganizerEventsPage = () => {
                           required
                           value={createForm.city}
                           onChange={e => setCreateForm(p => ({ ...p, city: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2 col-span-2">
@@ -880,7 +880,7 @@ const OrganizerEventsPage = () => {
                           required
                           value={createForm.address}
                           onChange={e => setCreateForm(p => ({ ...p, address: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -890,7 +890,7 @@ const OrganizerEventsPage = () => {
                           type="datetime-local"
                           value={createForm.startDate}
                           onChange={e => setCreateForm(p => ({ ...p, startDate: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -900,7 +900,7 @@ const OrganizerEventsPage = () => {
                           type="datetime-local"
                           value={createForm.endDate}
                           onChange={e => setCreateForm(p => ({ ...p, endDate: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2 col-span-2">
@@ -909,7 +909,7 @@ const OrganizerEventsPage = () => {
                           type="datetime-local"
                           value={createForm.registrationDeadline}
                           onChange={e => setCreateForm(p => ({ ...p, registrationDeadline: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -918,7 +918,7 @@ const OrganizerEventsPage = () => {
                           type="number"
                           value={createForm.maxAttendees}
                           onChange={e => setCreateForm(p => ({ ...p, maxAttendees: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -927,7 +927,7 @@ const OrganizerEventsPage = () => {
                           type="url"
                           value={createForm.bannerUrl}
                           onChange={e => setCreateForm(p => ({ ...p, bannerUrl: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -937,7 +937,7 @@ const OrganizerEventsPage = () => {
                           name="thumbnailFile"
                           accept="image/*"
                           onChange={handleThumbnailChange}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                         {thumbnailFile && (
                           <p className="text-xs text-slate-500 font-medium">Đã chọn: {thumbnailFile.name}</p>
@@ -946,7 +946,7 @@ const OrganizerEventsPage = () => {
                       {thumbnailPreviewUrl && (
                         <div className="space-y-2">
                           <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1 block">Xem trước Thumbnail</span>
-                          <img src={thumbnailPreviewUrl} alt="Thumbnail Preview" className="w-full h-32 object-cover rounded-2xl border border-slate-100" />
+                          <img src={thumbnailPreviewUrl} alt="Thumbnail Preview" className="w-full h-32 object-cover rounded-lg border border-slate-100" />
                         </div>
                       )}
                       <div className="space-y-2">
@@ -955,7 +955,7 @@ const OrganizerEventsPage = () => {
                           value={createForm.timezone}
                           onChange={e => setCreateForm(p => ({ ...p, timezone: e.target.value }))}
                           placeholder="Asia/Ho_Chi_Minh"
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -966,7 +966,7 @@ const OrganizerEventsPage = () => {
                           value={createForm.latitude}
                           onChange={e => setCreateForm(p => ({ ...p, latitude: e.target.value }))}
                           placeholder="21.0285"
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -977,13 +977,13 @@ const OrganizerEventsPage = () => {
                           value={createForm.longitude}
                           onChange={e => setCreateForm(p => ({ ...p, longitude: e.target.value }))}
                           placeholder="105.8342"
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                     </div>
                     <div className="flex justify-end gap-3 pt-4">
-                      <button type="button" onClick={closeModal} className="px-6 py-3 rounded-2xl font-bold text-slate-500 hover:bg-slate-100 transition-all">Hủy</button>
-                      <button type="submit" className="px-10 py-3 rounded-2xl bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all">Tạo sự kiện</button>
+                      <button type="button" onClick={closeModal} className="px-6 py-2.5 rounded-lg font-bold text-slate-500 hover:bg-slate-100 transition-all">Hủy</button>
+                      <button type="submit" className="px-10 py-2.5 rounded-lg bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all">Tạo sự kiện</button>
                     </div>
                   </form>
                 )}
@@ -994,18 +994,18 @@ const OrganizerEventsPage = () => {
                     <div className="grid grid-cols-2 gap-6">
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Tên sự kiện</label>
-                        <input name="title" defaultValue={modalConfig.event?.name} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="title" defaultValue={modalConfig.event?.name} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Mô tả</label>
-                        <textarea name="description" rows={3} defaultValue={modalConfig.event?.description} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none" />
+                        <textarea name="description" rows={3} defaultValue={modalConfig.event?.description} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none" />
                       </div>
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Danh mục</label>
                         <select
                           name="category"
                           defaultValue={modalConfig.event?.category}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 bg-white"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 bg-white"
                         >
                           <option value="MUSIC">Âm nhạc</option>
                           <option value="TECH">Công nghệ</option>
@@ -1020,36 +1020,36 @@ const OrganizerEventsPage = () => {
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Địa điểm</label>
-                        <input name="venue" defaultValue={modalConfig.event?.venue} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="venue" defaultValue={modalConfig.event?.venue} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Thành phố</label>
-                        <input name="city" defaultValue={modalConfig.event?.city} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="city" defaultValue={modalConfig.event?.city} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Địa chỉ chi tiết</label>
-                        <input name="address" defaultValue={modalConfig.event?.address} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="address" defaultValue={modalConfig.event?.address} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Ngày bắt đầu</label>
-                        <input name="startDate" type="datetime-local" defaultValue={modalConfig.event?.startDate ? toLocalISOString(modalConfig.event.startDate) : ''} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="startDate" type="datetime-local" defaultValue={modalConfig.event?.startDate ? toLocalISOString(modalConfig.event.startDate) : ''} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Ngày kết thúc</label>
-                        <input name="endDate" type="datetime-local" defaultValue={modalConfig.event?.endDate ? toLocalISOString(modalConfig.event.endDate) : ''} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="endDate" type="datetime-local" defaultValue={modalConfig.event?.endDate ? toLocalISOString(modalConfig.event.endDate) : ''} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">URL Banner</label>
-                        <input name="bannerUrl" defaultValue={modalConfig.event?.bannerUrl} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="bannerUrl" defaultValue={modalConfig.event?.bannerUrl} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Số lượng tối đa</label>
-                        <input name="maxAttendees" type="number" defaultValue={modalConfig.event?.maxAttendees || ''} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="maxAttendees" type="number" defaultValue={modalConfig.event?.maxAttendees || ''} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                     </div>
                     <div className="flex justify-end gap-3 pt-4">
-                      <button type="button" onClick={closeModal} className="px-6 py-3 rounded-2xl font-bold text-slate-500 hover:bg-slate-100 transition-all">Hủy</button>
-                      <button type="submit" className="px-10 py-3 rounded-2xl bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all">Lưu thay đổi</button>
+                      <button type="button" onClick={closeModal} className="px-6 py-2.5 rounded-lg font-bold text-slate-500 hover:bg-slate-100 transition-all">Hủy</button>
+                      <button type="submit" className="px-10 py-2.5 rounded-lg bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all">Lưu thay đổi</button>
                     </div>
                   </form>
                 )}

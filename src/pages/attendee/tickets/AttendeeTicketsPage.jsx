@@ -519,7 +519,7 @@ const AttendeeTicketsPage = () => {
                 placeholder="Tìm sự kiện bằng tên..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-2xl py-3.5 pl-12 pr-4 text-xs font-semibold placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 transition-all"
+                className="w-full bg-white border border-slate-200 rounded-lg py-3.5 pl-12 pr-4 text-xs font-semibold placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 transition-all"
               />
             </div>
           </div>
@@ -1046,7 +1046,7 @@ const AttendeeTicketsPage = () => {
                   value={transferName}
                   onChange={(e) => setTransferName(e.target.value)}
                   placeholder="Nguyễn Văn B"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:bg-white focus:border-indigo-500"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold outline-none focus:bg-white focus:border-indigo-500"
                 />
               </div>
 
@@ -1062,7 +1062,7 @@ const AttendeeTicketsPage = () => {
                     setTransferError('');
                   }}
                   placeholder="friend@example.com"
-                  className={`w-full px-3 py-2 bg-slate-50 border rounded-xl text-xs font-semibold outline-none focus:bg-white ${
+                  className={`w-full px-3 py-2 bg-slate-50 border rounded-lg text-xs font-semibold outline-none focus:bg-white ${
                     transferError ? 'border-rose-400' : 'border-slate-200 focus:border-indigo-500'
                   }`}
                 />

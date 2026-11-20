@@ -94,7 +94,7 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                 <Menu className="h-4 w-4" />
               </button>
             )}
-            <div className="hidden w-[300px] md:flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500">
+            <div className="hidden w-[300px] md:flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500">
               <Search className="h-4 w-4 text-slate-400 shrink-0" />
               <input
                 type="text"

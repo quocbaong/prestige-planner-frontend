@@ -270,7 +270,7 @@ const BroadcastPage = () => {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Nhập tiêu đề để thông báo..."
-                    className="w-full bg-slate-100 border-none rounded-2xl p-4 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none placeholder:text-slate-400 font-bold"
+                    className="w-full bg-slate-100 border border-slate-200 rounded-lg p-3.5 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none placeholder:text-slate-400 font-bold"
                   />
                 </div>
 
@@ -282,7 +282,7 @@ const BroadcastPage = () => {
                       <select
                         value={type}
                         onChange={(e) => setType(e.target.value)}
-                        className="w-full bg-slate-100 border-none rounded-2xl p-4 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none appearance-none cursor-pointer font-bold pr-10"
+                        className="w-full bg-slate-100 border border-slate-200 rounded-lg p-3.5 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none appearance-none cursor-pointer font-bold pr-10"
                       >
                         <option>Bảo trì hệ thống</option>
                         <option>Tin tức mới</option>
@@ -316,7 +316,7 @@ const BroadcastPage = () => {
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
                     placeholder="Soạn thảo nội dung chi tiết tại đây..."
-                    className="w-full bg-slate-100 border-none rounded-2xl p-4 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none resize-none placeholder:text-slate-400 font-medium leading-relaxed"
+                    className="w-full bg-slate-100 border border-slate-200 rounded-lg p-3.5 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none resize-none placeholder:text-slate-400 font-medium leading-relaxed"
                   ></textarea>
                 </div>
 

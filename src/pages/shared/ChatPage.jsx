@@ -2343,7 +2343,7 @@ const ChatPage = ({ role: propRole }) => {
       {/* MAIN CONTAINER (Top Bar + 3-Column Content)              */}
       {/* ======================================================== */}
       <div className="flex flex-1 flex-col min-w-0 overflow-visible gap-2.5">
-        <div className="shrink-0 rounded-2xl overflow-visible shadow-xs bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 z-30 [&>header]:rounded-2xl [&>header]:border-0 [&>header]:shadow-none [&>header]:bg-transparent">
+        <div className="shrink-0 rounded-xl overflow-visible shadow-xs bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 z-30 [&>header]:rounded-xl [&>header]:border-0 [&>header]:shadow-none [&>header]:bg-transparent">
           {currentRole === 'VENDOR' ? (
             <VendorHeader
               isSidebarOpen={true}
@@ -2369,7 +2369,7 @@ const ChatPage = ({ role: propRole }) => {
           {/* ======================================================== */}
           {/* COLUMN 1: CONVERSATION LIST                               */}
           {/* ======================================================== */}
-          <div className="flex w-72 sm:w-80 shrink-0 flex-col rounded-2xl bg-white p-3 shadow-xs dark:bg-slate-900 overflow-hidden">
+          <div className="flex w-72 sm:w-80 shrink-0 flex-col rounded-xl bg-white p-3 shadow-xs dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden">
             {/* Search Bar + Single Tools Dropdown Menu */}
             <div className="relative w-full mb-2 pt-0.5 px-0.5 flex items-center gap-1.5">
               <div className="relative flex-1">
@@ -2379,7 +2379,7 @@ const ChatPage = ({ role: propRole }) => {
                   placeholder="Tìm kiếm cuộc trao đổi..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-xl bg-slate-100/80 dark:bg-slate-800 py-1.5 pl-7 pr-6 text-xs outline-none text-slate-700 placeholder:text-slate-400 dark:text-white transition focus:bg-white dark:focus:bg-slate-700/80 focus:ring-1 focus:ring-blue-500"
+                  className="w-full rounded-lg border border-slate-200/80 bg-slate-50 dark:bg-slate-800 dark:border-slate-700 py-1.5 pl-7 pr-6 text-xs outline-none text-slate-700 placeholder:text-slate-400 dark:text-white transition focus:bg-white dark:focus:bg-slate-700/80 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                 />
                 {searchQuery && (
                   <button
@@ -2401,7 +2401,7 @@ const ChatPage = ({ role: propRole }) => {
                     className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition cursor-pointer ${
                       showToolsMenu || isAutoAwayActiveNow
                         ? 'bg-blue-50 text-[#0066ff] border-blue-200 dark:bg-slate-800 dark:border-blue-600'
-                        : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600 border-slate-200/70 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'
                     }`}
                     title="Cài đặt & Tiện ích hội thoại"
                   >
@@ -2412,18 +2412,18 @@ const ChatPage = ({ role: propRole }) => {
                   </button>
 
                   {showToolsMenu && (
-                    <div className="absolute right-0 top-full mt-1.5 w-52 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg py-1 z-50 text-xs">
+                    <div className="absolute right-0 top-full mt-1.5 w-52 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-md py-1 z-50 text-xs">
                       <button
                         type="button"
                         onClick={() => {
                           setShowToolsMenu(false);
                           handleOpenCreateQuickReply();
                         }}
-                        className="w-full px-3 py-2 flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer text-left"
+                        className="w-full px-3 py-2 flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer text-left transition-colors"
                       >
                         <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                         <span className="flex-1 font-medium">Mẫu trả lời nhanh</span>
-                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                           {quickReplies.length}
                         </span>
                       </button>
@@ -2434,7 +2434,7 @@ const ChatPage = ({ role: propRole }) => {
                           setShowToolsMenu(false);
                           handleOpenAutoAwayModal();
                         }}
-                        className="w-full px-3 py-2 flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer text-left"
+                        className="w-full px-3 py-2 flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer text-left transition-colors"
                       >
                         <Moon className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
                         <span className="flex-1 font-medium">
@@ -2457,7 +2457,7 @@ const ChatPage = ({ role: propRole }) => {
                           setShowToolsMenu(false);
                           loadConversations();
                         }}
-                        className="w-full px-3 py-2 flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer text-left"
+                        className="w-full px-3 py-2 flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer text-left transition-colors"
                       >
                         <RotateCw className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                         <span className="flex-1 font-medium">Làm mới danh sách</span>
@@ -2470,11 +2470,11 @@ const ChatPage = ({ role: propRole }) => {
 
             {/* Segmented Control for ORGANIZER: Tất cả | Khách | Đối tác */}
             {currentRole === 'ORGANIZER' && (
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                 <button
                   type="button"
                   onClick={() => handleSelectRoleTarget('all')}
-                  className={`py-1 px-1.5 rounded-lg text-center transition flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`py-1 px-1.5 rounded-md text-center transition flex items-center justify-center gap-1 cursor-pointer ${
                     roleTargetTab === 'all'
                       ? 'bg-white dark:bg-slate-700 text-[#0066ff] dark:text-white shadow-2xs font-bold'
                       : 'hover:text-slate-900 dark:hover:text-white'
@@ -2486,7 +2486,7 @@ const ChatPage = ({ role: propRole }) => {
                 <button
                   type="button"
                   onClick={() => handleSelectRoleTarget('attendee')}
-                  className={`py-1 px-1.5 rounded-lg text-center transition flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`py-1 px-1.5 rounded-md text-center transition flex items-center justify-center gap-1 cursor-pointer ${
                     roleTargetTab === 'attendee'
                       ? 'bg-white dark:bg-slate-700 text-[#0066ff] dark:text-white shadow-2xs font-bold'
                       : 'hover:text-slate-900 dark:hover:text-white'
@@ -2503,7 +2503,7 @@ const ChatPage = ({ role: propRole }) => {
                 <button
                   type="button"
                   onClick={() => handleSelectRoleTarget('vendor')}
-                  className={`py-1 px-1.5 rounded-lg text-center transition flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`py-1 px-1.5 rounded-md text-center transition flex items-center justify-center gap-1 cursor-pointer ${
                     roleTargetTab === 'vendor'
                       ? 'bg-white dark:bg-slate-700 text-[#0066ff] dark:text-white shadow-2xs font-bold'
                       : 'hover:text-slate-900 dark:hover:text-white'
@@ -2525,10 +2525,10 @@ const ChatPage = ({ role: propRole }) => {
               <button
                 type="button"
                 onClick={() => setOnlyUnread(!onlyUnread)}
-                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border flex items-center gap-1 ${
+                className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border flex items-center gap-1 ${
                   onlyUnread
                     ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                    : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
                 }`}
               >
                 <span>Chưa đọc</span>
@@ -2545,10 +2545,10 @@ const ChatPage = ({ role: propRole }) => {
               <button
                 type="button"
                 onClick={() => setOnlyPinned(!onlyPinned)}
-                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border flex items-center gap-1 ${
+                className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border flex items-center gap-1 ${
                   onlyPinned
                     ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                    : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
                 }`}
               >
                 <span>Đã ghim</span>
@@ -2560,10 +2560,10 @@ const ChatPage = ({ role: propRole }) => {
                   <button
                     type="button"
                     onClick={() => setSubFilterChip(subFilterChip === 'inquiry' ? null : 'inquiry')}
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border ${
+                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border ${
                       subFilterChip === 'inquiry'
                         ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
                     }`}
                   >
                     Đang trao đổi
@@ -2571,10 +2571,10 @@ const ChatPage = ({ role: propRole }) => {
                   <button
                     type="button"
                     onClick={() => setSubFilterChip(subFilterChip === 'booked' ? null : 'booked')}
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border ${
+                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border ${
                       subFilterChip === 'booked'
                         ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
                     }`}
                   >
                     Đã đặt cọc
@@ -2585,10 +2585,10 @@ const ChatPage = ({ role: propRole }) => {
                   <button
                     type="button"
                     onClick={() => setSubFilterChip(subFilterChip === 'open' ? null : 'open')}
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border ${
+                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border ${
                       subFilterChip === 'open'
                         ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
                     }`}
                   >
                     Chưa xử lý
@@ -2596,10 +2596,10 @@ const ChatPage = ({ role: propRole }) => {
                   <button
                     type="button"
                     onClick={() => setSubFilterChip(subFilterChip === 'pre_sale' ? null : 'pre_sale')}
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border ${
+                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border ${
                       subFilterChip === 'pre_sale'
                         ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
                     }`}
                   >
                     Hỏi trước mua
@@ -2607,10 +2607,10 @@ const ChatPage = ({ role: propRole }) => {
                   <button
                     type="button"
                     onClick={() => setSubFilterChip(subFilterChip === 'ticket_holder' ? null : 'ticket_holder')}
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border ${
+                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer border ${
                       subFilterChip === 'ticket_holder'
                         ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                        : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
                     }`}
                   >
                     Đã mua vé
@@ -2683,16 +2683,12 @@ const ChatPage = ({ role: propRole }) => {
                       <div
                         key={conv.id}
                         onClick={() => handleSelectConv(conv.id)}
-                        className={`group relative flex items-center gap-2.5 rounded-xl p-2.5 cursor-pointer transition-all border ${
+                        className={`group relative flex items-center gap-2.5 rounded-lg px-3 py-2.5 cursor-pointer transition-all border ${
                           isActive
-                            ? 'bg-blue-50/90 border-[#0066ff]/40 shadow-xs dark:bg-blue-950/40 dark:border-blue-700/60'
-                            : 'bg-white border-transparent hover:bg-slate-50/90 hover:border-slate-200/80 dark:bg-slate-900 dark:border-transparent dark:hover:bg-slate-800/60'
+                            ? 'bg-blue-50/80 border-blue-100 dark:bg-blue-950/40 dark:border-blue-900/40 shadow-2xs'
+                            : 'bg-white border-transparent hover:bg-slate-50/80 hover:border-slate-200/60 dark:bg-slate-900 dark:border-transparent dark:hover:bg-slate-800/60'
                         }`}
                       >
-                        {/* Active Indicator Bar on Left */}
-                        {isActive && (
-                          <span className="absolute left-0 top-2 bottom-2 w-1 bg-[#0066ff] rounded-r-full" />
-                        )}
 
                         <div className="relative shrink-0">
                           <img
@@ -2850,7 +2846,7 @@ const ChatPage = ({ role: propRole }) => {
             ) : (
               <>
                 {/* Floating Top Chat Card */}
-                <div className="flex h-14 items-center justify-between rounded-2xl bg-white px-5 shadow-xs dark:bg-slate-900 mb-2 shrink-0">
+                <div className="flex h-14 items-center justify-between rounded-lg bg-white px-5 shadow-xs dark:bg-slate-900 mb-2 shrink-0 border border-slate-100 dark:border-slate-800">
                   <div
                     className="flex items-center gap-3 cursor-pointer hover:opacity-85 transition min-w-0"
                     onClick={() => setIsDetailSidebarOpen(!isDetailSidebarOpen)}
@@ -2874,7 +2870,7 @@ const ChatPage = ({ role: propRole }) => {
                         </h3>
                         {activeConversation.contextType === 'EVENT' && activeConversation.partnerBadge && (
                           <span
-                            className={`hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            className={`hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${
                               activeConversation.partnerBadge === 'TICKET_HOLDER'
                                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                                 : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
@@ -3624,7 +3620,7 @@ const ChatPage = ({ role: propRole }) => {
           {/* COLUMN 3: RIGHT COLLAPSIBLE SIDEBAR                      */}
           {/* ======================================================== */}
           {isDetailSidebarOpen && !aiOpen && activeConversation && (
-            <div className="flex w-72 2xl:w-80 shrink-0 flex-col rounded-2xl bg-white p-4 shadow-xs dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-y-auto no-scrollbar animate-in slide-in-from-right duration-200">
+            <div className="flex w-72 2xl:w-80 shrink-0 flex-col rounded-xl bg-white p-4 shadow-xs dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-y-auto no-scrollbar animate-in slide-in-from-right duration-200">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                   Thông tin hội thoại
