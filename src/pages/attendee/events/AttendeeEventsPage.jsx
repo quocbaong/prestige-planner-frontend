@@ -64,21 +64,67 @@ const AttendeeEventsPage = () => {
 
   const now = useMemo(() => new Date(), []);
 
+  // Helper check if event has concluded in the past
+  const isEventEnded = (reg) => {
+    if (reg.eventEndDate) {
+      return new Date(reg.eventEndDate).getTime() < now.getTime();
+    }
+    if (reg.eventStartDate) {
+      const start = new Date(reg.eventStartDate);
+      const endOfDay = new Date(start);
+      endOfDay.setHours(23, 59, 59, 999);
+      return endOfDay.getTime() < now.getTime();
+    }
+    return new Date(reg.createdAt).getTime() < now.getTime();
+  };
+
+  // Sắp diễn ra: Vé hợp lệ (CONFIRMED / PENDING) và sự kiện chưa kết thúc
   const upcomingEvents = useMemo(() => {
-    return registrations.filter((reg) => {
-      const eventDate = reg.eventStartDate ? new Date(reg.eventStartDate) : new Date(reg.createdAt);
-      return eventDate >= now;
-    });
+    return registrations
+      .filter((reg) => {
+        const isCancelled = reg.status === 'CANCELLED' || reg.status === 'REFUNDED';
+        if (isCancelled) return false;
+        return !isEventEnded(reg);
+      })
+      .sort((a, b) => {
+        const dateA = a.eventStartDate ? new Date(a.eventStartDate).getTime() : 0;
+        const dateB = b.eventStartDate ? new Date(b.eventStartDate).getTime() : 0;
+        return dateA - dateB;
+      });
   }, [registrations, now]);
 
+  // Đã tham gia: Vé hợp lệ đã xác nhận và sự kiện đã kết thúc trong quá khứ
   const joinedEvents = useMemo(() => {
-    return registrations.filter((reg) => {
-      const eventDate = reg.eventStartDate ? new Date(reg.eventStartDate) : new Date(reg.createdAt);
-      return eventDate < now;
-    });
+    return registrations
+      .filter((reg) => {
+        const isCancelled = reg.status === 'CANCELLED' || reg.status === 'REFUNDED';
+        if (isCancelled) return false;
+        return isEventEnded(reg) && reg.status === 'CONFIRMED';
+      })
+      .sort((a, b) => {
+        const dateA = a.eventStartDate ? new Date(a.eventStartDate).getTime() : 0;
+        const dateB = b.eventStartDate ? new Date(b.eventStartDate).getTime() : 0;
+        return dateB - dateA;
+      });
   }, [registrations, now]);
 
-  const currentList = activeTab === 'upcoming' ? upcomingEvents : joinedEvents;
+  // Đã hủy: Các lượt đăng ký / vé đã bị hủy hoặc hoàn tiền
+  const cancelledEvents = useMemo(() => {
+    return registrations
+      .filter((reg) => reg.status === 'CANCELLED' || reg.status === 'REFUNDED')
+      .sort((a, b) => {
+        const dateA = a.cancelledAt ? new Date(a.cancelledAt).getTime() : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+        const dateB = b.cancelledAt ? new Date(b.cancelledAt).getTime() : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+        return dateB - dateA;
+      });
+  }, [registrations]);
+
+  const currentList = useMemo(() => {
+    if (activeTab === 'upcoming') return upcomingEvents;
+    if (activeTab === 'joined') return joinedEvents;
+    if (activeTab === 'cancelled') return cancelledEvents;
+    return upcomingEvents;
+  }, [activeTab, upcomingEvents, joinedEvents, cancelledEvents]);
 
   const displayedEvents = useMemo(() => {
     if (!searchQuery.trim()) return currentList;
@@ -112,6 +158,13 @@ const AttendeeEventsPage = () => {
           icon: AlertCircle,
           badgeBg: 'bg-rose-50 text-rose-700 border-rose-200',
           dotBg: 'bg-rose-500'
+        };
+      case 'REFUNDED':
+        return {
+          label: 'Đã hoàn tiền',
+          icon: AlertCircle,
+          badgeBg: 'bg-slate-50 text-slate-700 border-slate-200',
+          dotBg: 'bg-slate-400'
         };
       default:
         return {
@@ -151,8 +204,9 @@ const AttendeeEventsPage = () => {
         {/* Tabs Switcher */}
         <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/60 w-fit">
           <button 
+            type="button"
             onClick={() => setActiveTab('upcoming')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs transition-all ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs transition-all cursor-pointer ${
               activeTab === 'upcoming' 
                 ? 'bg-white text-indigo-700 shadow-sm' 
                 : 'text-slate-600 hover:text-slate-900'
@@ -167,8 +221,9 @@ const AttendeeEventsPage = () => {
           </button>
           
           <button 
+            type="button"
             onClick={() => setActiveTab('joined')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs transition-all ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs transition-all cursor-pointer ${
               activeTab === 'joined' 
                 ? 'bg-white text-indigo-700 shadow-sm' 
                 : 'text-slate-600 hover:text-slate-900'
@@ -179,6 +234,23 @@ const AttendeeEventsPage = () => {
               activeTab === 'joined' ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-200 text-slate-600'
             }`}>
               {joinedEvents.length}
+            </span>
+          </button>
+
+          <button 
+            type="button"
+            onClick={() => setActiveTab('cancelled')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs transition-all cursor-pointer ${
+              activeTab === 'cancelled' 
+                ? 'bg-white text-rose-700 shadow-sm' 
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span>Đã hủy</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+              activeTab === 'cancelled' ? 'bg-rose-50 text-rose-600' : 'bg-slate-200 text-slate-600'
+            }`}>
+              {cancelledEvents.length}
             </span>
           </button>
         </div>
@@ -308,16 +380,16 @@ const AttendeeEventsPage = () => {
                       </button>
                     ) : (
                       <button
-                        onClick={() => navigate(attendeeEventPath({ id: reg.eventId, slug: reg.eventSlug }))}
-                        className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all"
+                        onClick={() => navigate('/attendee/tickets', { state: { selectedRegId: reg.id } })}
+                        className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                       >
-                        <span>Xem chi tiết</span>
+                        <span>Xem chi tiết vé</span>
                       </button>
                     )}
 
                     <button
                       onClick={() => navigate(attendeeEventPath({ id: reg.eventId, slug: reg.eventSlug }))}
-                      className="text-[11px] font-semibold text-slate-400 hover:text-indigo-600 transition-colors flex items-center justify-center gap-1 py-0.5"
+                      className="text-[11px] font-semibold text-slate-400 hover:text-indigo-600 transition-colors flex items-center justify-center gap-1 py-0.5 cursor-pointer"
                     >
                       <span>Trang thông tin sự kiện</span>
                       <ExternalLink className="w-3 h-3" />
@@ -341,19 +413,21 @@ const AttendeeEventsPage = () => {
               ? 'Thử thay đổi từ khóa tìm kiếm hoặc xóa bộ lọc để xem toàn bộ danh sách.' 
               : activeTab === 'upcoming' 
                 ? 'Bạn chưa đăng ký sự kiện nào sắp tới. Hãy khám phá và mua vé tham gia ngay!' 
-                : 'Bạn chưa có lịch sử tham gia sự kiện nào.'}
+                : activeTab === 'joined'
+                  ? 'Bạn chưa có lịch sử tham gia sự kiện nào đã kết thúc.'
+                  : 'Bạn chưa có sự kiện nào bị hủy.'}
           </p>
           {searchQuery ? (
             <button
               onClick={() => setSearchQuery('')}
-              className="text-xs font-bold text-indigo-600 hover:underline"
+              className="text-xs font-bold text-indigo-600 hover:underline cursor-pointer"
             >
               Xóa tìm kiếm
             </button>
           ) : (
             <button
               onClick={() => navigate('/attendee/explore')}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-sm transition-all"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer"
             >
               Khám phá sự kiện ngay
             </button>

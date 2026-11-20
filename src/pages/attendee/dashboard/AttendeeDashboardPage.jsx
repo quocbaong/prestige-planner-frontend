@@ -123,8 +123,11 @@ const AttendeeDashboardPage = () => {
         let ticketsCount = 0;
 
         regs.forEach(reg => {
-          const startDate = reg.eventStartDate ? new Date(reg.eventStartDate) : new Date(reg.createdAt);
-          if (startDate >= now) {
+          const isCancelled = reg.status === 'CANCELLED' || reg.status === 'REFUNDED';
+          const endDate = reg.eventEndDate
+            ? new Date(reg.eventEndDate)
+            : (reg.eventStartDate ? new Date(reg.eventStartDate) : new Date(reg.createdAt));
+          if (!isCancelled && endDate >= now) {
             upcoming++;
           }
           if (reg.status === 'CONFIRMED' && reg.tickets) {
@@ -137,8 +140,9 @@ const AttendeeDashboardPage = () => {
           totalTickets: ticketsCount
         });
 
-        // 2 most recent registrations
-        setRecentBookings(regs.slice(0, 2));
+        // 2 most recent active registrations (or recent overall if no active)
+        const activeBookings = regs.filter(r => r.status !== 'CANCELLED' && r.status !== 'REFUNDED');
+        setRecentBookings(activeBookings.length > 0 ? activeBookings.slice(0, 2) : regs.slice(0, 2));
       } catch (err) {
         console.error('Error loading attendee dashboard stats:', err);
       } finally {

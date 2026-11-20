@@ -29,7 +29,6 @@ import {
   User,
   Sparkles,
   Lock,
-  Smartphone,
   X
 } from 'lucide-react';
 import { registrationService } from '@/services/attendee/registrationService';
@@ -914,8 +913,8 @@ const AttendeeTicketsPage = () => {
             </div>
           </div>
 
-          {/* Premium Smart Wallet & Support Integrations */}
-          <div className="space-y-3 pt-2 flex-shrink-0">
+          {/* Support Integration */}
+          <div className="pt-2 flex-shrink-0">
             <button
               type="button"
               onClick={handleOpenContactModal}
@@ -923,14 +922,6 @@ const AttendeeTicketsPage = () => {
             >
               <MessageSquare className="w-4.5 h-4.5 text-white" />
               <span>Liên hệ Ban tổ chức</span>
-            </button>
-            <button className="w-full bg-white border-2 border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-900 py-3.5 rounded-2xl flex items-center justify-center gap-3 font-black transition-all active:scale-95 text-xs shadow-sm">
-              <Smartphone className="w-5 h-5 text-indigo-600" />
-              <span>Thêm vào Google Wallet</span>
-            </button>
-            <button className="w-full bg-black hover:bg-zinc-900 text-white py-3.5 rounded-2xl flex items-center justify-center gap-3 font-black transition-all active:scale-95 text-xs shadow-md">
-              <Wallet className="w-5 h-5 text-white/90" />
-              <span>Thêm vào Apple Wallet</span>
             </button>
           </div>
         </div>
