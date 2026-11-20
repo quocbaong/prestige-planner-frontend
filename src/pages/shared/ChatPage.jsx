@@ -3610,7 +3610,7 @@ const ChatPage = ({ role: propRole }) => {
               </button>
             </div>
 
-            <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 p-3 text-xs text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
+            <div className="rounded-none bg-slate-50 dark:bg-slate-800/70 p-3 text-xs text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
               <p className="font-semibold text-slate-800 dark:text-white mb-1">
                 Tin nhắn từ {activeConversation?.partnerName}:
               </p>
@@ -3654,7 +3654,7 @@ const ChatPage = ({ role: propRole }) => {
                   value={reportReason}
                   onChange={(e) => setReportReason(e.target.value)}
                   placeholder="Mô tả hành vi vi phạm tiêu chuẩn cộng đồng..."
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
+                  className="w-full rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
                 />
               </div>
 
@@ -3709,7 +3709,7 @@ const ChatPage = ({ role: propRole }) => {
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 flex-1 min-h-0 overflow-hidden">
               {/* Left: Existing Templates List */}
-              <div className="md:col-span-7 flex flex-col min-h-0 border border-slate-200/80 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="md:col-span-7 flex flex-col min-h-0 border border-slate-200/80 dark:border-slate-800 rounded-none overflow-hidden">
                 <div className="flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200/70 dark:border-slate-800">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                     Danh sách mẫu ({quickReplies.length}/50)
@@ -3733,7 +3733,7 @@ const ChatPage = ({ role: propRole }) => {
                         type="button"
                         disabled={isSeedingQuickReplies}
                         onClick={handleSeedDefaultQuickReplies}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 text-[#0066ff] px-3 py-1.5 text-xs font-bold hover:bg-blue-100 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-none bg-blue-50 text-[#0066ff] px-3 py-1.5 text-xs font-bold hover:bg-blue-100 transition cursor-pointer"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         <span>Nạp bộ mẫu gợi ý cho {currentRole === 'VENDOR' ? 'Nhà cung cấp' : 'Ban Tổ Chức'}</span>
@@ -3743,7 +3743,7 @@ const ChatPage = ({ role: propRole }) => {
                     quickReplies.map((item) => (
                       <div
                         key={item.id}
-                        className={`rounded-lg p-2.5 border transition ${
+                        className={`rounded-none p-2.5 border transition ${
                           editingQuickReply?.id === item.id
                             ? 'border-[#0066ff] bg-blue-50/50 dark:bg-slate-800'
                             : 'border-slate-200/70 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
@@ -3799,7 +3799,7 @@ const ChatPage = ({ role: propRole }) => {
               </div>
 
               {/* Right: Create / Edit Form */}
-              <form onSubmit={handleSaveQuickReply} className="md:col-span-5 flex flex-col justify-between space-y-3 bg-slate-50/70 dark:bg-slate-800/40 rounded-lg p-3.5 border border-slate-200/80 dark:border-slate-800">
+              <form onSubmit={handleSaveQuickReply} className="md:col-span-5 flex flex-col justify-between space-y-3 bg-slate-50/70 dark:bg-slate-800/40 rounded-none p-3.5 border border-slate-200/80 dark:border-slate-800">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">
@@ -3865,7 +3865,7 @@ const ChatPage = ({ role: propRole }) => {
                       value={qrForm.body}
                       onChange={(e) => setQrForm((prev) => ({ ...prev, body: e.target.value }))}
                       placeholder="Nhập nội dung sẽ được điền vào khung soạn thảo..."
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
+                      className="w-full rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
                     />
                   </div>
                 </div>
@@ -4010,12 +4010,12 @@ const ChatPage = ({ role: propRole }) => {
                     setAwayForm((prev) => ({ ...prev, messageBody: e.target.value }))
                   }
                   placeholder="Nhập lời nhắn tự động gửi cho khách hàng khi bạn vắng mặt..."
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
+                  className="w-full rounded-none border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-white outline-none focus:border-[#0066ff]"
                 />
               </div>
 
               {/* Policy Notice Banner */}
-              <div className="rounded-lg bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-3 space-y-1 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
+              <div className="rounded-none bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-3 space-y-1 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
                 <p className="font-bold flex items-center gap-1.5">
                   <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
                   <span>Quy tắc vận hành Tin nhắn tự động trên sàn:</span>

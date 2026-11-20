@@ -1790,7 +1790,7 @@ const OrganizerServicesPage = () => {
                     placeholder="Mô tả cụ thể yêu cầu setup, kích thước sân khấu, thời gian bàn giao thử âm thanh..."
                     value={hireForm.specialNotes}
                     onChange={(e) => setHireForm({ ...hireForm, specialNotes: e.target.value })}
-                    className="w-full p-3 text-sm rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                    className="w-full p-3 text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
 
@@ -1897,7 +1897,7 @@ const OrganizerServicesPage = () => {
                     placeholder="Chào đối tác, tôi muốn hỏi thêm về chi phí phụ trội nếu sự kiện kéo dài thêm 2 giờ, hoặc kiểm tra lịch trống vào ngày..."
                     value={chatMessage}
                     onChange={(e) => setChatMessage(e.target.value)}
-                    className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                    className="w-full p-3 text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
 
@@ -2056,7 +2056,7 @@ const OrganizerServicesPage = () => {
                   placeholder="Chia sẻ trải nghiệm của bạn về sự chuẩn bị, chất lượng trang thiết bị hoặc nhân sự của Vendor..."
                   value={reviewComment}
                   onChange={(e) => setReviewComment(e.target.value)}
-                  className="w-full p-3 text-xs sm:text-sm rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-amber-500 transition"
+                  className="w-full p-3 text-xs sm:text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-amber-500 transition"
                 />
               </div>
 
@@ -2313,7 +2313,7 @@ const OrganizerServicesPage = () => {
                   placeholder="Nêu rõ các yêu cầu về loại thiết bị (loa line-array, mixer, micro...), nhân sự hỗ trợ, thời gian setup, kịch bản chương trình..."
                   value={newRequestForm.description}
                   onChange={(e) => setNewRequestForm(prev => ({ ...prev, description: e.target.value }))}
-                  className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none leading-relaxed"
+                  className="w-full px-4 py-3 rounded-none border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none leading-relaxed"
                 />
               </div>
 

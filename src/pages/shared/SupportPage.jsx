@@ -527,7 +527,7 @@ const SupportPage = () => {
                   value={ticketMessage}
                   onChange={(e) => setTicketMessage(e.target.value)}
                   placeholder="Mô tả cụ thể sự cố bạn gặp phải để chúng tôi hỗ trợ nhanh nhất..."
-                  className="w-full bg-slate-50 border border-slate-100 rounded-lg p-3.5 text-slate-700 font-medium text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
+                  className="w-full bg-slate-50 border border-slate-100 rounded-none p-3.5 text-slate-700 font-medium text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
                   required
                 />
               </div>

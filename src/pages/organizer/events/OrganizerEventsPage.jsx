@@ -834,7 +834,7 @@ const OrganizerEventsPage = () => {
                           rows={3}
                           value={createForm.description}
                           onChange={e => setCreateForm(p => ({ ...p, description: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none"
+                          className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none"
                         />
                       </div>
                       <div className="space-y-2 col-span-2">
@@ -994,11 +994,11 @@ const OrganizerEventsPage = () => {
                     <div className="grid grid-cols-2 gap-6">
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Tên sự kiện</label>
-                        <input name="title" defaultValue={modalConfig.event?.name} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="title" defaultValue={modalConfig.event?.name} className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Mô tả</label>
-                        <textarea name="description" rows={3} defaultValue={modalConfig.event?.description} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none" />
+                        <textarea name="description" rows={3} defaultValue={modalConfig.event?.description} className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none" />
                       </div>
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Danh mục</label>
@@ -1271,7 +1271,7 @@ const OrganizerEventsPage = () => {
                           placeholder="Mô tả nội dung công việc diễn ra trong mốc thời gian này..."
                           value={newScheduleItem.description}
                           onChange={(e) => setNewScheduleItem(p => ({ ...p, description: e.target.value }))}
-                          className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none"
+                          className="w-full px-3 py-2 rounded-none border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none"
                         />
                       </div>
 

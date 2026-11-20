@@ -175,11 +175,11 @@ const EventSettingsTab = ({ event, setEvent, showToast }) => {
           </div>
           <div className="md:col-span-2 space-y-2">
             <label className="text-[11px] font-black text-slate-600 uppercase tracking-widest ml-1">Địa điểm</label>
-            <input type="text" value={settings.location} onChange={e => setSettings({ ...settings, location: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-lg p-3.5 text-sm font-bold text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none" />
+            <input type="text" value={settings.location} onChange={e => setSettings({ ...settings, location: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-none p-3.5 text-sm font-bold text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none" />
           </div>
           <div className="md:col-span-2 space-y-2">
             <label className="text-[11px] font-black text-slate-600 uppercase tracking-widest ml-1">Mô tả sự kiện</label>
-            <textarea rows={4} value={settings.description} onChange={e => setSettings({ ...settings, description: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-lg p-3.5 text-sm font-bold text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none resize-none" />
+            <textarea rows={4} value={settings.description} onChange={e => setSettings({ ...settings, description: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-none p-3.5 text-sm font-bold text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none resize-none" />
           </div>
         </div>
       </section>
@@ -378,9 +378,9 @@ const EmailTemplateTab = ({ event, allAttendees, showToast }) => {
                 {f.label}
               </label>
               {f.multiline ? (
-                <textarea rows={f.key === 'body' ? 6 : 3} value={template[f.key]} onChange={e => setTemplate({ ...template, [f.key]: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-lg p-3 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none resize-none leading-relaxed" placeholder={f.placeholder} />
+                <textarea rows={f.key === 'body' ? 6 : 3} value={template[f.key]} onChange={e => setTemplate({ ...template, [f.key]: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-none p-3 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none resize-none leading-relaxed" placeholder={f.placeholder} />
               ) : (
-                <input type="text" value={template[f.key]} onChange={e => setTemplate({ ...template, [f.key]: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-lg p-3 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none" placeholder={f.placeholder} />
+                <input type="text" value={template[f.key]} onChange={e => setTemplate({ ...template, [f.key]: e.target.value })} className="w-full bg-white border-2 border-slate-200 rounded-none p-3 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 transition-all outline-none" placeholder={f.placeholder} />
               )}
             </div>
           ))}

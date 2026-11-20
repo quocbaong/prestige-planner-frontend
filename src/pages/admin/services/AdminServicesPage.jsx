@@ -890,7 +890,7 @@ const AdminServicesPage = () => {
                       ? 'Nhập ghi chú hoặc lời dặn dò cho đối tác...'
                       : 'Nêu rõ lý do từ chối hoặc các giấy tờ/thông tin cần nhà cung cấp bổ sung...'
                   }
-                  className="w-full p-3 text-sm rounded-2xl border border-slate-200 focus:outline-none focus:border-indigo-500 bg-slate-50 focus:bg-white transition"
+                  className="w-full p-3 text-sm rounded-none border border-slate-200 focus:outline-none focus:border-indigo-500 bg-slate-50 focus:bg-white transition"
                 />
               </div>
 

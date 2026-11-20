@@ -791,7 +791,7 @@ const GuestsPage = () => {
                       value={messageBody}
                       onChange={e => setMessageBody(e.target.value)}
                       placeholder="Nhập nội dung thông báo gửi trực tiếp vào hòm thư hệ thống của người dùng..."
-                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3.5 px-5 text-sm font-bold text-slate-900 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-600 transition-all outline-none resize-none"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-none py-3.5 px-5 text-sm font-bold text-slate-900 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-600 transition-all outline-none resize-none"
                     />
                   </div>
                 </div>

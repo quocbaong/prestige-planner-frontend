@@ -580,7 +580,7 @@ const CreateEventPage = () => {
                       value={form.description}
                       onChange={handleInputChange}
                       placeholder="Mô tả cụ thể về nội dung sự kiện, các diễn giả, lợi ích khi tham gia,..."
-                      className="w-full px-4 py-3 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-700 placeholder-slate-400 resize-none leading-relaxed"
+                      className="w-full px-4 py-3 rounded-none border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-700 placeholder-slate-400 resize-none leading-relaxed"
                     />
                     <p className="text-[11px] text-slate-400 font-medium ml-1">
                       Nhập toàn bộ thông tin mô tả sự kiện. Khách mời sẽ đọc thông tin này trên trang chi tiết sự kiện.
@@ -880,7 +880,7 @@ const CreateEventPage = () => {
                           value={form.accessInstructions}
                           onChange={handleInputChange}
                           placeholder="Ví dụ: Vui lòng vào phòng trước 10 phút để kiểm tra âm thanh, đặt tên hiển thị đúng với thông tin đăng ký..."
-                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-semibold text-slate-800 placeholder-slate-400 resize-none text-xs"
+                          className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-semibold text-slate-800 placeholder-slate-400 resize-none text-xs"
                         />
                       </div>
                     </div>
@@ -1148,7 +1148,7 @@ const CreateEventPage = () => {
                           placeholder="Mô tả cụ thể về nội dung diễn ra trong khoảng thời gian này..."
                           value={newSchedule.description}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, description: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-semibold text-slate-800 resize-none"
+                          className="w-full px-4 py-2.5 rounded-none border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-semibold text-slate-800 resize-none"
                         />
                       </div>
                     </div>

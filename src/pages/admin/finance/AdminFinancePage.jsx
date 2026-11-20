@@ -1339,7 +1339,7 @@ const AdminFinancePage = () => {
                   placeholder="Nhập lý do cụ thể (VD: Sai số tài khoản ngân hàng, tên không khớp...)"
                   value={adminNoteInput}
                   onChange={(e) => setAdminNoteInput(e.target.value)}
-                  className="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none"
+                  className="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-none text-xs outline-none"
                 />
               </div>
 

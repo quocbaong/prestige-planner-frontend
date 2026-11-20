@@ -1333,7 +1333,7 @@ const VendorServicesPage = () => {
                     placeholder="Giới thiệu điểm mạnh, kinh nghiệm thực hiện và tiêu chuẩn phục vụ..."
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                    className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
 
@@ -1347,7 +1347,7 @@ const VendorServicesPage = () => {
                     placeholder="04 Loa Line Array RCF&#10;Bàn mixer Behringer X32&#10;02 Kỹ thuật viên sound engineer trực tiếp"
                     value={formData.includedItemsInput}
                     onChange={(e) => setFormData({ ...formData, includedItemsInput: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                    className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
 
@@ -1712,7 +1712,7 @@ const VendorServicesPage = () => {
                     rows={3}
                     value={editingService.description}
                     onChange={(e) => setEditingService({ ...editingService, description: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
+                    className="mt-1 w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -1886,7 +1886,7 @@ const VendorServicesPage = () => {
                     placeholder="VD: - Cung cấp dàn Line Array 4 sub, 4 top&#10;- Màn hình LED P3 cabin nhôm đúc 6m x 3.5m hiển thị sắc nét&#10;- 4 Mic Shure ULX-D chính hãng&#10;- 2 Kỹ sư âm thanh & ánh sáng trực 8h-18h..."
                     value={proposalForm.scopeOfWork}
                     onChange={(e) => setProposalForm({ ...proposalForm, scopeOfWork: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 leading-relaxed"
+                    className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 leading-relaxed"
                   />
                   <p className="text-[11px] text-slate-400">
                     Hãy nêu rõ giải pháp kỹ thuật, nhân sự túc trực và cam kết bàn giao đúng giờ để nâng cao tỷ lệ được Nhà tổ chức chọn thầu.

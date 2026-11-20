@@ -634,7 +634,7 @@ const AttendeeSettingsPage = () => {
                     rows={3}
                     value={profileData.bio}
                     onChange={(e) => setProfileData({ ...profileData, bio: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 p-3 text-sm focus:border-primary focus:outline-none"
+                    className="w-full rounded-none border border-slate-200 p-3 text-sm focus:border-primary focus:outline-none"
                     placeholder="Mô tả sở thích, nghề nghiệp hoặc mong muốn kết nối khi tham gia các sự kiện..."
                   />
                 </div>
@@ -1470,7 +1470,7 @@ const AttendeeSettingsPage = () => {
                             value={upgradeForm.experienceDescription}
                             onChange={(e) => setUpgradeForm({ ...upgradeForm, experienceDescription: e.target.value })}
                             required
-                            className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
+                            className="w-full rounded-none border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1520,7 +1520,7 @@ const AttendeeSettingsPage = () => {
                             value={upgradeForm.experienceDescription}
                             onChange={(e) => setUpgradeForm({ ...upgradeForm, experienceDescription: e.target.value })}
                             required
-                            className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
+                            className="w-full rounded-none border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
                           />
                         </div>
                       </div>

@@ -977,7 +977,7 @@ const AttendeeTicketsPage = () => {
                   placeholder="Nhập câu hỏi về vé, mã QR check-in, lịch trình sự kiện hoặc yêu cầu hỗ trợ hoàn/đổi vé..."
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
-                  className="w-full p-3 text-sm rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full p-3 text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
 

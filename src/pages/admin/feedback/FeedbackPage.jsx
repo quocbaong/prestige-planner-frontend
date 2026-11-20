@@ -499,7 +499,7 @@ const FeedbackPage = () => {
                   rows={4}
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  className="w-full bg-slate-100 border-none rounded-lg p-4 text-slate-700 text-sm focus:ring-2 focus:ring-primary/20 outline-none resize-none font-medium leading-relaxed"
+                  className="w-full bg-slate-100 border-none rounded-none p-4 text-slate-700 text-sm focus:ring-2 focus:ring-primary/20 outline-none resize-none font-medium leading-relaxed"
                 ></textarea>
               </div>
 

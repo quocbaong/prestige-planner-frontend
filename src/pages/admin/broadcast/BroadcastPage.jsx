@@ -316,7 +316,7 @@ const BroadcastPage = () => {
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
                     placeholder="Soạn thảo nội dung chi tiết tại đây..."
-                    className="w-full bg-slate-100 border border-slate-200 rounded-lg p-3.5 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none resize-none placeholder:text-slate-400 font-medium leading-relaxed"
+                    className="w-full bg-slate-100 border border-slate-200 rounded-none p-3.5 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none resize-none placeholder:text-slate-400 font-medium leading-relaxed"
                   ></textarea>
                 </div>
 

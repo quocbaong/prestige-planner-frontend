@@ -234,7 +234,7 @@ const AttendeeReviewPage = () => {
                   onChange={(e) => setLikeText(e.target.value)}
                   required
                   placeholder="Kể cho chúng tôi về khoảnh khắc ấn tượng nhất của bạn..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-4 min-h-[140px] text-slate-700 font-medium placeholder:text-slate-400 focus:ring-4 focus:ring-indigo-100 transition-all outline-none resize-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-none p-4 min-h-[140px] text-slate-700 font-medium placeholder:text-slate-400 focus:ring-4 focus:ring-indigo-100 transition-all outline-none resize-none"
                 />
               </div>
 
@@ -244,7 +244,7 @@ const AttendeeReviewPage = () => {
                   value={improveText}
                   onChange={(e) => setImproveText(e.target.value)}
                   placeholder="Điều gì có thể làm tốt hơn trong lần tới?"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-4 min-h-[140px] text-slate-700 font-medium placeholder:text-slate-400 focus:ring-4 focus:ring-indigo-100 transition-all outline-none resize-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-none p-4 min-h-[140px] text-slate-700 font-medium placeholder:text-slate-400 focus:ring-4 focus:ring-indigo-100 transition-all outline-none resize-none"
                 />
               </div>
 

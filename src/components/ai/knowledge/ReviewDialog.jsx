@@ -255,7 +255,7 @@ export function ReviewDialog({
                     }
                   }}
                   placeholder="Nhập lý do phê duyệt hoặc từ chối (tối thiểu 10 ký tự)..."
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full rounded-none border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
                 <div className="mt-1 flex justify-between text-[11px] text-slate-500">
                   <span className="text-rose-600">{fieldErrors.reason || ''}</span>

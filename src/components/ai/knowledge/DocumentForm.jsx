@@ -287,7 +287,7 @@ export function DocumentForm({
           value={values.text}
           onChange={(e) => updateField('text', e.target.value)}
           placeholder="Nhập nội dung chính sách hoặc FAQ dạng văn bản thuần..."
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs leading-relaxed text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          className="w-full rounded-none border border-slate-300 bg-white px-3 py-2 font-mono text-xs leading-relaxed text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
         />
         <div className="mt-1 flex justify-between text-[11px] text-slate-500">
           <span className="text-rose-600">{fieldErrors.text || ''}</span>
