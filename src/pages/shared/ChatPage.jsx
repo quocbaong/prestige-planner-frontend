@@ -47,6 +47,8 @@ import {
   Pencil,
   Trash2,
   Sparkles,
+  User,
+  SlidersHorizontal,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
@@ -218,6 +220,51 @@ const ChatPage = ({ role: propRole }) => {
   const [recentFilter, setRecentFilter] = useState('all'); // 'all' | 'unread' | 'pinned' | 'open' | 'pre_sale' | 'ticket_holder'
   const [totalUnreadCount, setTotalUnreadCount] = useState(0);
   const [unreadConversationCount, setUnreadConversationCount] = useState(0);
+  const [roleTargetTab, setRoleTargetTab] = useState('all'); // 'all' | 'attendee' | 'vendor'
+  const [onlyUnread, setOnlyUnread] = useState(false);
+  const [onlyPinned, setOnlyPinned] = useState(false);
+  const [subFilterChip, setSubFilterChip] = useState(null); // null | 'open' | 'pre_sale' | 'ticket_holder' | 'inquiry' | 'booked'
+  const [showToolsMenu, setShowToolsMenu] = useState(false);
+  const toolsMenuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target)) {
+        setShowToolsMenu(false);
+      }
+    };
+    if (showToolsMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showToolsMenu]);
+
+  const isAttendeeConv = useCallback((c) => {
+    return c?.partnerRoleCode === 'ATTENDEE' || c?.contextType === 'EVENT';
+  }, []);
+
+  const isVendorConv = useCallback((c) => {
+    return c?.partnerRoleCode === 'VENDOR' || c?.contextType === 'SERVICE' || c?.contextType === 'BOOKING';
+  }, []);
+
+  const attendeeUnreadCount = useMemo(() => {
+    return conversations.filter((c) => isAttendeeConv(c) && c.unreadCount > 0).length;
+  }, [conversations, isAttendeeConv]);
+
+  const vendorUnreadCount = useMemo(() => {
+    return conversations.filter((c) => isVendorConv(c) && c.unreadCount > 0).length;
+  }, [conversations, isVendorConv]);
+
+  const totalUnreadInSegment = useMemo(() => {
+    if (roleTargetTab === 'attendee') return attendeeUnreadCount;
+    if (roleTargetTab === 'vendor') return vendorUnreadCount;
+    return unreadConversationCount;
+  }, [roleTargetTab, attendeeUnreadCount, vendorUnreadCount, unreadConversationCount]);
+
+  const handleSelectRoleTarget = useCallback((tab) => {
+    setRoleTargetTab(tab);
+    setSubFilterChip(null);
+  }, []);
 
   // Composer & UI state
   const [inputMessage, setInputMessage] = useState('');
@@ -1389,28 +1436,46 @@ const ChatPage = ({ role: propRole }) => {
         (c.servicePackage && c.servicePackage.toLowerCase().includes(q)) ||
         (c.eventName && c.eventName.toLowerCase().includes(q)) ||
         (c.registrationCode && c.registrationCode.toLowerCase().includes(q));
-      if (recentFilter === 'unread') return matchText && c.unreadCount > 0;
-      if (recentFilter === 'pinned') return matchText && Boolean(c.isPinned);
-      if (recentFilter === 'open') return matchText && c.contextType === 'EVENT' && c.handlingStatus === 'OPEN';
-      if (recentFilter === 'pre_sale') return matchText && c.contextType === 'EVENT' && c.partnerBadge === 'PRE_SALE';
-      if (recentFilter === 'ticket_holder') {
-        return matchText && c.contextType === 'EVENT' && c.partnerBadge === 'TICKET_HOLDER';
+
+      if (!matchText) return false;
+
+      // Role Target Filter for ORGANIZER
+      if (currentRole === 'ORGANIZER') {
+        if (roleTargetTab === 'attendee' && !isAttendeeConv(c)) return false;
+        if (roleTargetTab === 'vendor' && !isVendorConv(c)) return false;
       }
-      return matchText;
+
+      // Status Filter
+      if ((onlyUnread || recentFilter === 'unread') && !(c.unreadCount > 0)) return false;
+      if ((onlyPinned || recentFilter === 'pinned') && !c.isPinned) return false;
+
+      // Contextual Sub-filter
+      if (subFilterChip === 'open') {
+        if (c.contextType !== 'EVENT' || c.handlingStatus !== 'OPEN') return false;
+      } else if (subFilterChip === 'pre_sale') {
+        if (c.partnerBadge !== 'PRE_SALE') return false;
+      } else if (subFilterChip === 'ticket_holder') {
+        if (c.partnerBadge !== 'TICKET_HOLDER') return false;
+      } else if (subFilterChip === 'inquiry') {
+        if (c.stage !== 'INQUIRY' && c.stage !== 'NEGOTIATION') return false;
+      } else if (subFilterChip === 'booked') {
+        if (c.stage !== 'BOOKED' && c.stage !== 'COMPLETED') return false;
+      }
+
+      return true;
     });
 
-    if (recentFilter === 'all') {
-      list = [...list].sort((a, b) => {
-        if (Boolean(b.isPinned) !== Boolean(a.isPinned)) {
-          return b.isPinned ? 1 : -1;
-        }
-        const timeA = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0;
-        const timeB = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0;
-        return timeB - timeA;
-      });
-    }
+    list = [...list].sort((a, b) => {
+      if (Boolean(b.isPinned) !== Boolean(a.isPinned)) {
+        return b.isPinned ? 1 : -1;
+      }
+      const timeA = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0;
+      const timeB = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0;
+      return timeB - timeA;
+    });
+
     return list;
-  }, [conversations, searchQuery, recentFilter]);
+  }, [conversations, searchQuery, currentRole, roleTargetTab, onlyUnread, onlyPinned, recentFilter, subFilterChip, isAttendeeConv, isVendorConv]);
 
   // Pin / Unpin via PATCH /conversations/{id}/participants/me
   const handleTogglePin = async (id, e) => {
@@ -2305,15 +2370,16 @@ const ChatPage = ({ role: propRole }) => {
           {/* COLUMN 1: CONVERSATION LIST                               */}
           {/* ======================================================== */}
           <div className="flex w-72 sm:w-80 shrink-0 flex-col rounded-2xl bg-white p-3 shadow-xs dark:bg-slate-900 overflow-hidden">
-            <div className="relative w-full mb-2.5 pt-0.5 px-0.5 flex items-center gap-1.5">
+            {/* Search Bar + Single Tools Dropdown Menu */}
+            <div className="relative w-full mb-2 pt-0.5 px-0.5 flex items-center gap-1.5">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Tìm kiếm cuộc trao đổi..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-lg bg-[#f3f4f6] dark:bg-slate-800 py-1.5 pl-8 pr-6 text-xs outline-none text-slate-700 placeholder:text-slate-400 dark:text-white transition focus:bg-white dark:focus:bg-slate-700/80 focus:ring-1 focus:ring-blue-500"
+                  className="w-full rounded-xl bg-slate-100/80 dark:bg-slate-800 py-1.5 pl-7 pr-6 text-xs outline-none text-slate-700 placeholder:text-slate-400 dark:text-white transition focus:bg-white dark:focus:bg-slate-700/80 focus:ring-1 focus:ring-blue-500"
                 />
                 {searchQuery && (
                   <button
@@ -2325,128 +2391,237 @@ const ChatPage = ({ role: propRole }) => {
                   </button>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={loadConversations}
-                disabled={isLoadingList}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-blue-50 hover:text-[#0066ff] dark:bg-slate-800 dark:text-slate-300 transition cursor-pointer"
-                title="Làm mới danh sách hội thoại"
-              >
-                <RotateCw className={`h-3.5 w-3.5 ${isLoadingList ? 'animate-spin text-[#0066ff]' : ''}`} />
-              </button>
+
+              {/* Single Tools Dropdown Menu for Productive Roles */}
+              {isProductiveRole && (
+                <div className="relative" ref={toolsMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setShowToolsMenu((prev) => !prev)}
+                    className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition cursor-pointer ${
+                      showToolsMenu || isAutoAwayActiveNow
+                        ? 'bg-blue-50 text-[#0066ff] border-blue-200 dark:bg-slate-800 dark:border-blue-600'
+                        : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600 border-slate-200/70 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'
+                    }`}
+                    title="Cài đặt & Tiện ích hội thoại"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    {isAutoAwayActiveNow && (
+                      <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900" />
+                    )}
+                  </button>
+
+                  {showToolsMenu && (
+                    <div className="absolute right-0 top-full mt-1.5 w-52 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg py-1 z-50 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowToolsMenu(false);
+                          handleOpenCreateQuickReply();
+                        }}
+                        className="w-full px-3 py-2 flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer text-left"
+                      >
+                        <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                        <span className="flex-1 font-medium">Mẫu trả lời nhanh</span>
+                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                          {quickReplies.length}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowToolsMenu(false);
+                          handleOpenAutoAwayModal();
+                        }}
+                        className="w-full px-3 py-2 flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer text-left"
+                      >
+                        <Moon className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
+                        <span className="flex-1 font-medium">
+                          {isAutoAwayActiveNow
+                            ? 'Đang bật vắng mặt'
+                            : autoAwaySettings?.schedule_enabled
+                            ? 'Hẹn giờ vắng mặt'
+                            : 'Tin vắng mặt'}
+                        </span>
+                        {isAutoAwayActiveNow && (
+                          <span className="h-2 w-2 rounded-full bg-amber-500" />
+                        )}
+                      </button>
+
+                      <div className="border-t border-slate-100 dark:border-slate-700 my-1" />
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowToolsMenu(false);
+                          loadConversations();
+                        }}
+                        className="w-full px-3 py-2 flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer text-left"
+                      >
+                        <RotateCw className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                        <span className="flex-1 font-medium">Làm mới danh sách</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Filter Tabs Row: Tất cả, Chưa đọc, Đã ghim */}
-            <div className="flex items-center gap-4 border-b border-slate-200/80 dark:border-slate-800 px-1 mb-2 pb-1.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setRecentFilter('all')}
-                className={`pb-1 transition cursor-pointer relative ${
-                  recentFilter === 'all'
-                    ? 'text-[#0066ff] font-bold border-b-2 border-[#0066ff]'
-                    : 'text-slate-600 hover:text-slate-900 font-medium dark:text-slate-400 dark:hover:text-white'
-                }`}
-              >
-                Tất cả
-              </button>
+            {/* Segmented Control for ORGANIZER: Tất cả | Khách | Đối tác */}
+            {currentRole === 'ORGANIZER' && (
+              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <button
+                  type="button"
+                  onClick={() => handleSelectRoleTarget('all')}
+                  className={`py-1 px-1.5 rounded-lg text-center transition flex items-center justify-center gap-1 cursor-pointer ${
+                    roleTargetTab === 'all'
+                      ? 'bg-white dark:bg-slate-700 text-[#0066ff] dark:text-white shadow-2xs font-bold'
+                      : 'hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <span>Tất cả</span>
+                </button>
 
+                <button
+                  type="button"
+                  onClick={() => handleSelectRoleTarget('attendee')}
+                  className={`py-1 px-1.5 rounded-lg text-center transition flex items-center justify-center gap-1 cursor-pointer ${
+                    roleTargetTab === 'attendee'
+                      ? 'bg-white dark:bg-slate-700 text-[#0066ff] dark:text-white shadow-2xs font-bold'
+                      : 'hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <span>Khách</span>
+                  {attendeeUnreadCount > 0 && (
+                    <span className="h-3.5 min-w-[14px] px-1 rounded-full text-[9px] font-bold bg-red-500 text-white flex items-center justify-center">
+                      {attendeeUnreadCount > 99 ? '99+' : attendeeUnreadCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectRoleTarget('vendor')}
+                  className={`py-1 px-1.5 rounded-lg text-center transition flex items-center justify-center gap-1 cursor-pointer ${
+                    roleTargetTab === 'vendor'
+                      ? 'bg-white dark:bg-slate-700 text-[#0066ff] dark:text-white shadow-2xs font-bold'
+                      : 'hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <span>Đối tác</span>
+                  {vendorUnreadCount > 0 && (
+                    <span className="h-3.5 min-w-[14px] px-1 rounded-full text-[9px] font-bold bg-blue-600 text-white flex items-center justify-center">
+                      {vendorUnreadCount > 99 ? '99+' : vendorUnreadCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+            )}
+
+            {/* Single Horizontal Unified Filter Chips Row */}
+            <div className="flex items-center gap-1.5 px-0.5 mb-2 overflow-x-auto no-scrollbar">
+              {/* Chip: Chưa đọc */}
               <button
                 type="button"
-                onClick={() => setRecentFilter('unread')}
-                className={`pb-1 transition cursor-pointer flex items-center gap-1.5 relative ${
-                  recentFilter === 'unread'
-                    ? 'text-[#0066ff] font-bold border-b-2 border-[#0066ff]'
-                    : 'text-slate-600 hover:text-slate-900 font-medium dark:text-slate-400 dark:hover:text-white'
+                onClick={() => setOnlyUnread(!onlyUnread)}
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border flex items-center gap-1 ${
+                  onlyUnread
+                    ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
                 }`}
               >
                 <span>Chưa đọc</span>
-                {unreadConversationCount > 0 && (
-                  <span className="h-4 min-w-[16px] px-1 rounded-full text-[10px] font-bold bg-red-500 text-white flex items-center justify-center">
-                    {unreadConversationCount > 99 ? '99+' : unreadConversationCount}
+                {totalUnreadInSegment > 0 && (
+                  <span className={`h-3.5 min-w-[14px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${
+                    onlyUnread ? 'bg-white text-[#0066ff]' : 'bg-red-500 text-white'
+                  }`}>
+                    {totalUnreadInSegment > 99 ? '99+' : totalUnreadInSegment}
                   </span>
                 )}
               </button>
 
+              {/* Chip: Đã ghim */}
               <button
                 type="button"
-                onClick={() => setRecentFilter('pinned')}
-                className={`pb-1 transition cursor-pointer flex items-center gap-1.5 relative ${
-                  recentFilter === 'pinned'
-                    ? 'text-[#0066ff] font-bold border-b-2 border-[#0066ff]'
-                    : 'text-slate-600 hover:text-slate-900 font-medium dark:text-slate-400 dark:hover:text-white'
+                onClick={() => setOnlyPinned(!onlyPinned)}
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border flex items-center gap-1 ${
+                  onlyPinned
+                    ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
                 }`}
               >
                 <span>Đã ghim</span>
               </button>
+
+              {/* Contextual Chips */}
+              {roleTargetTab === 'vendor' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSubFilterChip(subFilterChip === 'inquiry' ? null : 'inquiry')}
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border ${
+                      subFilterChip === 'inquiry'
+                        ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    Đang trao đổi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubFilterChip(subFilterChip === 'booked' ? null : 'booked')}
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border ${
+                      subFilterChip === 'booked'
+                        ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    Đã đặt cọc
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSubFilterChip(subFilterChip === 'open' ? null : 'open')}
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border ${
+                      subFilterChip === 'open'
+                        ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    Chưa xử lý
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubFilterChip(subFilterChip === 'pre_sale' ? null : 'pre_sale')}
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border ${
+                      subFilterChip === 'pre_sale'
+                        ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    Hỏi trước mua
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubFilterChip(subFilterChip === 'ticket_holder' ? null : 'ticket_holder')}
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer border ${
+                      subFilterChip === 'ticket_holder'
+                        ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    Đã mua vé
+                  </button>
+                </>
+              )}
             </div>
-
-            {/* Productivity Toolbar for VENDOR & ORGANIZER: Quick Replies & Auto-Away */}
-            {isProductiveRole && (
-              <div className="flex items-center gap-1.5 px-0.5 mb-2">
-                <button
-                  type="button"
-                  onClick={handleOpenCreateQuickReply}
-                  className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-[#0066ff] border border-slate-200/80 hover:border-blue-200 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-200 py-1.5 px-2 text-[11px] font-semibold transition cursor-pointer"
-                  title="Quản lý danh sách mẫu trả lời nhanh (/phímtắt)"
-                >
-                  <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                  <span className="truncate">Mẫu trả lời ({quickReplies.length})</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleOpenAutoAwayModal}
-                  className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-1.5 px-2 text-[11px] font-semibold border transition cursor-pointer ${
-                    isAutoAwayActiveNow
-                      ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-                      : autoAwaySettings?.schedule_enabled
-                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800'
-                      : 'bg-slate-50 text-slate-700 border-slate-200/80 hover:bg-blue-50 hover:text-[#0066ff] hover:border-blue-200 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-200'
-                  }`}
-                  title="Cấu hình tin nhắn phản hồi tự động khi vắng mặt hoặc ngoài giờ"
-                >
-                  <Moon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">
-                    {isAutoAwayActiveNow
-                      ? 'Đang vắng mặt'
-                      : autoAwaySettings?.schedule_enabled
-                      ? 'Hẹn giờ nghỉ'
-                      : 'Tin vắng mặt'}
-                  </span>
-                </button>
-              </div>
-            )}
-
-            {/* Organizer Support Inbox Filter Chips (Chưa xử lý / Hỏi trước mua / Đã mua vé) */}
-            {currentRole === 'ORGANIZER' && (
-              <div className="flex items-center gap-1.5 px-0.5 mb-2.5 overflow-x-auto no-scrollbar">
-                {[
-                  { key: 'open', label: 'Chưa xử lý' },
-                  { key: 'pre_sale', label: 'Hỏi trước mua' },
-                  { key: 'ticket_holder', label: 'Đã mua vé' },
-                ].map((chip) => {
-                  const isChipActive = recentFilter === chip.key;
-                  return (
-                    <button
-                      key={chip.key}
-                      type="button"
-                      onClick={() => setRecentFilter(isChipActive ? 'all' : chip.key)}
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold transition cursor-pointer border ${
-                        isChipActive
-                          ? 'bg-[#0066ff] text-white border-[#0066ff] shadow-2xs'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0066ff] dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700'
-                      }`}
-                    >
-                      {chip.label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
 
             {/* Conversation Items List */}
             <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 no-scrollbar">
-              {showAiEntry && <AiChatTabEntry active={aiOpen} onSelect={handleSelectAi} />}
+              {showAiEntry && roleTargetTab === 'all' && <AiChatTabEntry active={aiOpen} onSelect={handleSelectAi} />}
               {isLoadingList && conversations.length === 0 ? (
                 <div className="py-12 text-center text-slate-400">
                   <RotateCw className="h-6 w-6 mx-auto mb-2 animate-spin text-[#0066ff]" />
@@ -2468,16 +2643,24 @@ const ChatPage = ({ role: propRole }) => {
                 <div className="py-10 px-4 text-center text-slate-400 space-y-2">
                   <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-30 text-[#0066ff]" />
                   <p className="text-xs font-medium">
-                    {recentFilter === 'unread'
+                    {onlyUnread
                       ? 'Không có cuộc trò chuyện chưa đọc nào'
-                      : recentFilter === 'pinned'
+                      : onlyPinned
                       ? 'Chưa có cuộc trò chuyện nào được ghim'
-                      : recentFilter === 'open'
+                      : subFilterChip === 'open'
                       ? 'Không có yêu cầu hỗ trợ sự kiện nào đang chờ xử lý'
-                      : recentFilter === 'pre_sale'
+                      : subFilterChip === 'pre_sale'
                       ? 'Chưa có câu hỏi tư vấn trước khi mua vé nào'
-                      : recentFilter === 'ticket_holder'
+                      : subFilterChip === 'ticket_holder'
                       ? 'Chưa có hội thoại nào từ khách đã mua vé'
+                      : subFilterChip === 'inquiry'
+                      ? 'Chưa có đối tác nào đang trao đổi'
+                      : subFilterChip === 'booked'
+                      ? 'Chưa có hợp đồng nào đã đặt cọc'
+                      : roleTargetTab === 'attendee'
+                      ? 'Chưa có cuộc trò chuyện nào với khách tham gia'
+                      : roleTargetTab === 'vendor'
+                      ? 'Chưa có cuộc trò chuyện nào với đối tác cung cấp'
                       : 'Chưa có cuộc trò chuyện nào'}
                   </p>
                   {hasMoreConversations && (
@@ -2500,25 +2683,27 @@ const ChatPage = ({ role: propRole }) => {
                       <div
                         key={conv.id}
                         onClick={() => handleSelectConv(conv.id)}
-                        className={`group relative flex items-center gap-3 rounded-2xl p-2.5 cursor-pointer transition ${
+                        className={`group relative flex items-center gap-2.5 rounded-xl p-2.5 cursor-pointer transition-all border ${
                           isActive
-                            ? 'bg-[#0066ff] text-white shadow-md shadow-blue-500/25'
-                            : 'bg-transparent text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/60'
+                            ? 'bg-blue-50/90 border-[#0066ff]/40 shadow-xs dark:bg-blue-950/40 dark:border-blue-700/60'
+                            : 'bg-white border-transparent hover:bg-slate-50/90 hover:border-slate-200/80 dark:bg-slate-900 dark:border-transparent dark:hover:bg-slate-800/60'
                         }`}
                       >
+                        {/* Active Indicator Bar on Left */}
+                        {isActive && (
+                          <span className="absolute left-0 top-2 bottom-2 w-1 bg-[#0066ff] rounded-r-full" />
+                        )}
+
                         <div className="relative shrink-0">
                           <img
                             src={conv.partnerAvatar}
                             alt={conv.partnerName}
-                            className="h-10 w-10 rounded-full object-cover ring-2 ring-white/20"
+                            className="h-10 w-10 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700"
                           />
                           {conv.partnerOnline && (
                             <span
-                              className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 ${
-                                isActive
-                                  ? 'border-[#0066ff] bg-emerald-400'
-                                  : 'border-white bg-emerald-500 dark:border-slate-900'
-                              }`}
+                              className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-900"
+                              title="Đang trực tuyến"
                             />
                           )}
                         </div>
@@ -2526,124 +2711,88 @@ const ChatPage = ({ role: propRole }) => {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-1">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <h4
-                                className={`text-xs font-bold truncate ${
-                                  isActive ? 'text-white' : 'text-slate-900 dark:text-white'
-                                }`}
-                              >
+                              <h4 className="text-xs font-bold truncate text-slate-900 dark:text-white">
                                 {conv.partnerName}
                               </h4>
                               {conv.isPinned && (
-                                <Pin
-                                  className={`h-3 w-3 shrink-0 -rotate-45 ${
-                                    isActive ? 'text-white fill-white' : 'text-[#0066ff] fill-[#0066ff]'
-                                  }`}
-                                />
+                                <Pin className="h-3 w-3 shrink-0 -rotate-45 text-[#0066ff] fill-[#0066ff]" />
                               )}
                               {conv.muted && (
-                                <BellOff
-                                  className={`h-3 w-3 shrink-0 ${
-                                    isActive ? 'text-blue-200' : 'text-slate-400'
-                                  }`}
-                                />
+                                <BellOff className="h-3 w-3 shrink-0 text-slate-400" />
                               )}
                             </div>
+                            <span className="text-[10px] shrink-0 text-slate-400 font-medium">
+                              {conv.lastMessageTime}
+                            </span>
                           </div>
 
                           {/* Context subtitle / Badge */}
                           <div className="flex items-center gap-1 mt-0.5 flex-wrap">
                             {conv.partnerBadge === 'TICKET_HOLDER' && (
-                              <span
-                                className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 ${
-                                  isActive
-                                    ? 'bg-emerald-400/25 text-emerald-100'
-                                    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                }`}
-                              >
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/60 dark:text-emerald-300">
                                 Đã mua vé
                               </span>
                             )}
                             {conv.partnerBadge === 'PRE_SALE' && (
-                              <span
-                                className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 ${
-                                  isActive
-                                    ? 'bg-amber-400/25 text-amber-100'
-                                    : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                                }`}
-                              >
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-950/60 dark:text-amber-300">
                                 Hỏi trước mua
                               </span>
                             )}
                             {conv.contextType === 'EVENT' && conv.handlingStatus === 'RESOLVED' && (
-                              <span
-                                className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 ${
-                                  isActive
-                                    ? 'bg-white/20 text-white'
-                                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                                }`}
-                              >
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200">
                                 Đã giải quyết
                               </span>
                             )}
+                            {conv.contextType === 'EVENT' && conv.handlingStatus === 'OPEN' && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 bg-rose-50 text-rose-700 border border-rose-200/60 dark:bg-rose-950/60 dark:text-rose-300">
+                                Chưa xử lý
+                              </span>
+                            )}
+                            {(conv.contextType === 'SERVICE' || conv.contextType === 'BOOKING') && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md shrink-0 bg-blue-50 text-blue-700 border border-blue-200/60 dark:bg-blue-950/60 dark:text-blue-300">
+                                {conv.contractStatus || 'Dịch vụ'}
+                              </span>
+                            )}
                             {conv.title && (
-                              <span
-                                className={`text-[10px] truncate ${
-                                  isActive ? 'text-blue-100/90' : 'text-slate-500 dark:text-slate-400'
-                                }`}
-                              >
+                              <span className="text-[10px] truncate text-slate-500 dark:text-slate-400">
                                 {conv.title}
                               </span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1.5 mt-0.5">
+                          <div className="flex items-center justify-between gap-1.5 mt-0.5">
                             <p
                               className={`text-[11px] truncate flex-1 ${
                                 typingByConv[conv.id]
-                                  ? isActive
-                                    ? 'text-emerald-200 italic font-medium'
-                                    : 'text-[#0066ff] dark:text-blue-400 italic font-medium'
-                                  : isActive
-                                  ? 'text-blue-100'
+                                  ? 'text-[#0066ff] dark:text-blue-400 italic font-medium'
                                   : conv.unreadCount > 0
-                                  ? 'font-semibold text-slate-800 dark:text-slate-100'
-                                  : 'text-slate-400'
+                                  ? 'font-semibold text-slate-900 dark:text-slate-100'
+                                  : 'text-slate-500 dark:text-slate-400'
                               }`}
                             >
                               {typingByConv[conv.id] ? 'Đang nhập tin nhắn...' : conv.lastMessageSnippet}
                             </p>
-                            <span
-                              className={`text-[10px] shrink-0 ${
-                                isActive ? 'text-blue-100' : 'text-slate-400'
-                              }`}
-                            >
-                              {conv.lastMessageTime}
-                            </span>
-                          </div>
-                        </div>
 
-                        <div className="shrink-0 flex items-center gap-1">
-                          {conv.unreadCount > 0 && !isActive && (
-                            <span className="min-w-[18px] h-4.5 px-1 rounded-full bg-[#0066ff] text-white text-[10px] font-bold flex items-center justify-center">
-                              {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={(e) => handleTogglePin(conv.id, e)}
-                            className={`p-1 rounded-lg transition cursor-pointer ${
-                              conv.isPinned
-                                ? isActive
-                                  ? 'text-white hover:bg-white/20'
-                                  : 'text-[#0066ff] hover:bg-blue-50 dark:hover:bg-slate-800'
-                                : isActive
-                                ? 'text-white/70 hover:text-white hover:bg-white/20'
-                                : 'text-slate-300 hover:text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-slate-100 dark:hover:bg-slate-800'
-                            }`}
-                            title={conv.isPinned ? 'Bỏ ghim cuộc trò chuyện' : 'Ghim cuộc trò chuyện'}
-                          >
-                            <Pin className={`h-3.5 w-3.5 -rotate-45 ${conv.isPinned ? 'fill-current' : ''}`} />
-                          </button>
+                            <div className="shrink-0 flex items-center gap-1">
+                              {conv.unreadCount > 0 && (
+                                <span className="min-w-[18px] h-4.5 px-1 rounded-full bg-[#0066ff] text-white text-[10px] font-bold flex items-center justify-center">
+                                  {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(e) => handleTogglePin(conv.id, e)}
+                                className={`p-1 rounded-lg transition cursor-pointer ${
+                                  conv.isPinned
+                                    ? 'text-[#0066ff] hover:bg-blue-50 dark:hover:bg-slate-800'
+                                    : 'text-slate-300 hover:text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                }`}
+                                title={conv.isPinned ? 'Bỏ ghim cuộc trò chuyện' : 'Ghim cuộc trò chuyện'}
+                              >
+                                <Pin className={`h-3.5 w-3.5 -rotate-45 ${conv.isPinned ? 'fill-current' : ''}`} />
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     );

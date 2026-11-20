@@ -81,7 +81,7 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
       { path: "/organizer/dashboard", label: "Tổng quan" },
       { path: "/organizer/events", label: "Quản lý Sự kiện" },
       { path: "/organizer/services", label: "Chợ Dịch Vụ Sự Kiện" },
-      { path: "/organizer/chat", label: "Tin nhắn & Trao đổi với Vendor" },
+      { path: "/organizer/chat", label: "Hộp thư & Trao đổi" },
       { path: "/organizer/attendees", label: "Danh sách Khách mời" },
       { path: "/organizer/schedule", label: "Quản lý Dòng thời gian" },
       { path: "/organizer/timeline", label: "Quản lý Lịch trình" },
@@ -155,7 +155,7 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               type="button"
               onClick={() => navigate('/organizer/chat')}
               className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all relative cursor-pointer"
-              title="Tin nhắn & Trao đổi với Vendor"
+              title="Hộp thư & Trao đổi"
             >
               <MessageSquare className="w-5 h-5 text-slate-600 dark:text-slate-400" />
               {chatUnreadCount > 0 && (
