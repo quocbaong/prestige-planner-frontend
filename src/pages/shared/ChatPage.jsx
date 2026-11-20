@@ -2909,39 +2909,10 @@ const ChatPage = ({ role: propRole }) => {
 
                   {/* Right Action Buttons */}
                   <div className="flex items-center gap-1.5 text-slate-500 shrink-0">
-                    {currentRole === 'ORGANIZER' && activeConversation.contextType === 'EVENT' && (
-                      <button
-                        type="button"
-                        disabled={isUpdatingHandlingStatus}
-                        onClick={() =>
-                          handleUpdateHandlingStatus(
-                            activeConversation.handlingStatus === 'RESOLVED' ? 'OPEN' : 'RESOLVED'
-                          )
-                        }
-                        className={`hidden sm:inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer border ${
-                          activeConversation.handlingStatus === 'RESOLVED'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                            : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-[#0066ff] hover:text-white hover:border-[#0066ff] dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
-                        }`}
-                        title={
-                          activeConversation.handlingStatus === 'RESOLVED'
-                            ? 'Bấm để mở lại yêu cầu hỗ trợ'
-                            : 'Đánh dấu yêu cầu hỗ trợ này đã được giải quyết'
-                        }
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>
-                          {activeConversation.handlingStatus === 'RESOLVED'
-                            ? 'Đã giải quyết'
-                            : 'Đánh dấu Đã giải quyết'}
-                        </span>
-                      </button>
-                    )}
-
                     <button
                       type="button"
                       onClick={() => handleToggleMute(activeConversation.id)}
-                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg transition cursor-pointer ${
                         activeConversation.muted
                           ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400'
                           : 'hover:bg-slate-100 hover:text-[#0066ff] dark:hover:bg-slate-800'
@@ -2954,7 +2925,7 @@ const ChatPage = ({ role: propRole }) => {
                     <button
                       type="button"
                       onClick={() => setIsDetailSidebarOpen(!isDetailSidebarOpen)}
-                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg transition cursor-pointer ${
                         isDetailSidebarOpen
                           ? 'bg-blue-50 text-[#0066ff] dark:bg-blue-950/60 dark:text-blue-400'
                           : 'hover:bg-slate-100 hover:text-[#0066ff] dark:hover:bg-slate-800'
