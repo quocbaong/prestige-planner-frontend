@@ -128,35 +128,35 @@ const FeedbackPage = () => {
   const maxTrendCount = Math.max(...currentTrends.map(t => t.count), 1);
 
   return (
-    <div className="p-8 bg-[#f8fafc] min-h-full font-sans animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="max-w-[1400px] mx-auto space-y-8">
-
-        {/* Header section with Dynamic Search Input */}
-        <div className="flex justify-between items-center">
-          <div className="max-w-md">
-            <span className="text-xs font-black text-primary uppercase tracking-widest">Hệ thống</span>
-            <h1 className="text-3xl font-extrabold text-slate-800 tracking-tight mt-1 flex items-center gap-2">
-              Kiểm Duyệt Phản Hồi
-            </h1>
-          </div>
-
-          <div className="relative w-80">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm kiếm phản hồi..."
-              className="w-full bg-white border border-slate-200 rounded-lg py-2.5 pl-12 pr-4 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all placeholder:text-slate-400"
-            />
-            <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-          </div>
+    <div className="max-w-[1400px] mx-auto space-y-6 font-sans animate-in fade-in duration-500">
+      {/* Header section with Dynamic Search Input */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight flex items-center gap-2 font-headline">
+            Kiểm Duyệt Phản Hồi
+          </h1>
+          <p className="text-sm text-slate-500 mt-1 font-medium">
+            Theo dõi và kiểm duyệt đánh giá, phân tích cảm xúc và xử lý phản ánh từ người dùng
+          </p>
         </div>
 
-        {/* Top Analysis Section */}
-        <div className="grid grid-cols-12 gap-8">
+        <div className="relative w-full sm:w-80">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm kiếm phản hồi..."
+            className="w-full bg-white border border-slate-200 rounded-xl py-2.5 pl-12 pr-4 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all placeholder:text-slate-400 shadow-2xs"
+          />
+          <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+        </div>
+      </div>
 
-          {/* Sentiment Analysis Card */}
-          <div className="col-span-12 lg:col-span-4 bg-white rounded-[32px] p-8 shadow-sm border border-slate-100 flex flex-col justify-between">
+      {/* Top Analysis Section */}
+      <div className="grid grid-cols-12 gap-8">
+
+        {/* Sentiment Analysis Card */}
+        <div className="col-span-12 lg:col-span-4 bg-white rounded-2xl p-8 shadow-sm border border-slate-100 flex flex-col justify-between">
             <div className="flex items-center gap-2 mb-6">
               <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
                  <TrendingUp className="w-5 h-5" />
@@ -198,7 +198,7 @@ const FeedbackPage = () => {
           </div>
 
           {/* Issue Trends Chart Card */}
-          <div className="col-span-12 lg:col-span-8 bg-white rounded-[32px] p-8 shadow-sm border border-slate-100">
+          <div className="col-span-12 lg:col-span-8 bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-2">
                 <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600">
@@ -285,18 +285,18 @@ const FeedbackPage = () => {
             </div>
 
             {loading ? (
-              <div className="bg-white rounded-[40px] p-16 shadow-sm border border-slate-100 flex flex-col items-center justify-center gap-4">
+              <div className="bg-white rounded-2xl p-16 shadow-sm border border-slate-100 flex flex-col items-center justify-center gap-4">
                 <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
                 <p className="text-sm font-bold text-slate-400">Đang tải luồng phản hồi...</p>
               </div>
             ) : filteredItems.length === 0 ? (
-              <div className="bg-white rounded-[40px] p-16 shadow-sm border border-slate-100 text-center">
+              <div className="bg-white rounded-2xl p-16 shadow-sm border border-slate-100 text-center">
                 <p className="text-slate-400 font-bold">Không tìm thấy phản hồi nào!</p>
               </div>
             ) : (
               <div className="space-y-4">
                 {filteredItems.map((item) => (
-                  <div key={item.id} className="bg-white rounded-[40px] p-8 shadow-sm border border-slate-100 transition-all hover:border-primary/20 group">
+                  <div key={item.id} className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-100 transition-all hover:border-primary/20 group">
                     <div className="flex items-start justify-between mb-6">
                        <div className="flex gap-4">
                           <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-primary/10 bg-slate-100">
@@ -408,7 +408,7 @@ const FeedbackPage = () => {
           <div className="col-span-12 lg:col-span-4 space-y-8">
 
             {/* Communication Log */}
-            <div className="bg-white rounded-[40px] p-8 shadow-sm border border-slate-100">
+            <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100">
                <h3 className="text-lg font-extrabold text-slate-800 mb-6 flex items-center gap-2">
                   Nhật ký Giao tiếp
                </h3>
@@ -434,7 +434,7 @@ const FeedbackPage = () => {
                            </div>
                            {idx < logs.length - 1 && <div className="w-[2px] h-full bg-slate-50 my-2"></div>}
                         </div>
-                        <div className="bg-slate-50/80 rounded-3xl p-5 hover:bg-slate-50 transition-all flex-1">
+                        <div className="bg-slate-50/80 rounded-xl p-5 hover:bg-slate-50 transition-all flex-1">
                            <p className={`text-xs font-black mb-2 uppercase tracking-wider ${
                              log.logType === 'alert' ? 'text-red-600' :
                              log.logType === 'system' ? 'text-slate-800' : 'text-primary'
@@ -472,12 +472,11 @@ const FeedbackPage = () => {
           </div>
 
         </div>
-      </div>
 
       {/* MODAL DIALOG - CUSTOM OVERLAY FOR INTERACTIVE ACTION */}
       {showModal && selectedItem && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-[32px] w-full max-w-lg p-8 shadow-2xl relative animate-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-2xl w-full max-w-lg p-8 shadow-2xl relative animate-in zoom-in-95 duration-200">
             <button
               onClick={() => { setShowModal(false); setSelectedItem(null); }}
               className="absolute right-6 top-6 p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-50 rounded-xl transition-all"

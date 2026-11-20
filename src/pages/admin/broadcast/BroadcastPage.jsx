@@ -237,8 +237,7 @@ const BroadcastPage = () => {
   const monthNames = ["Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6", "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12"];
 
   return (
-    <div className="p-8 bg-[#f8fafc] min-h-full font-sans animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="max-w-[1400px] mx-auto">
+    <div className="max-w-[1400px] mx-auto font-sans animate-in fade-in duration-500">
 
         {/* Header Title Section */}
         <div className="mb-8 max-w-2xl">
@@ -695,7 +694,6 @@ const BroadcastPage = () => {
 
         </div>
       </div>
-    </div>
   );
 };
 

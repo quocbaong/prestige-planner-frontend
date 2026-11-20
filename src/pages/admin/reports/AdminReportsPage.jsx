@@ -469,7 +469,7 @@ const AdminReportsPage = () => {
   };
 
   return (
-    <div className="p-8 max-w-[1600px] mx-auto animate-in fade-in duration-700">
+    <div className="max-w-[1600px] mx-auto animate-in fade-in duration-700">
       {/* Toast Notification */}
       <AnimatePresence>
         {toast.visible && (

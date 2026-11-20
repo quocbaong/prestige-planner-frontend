@@ -369,7 +369,7 @@ const GlobalEventsPage = () => {
   };
 
   return (
-    <div className="p-6 sm:p-8 space-y-8 bg-[#f8fafc] min-h-screen font-sans animate-in fade-in duration-500">
+    <div className="space-y-8 font-sans animate-in fade-in duration-500">
       {/* Header Banner */}
       <section className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 p-6 text-white shadow-xl sm:p-8">
         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
