@@ -229,11 +229,6 @@ const VendorDashboardPage = () => {
 
         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.15em] text-indigo-100 backdrop-blur-md">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
-              <span>Cổng Đối Tác Cung Ứng</span>
-            </div>
-
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl text-white">
               Chào mừng trở lại, <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-100 to-sky-200">{user?.fullName || 'Đối Tác Vendor'}</span>
             </h1>
