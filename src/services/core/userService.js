@@ -7,6 +7,7 @@ export const userService = {
   getBankAccount: () => api.get('/users/me/bank-account'),
   updateBankAccount: (data) => api.put('/users/me/bank-account', data),
   toggleUserVerification: (id, verified) => api.patch(`/users/${id}/verification`, null, { params: { verified } }),
+  grantRole: (id, role) => api.patch(`/admin/users/${id}/role`, { role }),
   updateUserStatus: (id, status) => api.patch(`/users/${id}/status`, { status }),
 };
 

@@ -219,6 +219,24 @@ const UserManagementPage = () => {
     setTimeout(() => setToast(prev => ({ ...prev, visible: false })), 3500);
   };
 
+  // The role is a claim of the access token, so auth-service changes it and signs the user out
+  // everywhere; they get the new dashboard at their next login.
+  const [grantingRole, setGrantingRole] = useState(null);
+  const handleGrantRole = async (role) => {
+    if (!selectedUser || grantingRole) return;
+    setGrantingRole(role);
+    try {
+      await userService.grantRole(selectedUser.id, role);
+      setUsers(prev => prev.map(u => u.id === selectedUser.id ? { ...u, role } : u));
+      setSelectedUser(prev => ({ ...prev, role }));
+      showToast(`Đã nâng cấp ${selectedUser.fullName || selectedUser.email} thành ${role}. Người dùng cần đăng nhập lại.`);
+    } catch (error) {
+      showToast(error.apiError?.message || 'Nâng cấp vai trò thất bại, vui lòng thử lại.', 'error');
+    } finally {
+      setGrantingRole(null);
+    }
+  };
+
   // Fetch users from API with fallback to seeded dataset
   const fetchUsers = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
@@ -407,6 +425,13 @@ const UserManagementPage = () => {
             Nhà tổ chức
           </span>
         );
+      case 'VENDOR':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <Building2 className="w-3.5 h-3.5 text-emerald-600" />
+            Đối tác dịch vụ
+          </span>
+        );
       case 'ATTENDEE':
       default:
         return (
@@ -585,6 +610,7 @@ const UserManagementPage = () => {
               { id: 'ALL', label: 'Tất cả' },
               { id: 'ADMIN', label: 'Admin' },
               { id: 'ORGANIZER', label: 'Nhà tổ chức' },
+              { id: 'VENDOR', label: 'Đối tác' },
               { id: 'ATTENDEE', label: 'Khách tham gia' },
             ].map(tab => (
               <button
@@ -1030,60 +1056,22 @@ const UserManagementPage = () => {
                     <div className="flex items-center gap-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => {
-                          const updatedRole = 'ORGANIZER';
-                          setUsers(prev => prev.map(u => u.id === selectedUser.id ? { ...u, role: updatedRole } : u));
-                          setSelectedUser(prev => ({ ...prev, role: updatedRole }));
-                          try {
-                            const reqKey = `prestige_upgrade_request_${selectedUser.id}`;
-                            const reqData = {
-                              id: 'REQ-' + Math.floor(100000 + Math.random() * 900000),
-                              userId: selectedUser.id,
-                              userName: selectedUser.fullName,
-                              userEmail: selectedUser.email,
-                              targetRole: updatedRole,
-                              status: 'APPROVED',
-                              submittedAt: new Date().toISOString(),
-                              approvedAt: new Date().toISOString(),
-                              adminNote: 'Admin đã thẩm định và phê duyệt quyền Nhà tổ chức sự kiện (ORGANIZER) thành công!'
-                            };
-                            localStorage.setItem(reqKey, JSON.stringify(reqData));
-                          } catch(e) {}
-                          showToast(`Đã nâng cấp quyền cho ${selectedUser.fullName || selectedUser.email} thành ORGANIZER!`);
-                        }}
+                        onClick={() => handleGrantRole('ORGANIZER')}
+                        disabled={!!grantingRole}
                         className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Building2 className="w-3.5 h-3.5" />
-                        <span>Duyệt làm ORGANIZER</span>
+                        <span>{grantingRole === 'ORGANIZER' ? 'Đang duyệt...' : 'Duyệt làm ORGANIZER'}</span>
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => {
-                          const updatedRole = 'VENDOR';
-                          setUsers(prev => prev.map(u => u.id === selectedUser.id ? { ...u, role: updatedRole } : u));
-                          setSelectedUser(prev => ({ ...prev, role: updatedRole }));
-                          try {
-                            const reqKey = `prestige_upgrade_request_${selectedUser.id}`;
-                            const reqData = {
-                              id: 'REQ-' + Math.floor(100000 + Math.random() * 900000),
-                              userId: selectedUser.id,
-                              userName: selectedUser.fullName,
-                              userEmail: selectedUser.email,
-                              targetRole: updatedRole,
-                              status: 'APPROVED',
-                              submittedAt: new Date().toISOString(),
-                              approvedAt: new Date().toISOString(),
-                              adminNote: 'Admin đã thẩm định và phê duyệt quyền Đối tác dịch vụ (VENDOR) thành công!'
-                            };
-                            localStorage.setItem(reqKey, JSON.stringify(reqData));
-                          } catch(e) {}
-                          showToast(`Đã nâng cấp quyền cho ${selectedUser.fullName || selectedUser.email} thành VENDOR!`);
-                        }}
+                        onClick={() => handleGrantRole('VENDOR')}
+                        disabled={!!grantingRole}
                         className="flex-1 py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Building2 className="w-3.5 h-3.5" />
-                        <span>Duyệt làm VENDOR</span>
+                        <span>{grantingRole === 'VENDOR' ? 'Đang duyệt...' : 'Duyệt làm VENDOR'}</span>
                       </button>
                     </div>
                   </div>
