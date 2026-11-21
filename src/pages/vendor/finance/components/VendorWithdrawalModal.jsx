@@ -172,7 +172,7 @@ export const VendorWithdrawalModal = ({
           {step === 1 && (
             <div className="space-y-4">
               {/* Thẻ số dư khả dụng */}
-              <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 flex items-center justify-between">
+              <div className="rounded-none border border-indigo-100 bg-indigo-50/50 p-4 flex items-center justify-between">
                 <div>
                   <span className="text-xs font-semibold text-slate-600 block">Số dư ví khả dụng:</span>
                   <span className="text-xl font-black text-indigo-600">{formatCurrency(numBalance)}</span>
@@ -213,7 +213,7 @@ export const VendorWithdrawalModal = ({
               </div>
 
               {/* Thông tin tài khoản thụ hưởng */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div className="rounded-none border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Tài khoản ngân hàng thụ hưởng
@@ -251,13 +251,13 @@ export const VendorWithdrawalModal = ({
           {/* BƯỚC 2: XÁC NHẬN LỆNH RÚT */}
           {step === 2 && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-center">
+              <div className="rounded-none border border-amber-200 bg-amber-50/60 p-4 text-center">
                 <span className="text-xs font-semibold text-slate-600 block">Số tiền yêu cầu rút:</span>
                 <span className="text-2xl font-black text-slate-900">{formatCurrency(numAmount)}</span>
                 <span className="text-xs text-emerald-600 font-bold block mt-1">Phí rút tiền: 0 đ (Miễn phí)</span>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
+              <div className="rounded-none border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
                 <div className="flex justify-between py-1 border-b border-slate-200/60">
                   <span className="text-slate-500">Người nhận:</span>
                   <strong className="text-slate-900 uppercase">{bankOwner}</strong>
