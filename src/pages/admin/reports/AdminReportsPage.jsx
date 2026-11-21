@@ -508,11 +508,7 @@ const AdminReportsPage = () => {
             <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#0066ff] to-blue-700 shadow-md shadow-blue-500/25 flex items-center justify-center text-white shrink-0">
               <TrendingUp className="w-6 h-6" />
             </div>
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#0066ff] border border-blue-100/80">
-                <Sparkles className="w-3.5 h-3.5 text-[#0066ff]" />
-                <span>Phân hệ Báo cáo & Phân tích</span>
-              </div>
+            <div>
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                 Báo cáo & Phân tích Hệ thống
               </h1>
