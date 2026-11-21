@@ -47,6 +47,13 @@ const resolveCategoryName = (cat) => {
   if (c === 'ART') return 'Nghệ thuật';
   if (c === 'EDUCATION') return 'Giáo dục';
   if (c === 'SPORTS') return 'Thể thao';
+  if (c === 'ENTERTAINMENT') return 'Giải trí';
+  if (c === 'WORKSHOP') return 'Hội thảo';
+  if (c === 'CONFERENCE') return 'Hội nghị';
+  if (c === 'SEMINAR') return 'Tọa đàm';
+  if (c === 'COMMUNITY') return 'Cộng đồng';
+  if (c === 'NETWORKING') return 'Giao lưu';
+  if (c === 'OTHER' || c === 'OTHERS') return 'Khác';
   return cat;
 };
 
@@ -851,39 +858,49 @@ const AdminReportsPage = () => {
                     </p>
                   </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                <div className="w-full">
+                  <table className="w-full text-left border-collapse table-fixed">
                     <thead>
-                      <tr className="bg-slate-50/50 border-b border-slate-100">
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        <th className="w-[36%] px-4 py-3 text-left whitespace-nowrap">
                           Tên đơn vị đối tác
                         </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest text-center">
+                        <th className="w-[16%] px-3 py-3 text-center whitespace-nowrap">
                           Số sự kiện đã tạo
                         </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                        <th className="w-[18%] px-3 py-3 text-center whitespace-nowrap">
                           Tổng doanh thu hợp đồng/vé
                         </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                        <th className="w-[18%] px-3 py-3 text-center whitespace-nowrap">
                           Hoa hồng góp về (10%)
                         </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                        <th className="w-[12%] px-3 py-3 text-center whitespace-nowrap">
                           Đánh giá chung
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-50">
+                    <tbody className="divide-y divide-slate-100">
                       {topOrganizers.map((org) => (
-                        <tr key={org.id} className="hover:bg-slate-50/40 transition-colors">
-                          <td className="px-6 py-4 font-bold text-slate-900 flex items-center gap-2.5">
-                            <Building2 className="w-4 h-4 text-indigo-500 shrink-0" />
-                            {org.name}
+                        <tr key={org.id} className="hover:bg-slate-50/60 transition-colors">
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="flex items-center gap-2 max-w-full">
+                              <Building2 className="w-4 h-4 text-indigo-500 shrink-0" />
+                              <span className="font-bold text-slate-900 text-xs sm:text-sm truncate" title={org.name}>
+                                {org.name}
+                              </span>
+                            </div>
                           </td>
-                          <td className="px-6 py-4 text-center font-bold text-indigo-600">{org.eventsCount}</td>
-                          <td className="px-6 py-4 font-bold text-slate-800">{org.totalSales}</td>
-                          <td className="px-6 py-4 font-black text-emerald-600">{org.commission}</td>
-                          <td className="px-6 py-4">
-                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 px-3 py-1 rounded-xl font-bold text-xs">
+                          <td className="px-3 py-3 text-center font-bold text-indigo-600 text-xs sm:text-sm whitespace-nowrap">
+                            {org.eventsCount}
+                          </td>
+                          <td className="px-3 py-3 text-center font-bold text-slate-800 text-xs sm:text-sm whitespace-nowrap">
+                            {org.totalSales}
+                          </td>
+                          <td className="px-3 py-3 text-center font-bold text-emerald-600 text-xs sm:text-sm whitespace-nowrap">
+                            {org.commission}
+                          </td>
+                          <td className="px-3 py-3 text-center whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/60 px-2.5 py-0.5 rounded-md font-bold text-[11px]">
                               ★ {org.rating}
                             </span>
                           </td>
@@ -987,64 +1004,99 @@ const AdminReportsPage = () => {
                     </p>
                   </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50/50 border-b border-slate-100">
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Tiêu đề Sự kiện
-                        </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Danh mục
-                        </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Quy mô người tham gia
-                        </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Doanh thu đạt được
-                        </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Đánh giá sao
-                        </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Trạng thái
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-50">
-                      {topEvents.map((evt, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50/40 transition-colors">
-                          <td className="px-6 py-4 font-bold text-slate-900">{evt.name}</td>
-                          <td className="px-6 py-4">
-                            <span className="bg-slate-100 text-slate-700 px-3 py-1 rounded-xl font-bold text-xs">
-                              {evt.category}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 font-bold text-indigo-600">
-                            {evt.ticketsSold.toLocaleString('vi-VN')} khách
-                          </td>
-                          <td className="px-6 py-4 font-bold text-slate-800">{evt.revenue}</td>
-                          <td className="px-6 py-4 text-amber-500 font-bold">★ {evt.rating}</td>
-                          <td className="px-6 py-4">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
-                                evt.status === 'Hoàn tất'
-                                  ? 'bg-emerald-50 text-emerald-600'
-                                  : 'bg-blue-50 text-blue-600'
-                              }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  evt.status === 'Hoàn tất' ? 'bg-emerald-500' : 'bg-blue-500'
-                                }`}
-                              />
-                              {evt.status}
-                            </span>
-                          </td>
+                <div className="w-full">
+                  {topEvents.length === 0 ? (
+                    <div className="py-12 text-center text-xs text-slate-400">
+                      <Calendar className="w-10 h-10 text-slate-300 mx-auto mb-2 opacity-80" />
+                      <p className="font-bold text-slate-700 text-sm">Chưa có sự kiện nào</p>
+                      <p className="mt-1 text-slate-400">Danh sách sẽ hiển thị khi có sự kiện được phát hành trên hệ thống.</p>
+                    </div>
+                  ) : (
+                    <table className="w-full text-left border-collapse table-fixed">
+                      <thead>
+                        <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          <th className="w-[32%] px-4 py-3 text-left whitespace-nowrap">
+                            Tiêu đề Sự kiện
+                          </th>
+                          <th className="w-[14%] px-3 py-3 text-center whitespace-nowrap">
+                            Danh mục
+                          </th>
+                          <th className="w-[15%] px-3 py-3 text-center whitespace-nowrap">
+                            Quy mô người tham gia
+                          </th>
+                          <th className="w-[15%] px-3 py-3 text-center whitespace-nowrap">
+                            Doanh thu đạt được
+                          </th>
+                          <th className="w-[11%] px-2 py-3 text-center whitespace-nowrap">
+                            Đánh giá sao
+                          </th>
+                          <th className="w-[13%] px-3 py-3 text-center whitespace-nowrap">
+                            Trạng thái
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {topEvents.map((evt, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <p className="font-bold text-slate-900 text-xs sm:text-sm truncate" title={evt.name}>
+                                {evt.name}
+                              </p>
+                            </td>
+                            <td className="px-3 py-3 text-center whitespace-nowrap">
+                              <span
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-md font-semibold text-[11px] bg-slate-100 text-slate-700 border border-slate-200/60 whitespace-nowrap max-w-full truncate"
+                                title={evt.category}
+                              >
+                                {evt.category}
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-center whitespace-nowrap">
+                              <span className="font-bold text-indigo-600 text-xs sm:text-sm">
+                                {evt.ticketsSold.toLocaleString('vi-VN')} khách
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-center whitespace-nowrap">
+                              <span className="font-bold text-slate-800 text-xs sm:text-sm">
+                                {evt.revenue}
+                              </span>
+                            </td>
+                            <td className="px-2 py-3 text-center whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1 text-amber-500 font-bold text-xs sm:text-sm">
+                                ★ {evt.rating}
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-center whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${
+                                  evt.status === 'Đã khóa'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : evt.status === 'Hoàn tất'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : evt.status === 'Đang diễn ra'
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200'
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    evt.status === 'Đã khóa'
+                                      ? 'bg-rose-500'
+                                      : evt.status === 'Hoàn tất'
+                                      ? 'bg-emerald-500'
+                                      : evt.status === 'Đang diễn ra'
+                                      ? 'bg-blue-500 animate-pulse'
+                                      : 'bg-slate-400'
+                                  }`}
+                                />
+                                <span>{evt.status}</span>
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
               </div>
             </div>
