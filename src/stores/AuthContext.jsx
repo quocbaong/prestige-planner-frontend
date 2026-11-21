@@ -154,21 +154,14 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // A failed save must reach the caller: each form shows its own error toast, and
+  // keeping the edit only in this browser would read as saved until the next reload.
   const updateUser = async (updatedData) => {
-    try {
-      const response = await userService.updateProfile(updatedData);
-      const updatedUser = response.data;
-      localStorage.setItem('user', JSON.stringify(updatedUser));
-      setUser(updatedUser);
-      return updatedUser;
-    } catch (error) {
-      console.warn('Backend updateProfile offline, updating local state:', error);
-      const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
-      const fallbackUser = { ...currentUser, ...updatedData };
-      localStorage.setItem('user', JSON.stringify(fallbackUser));
-      setUser(fallbackUser);
-      return fallbackUser;
-    }
+    const response = await userService.updateProfile(updatedData);
+    const updatedUser = response.data;
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+    setUser(updatedUser);
+    return updatedUser;
   };
 
   return (

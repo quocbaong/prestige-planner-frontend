@@ -39,9 +39,10 @@ const SettingsPage = () => {
   const { user, updateUser } = useAuth();
   const [activeTab, setActiveTab] = useState(user?.role === 'ORGANIZER' ? 'organizerProfile' : 'finance');
   const [loading, setLoading] = useState(true);
+  // An organizer's fullName is the company name; the person is stored as representative.
   const [organizerProfile, setOrganizerProfile] = useState({
-    companyName: user?.companyName || user?.businessName || '',
-    representative: user?.fullName || '',
+    companyName: user?.companyName || user?.businessName || user?.fullName || '',
+    representative: user?.representative || '',
     phone: user?.phone || '',
     email: user?.email || '',
     website: user?.website || '',
@@ -52,11 +53,11 @@ const SettingsPage = () => {
 
   useEffect(() => {
     if (user) {
-      const comp = user.companyName || user.businessName || '';
+      const comp = user.companyName || user.businessName || user.fullName || '';
       setOrganizerProfile((prev) => ({
         ...prev,
         companyName: comp,
-        representative: user.fullName || prev.representative,
+        representative: user.representative || prev.representative,
         phone: user.phone || prev.phone,
         email: user.email || prev.email,
         website: user.website || prev.website,

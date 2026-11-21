@@ -21,6 +21,7 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
 import { userService } from '@/services/core/userService';
+import { authService } from '@/services/core/authService';
 
 const navTabs = [
   { id: 'profile', label: 'Hồ sơ đơn vị tổ chức', icon: Building2 },
@@ -53,7 +54,8 @@ const OrganizerSettingsPage = () => {
   const [profileData, setProfileData] = useState({
     companyName: user?.companyName || user?.businessName || user?.fullName || '',
     businessName: user?.companyName || user?.businessName || user?.fullName || '',
-    representative: user?.fullName || '',
+    // An organizer's fullName is the company; the person is stored separately as representative.
+    representative: user?.representative || '',
     phone: user?.phone || '',
     email: user?.email || '',
     address: user?.address || '',
@@ -70,7 +72,7 @@ const OrganizerSettingsPage = () => {
         ...prev,
         companyName: comp,
         businessName: comp,
-        representative: user.fullName || prev.representative,
+        representative: user.representative || prev.representative,
         phone: user.phone ?? prev.phone,
         email: user.email ?? prev.email,
         address: user.address ?? prev.address,
@@ -144,6 +146,34 @@ const OrganizerSettingsPage = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    // The password tab changes only the password, through Auth; it used to fall through to the
+    // profile save below and report success while the password stayed the same.
+    if (activeTab === 'security') {
+      const { currentPassword, newPassword, confirmPassword } = passwordData;
+      if (!currentPassword || !newPassword) {
+        toast.error('Vui lòng nhập mật khẩu hiện tại và mật khẩu mới!');
+        return;
+      }
+      if (newPassword.length < 6) {
+        toast.error('Mật khẩu mới phải có ít nhất 6 ký tự!');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        toast.error('Mật khẩu xác nhận không khớp!');
+        return;
+      }
+      setSaving(true);
+      try {
+        await authService.changePassword(currentPassword, newPassword);
+        setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+        toast.success('Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.');
+      } catch (err) {
+        toast.error(err.apiError?.message || 'Đổi mật khẩu thất bại, vui lòng thử lại.');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     setSaving(true);
     try {
       if (activeTab === 'banking') {
