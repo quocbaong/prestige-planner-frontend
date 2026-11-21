@@ -6,6 +6,7 @@ import {
   ShoppingBag,
   MessageSquare,
   BarChart3,
+  Wallet,
   HelpCircle,
 } from 'lucide-react';
 import logo from '@/assets/logo.png';
@@ -103,6 +104,7 @@ const VendorSidebar = ({ isCollapsed = false }) => {
     { icon: ShoppingBag, label: 'Đơn hàng', path: '/vendor/orders' },
     { icon: MessageSquare, label: 'Tin nhắn', path: '/vendor/chat', badge: chatUnreadCount },
     { icon: BarChart3, label: 'Báo cáo', path: '/vendor/reports' },
+    { icon: Wallet, label: 'Tài chính', path: '/vendor/finance' },
     { icon: HelpCircle, label: 'Hỗ trợ', path: '/vendor/help' },
   ];
 

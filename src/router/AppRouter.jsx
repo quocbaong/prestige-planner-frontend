@@ -80,6 +80,7 @@ const VendorDashboardPage = lazyPage(() => import('@/pages/vendor/dashboard/Vend
 const VendorServicesPage = lazyPage(() => import('@/pages/vendor/services/VendorServicesPage'));
 const VendorOrdersPage = lazyPage(() => import('@/pages/vendor/orders/VendorOrdersPage'));
 const VendorReportsPage = lazyPage(() => import('@/pages/vendor/reports/VendorReportsPage'));
+const VendorFinancePage = lazyPage(() => import('@/pages/vendor/finance/VendorFinancePage'));
 const VendorSettingsPage = lazyPage(() => import('@/pages/vendor/settings/VendorSettingsPage'));
 const VendorChatPage = lazyPage(() => import('@/pages/vendor/chat/VendorChatPage'));
 const OrganizerChatPage = lazyPage(() => import('@/pages/organizer/chat/OrganizerChatPage'));
@@ -193,6 +194,7 @@ const AppRouter = () => {
           <Route path="services" element={<VendorServicesPage />} />
           <Route path="orders" element={<VendorOrdersPage />} />
           <Route path="reports" element={<VendorReportsPage />} />
+          <Route path="finance" element={<VendorFinancePage />} />
           <Route path="settings" element={<VendorSettingsPage />} />
           <Route path="help" element={<SupportPage />} />
           <Route path="notifications" element={<NotificationPage />} />
