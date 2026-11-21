@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
+import { authService } from '@/services/core/authService';
 
 const UserProfileModal = ({ isOpen, onClose, role }) => {
   const navigate = useNavigate();
@@ -62,9 +63,12 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
   // Sync state on open
   useEffect(() => {
     if (user && isOpen) {
-      const orgCompany = user.companyName || user.businessName || '';
+      // For an organizer the account's fullName IS the company name; the person's name is stored
+      // separately as representative, which is what this form's name box edits for that role.
+      const isOrganizer = currentRole === 'ORGANIZER';
+      const orgCompany = user.companyName || user.businessName || (isOrganizer ? user.fullName : '') || '';
       setFormData({
-        fullName: user.fullName || '',
+        fullName: (isOrganizer ? user.representative : user.fullName) || '',
         email: user.email || '',
         phone: user.phone || '',
         address: user.address || '',
@@ -149,7 +153,12 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
   const handleSave = async (e) => {
     e.preventDefault();
 
-    if (modalTab === 'security' && formData.newPassword) {
+    // The security tab only changes the password, through Auth; the profile tab only saves the profile.
+    if (modalTab === 'security') {
+      if (!formData.currentPassword || !formData.newPassword) {
+        toast.error('Vui lòng nhập mật khẩu hiện tại và mật khẩu mới!');
+        return;
+      }
       if (formData.newPassword.length < 6) {
         toast.error('Mật khẩu mới phải có ít nhất 6 ký tự!');
         return;
@@ -158,6 +167,17 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
         toast.error('Mật khẩu xác nhận không khớp!');
         return;
       }
+      try {
+        setIsSaving(true);
+        await authService.changePassword(formData.currentPassword, formData.newPassword);
+        toast.success('Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.');
+        setFormData((prev) => ({ ...prev, currentPassword: '', newPassword: '', confirmPassword: '' }));
+      } catch (error) {
+        toast.error(error.apiError?.message || 'Đổi mật khẩu thất bại, vui lòng thử lại.');
+      } finally {
+        setIsSaving(false);
+      }
+      return;
     }
 
     try {
@@ -165,18 +185,19 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
       const isOrganizer = currentRole === 'ORGANIZER';
       const companyVal = formData.companyName || formData.businessName;
 
+      // Only what the profile API stores. Each role's update writes its own columns, so fields of
+      // another role's form are ignored server-side rather than saved somewhere unexpected.
       await updateUser({
         fullName: isOrganizer ? companyVal : formData.fullName,
-        representative: formData.fullName,
-        companyName: companyVal,
-        businessName: companyVal,
+        representative: isOrganizer ? formData.fullName : undefined,
         taxCode: formData.taxCode,
         phone: formData.phone,
         address: formData.address,
         website: formData.website,
         category: formData.category,
         department: formData.department,
-        dob: formData.dob,
+        // An empty date input is "", which is not a date; null leaves the stored value alone.
+        dob: formData.dob || null,
         gender: formData.gender,
         interests: formData.interests,
       });
@@ -185,7 +206,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
       onClose();
     } catch (error) {
       console.error(error);
-      toast.error('Có lỗi xảy ra khi cập nhật thông tin: ' + (error.message || error));
+      toast.error('Có lỗi xảy ra khi cập nhật thông tin: ' + (error.apiError?.message || error.message || error));
     } finally {
       setIsSaving(false);
     }
@@ -606,7 +627,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
             {modalTab === 'security' && (
               <div className="space-y-4">
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 text-xs text-amber-900 leading-relaxed">
-                  <strong>Lưu ý bảo mật:</strong> Để trống các ô mật khẩu nếu bạn chỉ muốn cập nhật thông tin cá nhân và không muốn thay đổi mật khẩu hiện tại.
+                  <strong>Lưu ý bảo mật:</strong> Đổi mật khẩu sẽ đăng xuất tài khoản trên các thiết bị khác. Nếu bạn đăng nhập bằng Google và chưa từng đặt mật khẩu, hãy dùng "Quên mật khẩu" ở trang đăng nhập để tạo mật khẩu.
                 </div>
 
                 <div className="space-y-1.5">

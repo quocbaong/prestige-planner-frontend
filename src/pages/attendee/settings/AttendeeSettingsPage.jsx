@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
+import { authService } from '@/services/core/authService';
 
 const navTabs = [
   { id: 'profile', label: 'Hồ sơ cá nhân & Sở thích', icon: User },
@@ -307,6 +308,13 @@ const AttendeeSettingsPage = () => {
         email: user.email || prev.email,
         phone: user.phone || prev.phone,
         address: user.address || prev.address,
+        dob: user.dob || prev.dob,
+        gender: user.gender || prev.gender,
+        bio: user.bio || prev.bio,
+        selectedCategories:
+          typeof user.interests === 'string' && user.interests.trim()
+            ? user.interests.split(',').map((item) => item.trim()).filter(Boolean)
+            : prev.selectedCategories,
       }));
     }
   }, [user]);
@@ -365,14 +373,15 @@ const AttendeeSettingsPage = () => {
         fullName: profileData.fullName,
         phone: profileData.phone,
         address: profileData.address,
-        dob: profileData.dob,
+        // An empty date input is "", which is not a date; null leaves the stored value alone.
+        dob: profileData.dob || null,
         gender: profileData.gender,
         bio: profileData.bio,
         interests: profileData.selectedCategories.join(', ')
       });
       toast.success('Cập nhật hồ sơ cá nhân thành công!');
-    } catch {
-      toast.error('Có lỗi xảy ra khi lưu thông tin!');
+    } catch (error) {
+      toast.error(error.apiError?.message || 'Có lỗi xảy ra khi lưu thông tin!');
     }
   };
 
@@ -386,8 +395,11 @@ const AttendeeSettingsPage = () => {
     toast.success('Đã cập nhật cài đặt thông báo & lịch nhắc!');
   };
 
-  const handleChangePassword = (e) => {
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  const handleChangePassword = async (e) => {
     e.preventDefault();
+    if (isChangingPassword) return;
     if (!passwordData.currentPassword) {
       toast.error('Vui lòng nhập mật khẩu hiện tại!');
       return;
@@ -400,8 +412,17 @@ const AttendeeSettingsPage = () => {
       toast.error('Mật khẩu xác nhận không khớp!');
       return;
     }
-    setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    toast.success('Đã đổi mật khẩu bảo mật tài khoản thành công!');
+    try {
+      setIsChangingPassword(true);
+      await authService.changePassword(passwordData.currentPassword, passwordData.newPassword);
+      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      toast.success('Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.');
+    } catch (error) {
+      // The typed passwords stay in place so a wrong current password can be corrected and retried.
+      toast.error(error.apiError?.message || 'Đổi mật khẩu thất bại, vui lòng thử lại.');
+    } finally {
+      setIsChangingPassword(false);
+    }
   };
 
   const handleSavePrivacy = (e) => {

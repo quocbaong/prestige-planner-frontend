@@ -19,4 +19,8 @@ export const authService = {
   forgotPassword: (email) => api.post('/auth/forgot-password', null, { params: { email } }),
   verifyResetOtp: (data) => api.post('/auth/verify-reset-otp', data),
   resetPassword: (data) => api.post('/auth/reset-password', data),
+  // Signed in, so it carries the bearer; the refresh cookie rides along on its /api/v1/auth path and
+  // marks this session as the one that survives the change.
+  changePassword: (currentPassword, newPassword) =>
+    api.post('/auth/change-password', { currentPassword, newPassword }),
 };
