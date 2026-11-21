@@ -15,7 +15,6 @@ import {
   DollarSign,
   Sparkles,
   UserCheck,
-  ArrowRight,
   Store,
   ShieldCheck,
   CalendarCheck,
@@ -78,12 +77,6 @@ const SupportPage = () => {
     : role === 'VENDOR'
     ? 'Nhà cung cấp dịch vụ (Vendor)'
     : 'Khách tham gia sự kiện';
-
-  // Chat assistant state
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatMessages, setChatMessages] = useState([
-    { sender: 'bot', text: `Xin chào! Tôi là trợ lý hỗ trợ – câu hỏi thường gặp. Bạn cần hỗ trợ gì về vai trò ${role === 'ADMIN' ? 'Quản trị viên' : role === 'ORGANIZER' ? 'Nhà tổ chức' : 'Người tham gia'} của mình?` }
-  ]);
 
   // Calculator state for Organizer
   const [calcTickets, setCalcTickets] = useState('100');
@@ -251,14 +244,6 @@ const SupportPage = () => {
     } finally {
       setTicketSubmitting(false);
     }
-  };
-
-  const handleBotQuestionClick = (question, answer) => {
-    setChatMessages(prev => [
-      ...prev,
-      { sender: 'user', text: question },
-      { sender: 'bot', text: answer }
-    ]);
   };
 
   // Calculator helper for Organizer
@@ -724,134 +709,6 @@ const SupportPage = () => {
           </div>
         </div>
       </div>
-
-      {/* Floating Action Button (FAB) for FAQ Support Assistant */}
-      <button
-        onClick={() => setChatOpen(!chatOpen)}
-        className="fixed bottom-8 right-8 w-16 h-16 bg-gradient-to-tr from-indigo-600 to-purple-600 text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-50 animate-pulse"
-      >
-        <Sparkles className="w-7 h-7" />
-      </button>
-
-      {/* FAQ Support Assistant Widget Overlay */}
-      {chatOpen && (
-        <div className="fixed bottom-28 right-8 w-[380px] h-[500px] bg-white rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.15)] border border-slate-100 flex flex-col overflow-hidden z-50 animate-in slide-in-from-bottom-6 duration-300">
-          {/* Header */}
-          <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-6 flex justify-between items-center flex-shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center">
-                <Sparkles className="w-4 h-4 text-yellow-300" />
-              </div>
-              <div>
-                <h3 className="font-black text-sm">Trợ lý hỗ trợ – câu hỏi thường gặp</h3>
-                <p className="text-[9px] text-indigo-200 font-bold uppercase tracking-widest">Trợ lý hỗ trợ 24/7</p>
-              </div>
-            </div>
-            <button onClick={() => setChatOpen(false)} className="text-white hover:text-indigo-200 transition-all font-bold text-sm">✕</button>
-          </div>
-
-          {/* Messages Body */}
-          <div className="flex-1 p-6 overflow-y-auto no-scrollbar space-y-4 bg-slate-50/50">
-            {chatMessages.map((msg, index) => (
-              <div
-                key={index}
-                className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'} animate-in fade-in duration-300`}
-              >
-                <div className={`max-w-[75%] px-4.5 py-3 rounded-2xl text-xs font-semibold leading-relaxed shadow-sm ${
-                  msg.sender === 'user'
-                  ? 'bg-indigo-600 text-white rounded-tr-none'
-                  : 'bg-white text-slate-600 border border-slate-100 rounded-tl-none'
-                }`}>
-                  {msg.text}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Preset Questions Selector */}
-          <div className="p-4 border-t border-slate-100 bg-white flex flex-col gap-2 flex-shrink-0">
-            <p className="text-[9px] text-slate-400 font-black uppercase tracking-wider ml-1">Chọn câu hỏi nhanh:</p>
-            <div className="flex flex-col gap-1.5 max-h-[120px] overflow-y-auto no-scrollbar">
-              {role === 'VENDOR' && (
-                <>
-                  <button
-                    onClick={() => handleBotQuestionClick("Khi nào nhận được tiền cọc đơn hàng?", "Tiền đặt cọc của Nhà tổ chức sẽ được giải ngân vào số tài khoản ngân hàng của bạn trong vòng 24 giờ sau khi hai bên xác nhận đơn.")}
-                    className="text-[11px] font-bold text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 p-2.5 rounded-xl text-left transition-all flex items-center justify-between"
-                  >
-                    <span>Khi nào nhận được tiền cọc đơn hàng?</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                  <button
-                    onClick={() => handleBotQuestionClick("Làm sao thêm danh mục dịch vụ mới?", "Bạn vào mục 'Dịch vụ', nhấn '+ Thêm dịch vụ mới' và chọn đúng danh mục ngành hàng để Ban tổ chức dễ dàng tìm thấy.")}
-                    className="text-[11px] font-bold text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 p-2.5 rounded-xl text-left transition-all flex items-center justify-between"
-                  >
-                    <span>Làm sao thêm danh mục dịch vụ mới?</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </>
-              )}
-
-              {role === 'ORGANIZER' && (
-                <>
-                  <button
-                    onClick={() => handleBotQuestionClick("Làm thế nào rút tiền doanh số?", "Để rút tiền, bạn vào mục 'Tài chính', nhấp vào sự kiện đã kết thúc và chọn 'Yêu cầu rút tiền'. Admin sẽ duyệt chuyển khoản trong 24h làm việc.")}
-                    className="text-[11px] font-bold text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 p-2.5 rounded-xl text-left transition-all flex items-center justify-between"
-                  >
-                    <span>Làm thế nào rút tiền doanh số?</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                  <button
-                    onClick={() => handleBotQuestionClick("Phí hoa hồng nền tảng bao nhiêu?", "Mức hoa hồng nền tảng mặc định là 15% tổng doanh số bán vé, được trừ tự động trước khi quyết toán.")}
-                    className="text-[11px] font-bold text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 p-2.5 rounded-xl text-left transition-all flex items-center justify-between"
-                  >
-                    <span>Phí hoa hồng nền tảng bao nhiêu?</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </>
-              )}
-
-              {role === 'ATTENDEE' && (
-                <>
-                  <button
-                    onClick={() => handleBotQuestionClick("Tôi không nhận được mã QR?", "Mã QR được đính kèm ở email xác nhận, và luôn hiển thị tại mục 'Vé & Đăng ký' trong tài khoản cá nhân của bạn.")}
-                    className="text-[11px] font-bold text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 p-2.5 rounded-xl text-left transition-all flex items-center justify-between"
-                  >
-                    <span>Tôi không nhận được mã QR?</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                  <button
-                    onClick={() => handleBotQuestionClick("Chính sách đổi trả/hủy vé?", "Nếu sự kiện bị hủy từ phía Nhà tổ chức, bạn được hoàn tiền 100%. Nếu muốn tự hủy vé, vui lòng xem điều khoản riêng từng sự kiện.")}
-                    className="text-[11px] font-bold text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 p-2.5 rounded-xl text-left transition-all flex items-center justify-between"
-                  >
-                    <span>Chính sách đổi trả/hủy vé?</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </>
-              )}
-
-              {role === 'ADMIN' && (
-                <>
-                  <button
-                    onClick={() => handleBotQuestionClick("Duyệt nhanh sự kiện?", "Vào trang quản lý Sự kiện, lọc danh sách 'Chờ phê duyệt' và bấm chọn Approve để xuất bản sự kiện ra trang chủ.")}
-                    className="text-[11px] font-bold text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 p-2.5 rounded-xl text-left transition-all flex items-center justify-between"
-                  >
-                    <span>Duyệt nhanh sự kiện?</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                  <button
-                    onClick={() => handleBotQuestionClick("Khôi phục DB từ file dump SQL?", "Truy cập Settings -> Sao lưu & Khôi phục. Sử dụng terminal của máy chủ hoặc Docker Exec để chạy câu lệnh psql import file dump.")}
-                    className="text-[11px] font-bold text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 p-2.5 rounded-xl text-left transition-all flex items-center justify-between"
-                  >
-                    <span>Khôi phục DB từ file dump SQL?</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
     </div>
   );
 };
