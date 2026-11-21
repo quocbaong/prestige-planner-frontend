@@ -44,6 +44,16 @@ const formatDate = (dateStr) => {
   });
 };
 
+// Escrow statuses from payment-service. A refund hold is owed back to the attendee, so it never
+// reaches the organizer's wallet and shows no fee or net.
+const ESCROW_STATUSES = {
+  HELD: { label: 'Đang tạm giữ', className: 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400' },
+  RELEASED: { label: 'Đã giải phóng', className: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400' },
+  REFUND_PENDING: { label: 'Chờ hoàn tiền', className: 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400' },
+  REFUNDED: { label: 'Đã hoàn tiền', className: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
+};
+const isRefundEscrow = (status) => status === 'REFUND_PENDING' || status === 'REFUNDED';
+
 const AdminFinancePage = () => {
   const [activeTab, setActiveTab] = useState('payouts'); // 'payouts' | 'refunds' | 'transactions' | 'escrow'
   const [loading, setLoading] = useState(true);
@@ -933,11 +943,8 @@ const AdminFinancePage = () => {
               </div>
 
               {/* Status Filters */}
-              <div className="flex gap-2">
-                {[
-                  { key: 'HELD', label: 'Đang tạm giữ' },
-                  { key: 'RELEASED', label: 'Đã giải phóng' }
-                ].map((tab) => (
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(ESCROW_STATUSES).map(([key, { label }]) => ({ key, label })).map((tab) => (
                   <button
                     key={tab.key}
                     onClick={() => { setEscrowPage(0); setDetailEvent(null); setEscrowFilter(tab.key); }}
@@ -989,10 +996,10 @@ const AdminFinancePage = () => {
                           {formatCurrency(h.amount)}
                         </td>
                         <td className="py-3.5 px-4 font-mono font-bold text-amber-600 dark:text-amber-400">
-                          {formatCurrency(h.feeAmount)}
+                          {isRefundEscrow(h.status) ? '—' : formatCurrency(h.feeAmount)}
                         </td>
                         <td className="py-3.5 px-4 font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
-                          {formatCurrency(h.netAmount)}
+                          {isRefundEscrow(h.status) ? '—' : formatCurrency(h.netAmount)}
                         </td>
                         <td className="py-3.5 px-4 text-slate-500 font-medium">
                           {h.eventEndDate ? formatDate(h.eventEndDate) : 'Chưa rõ'}
@@ -1000,12 +1007,10 @@ const AdminFinancePage = () => {
                         <td className="py-3.5 px-4">
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
-                              h.status === 'RELEASED'
-                                ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
-                                : 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'
+                              (ESCROW_STATUSES[h.status] || ESCROW_STATUSES.HELD).className
                             }`}
                           >
-                            {h.status === 'RELEASED' ? 'Đã giải phóng' : 'Đang tạm giữ'}
+                            {ESCROW_STATUSES[h.status]?.label || h.status}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
@@ -1022,7 +1027,7 @@ const AdminFinancePage = () => {
                               Giải phóng theo sự kiện
                             </button>
                           ) : (
-                            <span className="text-slate-400 font-medium text-xs">{h.status === 'HELD' ? (h.releaseBlockedReason || 'Chưa đủ điều kiện') : 'Đã hạch toán'}</span>
+                            <span className="text-slate-400 font-medium text-xs">{h.status === 'HELD' ? (h.releaseBlockedReason || 'Chưa đủ điều kiện') : h.status === 'REFUND_PENDING' ? 'Xử lý ở mục Hoàn tiền' : h.status === 'REFUNDED' ? 'Đã hoàn cho khách' : 'Đã hạch toán'}</span>
                           )}
                         </td>
                       </tr>
@@ -1045,7 +1050,7 @@ const AdminFinancePage = () => {
                 {detailError && <p className="text-rose-600 text-xs">{detailError}</p>}
                 <div className="overflow-x-auto"><table className="w-full text-left text-xs">
                   <thead><tr><th className="p-2">Mã ký quỹ</th><th className="p-2">Mã đăng ký</th><th className="p-2">Số tiền</th><th className="p-2">Phí</th><th className="p-2">Thực nhận</th><th className="p-2">Ngày tạm giữ</th></tr></thead>
-                  <tbody>{detailHolds.map(h => <tr key={h.id} className="border-t border-slate-100 dark:border-slate-700"><td className="p-2 font-mono">{h.id}</td><td className="p-2 font-mono">{h.registrationId}</td><td className="p-2">{formatCurrency(h.amount)}</td><td className="p-2">{formatCurrency(h.feeAmount)}</td><td className="p-2">{formatCurrency(h.netAmount)}</td><td className="p-2">{formatDate(h.heldAt)}</td></tr>)}</tbody>
+                  <tbody>{detailHolds.map(h => <tr key={h.id} className="border-t border-slate-100 dark:border-slate-700"><td className="p-2 font-mono">{h.id}</td><td className="p-2 font-mono">{h.registrationId}</td><td className="p-2">{formatCurrency(h.amount)}</td><td className="p-2">{isRefundEscrow(h.status) ? '—' : formatCurrency(h.feeAmount)}</td><td className="p-2">{isRefundEscrow(h.status) ? '—' : formatCurrency(h.netAmount)}</td><td className="p-2">{formatDate(h.heldAt)}</td></tr>)}</tbody>
                 </table></div>
                 {!detailHolds.length && !detailError && <p className="text-xs text-slate-500">Không có khoản ký quỹ trên trang này.</p>}
                 <div className="flex justify-end gap-3 text-xs"><button disabled={detailPage === 0} onClick={() => setDetailPage(p => p - 1)} className="disabled:opacity-40">Trang trước</button><span>Trang {detailPage + 1} / {Math.max(1, detailTotalPages)}</span><button disabled={detailPage + 1 >= detailTotalPages} onClick={() => setDetailPage(p => p + 1)} className="disabled:opacity-40">Trang sau</button></div>
