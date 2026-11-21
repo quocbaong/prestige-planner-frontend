@@ -26,7 +26,8 @@ import {
   RotateCw,
   Loader2,
   Building2,
-  Sparkles
+  Sparkles,
+  ChevronDown
 } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
 import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
@@ -498,92 +499,112 @@ const AdminReportsPage = () => {
       </AnimatePresence>
 
       {/* ── Page Header ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-        <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-2">
-            Báo cáo & Phân tích Hệ thống
-          </h1>
-          <p className="text-slate-500 max-w-2xl font-medium">
-            Giám sát hiệu suất kinh doanh, quản lý chỉ số tăng trưởng và kiểm duyệt tính an toàn của tất cả sự kiện trên nền tảng.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-          {/* Quick Date Filter */}
-          <div className="relative">
-            <button
-              onClick={() => setShowDatePicker(!showDatePicker)}
-              className="flex items-center gap-2 bg-white text-slate-700 px-6 py-3.5 rounded-full font-bold border border-slate-200 shadow-sm hover:border-indigo-300 hover:text-indigo-600 transition-all active:scale-95 duration-200 whitespace-nowrap cursor-pointer"
-            >
-              <Calendar className="w-5 h-5 text-slate-400" />
-              <span>{period === 'custom' ? 'Tự chọn ngày' : `${period} ngày qua`}</span>
-            </button>
+      <div className="relative overflow-hidden rounded-[28px] border border-slate-200/80 bg-white p-6 sm:p-7 shadow-sm mb-8">
+        {/* Decorative background glow */}
+        <div className="absolute top-0 right-0 -mt-12 -mr-12 w-56 h-56 bg-gradient-to-br from-blue-100/40 via-indigo-100/20 to-transparent rounded-full blur-2xl pointer-events-none" />
 
-            <AnimatePresence>
-              {showDatePicker && (
-                <Motion.div
-                  initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                  className="absolute right-0 mt-2 bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 z-50 origin-top-right min-w-[240px]"
-                >
-                  <div className="space-y-2">
-                    {[7, 30, 90].map((d) => (
-                      <button
-                        key={d}
-                        onClick={() => {
-                          setPeriod(d);
-                          setShowDatePicker(false);
-                        }}
-                        className={`w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
-                          period === d
-                            ? 'bg-indigo-50 text-indigo-600 font-bold'
-                            : 'text-slate-500 hover:bg-slate-50'
-                        }`}
-                      >
-                        {d} ngày qua
-                      </button>
-                    ))}
-                    <div className="h-px bg-slate-100 my-2" />
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">
-                        Tự chọn khoảng
-                      </p>
-                      <input
-                        type="date"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary outline-none transition-all"
-                        value={customRange.start}
-                        onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
-                      />
-                      <input
-                        type="date"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary outline-none transition-all"
-                        value={customRange.end}
-                        onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
-                      />
-                    </div>
-                    <button
-                      onClick={() => {
-                        setPeriod('custom');
-                        setShowDatePicker(false);
-                      }}
-                      className="w-full mt-2 py-2.5 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary-hover transition-all cursor-pointer"
-                    >
-                      Áp dụng ngày
-                    </button>
-                  </div>
-                </Motion.div>
-              )}
-            </AnimatePresence>
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#0066ff] to-blue-700 shadow-md shadow-blue-500/25 flex items-center justify-center text-white shrink-0">
+              <TrendingUp className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#0066ff] border border-blue-100/80">
+                <Sparkles className="w-3.5 h-3.5 text-[#0066ff]" />
+                <span>Phân hệ Báo cáo & Phân tích</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                Báo cáo & Phân tích Hệ thống
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 font-medium">
+                Giám sát hiệu suất kinh doanh, quản lý chỉ số tăng trưởng và kiểm duyệt tính an toàn của tất cả sự kiện trên nền tảng.
+              </p>
+            </div>
           </div>
 
-          {/* Export Report CSV */}
-          <button
-            onClick={handleExportReport}
-            className="flex items-center gap-2 bg-primary text-white px-7 py-3.5 rounded-full font-bold border-none shadow-lg shadow-primary/20 hover:bg-primary-hover hover:shadow-xl hover:shadow-primary/30 transition-all active:scale-95 duration-200 cursor-pointer whitespace-nowrap"
-          >
-            <Download className="w-5 h-5 text-white" />
-            Tải Báo cáo Hệ thống
-          </button>
+          <div className="flex items-center gap-3 self-start md:self-center shrink-0">
+            {/* Quick Date Filter */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowDatePicker(!showDatePicker)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-bold text-slate-700 shadow-xs hover:border-blue-300 hover:text-[#0066ff] hover:bg-slate-50 transition active:scale-95 cursor-pointer whitespace-nowrap"
+              >
+                <Calendar className="w-4 h-4 text-slate-400" />
+                <span>{period === 'custom' ? 'Tự chọn ngày' : `${period} ngày qua`}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              </button>
+
+              <AnimatePresence>
+                {showDatePicker && (
+                  <Motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    className="absolute right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-5 z-50 origin-top-right min-w-[240px]"
+                  >
+                    <div className="space-y-2">
+                      {[7, 30, 90].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            setPeriod(d);
+                            setShowDatePicker(false);
+                          }}
+                          className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            period === d
+                              ? 'bg-blue-50 text-[#0066ff]'
+                              : 'text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {d} ngày qua
+                        </button>
+                      ))}
+                      <div className="h-px bg-slate-100 my-2" />
+                      <div className="space-y-1.5">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">
+                          Tự chọn khoảng
+                        </p>
+                        <input
+                          type="date"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
+                          value={customRange.start}
+                          onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
+                        />
+                        <input
+                          type="date"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
+                          value={customRange.end}
+                          onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPeriod('custom');
+                          setShowDatePicker(false);
+                        }}
+                        className="w-full mt-2 py-2 bg-[#0066ff] hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all cursor-pointer"
+                      >
+                        Áp dụng ngày
+                      </button>
+                    </div>
+                  </Motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Export Report CSV */}
+            <button
+              type="button"
+              onClick={handleExportReport}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-[#0066ff] to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white text-xs font-bold shadow-md shadow-blue-500/25 transition active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-4 h-4 text-white" />
+              <span>Tải Báo cáo Hệ thống</span>
+            </button>
+          </div>
         </div>
       </div>
 
