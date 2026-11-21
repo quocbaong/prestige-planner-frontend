@@ -1138,22 +1138,25 @@ const AdminReportsPage = () => {
                             <td className="px-6 py-4 text-center">
                               <div className="flex items-center justify-center gap-2">
                                 <button
+                                  type="button"
                                   onClick={() => setSelectedReportedEvent(evt)}
-                                  className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all cursor-pointer"
+                                  className="p-2 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200/60 transition-all cursor-pointer shadow-2xs"
                                   title="Xem chi tiết"
                                 >
                                   <Eye className="w-4 h-4" />
                                 </button>
                                 <button
+                                  type="button"
                                   onClick={() => promptModerateAction(evt, 'approve')}
-                                  className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all cursor-pointer"
+                                  className="p-2 rounded-xl bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200/60 transition-all cursor-pointer shadow-2xs"
                                   title="Duyệt / Bỏ qua"
                                 >
                                   <Check className="w-4 h-4" />
                                 </button>
                                 <button
+                                  type="button"
                                   onClick={() => promptModerateAction(evt, 'suspend')}
-                                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all cursor-pointer"
+                                  className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200/60 transition-all cursor-pointer shadow-2xs"
                                   title="Đình chỉ"
                                 >
                                   <Ban className="w-4 h-4" />
