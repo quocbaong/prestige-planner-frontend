@@ -1038,24 +1038,6 @@ const AdminReportsPage = () => {
 
           {activeTab === 'moderation' && (
             <div className="space-y-8">
-              {/* Warning banner */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 bg-indigo-50 border border-indigo-100 rounded-3xl">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center shrink-0 text-white shadow-lg shadow-indigo-100">
-                    <ShieldAlert className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-slate-900">Trung tâm Điều phối & An toàn Hệ thống</h4>
-                    <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                      Giám sát trạng thái kiểm duyệt nội dung sự kiện và giải quyết khiếu nại từ khách hàng.
-                    </p>
-                  </div>
-                </div>
-                <div className="text-xs font-bold text-indigo-700 bg-white border border-indigo-200 px-4 py-2 rounded-xl">
-                  {reportedEvents.length === 0 ? 'Hệ thống đạt chuẩn an toàn 100%' : `Có ${reportedEvents.length} sự kiện cần lưu ý`}
-                </div>
-              </div>
-
               {/* Reported Events List */}
               <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
                 <div className="p-6 border-b border-slate-50 flex items-center justify-between">
