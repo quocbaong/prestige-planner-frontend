@@ -376,9 +376,9 @@ const SupportPage = () => {
       </div>
 
       {/* Main Grid Content */}
-      <div className="max-w-[1200px] w-full mx-auto px-6 sm:px-10 py-12 grid grid-cols-12 gap-8">
+      <div className="max-w-[1200px] w-full mx-auto px-6 sm:px-10 py-12 grid grid-cols-12 gap-8 items-start">
 
-        {/* Left Column: FAQ & Interactive Tools (8/12) */}
+        {/* Left Column: FAQ & Interactive Tools & Submitted Tickets (8/12) */}
         <div className="col-span-12 lg:col-span-8 space-y-8">
 
           {/* FAQ Section */}
@@ -573,10 +573,67 @@ const SupportPage = () => {
               </div>
             </div>
           )}
+
+          {/* Recent Submitted Tickets & Admin Responses */}
+          {userTickets.length > 0 && (
+            <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100/50 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h3 className="text-base font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                    <Clock className="w-5 h-5 text-indigo-600" />
+                    <span>Yêu Cầu Đã Gửi Của Bạn ({userTickets.length})</span>
+                  </h3>
+                  <p className="text-xs text-slate-400 font-bold mt-1">
+                    Theo dõi trạng thái xử lý và phản hồi trực tiếp từ Ban Quản Trị
+                  </p>
+                </div>
+                <span className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-xs font-black">
+                  {userTickets.filter(t => t.status === 'RESOLVED').length}/{userTickets.length} Đã giải quyết
+                </span>
+              </div>
+
+              <div className="space-y-4">
+                {userTickets.map((t) => (
+                  <div key={t.id} className="p-5 rounded-2xl border border-slate-100 bg-slate-50/60 hover:bg-slate-50 transition space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-slate-800 line-clamp-1">
+                        {t.message?.split(':')[0] || t.name}
+                      </span>
+                      <span
+                        className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${
+                          t.status === 'RESOLVED'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : t.status === 'IN_PROGRESS'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : 'bg-purple-50 text-purple-700 border-purple-200'
+                        }`}
+                      >
+                        {t.status === 'RESOLVED'
+                          ? 'Đã giải quyết'
+                          : t.status === 'IN_PROGRESS'
+                          ? 'Đang xử lý'
+                          : 'Chờ xử lý'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 font-medium leading-relaxed">{t.message}</p>
+                    {t.adminReply && (
+                      <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-100 text-xs font-medium text-emerald-950 mt-2 space-y-1">
+                        <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>Phản hồi của Admin:</span>
+                        </div>
+                        <p className="leading-relaxed pl-5.5 font-medium">{t.adminReply}</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Column: Support Form & AI Chatbot Trigger (4/12) */}
-        <div className="col-span-12 lg:col-span-4 space-y-8">
+        <div className="col-span-12 lg:col-span-4 space-y-8 lg:sticky lg:top-24">
 
           {/* Submit Support Ticket Form */}
           <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100/50 space-y-6">
@@ -665,50 +722,6 @@ const SupportPage = () => {
                </div>
             </div>
           </div>
-
-          {/* Recent Submitted Tickets & Admin Responses */}
-          {userTickets.length > 0 && (
-            <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100/50 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-primary" /> Yêu Cầu Đã Gửi Của Bạn ({userTickets.length})
-                </h3>
-              </div>
-              <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
-                {userTickets.map((t) => (
-                  <div key={t.id} className="p-4 rounded-2xl border border-slate-100 bg-slate-50/60 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-800 line-clamp-1">
-                        {t.message?.split(':')[0] || t.name}
-                      </span>
-                      <span
-                        className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${
-                          t.status === 'RESOLVED'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : t.status === 'IN_PROGRESS'
-                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                            : 'bg-purple-50 text-purple-700 border-purple-200'
-                        }`}
-                      >
-                        {t.status === 'RESOLVED'
-                          ? 'Đã giải quyết'
-                          : t.status === 'IN_PROGRESS'
-                          ? 'Đang xử lý'
-                          : 'Chờ xử lý'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600 line-clamp-2">{t.message}</p>
-                    {t.adminReply && (
-                      <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 text-xs font-medium text-emerald-900 mt-2">
-                        <span className="font-bold text-emerald-700">Phản hồi của Admin: </span>
-                        {t.adminReply}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
