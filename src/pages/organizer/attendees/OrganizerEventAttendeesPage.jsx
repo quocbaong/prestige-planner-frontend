@@ -63,7 +63,7 @@ const SendHistoryTab = ({ allAttendees }) => {
                 <td className="px-7 py-5 text-sm font-black text-slate-800">{item.type}</td>
                 <td className="px-7 py-5 text-center text-xs font-black text-slate-600">{item.recipientCount} khách</td>
                 <td className="px-7 py-5 text-center">
-                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase ${item.status === 'Hoàn thành' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{item.status}</span>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${item.status === 'Hoàn thành' ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70' : 'bg-rose-50 text-rose-700 border-rose-200/70'}`}>{item.status}</span>
                 </td>
                 <td className="px-7 py-5 text-right"><button className="p-2 text-slate-400 hover:text-indigo-600"><span className="material-symbols-outlined">visibility</span></button></td>
               </tr>
@@ -1094,58 +1094,58 @@ const OrganizerEventAttendeesPage = () => {
         {/* Table */}
         {activeTab === 'Danh sách khách mời' && (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
+            <div className="w-full">
+              <table className="w-full text-left border-collapse table-fixed">
                 <thead>
-                  <tr className="bg-slate-100/50 border-b-2 border-slate-100">
-                    <th className="px-7 py-5 text-[12px] font-black text-slate-900 uppercase tracking-widest">Khách mời</th>
-                    <th className="px-7 py-5 text-[12px] font-black text-slate-900 uppercase tracking-widest">Công ty / Vai trò</th>
-                    <th className="px-7 py-5 text-[12px] font-black text-slate-900 uppercase tracking-widest text-center">Phương thức</th>
-                    <th className="px-7 py-5 text-[12px] font-black text-slate-900 uppercase tracking-widest text-center">Ngày gửi</th>
-                    <th className="px-7 py-5 text-[12px] font-black text-slate-900 uppercase tracking-widest text-center">Trạng thái</th>
-                    <th className="px-7 py-5 text-[12px] font-black text-slate-900 uppercase tracking-widest text-center">Thao tác</th>
+                  <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <th className="w-[28%] px-4 py-3.5 text-left whitespace-nowrap">Khách mời</th>
+                    <th className="w-[22%] px-3 py-3.5 text-left whitespace-nowrap">Công ty / Vai trò</th>
+                    <th className="w-[14%] px-3 py-3.5 text-center whitespace-nowrap">Phương thức</th>
+                    <th className="w-[12%] px-3 py-3.5 text-center whitespace-nowrap">Ngày gửi</th>
+                    <th className="w-[14%] px-3 py-3.5 text-center whitespace-nowrap">Trạng thái</th>
+                    <th className="w-[10%] px-3 py-3.5 text-center whitespace-nowrap">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-50">
+                <tbody className="divide-y divide-slate-100">
                   {paginated.length > 0 ? (
                     <>
                       {paginated.map(att => {
                         const sc = STATUS_CONFIG[att.status] || STATUS_CONFIG['Đang chờ'];
                         return (
-                          <tr key={att.id} className="h-[84px] hover:bg-slate-50/60 transition-all group">
-                            <td className="px-7 py-5">
-                              <div className="flex items-center gap-3">
-                                <div className="w-11 h-11 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 font-black text-sm border border-indigo-100 shrink-0 group-hover:scale-105 transition-transform duration-300">
+                          <tr key={att.id} className="hover:bg-slate-50/60 transition-all group">
+                            <td className="px-4 py-3.5 whitespace-nowrap">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 font-bold text-xs border border-indigo-200/80 shrink-0 shadow-2xs">
                                   {att.initials}
                                 </div>
-                                <div>
-                                  <p className="text-sm font-black text-slate-900">{att.name}</p>
-                                  <p className="text-[11px] text-slate-400 font-bold mt-0.5">{att.email}</p>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs sm:text-sm font-bold text-slate-900 truncate" title={att.name}>{att.name}</p>
+                                  <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5" title={att.email}>{att.email}</p>
                                 </div>
                               </div>
                             </td>
-                            <td className="px-7 py-5">
-                              <p className="text-sm font-bold text-slate-700">{att.company}</p>
-                              <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">{att.role}</p>
+                            <td className="px-3 py-3.5 whitespace-nowrap">
+                              <p className="text-xs sm:text-sm font-semibold text-slate-700 truncate" title={att.company}>{att.company}</p>
+                              <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5" title={att.role}>{att.role}</p>
                             </td>
-                            <td className="px-7 py-5 text-center">
-                              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-100 rounded-xl">
-                                <span className="material-symbols-outlined text-slate-400 text-sm">
+                            <td className="px-3 py-3.5 text-center whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 border border-slate-200/70 rounded-md">
+                                <span className="material-symbols-outlined text-slate-400 text-xs">
                                   {att.method === 'Email' ? 'alternate_email' : att.method === 'SMS' ? 'sms' : 'link'}
                                 </span>
-                                <span className="text-xs font-black text-slate-600">{att.method}</span>
+                                <span className="text-[11px] font-bold text-slate-600">{att.method}</span>
                               </div>
                             </td>
-                            <td className="px-7 py-5 text-center">
-                              <span className="text-xs text-slate-500 font-bold tabular-nums">{att.date}</span>
+                            <td className="px-3 py-3.5 text-center whitespace-nowrap">
+                              <span className="text-xs text-slate-600 font-semibold tabular-nums">{att.date}</span>
                             </td>
-                            <td className="px-7 py-5 text-center">
-                              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 ${sc.bg} ${sc.text} text-[10px] font-black rounded-full uppercase tracking-widest`}>
+                            <td className="px-3 py-3.5 text-center whitespace-nowrap">
+                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 ${sc.bg} ${sc.text} text-[11px] font-bold rounded-md border border-slate-200/70 whitespace-nowrap`}>
                                 <span className="material-symbols-outlined text-xs" style={{ fontVariationSettings: "'FILL' 1" }}>{sc.icon}</span>
-                                {att.status}
+                                <span>{att.status}</span>
                               </span>
                             </td>
-                            <td className="px-7 py-5 text-center relative">
+                            <td className="px-3 py-3.5 text-center relative">
                               <div className="flex justify-center items-center">
                                 <button
                                   onClick={(e) => {

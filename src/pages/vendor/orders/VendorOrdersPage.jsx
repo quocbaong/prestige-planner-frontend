@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import StatCard from '@/components/ui/StatCard';
 import {
   ShoppingBag,
   Search,
@@ -340,18 +341,17 @@ const VendorOrdersPage = () => {
 
   return (
     <div className="space-y-8 pb-12">
-      {/* 1. Header Banner & Quick Metrics */}
-      <section className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-gradient-to-br from-indigo-700 via-blue-600 to-sky-500 p-6 text-white shadow-xl shadow-indigo-500/15 sm:p-8">
+      {/* 1. Header Banner */}
+      <section className="relative overflow-hidden rounded-[32px] border border-blue-500/20 bg-gradient-to-r from-blue-700 via-indigo-600 to-indigo-800 p-6 text-white shadow-xl shadow-indigo-500/10 sm:p-8">
+        <div className="absolute -right-12 -top-12 h-64 w-64 rounded-full bg-white/10 blur-3xl pointer-events-none" />
+        <div className="absolute -left-12 -bottom-12 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
+
         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-blue-100 backdrop-blur-md">
-              <ShoppingBag className="h-3.5 w-3.5" />
-              Quản lý Đơn Hàng & Hợp Đồng Sàn
-            </div>
-            <h1 className="text-2xl font-black tracking-tight sm:text-4xl">
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl text-white">
               Danh mục đơn đặt dịch vụ
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-blue-100 sm:text-base">
+            <p className="max-w-2xl text-sm leading-relaxed text-blue-100/90 sm:text-base">
               Theo dõi tiến độ từ lúc Organizer đặt lịch, kiểm duyệt cọc bảo chứng trên Sàn, điều phối lịch thi công và hoàn tất quyết toán hợp đồng.
             </p>
           </div>
@@ -359,35 +359,54 @@ const VendorOrdersPage = () => {
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => navigate('/vendor/chat')}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-bold text-primary shadow-lg shadow-blue-950/20 transition-all hover:bg-blue-50 active:translate-y-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-bold text-indigo-700 shadow-lg shadow-indigo-950/20 transition-all hover:bg-slate-50 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
             >
               <MessageSquare className="h-4 w-4" />
               Chat với Organizer
             </button>
           </div>
         </div>
+      </section>
 
-        {/* 4 Chỉ số KPI thống kê đơn */}
-        <div className="relative z-10 mt-8 grid grid-cols-2 gap-3 border-t border-white/15 pt-6 sm:grid-cols-4 sm:gap-4">
-          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md">
-            <p className="text-xs font-medium text-blue-200">Tổng số đơn</p>
-            <p className="mt-1 text-2xl font-extrabold">{stats.total}</p>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md">
-            <p className="text-xs font-medium text-amber-200">Chờ xác nhận</p>
-            <p className="mt-1 text-2xl font-extrabold text-amber-300">{stats.pending}</p>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md">
-            <p className="text-xs font-medium text-sky-200">Đang chuẩn bị / Triển khai</p>
-            <p className="mt-1 text-2xl font-extrabold text-sky-300">{stats.active}</p>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md">
-            <p className="text-xs font-medium text-emerald-200">Tổng doanh thu chốt</p>
-            <p className="mt-1 text-2xl font-extrabold text-emerald-300">
-              ₫{(stats.totalRevenue / 1000000).toFixed(1)}M
-            </p>
-          </div>
-        </div>
+      {/* 2. Hàng 4 StatCard thống kê đơn */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="Tổng số đơn"
+          value={stats.total}
+          icon={ShoppingBag}
+          iconBg="bg-indigo-50"
+          iconColor="text-indigo-600"
+        />
+        <StatCard
+          title="Chờ xác nhận"
+          value={stats.pending}
+          icon={Clock}
+          iconBg="bg-amber-50"
+          iconColor="text-amber-600"
+          valueColor="text-amber-600"
+        />
+        <StatCard
+          title="Đang chuẩn bị / Triển khai"
+          value={stats.active}
+          icon={Layers}
+          iconBg="bg-sky-50"
+          iconColor="text-sky-600"
+          valueColor="text-sky-600"
+        />
+        <StatCard
+          title="Tổng doanh thu chốt"
+          value={
+            stats.totalRevenue >= 1000000000
+              ? `${(stats.totalRevenue / 1000000000).toFixed(1)}B đ`
+              : stats.totalRevenue >= 1000000
+              ? `${(stats.totalRevenue / 1000000).toFixed(1)}M đ`
+              : `${stats.totalRevenue.toLocaleString('vi-VN')} đ`
+          }
+          icon={DollarSign}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+          valueColor="text-emerald-600"
+        />
       </section>
 
       {/* 2. Thanh Tabs trạng thái đơn hàng */}
@@ -575,15 +594,15 @@ const VendorOrdersPage = () => {
                   <div>
                     <span className="text-[11px] text-slate-500">Tổng giá trị hợp đồng</span>
                     <p className="text-lg font-black text-slate-900">
-                      ₫{order.totalAmount.toLocaleString('vi-VN')}
+                      {order.totalAmount.toLocaleString('vi-VN')} đ
                     </p>
                   </div>
                   <div className="pt-2 border-t border-slate-200/60 text-[11px]">
                     <span className="text-emerald-600 font-bold block">
-                      Đã cọc: ₫{order.depositPaid.toLocaleString('vi-VN')}
+                      Đã cọc: {order.depositPaid.toLocaleString('vi-VN')} đ
                     </span>
                     <span className="text-slate-400">
-                      Còn lại: ₫{order.remainingAmount.toLocaleString('vi-VN')}
+                      Còn lại: {order.remainingAmount.toLocaleString('vi-VN')} đ
                     </span>
                   </div>
                 </div>
@@ -801,7 +820,7 @@ const VendorOrdersPage = () => {
                       {selectedDetailOrder.service.name}
                     </h5>
                     <p className="text-xs text-slate-500">
-                      Đơn giá niêm yết: ₫{selectedDetailOrder.service.price.toLocaleString('vi-VN')} / {selectedDetailOrder.service.priceUnit}
+                      Đơn giá niêm yết: {(selectedDetailOrder.service.price || 0).toLocaleString('vi-VN')} đ / {selectedDetailOrder.service.priceUnit}
                     </p>
                   </div>
                 </div>
@@ -816,19 +835,19 @@ const VendorOrdersPage = () => {
                   <div className="flex justify-between text-slate-600">
                     <span>Tổng chi phí dịch vụ:</span>
                     <strong className="text-slate-900 font-bold">
-                      ₫{selectedDetailOrder.totalAmount.toLocaleString('vi-VN')}
+                      {(selectedDetailOrder.totalAmount || 0).toLocaleString('vi-VN')} đ
                     </strong>
                   </div>
                   <div className="flex justify-between text-emerald-600">
                     <span>Đã đặt cọc (Bảo chứng qua Sàn):</span>
                     <strong className="font-bold">
-                      ₫{selectedDetailOrder.depositPaid.toLocaleString('vi-VN')}
+                      {(selectedDetailOrder.depositPaid || 0).toLocaleString('vi-VN')} đ
                     </strong>
                   </div>
                   <div className="flex justify-between text-slate-600 border-t border-slate-200 pt-2 font-bold text-sm">
                     <span>Số tiền còn lại giải ngân sau nghiệm thu:</span>
-                    <span className="text-primary">
-                      ₫{selectedDetailOrder.remainingAmount.toLocaleString('vi-VN')}
+                    <span className="text-primary font-bold">
+                      {(selectedDetailOrder.remainingAmount || 0).toLocaleString('vi-VN')} đ
                     </span>
                   </div>
                 </div>

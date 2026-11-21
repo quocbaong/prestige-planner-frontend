@@ -266,47 +266,41 @@ const AdminServicesPage = () => {
         <StatCard
           title="Chờ kiểm duyệt"
           value={stats.pending}
-          subtext="Cần xem xét và phản hồi"
+          trend={stats.pending > 0 ? "warning" : "neutral"}
+          trendValue={stats.pending > 0 ? "Cần xử lý" : "Đã duyệt hết"}
           icon={Clock}
-          iconBg="bg-amber-100 dark:bg-amber-900/40"
-          iconColor="text-amber-700 dark:text-amber-300"
+          iconBg="bg-amber-50"
+          iconColor="text-amber-600"
           valueColor="text-amber-600"
-          badge={
-            stats.pending > 0 ? (
-              <span className="flex h-3 w-3 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
-              </span>
-            ) : null
-          }
         />
         <StatCard
           title="Đã duyệt & Đang mở bán"
           value={stats.active}
-          subtext="Hiển thị trực tiếp trên Chợ"
-          icon={CheckCircle2}
-          iconBg="bg-emerald-100 dark:bg-emerald-900/40"
-          iconColor="text-emerald-700 dark:text-emerald-300"
-          valueColor="text-emerald-600"
           trend="up"
           trendValue="Sẵn sàng"
+          icon={CheckCircle2}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+          valueColor="text-emerald-600"
         />
         <StatCard
           title="Yêu cầu bổ sung / Từ chối"
           value={stats.revision + stats.rejected}
-          subtext={`${stats.revision} chờ bổ sung, ${stats.rejected} từ chối`}
+          trend={stats.revision + stats.rejected > 0 ? "down" : "neutral"}
+          trendValue={stats.revision + stats.rejected > 0 ? "Cần xử lý" : "An toàn"}
           icon={AlertTriangle}
-          iconBg="bg-rose-100 dark:bg-rose-900/40"
-          iconColor="text-rose-700 dark:text-rose-300"
+          iconBg="bg-rose-50"
+          iconColor="text-rose-600"
           valueColor="text-rose-600"
         />
         <StatCard
           title="Tổng dịch vụ trên Sàn"
           value={stats.total}
-          subtext="Tất cả các danh mục"
+          trend="neutral"
+          trendValue="Hoạt động"
           icon={Layers}
-          iconBg="bg-indigo-100 dark:bg-indigo-900/40"
-          iconColor="text-indigo-700 dark:text-indigo-300"
+          iconBg="bg-indigo-50"
+          iconColor="text-indigo-600"
           valueColor="text-indigo-600"
         />
       </div>
@@ -524,12 +518,12 @@ const AdminServicesPage = () => {
                     {/* Meta info */}
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
                           {service.categoryName}
                         </span>
 
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold border ${statusMeta.badge}`}
+                          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-bold border ${statusMeta.badge}`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`} />
                           {statusMeta.label}
@@ -695,11 +689,11 @@ const AdminServicesPage = () => {
             {/* Header info */}
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">
+                <span className="px-3 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-bold">
                   {detailModalService.categoryName}
                 </span>
                 <span
-                  className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                  className={`px-3 py-1 rounded-md text-xs font-bold border ${
                     SERVICE_STATUSES[detailModalService.status]?.badge
                   }`}
                 >

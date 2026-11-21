@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Heart, Calendar, MapPin, Search, ArrowRight, Sparkles, Smile, Filter, ChevronDown } from 'lucide-react';
 import { attendeeEventPath } from '@/lib/eventPath';
@@ -52,17 +52,39 @@ const AttendeeFavoritesPage = () => {
     localStorage.setItem('favorites', JSON.stringify(updated));
   };
 
-  // Categories list derived from favorite events
-  const categories = ['Tất cả', ...new Set(favorites.map(item => item.category).filter(Boolean))];
+  // Các thể loại duy nhất có trong danh sách yêu thích
+  const uniqueCategories = useMemo(() => {
+    return Array.from(new Set(favorites.map(item => item.category).filter(Boolean)));
+  }, [favorites]);
+
+  const categories = useMemo(() => {
+    return ['Tất cả', ...uniqueCategories];
+  }, [uniqueCategories]);
+
+  // Tự động ẩn bộ lọc nếu danh sách chỉ có 1 sự kiện hoặc các sự kiện đều cùng 1 thể loại (< 2 thể loại khác nhau)
+  const shouldShowCategoryFilter = uniqueCategories.length >= 2;
+
+  // Reset về 'Tất cả' nếu thể loại đang chọn không còn tồn tại
+  useEffect(() => {
+    if (selectedCategory !== 'Tất cả' && !uniqueCategories.includes(selectedCategory)) {
+      setSelectedCategory('Tất cả');
+    }
+  }, [uniqueCategories, selectedCategory]);
 
   // Filtering logic
   const filteredFavorites = favorites.filter(event => {
-    const matchesSearch = event.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          event.venue?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          event.city?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesCategory = selectedCategory === 'Tất cả' || event.category === selectedCategory;
-    
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      event.title?.toLowerCase().includes(q) ||
+      event.venue?.toLowerCase().includes(q) ||
+      event.city?.toLowerCase().includes(q);
+
+    const matchesCategory =
+      !shouldShowCategoryFilter ||
+      selectedCategory === 'Tất cả' ||
+      event.category === selectedCategory;
+
     return matchesSearch && matchesCategory;
   });
 
@@ -96,10 +118,9 @@ const AttendeeFavoritesPage = () => {
           </div>
         ) : (
           <div className="space-y-5">
-            {/* Filters Bar */}
+            {/* Search Bar & Dynamic Category Filter */}
             <div className="flex flex-col sm:flex-row items-center gap-4">
-              {/* Search Box */}
-              <div className="flex-1 flex items-center bg-white border border-slate-200/80 rounded-lg px-4 py-2.5 shadow-sm w-full sm:max-w-md">
+              <div className="flex-1 flex items-center bg-white border border-slate-200/80 rounded-xl px-4 py-2.5 shadow-sm w-full sm:max-w-md focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/10 transition-all">
                 <Search className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
                 <input
                   type="text"
@@ -110,49 +131,50 @@ const AttendeeFavoritesPage = () => {
                 />
               </div>
 
-              {/* Category Selector */}
-              <div className="relative w-full sm:w-auto">
-                <button
-                  onClick={() => setShowFilterMenu(!showFilterMenu)}
-                  className="w-full sm:w-auto flex items-center justify-between gap-3 px-4 py-2.5 bg-white border border-slate-200 hover:border-slate-350 rounded-lg text-xs font-bold text-slate-700 transition-all active:scale-95 shadow-sm shadow-slate-100/50 min-w-[140px]"
-                >
-                  <div className="flex items-center gap-2">
-                    <Filter className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                    <span>{categoryMap[selectedCategory]?.label || selectedCategory}</span>
-                  </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-200" />
-                </button>
-
-                {showFilterMenu && (
-                  <>
-                    {/* Click backdrop */}
-                    <div className="fixed inset-0 z-20" onClick={() => setShowFilterMenu(false)} />
-                    
-                    {/* Custom Popover Menu */}
-                    <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200/80 rounded-lg shadow-xl p-1.5 z-30 animate-in fade-in slide-in-from-top-2 duration-200">
-                      {categories.map(cat => (
-                        <button
-                          key={cat}
-                          onClick={() => {
-                            setSelectedCategory(cat);
-                            setShowFilterMenu(false);
-                          }}
-                          className={`w-full text-left px-3.5 py-2.5 rounded-md text-xs font-semibold transition-all flex items-center justify-between ${
-                            selectedCategory === cat 
-                              ? 'bg-indigo-50/60 text-indigo-600 font-bold' 
-                              : 'text-slate-650 hover:bg-slate-50/80'
-                          }`}
-                        >
-                          <span>{categoryMap[cat]?.label || cat}</span>
-                          {selectedCategory === cat && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
-                          )}
-                        </button>
-                      ))}
+              {/* Tự động chỉ hiển thị khi có từ 2 thể loại sự kiện khác nhau trở lên */}
+              {shouldShowCategoryFilter && (
+                <div className="relative w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => setShowFilterMenu(!showFilterMenu)}
+                    className="w-full sm:w-auto flex items-center justify-between gap-3 px-4 py-2.5 bg-white border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-bold text-slate-700 transition-all active:scale-95 shadow-sm min-w-[140px] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Filter className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                      <span>{categoryMap[selectedCategory]?.label || selectedCategory}</span>
                     </div>
-                  </>
-                )}
-              </div>
+                    <ChevronDown className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-200 ${showFilterMenu ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {showFilterMenu && (
+                    <>
+                      <div className="fixed inset-0 z-20" onClick={() => setShowFilterMenu(false)} />
+                      <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-30 animate-in fade-in slide-in-from-top-2 duration-200">
+                        {categories.map(cat => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => {
+                              setSelectedCategory(cat);
+                              setShowFilterMenu(false);
+                            }}
+                            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center justify-between cursor-pointer ${
+                              selectedCategory === cat
+                                ? 'bg-indigo-50/70 text-indigo-600 font-bold'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span>{categoryMap[cat]?.label || cat}</span>
+                            {selectedCategory === cat && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Favorite Events Grid */}

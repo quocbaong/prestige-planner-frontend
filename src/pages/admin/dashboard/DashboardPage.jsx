@@ -225,10 +225,10 @@ const DashboardPage = () => {
 
     const formattedRevenue =
       rawRevenue >= 1000000000
-        ? `₫${(rawRevenue / 1000000000).toFixed(1)}B`
+        ? `${(rawRevenue / 1000000000).toFixed(1)}B đ`
         : rawRevenue >= 1000000
-        ? `₫${(rawRevenue / 1000000).toFixed(1)}M`
-        : `₫${rawRevenue.toLocaleString('vi-VN')}`;
+        ? `${(rawRevenue / 1000000).toFixed(1)}M đ`
+        : `${rawRevenue.toLocaleString('vi-VN')} đ`;
 
     // Total events
     const totalEventsCount = events.length;
@@ -701,40 +701,36 @@ const DashboardPage = () => {
         <StatCard
           title="Tổng doanh thu"
           value={kpiStats.formattedRevenue}
-          subtext="từ hợp đồng dịch vụ & vé sự kiện"
           trend="up"
           trendValue="+18.2%"
           icon={Ticket}
-          iconBg="bg-indigo-100"
+          iconBg="bg-indigo-50"
           iconColor="text-indigo-600"
         />
         <StatCard
           title="Sự kiện đang chạy"
           value={`${kpiStats.totalEventsCount} sự kiện`}
-          subtext="đã kiểm duyệt trên sàn"
           trend="up"
           trendValue={`+${kpiStats.totalEventsCount}`}
           icon={CalendarCheck}
-          iconBg="bg-emerald-100"
+          iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
         />
         <StatCard
           title="Người tham dự"
-          value={kpiStats.formattedAttendees}
-          subtext={`Tỉ lệ lấp đầy: ${kpiStats.fillRate}%`}
+          value={`${kpiStats.formattedAttendees} khách`}
           trend="up"
           trendValue="+9.4%"
           icon={Users2}
-          iconBg="bg-sky-100"
+          iconBg="bg-sky-50"
           iconColor="text-sky-600"
         />
         <StatCard
           title="Độ hài lòng"
           value="4.9/5"
-          subtext="Dựa trên đánh giá người tham gia"
           rating={4.9}
           icon={Smile}
-          iconBg="bg-amber-100"
+          iconBg="bg-amber-50"
           iconColor="text-amber-600"
         />
       </section>

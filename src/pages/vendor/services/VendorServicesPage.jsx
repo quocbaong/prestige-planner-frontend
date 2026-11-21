@@ -4,6 +4,7 @@ import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { eventService } from '@/services/events/eventService';
 import { useAuth } from '@/stores/useAuth';
 import { createPortal } from 'react-dom';
+import StatCard from '@/components/ui/StatCard';
 import {
   BriefcaseBusiness,
   Plus,
@@ -321,8 +322,8 @@ const VendorServicesPage = () => {
   }, [services]);
 
   const formatVND = (price) => {
-    if (!price && price !== 0) return '0 ₫';
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+    if (!price && price !== 0) return '0 đ';
+    return `${Number(price).toLocaleString('vi-VN')} đ`;
   };
 
   const filteredRequests = useMemo(() => {
@@ -490,18 +491,17 @@ const VendorServicesPage = () => {
 
   return (
     <div className="space-y-8 pb-12">
-      {/* 1. Header Banner & Stats */}
-      <section className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-gradient-to-br from-indigo-700 via-blue-600 to-sky-500 p-6 text-white shadow-xl shadow-indigo-500/15 sm:p-8">
+      {/* 1. Header Banner */}
+      <section className="relative overflow-hidden rounded-[32px] border border-blue-500/20 bg-gradient-to-r from-blue-700 via-indigo-600 to-indigo-800 p-6 text-white shadow-xl shadow-indigo-500/10 sm:p-8">
+        <div className="absolute -right-12 -top-12 h-64 w-64 rounded-full bg-white/10 blur-3xl pointer-events-none" />
+        <div className="absolute -left-12 -bottom-12 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
+
         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-blue-100 backdrop-blur-md">
-              <BriefcaseBusiness className="h-3.5 w-3.5" />
-              Sàn Giao Dịch Dịch Vụ Sự Kiện
-            </div>
-            <h1 className="text-2xl font-black tracking-tight sm:text-4xl">
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl text-white">
               Quản lý danh mục & dịch vụ cung cấp
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-blue-100 sm:text-base">
+            <p className="max-w-2xl text-sm leading-relaxed text-blue-100/90 sm:text-base">
               Theo dõi tình trạng phê duyệt, tối ưu danh mục dịch vụ, quy định gói giá và gửi yêu cầu đăng ký dịch vụ mới tới ban quản trị sàn.
             </p>
           </div>
@@ -509,53 +509,68 @@ const VendorServicesPage = () => {
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => setIsRegisterModalOpen(true)}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-primary shadow-lg shadow-blue-950/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-50 active:translate-y-0"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-indigo-700 shadow-lg shadow-indigo-950/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-50 active:translate-y-0 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               Đăng ký dịch vụ mới
             </button>
           </div>
         </div>
-
-        {/* Thống kê tổng quan nhỏ trong Banner */}
-        <div className="relative z-10 mt-8 grid grid-cols-2 gap-3 border-t border-white/15 pt-6 sm:grid-cols-4 sm:gap-4">
-          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md">
-            <p className="text-xs font-medium text-blue-200">Tổng gói dịch vụ</p>
-            <p className="mt-1 text-2xl font-extrabold">{stats.total}</p>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md">
-            <p className="text-xs font-medium text-emerald-200">Đang hoạt động</p>
-            <p className="mt-1 text-2xl font-extrabold text-emerald-300">{stats.active}</p>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md">
-            <p className="text-xs font-medium text-amber-200">Chờ duyệt sàn</p>
-            <p className="mt-1 text-2xl font-extrabold text-amber-300">{stats.pending}</p>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-md">
-            <p className="text-xs font-medium text-sky-200">Tổng lượt đặt</p>
-            <p className="mt-1 text-2xl font-extrabold text-sky-300">{stats.totalBookings}</p>
-          </div>
-        </div>
       </section>
 
-      {/* Main Tabs Navigation: Gói dịch vụ của tôi vs Bảng tin nhu cầu Organizer */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-2">
-        <div className="flex items-center gap-3">
+      {/* 2. Thống kê tổng quan dạng StatCards */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="Tổng gói dịch vụ"
+          value={stats.total}
+          icon={Layers}
+          iconBg="bg-indigo-50"
+          iconColor="text-indigo-600"
+        />
+        <StatCard
+          title="Đang hoạt động"
+          value={stats.active}
+          icon={CheckCircle2}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+          valueColor="text-emerald-600"
+        />
+        <StatCard
+          title="Chờ duyệt sàn"
+          value={stats.pending}
+          icon={Clock}
+          iconBg="bg-amber-50"
+          iconColor="text-amber-600"
+          valueColor="text-amber-600"
+        />
+        <StatCard
+          title="Tổng lượt đặt"
+          value={stats.totalBookings}
+          icon={ShoppingBag}
+          iconBg="bg-sky-50"
+          iconColor="text-sky-600"
+          valueColor="text-sky-600"
+        />
+      </section>
+
+      {/* 3. Main Tabs Navigation: Gói dịch vụ của tôi vs Bảng tin nhu cầu Organizer */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <div className="inline-flex rounded-2xl bg-slate-100 p-1.5 border border-slate-200/60 shadow-inner">
           <button
             onClick={() => setActiveMainTab('my_services')}
-            className={`relative flex items-center gap-2.5 rounded-2xl px-5 py-3 text-sm font-bold transition-all ${
+            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-all duration-200 cursor-pointer ${
               activeMainTab === 'my_services'
-                ? 'bg-primary text-white shadow-md shadow-primary/25'
-                : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <BriefcaseBusiness className="h-4 w-4" />
+            <BriefcaseBusiness className="h-4 w-4 text-indigo-600" />
             <span>Gói dịch vụ của tôi</span>
             <span
               className={`ml-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
                 activeMainTab === 'my_services'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-slate-100 text-slate-600'
+                  ? 'bg-indigo-50 text-indigo-700'
+                  : 'bg-slate-200 text-slate-600'
               }`}
             >
               {services.length}
@@ -564,93 +579,89 @@ const VendorServicesPage = () => {
 
           <button
             onClick={() => setActiveMainTab('market_requests')}
-            className={`relative flex items-center gap-2.5 rounded-2xl px-5 py-3 text-sm font-bold transition-all ${
+            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-all duration-200 cursor-pointer ${
               activeMainTab === 'market_requests'
-                ? 'bg-primary text-white shadow-md shadow-primary/25'
-                : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Newspaper className="h-4 w-4" />
+            <Newspaper className="h-4 w-4 text-amber-500" />
             <span>Bảng tin nhu cầu từ Nhà tổ chức</span>
-            <span
-              className={`ml-1 rounded-full px-2 py-0.5 text-xs font-black ${
-                activeMainTab === 'market_requests'
-                  ? 'bg-amber-400 text-slate-950'
-                  : 'bg-amber-100 text-amber-800'
-              }`}
-            >
-              {openRequestsCount} mới
-            </span>
+            {openRequestsCount > 0 && (
+              <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+                {openRequestsCount} mới
+              </span>
+            )}
           </button>
         </div>
       </div>
 
       {activeMainTab === 'my_services' && (
         <>
-          {/* 2. Bộ lọc, tìm kiếm và phân loại danh mục */}
-      <section className="flex flex-col gap-3 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        {/* Tìm kiếm */}
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Tìm theo tên dịch vụ, hạng mục, từ khóa..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
-          />
-        </div>
+          {/* 4. Bộ lọc, tìm kiếm và phân loại danh mục */}
+          <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            {/* Tìm kiếm */}
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Tìm theo tên dịch vụ, hạng mục, từ khóa..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/10"
+              />
+            </div>
 
-        {/* Lọc danh mục, trạng thái & Sắp xếp */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Lọc danh mục */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-            <Layers className="h-3.5 w-3.5 text-slate-500" />
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-          </div>
+            {/* Lọc danh mục, trạng thái & Sắp xếp */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Lọc danh mục */}
+              <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                <Layers className="h-3.5 w-3.5 text-slate-500" />
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+                >
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          {/* Lọc trạng thái */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-            <Filter className="h-3.5 w-3.5 text-slate-500" />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="ACTIVE">Đang hoạt động</option>
-              <option value="PENDING">Chờ kiểm duyệt</option>
-              <option value="PAUSED">Tạm ngưng</option>
-            </select>
-          </div>
+              {/* Lọc trạng thái */}
+              <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                <Filter className="h-3.5 w-3.5 text-slate-500" />
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+                >
+                  <option value="ALL">Tất cả trạng thái</option>
+                  <option value="ACTIVE">Đang hoạt động</option>
+                  <option value="PENDING">Chờ kiểm duyệt</option>
+                  <option value="PAUSED">Tạm ngưng</option>
+                </select>
+              </div>
 
-          {/* Sắp xếp */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-            <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
-            >
-              <option value="newest">Mới cập nhật</option>
-              <option value="bookings">Lượt đặt nhiều nhất</option>
-              <option value="rating">Đánh giá cao nhất</option>
-              <option value="price_asc">Giá: Thấp đến cao</option>
-              <option value="price_desc">Giá: Cao đến thấp</option>
-            </select>
-          </div>
-        </div>
-      </section>
+              {/* Sắp xếp */}
+              <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+                >
+                  <option value="newest">Mới cập nhật</option>
+                  <option value="bookings">Lượt đặt nhiều nhất</option>
+                  <option value="rating">Đánh giá cao nhất</option>
+                  <option value="price_asc">Giá: Thấp đến cao</option>
+                  <option value="price_desc">Giá: Cao đến thấp</option>
+                </select>
+              </div>
+            </div>
+          </section>
 
       {/* 3. Danh sách các gói dịch vụ (Grid Cards) */}
       <section className="space-y-4">
@@ -709,7 +720,7 @@ const VendorServicesPage = () => {
                     <span className="text-xs text-white/80">Giá niêm yết:</span>
                     <div className="flex items-baseline gap-1">
                       <span className="text-xl font-black tracking-tight">
-                        ₫{service.price.toLocaleString('vi-VN')}
+                        {(service.price || 0).toLocaleString('vi-VN')} đ
                       </span>
                       <span className="text-xs text-white/80">/ {service.priceUnit}</span>
                     </div>
@@ -772,7 +783,7 @@ const VendorServicesPage = () => {
                 {/* Thống kê đơn hàng */}
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
                   <span>Lượt đặt: <strong className="text-slate-800">{service.bookingsCount}</strong></span>
-                  <span>Doanh thu: <strong className="text-emerald-600">₫{service.revenue}</strong></span>
+                  <span>Doanh thu: <strong className="text-emerald-600">{(service.revenue || 0).toLocaleString('vi-VN')} đ</strong></span>
                 </div>
 
                 {/* Admin Feedback Notice */}

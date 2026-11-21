@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { Star, Heart, Lightbulb, ChevronDown, Smile, Sparkles, ArrowRight } from 'lucide-react';
 import { reviewService } from '@/services/attendee/reviewService';
@@ -95,10 +96,10 @@ const AttendeeReviewPage = () => {
       }
       setPastReviews(updatedReviews);
 
-      alert("Đã gửi đánh giá thành công! Cảm ơn ý kiến của bạn.");
+      toast.success("Đã gửi đánh giá thành công! Cảm ơn ý kiến của bạn.");
     } catch (err) {
       console.error("Error submitting review:", err);
-      alert("Không thể gửi đánh giá. Vui lòng thử lại!");
+      toast.error("Không thể gửi đánh giá. Vui lòng thử lại!");
     } finally {
       setSubmitting(false);
     }
