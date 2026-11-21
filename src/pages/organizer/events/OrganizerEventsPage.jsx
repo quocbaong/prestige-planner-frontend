@@ -655,31 +655,31 @@ const OrganizerEventsPage = () => {
   };
 
   const renderStatusBadge = (event) => {
-    let bgClass = 'bg-slate-50 text-slate-600 border border-slate-100';
+    let bgClass = 'bg-slate-50 text-slate-700 border-slate-200/70';
     let dotClass = 'bg-slate-400';
     let label = event.status;
 
     if (event.rawStatus === 'DRAFT') {
       if (event.isPendingApproval) {
-        bgClass = 'bg-orange-50 text-orange-700 border border-orange-100';
-        dotClass = 'bg-orange-500 animate-pulse';
+        bgClass = 'bg-amber-50 text-amber-700 border-amber-200/70';
+        dotClass = 'bg-amber-500 animate-pulse';
         label = 'Chờ duyệt';
       } else if (event.isApproved) {
-        bgClass = 'bg-sky-50 text-sky-700 border border-sky-100';
+        bgClass = 'bg-sky-50 text-sky-700 border-sky-200/70';
         dotClass = 'bg-sky-500';
-        label = 'Đã duyệt (Chờ mở bán)';
+        label = 'Đã duyệt';
       } else {
-        bgClass = 'bg-slate-50 text-slate-500 border border-slate-100';
+        bgClass = 'bg-slate-50 text-slate-600 border-slate-200/70';
         dotClass = 'bg-slate-400';
-        label = 'Nháp';
+        label = 'Bản nháp';
       }
     } else {
       const colors = {
-        slate: 'bg-slate-50 text-slate-600 border border-slate-100',
-        emerald: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
-        amber: 'bg-amber-50 text-amber-700 border border-amber-200',
-        indigo: 'bg-indigo-50 text-indigo-700 border border-indigo-100',
-        rose: 'bg-rose-50 text-rose-700 border border-rose-100',
+        slate: 'bg-slate-50 text-slate-700 border-slate-200/70',
+        emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+        amber: 'bg-amber-50 text-amber-700 border-amber-200/70',
+        indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200/70',
+        rose: 'bg-rose-50 text-rose-700 border-rose-200/70',
       };
       const dots = {
         slate: 'bg-slate-400',
@@ -689,20 +689,34 @@ const OrganizerEventsPage = () => {
         rose: 'bg-rose-500',
       };
       if (event.rawStatus === 'PUBLISHED' && event.isSalesActive === false) {
-        bgClass = 'bg-amber-50 text-amber-700 border border-amber-200';
+        bgClass = 'bg-amber-50 text-amber-700 border-amber-200/70';
         dotClass = 'bg-amber-500';
         label = 'Tạm ngưng';
       } else {
         bgClass = colors[event.statusColor] || colors.slate;
         dotClass = dots[event.statusColor] || dots.slate;
-        label = event.status === 'Cancelled' ? 'Đã hủy' : event.status === 'Completed' ? 'Hoàn thành' : event.status;
+        if (event.status === 'Cancelled' || event.status === 'ĐÃ HỦY' || event.rawStatus === 'CANCELLED') {
+          label = 'Đã hủy';
+          bgClass = colors.rose;
+          dotClass = dots.rose;
+        } else if (event.status === 'Completed' || event.status === 'HOÀN THÀNH' || event.rawStatus === 'COMPLETED') {
+          label = 'Hoàn thành';
+          bgClass = colors.indigo;
+          dotClass = dots.indigo;
+        } else if (event.status === 'LIVE' || event.rawStatus === 'PUBLISHED' || event.rawStatus === 'ON_SALE') {
+          label = 'Đang diễn ra';
+          bgClass = colors.emerald;
+          dotClass = dots.emerald;
+        } else {
+          label = event.status;
+        }
       }
     }
 
     return (
-      <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider ${bgClass}`}>
-        <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`}></span>
-        {label}
+      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold border whitespace-nowrap ${bgClass}`}>
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`}></span>
+        <span>{label}</span>
       </span>
     );
   };
@@ -1832,7 +1846,7 @@ const OrganizerEventsPage = () => {
 
       {/* Large Data Table */}
       <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-slate-100 min-h-[715px] flex flex-col">
-        <div className="overflow-x-auto flex-1">
+        <div className="w-full flex-1">
           {loading ? (
             <div className="flex items-center justify-center h-[400px]">
               <div className="flex flex-col items-center gap-4 text-slate-400">
@@ -1841,25 +1855,25 @@ const OrganizerEventsPage = () => {
               </div>
             </div>
           ) : (
-            <table className="w-full text-left border-collapse table-auto">
+            <table className="w-full text-left border-collapse table-fixed">
               <thead>
-                <tr className="bg-slate-50/90 border-b border-slate-200">
-                  <th className="px-4 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider min-w-[200px]">
+                <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <th className="w-[32%] px-4 py-3.5 text-left whitespace-nowrap">
                     Tên Sự kiện
                   </th>
-                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap w-[105px]">
+                  <th className="w-[13%] px-3 py-3.5 text-center whitespace-nowrap">
                     Ngày tổ chức
                   </th>
-                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap w-[115px]">
+                  <th className="w-[13%] px-3 py-3.5 text-center whitespace-nowrap">
                     Trạng thái
                   </th>
-                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-center w-[90px]">
+                  <th className="w-[12%] px-3 py-3.5 text-center whitespace-nowrap">
                     Tham dự
                   </th>
-                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-right w-[110px]">
+                  <th className="w-[13%] px-3 py-3.5 text-right whitespace-nowrap">
                     Doanh thu
                   </th>
-                  <th className="px-4 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-right pr-4 w-[185px]">
+                  <th className="w-[17%] px-4 py-3.5 text-center whitespace-nowrap">
                     Thao tác
                   </th>
                 </tr>
@@ -1868,15 +1882,15 @@ const OrganizerEventsPage = () => {
                 {paginatedEvents.map((event) => (
                   <tr key={event.id} className="hover:bg-slate-50/80 transition-colors group">
                     <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div className="h-10 w-10 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 shadow-xs bg-slate-100">
                           <img alt={event.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src={event.image} />
                         </div>
-                        <div className="min-w-0 flex-1 max-w-[220px] 2xl:max-w-xs">
+                        <div className="min-w-0 flex-1">
                           <p className="font-bold text-slate-900 group-hover:text-primary transition-colors truncate text-sm" title={event.name}>
                             {event.name}
                           </p>
-                          <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5 truncate">
+                          <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5 truncate" title={event.location}>
                             <span className="material-symbols-outlined text-[14px] text-slate-400 shrink-0">
                               {event.isOnline ? 'videocam' : 'location_on'}
                             </span>
@@ -1885,8 +1899,8 @@ const OrganizerEventsPage = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3.5 whitespace-nowrap">
-                      <div className="flex flex-col">
+                    <td className="px-3 py-3.5 whitespace-nowrap text-center">
+                      <div className="flex flex-col items-center">
                         <span className="text-sm font-bold text-slate-800">
                           {event.date !== '--' ? event.date.split('/').slice(0, 2).join('/') : '--'}
                         </span>
@@ -1895,7 +1909,7 @@ const OrganizerEventsPage = () => {
                         </span>
                       </div>
                     </td>
-                    <td className="px-3 py-3.5 whitespace-nowrap">
+                    <td className="px-3 py-3.5 whitespace-nowrap text-center">
                       {renderStatusBadge(event)}
                     </td>
                     <td className="px-3 py-3.5 whitespace-nowrap text-center">
@@ -1907,72 +1921,63 @@ const OrganizerEventsPage = () => {
                     <td className="px-3 py-3.5 whitespace-nowrap text-right">
                       <span className="text-sm font-black text-emerald-600 tabular-nums">{event.revenue}</span>
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-right pr-4">
-                      <div className="flex items-center justify-end gap-1">
+                    <td className="px-4 py-3.5 whitespace-nowrap text-center">
+                      <div className="flex items-center justify-center gap-1">
                         {event.rawStatus === 'DRAFT' && event.isApproved && (
                           <button
                             onClick={() => handlePublish(event)}
-                            className="w-8 h-8 flex items-center justify-center bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
+                            className="w-7 h-7 flex items-center justify-center bg-emerald-50 text-emerald-600 border border-emerald-200/70 hover:bg-emerald-100 rounded-lg transition active:scale-95 cursor-pointer shadow-2xs"
                             title="Mở bán vé (Xuất bản)"
                           >
-                            <span className="material-symbols-outlined text-[16px]">publish</span>
+                            <span className="material-symbols-outlined text-[15px]">publish</span>
                           </button>
                         )}
                         {event.rawStatus === 'DRAFT' && !event.isApproved && !event.isPendingApproval && (
                           <button
                             onClick={() => handleSubmitApproval(event)}
-                            className="w-8 h-8 flex items-center justify-center bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
+                            className="w-7 h-7 flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-200/70 hover:bg-blue-100 rounded-lg transition active:scale-95 cursor-pointer shadow-2xs"
                             title="Gửi yêu cầu duyệt"
                           >
-                            <span className="material-symbols-outlined text-[16px]">rule</span>
+                            <span className="material-symbols-outlined text-[15px]">rule</span>
                           </button>
                         )}
                         {event.rawStatus === 'DRAFT' && event.isPendingApproval && (
                           <button
                             disabled
-                            className="w-8 h-8 flex items-center justify-center bg-orange-50 text-orange-400 rounded-lg cursor-not-allowed"
+                            className="w-7 h-7 flex items-center justify-center bg-amber-50 text-amber-500 border border-amber-200/70 rounded-lg cursor-not-allowed shadow-2xs"
                             title="Đang chờ duyệt"
                           >
-                            <span className="material-symbols-outlined text-[16px] animate-pulse">hourglass_empty</span>
+                            <span className="material-symbols-outlined text-[15px] animate-pulse">hourglass_empty</span>
                           </button>
                         )}
                         <button
                           onClick={() => navigate(`/organizer/services?eventId=${event.id}&eventName=${encodeURIComponent(event.name || '')}`)}
-                          className="w-8 h-8 flex items-center justify-center bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
+                          className="w-7 h-7 flex items-center justify-center bg-indigo-50 text-indigo-600 border border-indigo-200/70 hover:bg-indigo-100 rounded-lg transition active:scale-95 cursor-pointer shadow-2xs"
                           title="Thuê & tìm dịch vụ cho sự kiện"
                         >
-                          <span className="material-symbols-outlined text-[16px]">storefront</span>
+                          <span className="material-symbols-outlined text-[15px]">storefront</span>
                         </button>
                         <button
                           onClick={() => navigate(`/organizer/events/${event.id}/attendees`)}
-                          className="w-8 h-8 flex items-center justify-center bg-purple-50 text-purple-600 hover:bg-purple-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
+                          className="w-7 h-7 flex items-center justify-center bg-purple-50 text-purple-600 border border-purple-200/70 hover:bg-purple-100 rounded-lg transition active:scale-95 cursor-pointer shadow-2xs"
                           title="Quản lý khách mời"
                         >
-                          <span className="material-symbols-outlined text-[16px]">group</span>
+                          <span className="material-symbols-outlined text-[15px]">group</span>
                         </button>
                         <button
                           onClick={() => handleEdit(event)}
-                          className="w-8 h-8 flex items-center justify-center bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 rounded-lg transition-all shadow-xs active:scale-90"
+                          className="w-7 h-7 flex items-center justify-center bg-sky-50 text-sky-600 border border-sky-200/70 hover:bg-sky-100 rounded-lg transition active:scale-95 cursor-pointer shadow-2xs"
                           title="Chỉnh sửa thông tin"
                         >
-                          <span className="material-symbols-outlined text-[16px]">edit</span>
+                          <span className="material-symbols-outlined text-[15px]">edit</span>
                         </button>
                         <button
                           onClick={() => handleAnalytics(event)}
-                          className="w-8 h-8 flex items-center justify-center bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
+                          className="w-7 h-7 flex items-center justify-center bg-amber-50 text-amber-600 border border-amber-200/70 hover:bg-amber-100 rounded-lg transition active:scale-95 cursor-pointer shadow-2xs"
                           title="Phân tích"
                         >
-                          <span className="material-symbols-outlined text-[16px]">analytics</span>
+                          <span className="material-symbols-outlined text-[15px]">analytics</span>
                         </button>
-                        {(event.rawStatus === 'DRAFT' || event.rawStatus === 'CANCELLED') && (
-                          <button
-                            onClick={() => handleDelete(event)}
-                            className="w-8 h-8 flex items-center justify-center bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
-                            title="Xóa"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">delete</span>
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>
