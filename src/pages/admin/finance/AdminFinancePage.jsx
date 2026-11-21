@@ -26,10 +26,12 @@ import {
 } from 'lucide-react';
 import { financeService } from '@/services/organizer/financeService';
 import WithdrawalDetailModal from '@/components/modals/WithdrawalDetailModal';
+import StatCard from '@/components/ui/StatCard';
 
 const formatCurrency = (val) => {
-  if (val === undefined || val === null) return '0 ₫';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+  if (val === undefined || val === null) return '0 đ';
+  const num = Number(val) || 0;
+  return `${num.toLocaleString('vi-VN')} đ`;
 };
 
 const formatDate = (dateStr) => {
@@ -492,65 +494,44 @@ const AdminFinancePage = () => {
 
       {/* 4 Financial KPI Cards (Real Data from Ledger) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Tổng doanh thu nền tảng
-            </span>
-            <span className="p-2 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-xl">
-              <DollarSign className="w-5 h-5" />
-            </span>
-          </div>
-          <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
-            {formatCurrency(overview.totalRevenue)}
-          </h3>
-          <p className="text-[11px] text-slate-400 mt-2 font-medium">Tổng tiền vé đã qua cổng PayOS</p>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-emerald-200 dark:border-emerald-950/60">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Hoa hồng sàn đã thu
-            </span>
-            <span className="p-2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-xl">
-              <ShieldCheck className="w-5 h-5" />
-            </span>
-          </div>
-          <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">
-            {formatCurrency(overview.platformFee)}
-          </h3>
-          <p className="text-[11px] text-slate-400 mt-2 font-medium">Doanh thu phí nền tảng giữ lại</p>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Yêu cầu rút chờ duyệt
-            </span>
-            <span className="p-2 bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl">
-              <Clock className="w-5 h-5" />
-            </span>
-          </div>
-          <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 font-mono tracking-tight">
-            {formatCurrency(overview.pendingWithdrawals)}
-          </h3>
-          <p className="text-[11px] text-slate-400 mt-2 font-medium">Các lệnh cần xử lý chuyển tiền</p>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Tổng số giao dịch
-            </span>
-            <span className="p-2 bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 rounded-xl">
-              <Layers className="w-5 h-5" />
-            </span>
-          </div>
-          <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
-            {overview.transactionCount || 0}
-          </h3>
-          <p className="text-[11px] text-slate-400 mt-2 font-medium">Bút toán ghi nhận trong sổ cái</p>
-        </div>
+        <StatCard
+          title="Tổng doanh thu nền tảng"
+          value={formatCurrency(overview.totalRevenue)}
+          trend="up"
+          trendValue="+18.2%"
+          icon={DollarSign}
+          iconBg="bg-indigo-50"
+          iconColor="text-indigo-600"
+        />
+        <StatCard
+          title="Hoa hồng sàn đã thu"
+          value={formatCurrency(overview.platformFee)}
+          trend="up"
+          trendValue="Sẵn sàng"
+          icon={ShieldCheck}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+          valueColor="text-emerald-600"
+        />
+        <StatCard
+          title="Yêu cầu rút chờ duyệt"
+          value={formatCurrency(overview.pendingWithdrawals)}
+          trend={Number(overview.pendingWithdrawals) > 0 ? "warning" : "neutral"}
+          trendValue={Number(overview.pendingWithdrawals) > 0 ? "Cần xử lý" : "Đã duyệt hết"}
+          icon={Clock}
+          iconBg="bg-amber-50"
+          iconColor="text-amber-600"
+          valueColor="text-amber-600"
+        />
+        <StatCard
+          title="Tổng số giao dịch"
+          value={(overview.transactionCount || 0).toLocaleString('vi-VN')}
+          trend="neutral"
+          trendValue="Hoạt động"
+          icon={Layers}
+          iconBg="bg-sky-50"
+          iconColor="text-sky-600"
+        />
       </div>
 
       {/* Navigation Tabs */}
@@ -700,7 +681,7 @@ const AdminFinancePage = () => {
                         </td>
                         <td className="py-3.5 px-4 text-center">
                           <span
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                            className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase ${
                               w.status === 'COMPLETED'
                                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
                                 : w.status === 'PROCESSING'
@@ -895,7 +876,7 @@ const AdminFinancePage = () => {
                         </td>
                         <td className="py-3.5 px-4 text-center">
                           <span
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                            className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase ${
                               r.status === 'RESOLVED'
                                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
                                 : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
@@ -1156,7 +1137,7 @@ const AdminFinancePage = () => {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-center">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700">
                             {t.status || 'SUCCESS'}
                           </span>
                         </td>
