@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Plus,
-  RefreshCw,
   AlertCircle,
   FileText,
   Clock,
@@ -12,6 +11,8 @@ import {
   Trash2,
   Ban,
   X,
+  ShieldCheck,
+  HelpCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
@@ -463,19 +464,6 @@ export function AdminKnowledgePage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => fetchTabList(activeTab)}
-            disabled={currentPage.loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${currentPage.loading ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            <span>Làm mới</span>
-          </button>
-
           {activeTab === 'platform' && (
             <button
               type="button"
@@ -534,73 +522,155 @@ export function AdminKnowledgePage() {
         />
       )}
 
-      {/* Create / New Version Form Panel */}
+      {/* Create / New Version Form Modal */}
       {formMode && (
-        <div className="rounded-2xl border border-indigo-200 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">
-              {formMode === 'create'
-                ? 'Tạo nguồn tri thức nền tảng mới'
-                : `Tạo phiên bản mới cho "${detail?.title}"`}
-            </h2>
-            <button
-              type="button"
-              onClick={() => {
-                setFormMode(null);
-                setFormError(null);
-              }}
-              aria-label="Đóng biểu mẫu"
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="knowledge-form-modal-title"
+        >
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <h2 id="knowledge-form-modal-title" className="text-base font-bold text-slate-900">
+                {formMode === 'create'
+                  ? 'Tạo nguồn tri thức nền tảng mới'
+                  : `Tạo phiên bản mới cho "${detail?.title}"`}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormMode(null);
+                  setFormError(null);
+                }}
+                aria-label="Đóng biểu mẫu"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="overflow-y-auto p-6">
+              <DocumentForm
+                key={
+                  formMode === 'create'
+                    ? 'create-form'
+                    : `new-version-${detail?.id}-${detail?.documentVersion}`
+                }
+                mode={formMode}
+                initialValues={formMode === 'newVersion' ? detail : null}
+                defaultScope="PLATFORM_PUBLIC"
+                submitting={busyAction === 'create' || busyAction === 'newVersion'}
+                serverError={formError}
+                onSubmit={handleCreateOrVersionSubmit}
+                onCancel={() => {
+                  setFormMode(null);
+                  setFormError(null);
+                }}
+              />
+            </div>
           </div>
-          <DocumentForm
-            key={
-              formMode === 'create'
-                ? 'create-form'
-                : `new-version-${detail?.id}-${detail?.documentVersion}`
-            }
-            mode={formMode}
-            initialValues={formMode === 'newVersion' ? detail : null}
-            defaultScope="PLATFORM_PUBLIC"
-            submitting={busyAction === 'create' || busyAction === 'newVersion'}
-            serverError={formError}
-            onSubmit={handleCreateOrVersionSubmit}
-            onCancel={() => {
-              setFormMode(null);
-              setFormError(null);
-            }}
-          />
         </div>
       )}
 
-      {/* Main Split View: List + Detail */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Document List */}
-        <div className="lg:col-span-5 space-y-3">
-          {currentPage.error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-            >
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{currentPage.error}</span>
+      {/* Main Content Area */}
+      {currentPage.error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{currentPage.error}</span>
+        </div>
+      )}
+
+      {currentPage.loading ? (
+        <div className="rounded-2xl border border-slate-100 bg-white p-12 text-center shadow-sm">
+          <div className="h-8 w-8 mx-auto animate-spin rounded-full border-3 border-indigo-500/20 border-t-indigo-600 mb-3" />
+          <p className="text-xs font-semibold text-slate-500">Đang tải danh sách nguồn tri thức...</p>
+        </div>
+      ) : currentPage.items.length === 0 ? (
+        <div className="rounded-2xl border border-slate-100 bg-white p-8 sm:p-12 shadow-sm text-center">
+          <div className="mx-auto w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 mb-4 shadow-xs">
+            {activeTab === 'platform' ? (
+              <Globe className="w-8 h-8" aria-hidden="true" />
+            ) : (
+              <ClipboardCheck className="w-8 h-8" aria-hidden="true" />
+            )}
+          </div>
+          <h3 className="text-lg font-bold text-slate-900">
+            {activeTab === 'platform'
+              ? 'Chưa có nguồn tri thức nền tảng nào'
+              : 'Hàng đợi duyệt hiện đang trống'}
+          </h3>
+          <p className="mt-2 text-xs sm:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
+            {activeTab === 'platform'
+              ? 'Tạo các tài liệu tri thức nền tảng để huấn luyện trợ lý AI giải đáp thông tin chung, quy chế sàn và chính sách hoạt động cho người dùng toàn hệ thống.'
+              : 'Hiện không có tài liệu tri thức nào đang chờ phê duyệt. Khi Ban Tổ Chức gửi tài liệu công khai mới hoặc phiên bản cập nhật, yêu cầu duyệt sẽ hiển thị tại đây.'}
+          </p>
+
+          {activeTab === 'platform' && (
+            <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left max-w-3xl mx-auto border-t border-slate-100 pt-6">
+              <button
+                type="button"
+                onClick={() => {
+                  clearActionKey('createDocument');
+                  setFormError(null);
+                  setFormMode('create');
+                }}
+                className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-indigo-100 hover:bg-indigo-50/30 transition text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-2 text-indigo-600 font-bold text-xs mb-1">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Quy chế &amp; Điều khoản sàn</span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Nguyên tắc hoạt động của sàn, bảo mật thông tin và trách nhiệm giữa người tham dự và Ban Tổ Chức.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  clearActionKey('createDocument');
+                  setFormError(null);
+                  setFormMode('create');
+                }}
+                className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-indigo-100 hover:bg-indigo-50/30 transition text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-2 text-indigo-600 font-bold text-xs mb-1">
+                  <HelpCircle className="w-4 h-4" />
+                  <span>FAQ &amp; Hướng dẫn người dùng</span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Hướng dẫn đăng ký tài khoản, phương thức thanh toán, hoàn vé và xử lý sự cố thường gặp.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  clearActionKey('createDocument');
+                  setFormError(null);
+                  setFormMode('create');
+                }}
+                className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-indigo-100 hover:bg-indigo-50/30 transition text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-2 text-indigo-600 font-bold text-xs mb-1">
+                  <FileText className="w-4 h-4" />
+                  <span>Tiêu chuẩn Ban Tổ Chức</span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Quy định đăng tải sự kiện, tiêu chuẩn kiểm duyệt nội dung, mức phí hoa hồng và biểu mẫu hợp đồng.
+                </p>
+              </button>
             </div>
           )}
-
-          {currentPage.loading ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-              Đang tải danh sách nguồn tri thức...
-            </div>
-          ) : currentPage.items.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-              <FileText className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
-              <p className="mt-2 text-sm font-medium text-slate-600">
-                {EMPTY_KNOWLEDGE_MESSAGE}
-              </p>
-            </div>
-          ) : (
+        </div>
+      ) : (
+        /* Main Split View: List + Detail */
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Document List */}
+          <div className="lg:col-span-5 space-y-3">
             <div className="space-y-2.5">
               {currentPage.items.map((item) => {
                 const isSelected = selectedId === item.id;
@@ -676,7 +746,6 @@ export function AdminKnowledgePage() {
                 </button>
               )}
             </div>
-          )}
         </div>
 
         {/* Document Detail Panel */}
@@ -805,6 +874,7 @@ export function AdminKnowledgePage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Review Dialog */}
       <ReviewDialog
@@ -864,7 +934,7 @@ export function AdminKnowledgePage() {
                   if (withdrawError) setWithdrawError(null);
                 }}
                 placeholder="Nhập lý do thu hồi tài liệu..."
-                className="w-full rounded-none border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
               />
               {withdrawError && (
                 <p className="mt-1 text-xs text-rose-600">{withdrawError}</p>

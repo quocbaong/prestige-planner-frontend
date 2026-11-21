@@ -15,6 +15,8 @@ import {
   Clock,
   MoreVertical,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Sparkles,
   Bell,
   Volume2
@@ -52,6 +54,7 @@ const BroadcastPage = () => {
   // Slideshow States
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [history, setHistory] = useState([]);
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const [stats, setStats] = useState({
     totalReach: "128.4k",
     avgOpenRate: "62.8%",
@@ -506,9 +509,27 @@ const BroadcastPage = () => {
             {/* Broadcast History */}
             <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100">
               <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
-                  Lịch sử phát tin
-                </h2>
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
+                    Lịch sử phát tin
+                  </h2>
+                  {history.length > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">
+                      {history.length}
+                    </span>
+                  )}
+                </div>
+
+                {history.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllHistory(!showAllHistory)}
+                    className="text-xs font-bold text-primary hover:text-primary-hover flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    {showAllHistory ? 'Thu gọn' : `Xem tất cả (${history.length})`}
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showAllHistory ? 'rotate-180' : ''}`} />
+                  </button>
+                )}
               </div>
 
               {loading ? (
@@ -516,46 +537,74 @@ const BroadcastPage = () => {
                   <div className="w-8 h-8 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
                   <p className="text-xs font-bold text-slate-400">Đang tải lịch sử...</p>
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  {history.map((item, idx) => (
-                    <div key={idx} className="bg-slate-50 rounded-3xl p-6 border border-transparent hover:border-primary/10 transition-all group">
-                      <div className="flex justify-between items-start mb-4">
-                        <div>
-                          <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider mb-2 ${
-                            item.type === 'Bảo trì' ? 'bg-primary/10 text-primary' :
-                            item.type === 'Khuyến mãi' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-600'
-                          }`}>
-                            {item.type}
-                          </span>
-                          <h3 className="font-bold text-slate-800 text-lg group-hover:text-primary transition-colors">{item.title}</h3>
-                          <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
-                            <Clock className="w-3 h-3" /> Gửi lúc: {item.sentAt}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                           <p className="text-2xl font-black text-primary">{item.viewRate}</p>
-                           <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Tỷ lệ xem</p>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200/50">
-                        <div>
-                          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">Reach</p>
-                          <p className="font-bold text-slate-700">{item.reach.toLocaleString()}</p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">Clicks</p>
-                          <p className="font-bold text-slate-700">{item.clicks.toLocaleString()}</p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">Bounce</p>
-                          <p className="font-bold text-slate-700">{item.bounce}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+              ) : history.length === 0 ? (
+                <div className="py-12 text-center text-slate-400 text-sm font-medium">
+                  Chưa có lịch sử phát tin nào.
                 </div>
+              ) : (
+                <>
+                  <div className="space-y-4">
+                    {(showAllHistory ? history : history.slice(0, 3)).map((item, idx) => (
+                      <div key={idx} className="bg-slate-50 rounded-3xl p-6 border border-transparent hover:border-primary/10 transition-all group">
+                        <div className="flex justify-between items-start mb-4">
+                          <div>
+                            <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider mb-2 ${
+                              item.type === 'Bảo trì' ? 'bg-primary/10 text-primary' :
+                              item.type === 'Khuyến mãi' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-600'
+                            }`}>
+                              {item.type}
+                            </span>
+                            <h3 className="font-bold text-slate-800 text-lg group-hover:text-primary transition-colors">{item.title}</h3>
+                            <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
+                              <Clock className="w-3 h-3" /> Gửi lúc: {item.sentAt}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                             <p className="text-2xl font-black text-primary">{item.viewRate}</p>
+                             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Tỷ lệ xem</p>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200/50">
+                          <div>
+                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">Reach</p>
+                            <p className="font-bold text-slate-700">{item.reach.toLocaleString()}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">Clicks</p>
+                            <p className="font-bold text-slate-700">{item.clicks.toLocaleString()}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">Bounce</p>
+                            <p className="font-bold text-slate-700">{item.bounce}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {history.length > 3 && (
+                    <div className="pt-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllHistory(!showAllHistory)}
+                        className="w-full py-3 px-4 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 rounded-2xl text-xs font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-[0.99]"
+                      >
+                        {showAllHistory ? (
+                          <>
+                            Thu gọn
+                            <ChevronUp className="w-4 h-4 text-slate-500" />
+                          </>
+                        ) : (
+                          <>
+                            Xem tất cả ({history.length} bản tin)
+                            <ChevronDown className="w-4 h-4 text-slate-500" />
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 

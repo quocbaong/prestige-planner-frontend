@@ -14,7 +14,6 @@ import {
   Lock,
   KeyRound,
   FileCheck,
-  Sparkles,
   Smartphone,
   Eye,
   EyeOff
@@ -158,10 +157,6 @@ const VendorSettingsPage = () => {
       <section className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-gradient-to-br from-indigo-700 via-blue-600 to-sky-500 p-6 text-white shadow-xl shadow-indigo-500/15 sm:p-8">
         <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-blue-100 backdrop-blur-md">
-              <Building2 className="h-3.5 w-3.5" />
-              Tài Khoản & Hồ Sơ Đối Tác
-            </div>
             <h1 className="text-2xl font-black tracking-tight sm:text-4xl">
               Cài đặt tài khoản Nhà cung cấp
             </h1>
@@ -202,14 +197,6 @@ const VendorSettingsPage = () => {
                 </button>
               );
             })}
-          </div>
-
-          {/* Hộp gợi ý Sàn */}
-          <div className="rounded-[28px] border border-indigo-100 bg-indigo-50/60 p-4 text-xs text-indigo-900">
-            <span className="font-bold flex items-center gap-1.5 text-primary mb-1">
-              <Sparkles className="h-3.5 w-3.5" /> Hồ sơ chuẩn Sàn
-            </span>
-            Hồ sơ doanh nghiệp có đầy đủ Mã số thuế và Hotline được Organizer ưu tiên liên hệ và tỷ lệ chốt đơn cao hơn 40%.
           </div>
         </aside>
 
