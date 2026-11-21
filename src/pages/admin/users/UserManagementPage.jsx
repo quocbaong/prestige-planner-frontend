@@ -554,7 +554,7 @@ const UserManagementPage = () => {
       </div>
 
       {/* Filters and Controls */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm space-y-4">
+      <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
         <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
           {/* Search Bar */}
           <div className="relative w-full lg:w-96">
@@ -630,27 +630,21 @@ const UserManagementPage = () => {
               <option value="oldest">Cũ nhất</option>
               <option value="name">Tên A-Z</option>
             </select>
-          </div>
-        </div>
 
-        {/* Filter stats banner */}
-        <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
-          <span>
-            Tìm thấy <strong className="text-slate-900">{filteredUsers.length}</strong> người dùng phù hợp
-          </span>
-          {(searchTerm || selectedRole !== 'ALL' || selectedStatus !== 'ALL') && (
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setSelectedRole('ALL');
-                setSelectedStatus('ALL');
-                setCurrentPage(1);
-              }}
-              className="text-indigo-600 hover:text-indigo-800 font-bold"
-            >
-              Đặt lại bộ lọc
-            </button>
-          )}
+            {(searchTerm || selectedRole !== 'ALL' || selectedStatus !== 'ALL') && (
+              <button
+                onClick={() => {
+                  setSearchTerm('');
+                  setSelectedRole('ALL');
+                  setSelectedStatus('ALL');
+                  setCurrentPage(1);
+                }}
+                className="text-xs font-bold text-indigo-600 hover:text-indigo-800 whitespace-nowrap px-2 py-1.5"
+              >
+                Đặt lại
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
