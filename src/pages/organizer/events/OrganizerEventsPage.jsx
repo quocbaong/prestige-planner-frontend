@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { Calendar, Users, DollarSign, Plus } from 'lucide-react';
+import StatCard from '@/components/ui/StatCard';
 import { eventService } from '@/services/events/eventService';
 import { ticketTypeService } from '@/services/organizer/ticketTypeService';
 import { scheduleService } from '@/services/organizer/scheduleService';
@@ -165,26 +167,6 @@ const OrganizerEventsPage = () => {
     setNotification({ message, type });
     setTimeout(() => setNotification(null), 3000);
   };
-
-  const stats = [
-    {
-      label: 'Sự kiện đang chạy',
-      value: events.filter(e => e.status === 'Live' || e.status === 'Ongoing').length.toString(),
-      change: '—', icon: 'event_available', color: 'indigo', bg: 'bg-indigo-50', text: 'text-primary',
-    },
-    {
-      label: 'Tổng khách mời',
-      value: events.reduce((sum, e) => sum + e.currentAttendees, 0).toLocaleString(),
-      change: '—', icon: 'group', color: 'purple', bg: 'bg-purple-50', text: 'text-secondary',
-    },
-    {
-      label: 'Doanh thu dự kiến',
-      value: new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
-        events.reduce((sum, e) => sum + (e.rawRevenue || 0), 0)
-      ),
-      change: '—', icon: 'payments', color: 'amber', bg: 'bg-amber-50', text: 'text-tertiary',
-    },
-  ];
 
   const [isDateOpen, setIsDateOpen] = useState(false);
   const [dateFilter, setDateFilter] = useState('Tất cả thời gian');
@@ -1650,43 +1632,56 @@ const OrganizerEventsPage = () => {
       </AnimatePresence>
 
       {/* Page Header Section */}
-      <div className="flex justify-between items-end mb-10">
-        <div className="space-y-1">
-          <h2 className="text-3xl font-extrabold tracking-tight text-on-surface font-headline">Danh sách Sự kiện</h2>
-          <p className="text-on-surface-variant font-body">Quản lý và theo dõi hiệu suất các sự kiện của bạn.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            Danh sách Sự kiện
+          </h1>
+          <p className="text-slate-500 text-xs sm:text-sm font-medium mt-1">
+            Quản lý và theo dõi hiệu suất các sự kiện của bạn.
+          </p>
         </div>
-        <button
-          onClick={() => navigate('/organizer/events/create')}
-          className="bg-gradient-to-r from-primary to-primary-container text-white px-8 py-3.5 rounded-full font-semibold flex items-center gap-2 hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-indigo-200"
-        >
-          <span className="material-symbols-outlined">add</span>
-          Tạo sự kiện mới
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => navigate('/organizer/events/create')}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white rounded-xl text-xs font-bold transition shadow-md shadow-indigo-600/20 active:scale-95 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tạo sự kiện mới</span>
+          </button>
+        </div>
       </div>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-        {stats.map((stat, i) => (
-          <Motion.div
-            key={i}
-            whileHover={{ y: -5, scale: 1.02 }}
-            className="bg-white p-5 rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100/80 hover:shadow-[0_20px_50px_rgba(79,70,229,0.08)] transition-all duration-500 group relative overflow-hidden"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-slate-50 to-transparent opacity-50 rounded-full -mr-12 -mt-12"></div>
-            <div className="flex items-center justify-between mb-6 relative z-10">
-              <div className="flex items-center gap-3">
-                <div className={`p-2 ${stat.bg} rounded-xl group-hover:bg-opacity-80 transition-colors duration-300`}>
-                  <span className={`material-symbols-outlined ${stat.text} text-base`} style={{ fontVariationSettings: "'FILL' 1" }}>{stat.icon}</span>
-                </div>
-                <p className="text-slate-500 text-xs font-black font-headline uppercase tracking-wider">{stat.label}</p>
-              </div>
-              <span className={`text-[9px] font-black ${stat.change.startsWith('+') ? 'text-green-600 bg-green-50' : 'text-rose-600 bg-rose-50'} px-2.5 py-1 rounded-full shadow-sm`}>
-                {stat.change}
-              </span>
-            </div>
-            <h3 className="text-2xl font-black font-headline text-slate-900 relative z-10 tracking-tight">{stat.value}</h3>
-          </Motion.div>
-        ))}
+        <StatCard
+          title="Sự kiện đang chạy"
+          value={events.filter(e => e.status === 'Live' || e.status === 'Ongoing').length.toString()}
+          trend="up"
+          trendValue="Đang diễn ra"
+          icon={Calendar}
+          iconBg="bg-indigo-50"
+          iconColor="text-indigo-600"
+        />
+        <StatCard
+          title="Tổng khách mời"
+          value={events.reduce((sum, e) => sum + (e.currentAttendees || 0), 0).toLocaleString('vi-VN')}
+          trend="neutral"
+          trendValue="Đã đăng ký"
+          icon={Users}
+          iconBg="bg-purple-50"
+          iconColor="text-purple-600"
+        />
+        <StatCard
+          title="Doanh thu dự kiến"
+          value={`${events.reduce((sum, e) => sum + (e.rawRevenue || 0), 0).toLocaleString('vi-VN')} đ`}
+          trend="up"
+          trendValue="Tạm tính"
+          icon={DollarSign}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+          valueColor="text-emerald-600"
+        />
       </div>
 
       {/* Filters Area */}

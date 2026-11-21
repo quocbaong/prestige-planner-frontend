@@ -197,14 +197,9 @@ const OrganizerDashboardPage = () => {
       {/* Header Greeting */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Chào, {user?.fullName || 'Nhà tổ chức'}! 👋
-            </h1>
-            <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-              Nhà tổ chức
-            </span>
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            Chào, {user?.fullName || 'Nhà tổ chức'}! 👋
+          </h1>
           <p className="text-slate-500 text-xs sm:text-sm font-medium mt-1">
             Dưới đây là tóm tắt những gì đang diễn ra với các sự kiện của bạn.
           </p>
