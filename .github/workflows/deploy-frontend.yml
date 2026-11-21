@@ -58,6 +58,8 @@ jobs:
         with:
           name: dist
           path: dist
+          # Off by default since v4.4: without it dist/.well-known (Android App Links) never reaches the server.
+          include-hidden-files: true
           retention-days: 7
 
   deploy:
