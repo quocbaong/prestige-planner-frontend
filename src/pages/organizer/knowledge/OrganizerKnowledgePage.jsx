@@ -542,7 +542,7 @@ export function OrganizerKnowledgePage() {
             id="organizer-knowledge-event-picker"
             value={selectedEventId}
             onChange={(e) => handleSelectEvent(e.target.value)}
-            className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
           >
             {events.map((ev) => (
               <option key={ev.id} value={ev.id}>
@@ -917,7 +917,7 @@ export function OrganizerKnowledgePage() {
                   if (withdrawError) setWithdrawError(null);
                 }}
                 placeholder="Nhập lý do thu hồi tài liệu..."
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-none border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
               />
               {withdrawError && (
                 <p className="mt-1 text-xs text-rose-600">{withdrawError}</p>

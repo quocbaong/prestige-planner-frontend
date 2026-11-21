@@ -864,7 +864,7 @@ export function AdminKnowledgePage() {
                   if (withdrawError) setWithdrawError(null);
                 }}
                 placeholder="Nhập lý do thu hồi tài liệu..."
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-none border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
               />
               {withdrawError && (
                 <p className="mt-1 text-xs text-rose-600">{withdrawError}</p>

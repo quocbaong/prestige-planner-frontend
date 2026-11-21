@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, createElement } from 'react';
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -10,7 +10,7 @@ import {
   QrCode,
   Star,
   Heart,
-  HelpCircle
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '@/stores/useAuth';
 import { chatService } from '@/services/core/chatService';
@@ -21,35 +21,41 @@ const SidebarItem = ({ icon, label, active = false, isCollapsed = false, badgeCo
       type="button"
       onClick={onClick}
       title={isCollapsed ? label : undefined}
-      className={`relative w-full flex items-center transition-all duration-200 cursor-pointer rounded-2xl ${
+      className={`relative w-full flex items-center transition-all duration-200 cursor-pointer rounded-xl font-bold ${
         isCollapsed
           ? 'justify-center p-3 h-12 w-12 mx-auto'
-          : 'gap-4 px-5 py-3.5 text-left'
+          : 'gap-3 px-4 py-3 hover:translate-x-1'
       } ${
         active
-          ? 'bg-indigo-50 text-indigo-700 shadow-sm shadow-indigo-100/50 font-extrabold'
-          : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900 font-semibold opacity-80 hover:opacity-100'
+          ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 shadow-sm'
+          : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-900 hover:text-slate-800 dark:hover:text-slate-200'
       }`}
     >
-      {React.createElement(icon, {
-        className: `w-5 h-5 shrink-0 transition-colors ${
-          active ? 'text-indigo-600' : 'text-slate-400 group-hover/attendeeitem:text-slate-600'
-        }`,
-      })}
-      {!isCollapsed && <span className="flex-1 text-[15px] truncate">{label}</span>}
-      {badgeCount > 0 && (
-        <span
-          className={`flex items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-black ${
-            isCollapsed
-              ? 'absolute -top-1 -right-1 min-w-[16px] h-4 px-1 border border-white'
-              : 'min-w-[20px] h-5 px-1.5'
-          }`}
-        >
+      <div className="relative">
+        {createElement(icon, {
+          className: `w-[22px] h-[22px] shrink-0 transition-colors ${
+            active ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'
+          }`,
+        })}
+        {isCollapsed && badgeCount > 0 && (
+          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 bg-indigo-600 text-white text-[9px] font-black rounded-full flex items-center justify-center border border-white">
+            {badgeCount > 99 ? '99+' : badgeCount}
+          </span>
+        )}
+      </div>
+
+      {!isCollapsed && (
+        <span className="font-headline text-sm truncate flex-1 text-left">{label}</span>
+      )}
+
+      {!isCollapsed && badgeCount > 0 && (
+        <span className="min-w-[20px] h-5 bg-indigo-600 text-white text-[10px] font-black rounded-full flex items-center justify-center px-1">
           {badgeCount > 99 ? '99+' : badgeCount}
         </span>
       )}
+
       {isCollapsed && active && (
-        <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-indigo-600 rounded-r-full" />
+        <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-indigo-600 dark:bg-indigo-400 rounded-r-full" />
       )}
     </button>
 
@@ -87,94 +93,69 @@ const AttendeeSidebar = ({ isCollapsed = false }) => {
     };
   }, [fetchChatUnread]);
 
-  const isActive = (path) => location.pathname === path;
+  const menuItems = [
+    { icon: LayoutDashboard, label: 'Tổng quan', path: '/attendee/dashboard' },
+    { icon: Calendar, label: 'Sự kiện của tôi', path: '/attendee/events' },
+    { icon: Ticket, label: 'Vé', path: '/attendee/tickets' },
+    { icon: MessageSquare, label: 'Tin nhắn', path: '/attendee/chat', badge: chatUnreadCount },
+    { icon: QrCode, label: 'Check-in QR', path: '/attendee/qr' },
+    { icon: Star, label: 'Đánh giá', path: '/attendee/reviews' },
+    { icon: Heart, label: 'Sự kiện yêu thích', path: '/attendee/favorites' },
+    { icon: HelpCircle, label: 'Hỗ trợ', path: '/attendee/help' },
+  ];
 
   return (
     <aside
-      className={`h-screen bg-white border-r border-slate-100 flex flex-col pt-4 pb-6 transition-all duration-300 shrink-0 ${
-        isCollapsed ? 'w-20 px-2.5' : 'w-64'
+      className={`h-screen bg-slate-50 dark:bg-slate-950 flex flex-col border-r border-slate-200/50 dark:border-slate-800/50 transition-all duration-300 select-none shrink-0 ${
+        isCollapsed ? 'w-20 p-2.5' : 'w-64 p-4'
       }`}
     >
       {/* Brand Section */}
-      <div className={`transition-all duration-300 ${isCollapsed ? 'mb-6 pt-1 flex justify-center' : 'px-6 mb-8'}`}>
+      <div className={`flex justify-center transition-all duration-300 ${isCollapsed ? 'mb-6 pt-1' : 'mb-8 px-2'}`}>
         <div
           onClick={() => navigate('/attendee/dashboard')}
           title="Prestige Planner - Tổng quan"
-          className="cursor-pointer hover:opacity-85 transition-opacity flex justify-center items-center"
+          className="cursor-pointer group flex flex-col items-center text-center"
         >
           {isCollapsed ? (
-            <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center border border-slate-200 shadow-sm hover:scale-105 transition-transform overflow-hidden p-2">
+            <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-900 flex items-center justify-center border border-slate-200/80 dark:border-slate-800 shadow-sm transition-transform group-hover:scale-105 overflow-hidden p-2">
               <img
                 src={logoIcon}
-                alt="Prestige Planner"
+                alt="Logo"
                 className="w-full h-full object-contain"
               />
             </div>
           ) : (
-            <img src={logo} alt="Prestige Planner" className="h-14 w-auto object-contain" />
+            <>
+              <img
+                src={logo}
+                alt="Prestige Planner"
+                className="h-12 w-auto object-contain transition-transform group-hover:scale-105"
+              />
+              <div className="w-44 h-1 bg-indigo-100 dark:bg-indigo-900/50 my-2 rounded-full"></div>
+            </>
           )}
         </div>
       </div>
 
       {/* Main Menu */}
-      <nav className={`flex-1 space-y-2 no-scrollbar ${isCollapsed ? 'overflow-visible px-1' : 'overflow-y-auto px-4'}`}>
-        <SidebarItem
-          icon={LayoutDashboard}
-          label="Tổng quan"
-          active={isActive('/attendee/dashboard')}
-          isCollapsed={isCollapsed}
-          onClick={() => navigate('/attendee/dashboard')}
-        />
-        <SidebarItem
-          icon={Calendar}
-          label="Sự kiện của tôi"
-          active={isActive('/attendee/events')}
-          isCollapsed={isCollapsed}
-          onClick={() => navigate('/attendee/events')}
-        />
-        <SidebarItem
-          icon={Ticket}
-          label="Vé"
-          active={isActive('/attendee/tickets')}
-          isCollapsed={isCollapsed}
-          onClick={() => navigate('/attendee/tickets')}
-        />
-        <SidebarItem
-          icon={MessageSquare}
-          label="Tin nhắn"
-          active={isActive('/attendee/chat')}
-          isCollapsed={isCollapsed}
-          badgeCount={chatUnreadCount}
-          onClick={() => navigate('/attendee/chat')}
-        />
-        <SidebarItem
-          icon={QrCode}
-          label="Check-in QR"
-          active={isActive('/attendee/qr')}
-          isCollapsed={isCollapsed}
-          onClick={() => navigate('/attendee/qr')}
-        />
-        <SidebarItem
-          icon={Star}
-          label="Đánh giá"
-          active={isActive('/attendee/reviews')}
-          isCollapsed={isCollapsed}
-          onClick={() => navigate('/attendee/reviews')}
-        />
-        <SidebarItem
-          icon={Heart}
-          label="Sự kiện yêu thích"
-          active={isActive('/attendee/favorites')}
-          isCollapsed={isCollapsed}
-          onClick={() => navigate('/attendee/favorites')}
-        />
-        <SidebarItem
-          icon={HelpCircle}
-          label="Hỗ trợ"
-          active={isActive('/attendee/help')}
-          isCollapsed={isCollapsed}
-          onClick={() => navigate('/attendee/help')}
-        />
+      <nav className={`flex-grow space-y-1.5 ${isCollapsed ? 'overflow-visible' : 'overflow-y-auto overflow-x-hidden'}`}>
+        {menuItems.map((item) => {
+          const isActive =
+            location.pathname === item.path ||
+            (item.path !== '/attendee' && location.pathname.startsWith(`${item.path}/`));
+          return (
+            <SidebarItem
+              key={item.label}
+              icon={item.icon}
+              label={item.label}
+              active={isActive}
+              isCollapsed={isCollapsed}
+              badgeCount={item.badge || 0}
+              onClick={() => navigate(item.path)}
+            />
+          );
+        })}
       </nav>
     </aside>
   );

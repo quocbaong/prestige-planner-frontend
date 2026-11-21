@@ -369,7 +369,7 @@ const OrganizerTimelinePage = () => {
               value={selectedEventId || ''}
               onChange={(e) => setSelectedEventId(e.target.value)}
               disabled={loadingEvents || events.length === 0}
-              className="appearance-none w-full bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200 text-slate-900 font-extrabold text-sm sm:text-base rounded-2xl py-2.5 pl-4 pr-10 focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer outline-none truncate"
+              className="appearance-none w-full bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200 text-slate-900 font-extrabold text-sm sm:text-base rounded-lg py-2.5 pl-4 pr-10 focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer outline-none truncate"
             >
               {events.length === 0 ? (
                 <option value="">Chưa có sự kiện nào</option>
@@ -427,16 +427,8 @@ const OrganizerTimelinePage = () => {
 
         <div className="flex items-center gap-3 shrink-0">
           <button
-            onClick={() => window.print()}
-            className="flex items-center gap-2 px-5 py-2.5 bg-white text-slate-700 font-bold text-xs sm:text-sm rounded-full border border-slate-200 hover:bg-slate-50 hover:text-primary transition-all shadow-xs"
-          >
-            <span className="material-symbols-outlined text-[18px]">print</span>
-            Xuất PDF
-          </button>
-
-          <button
             onClick={() => handleOpenModal()}
-            className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white font-bold text-xs sm:text-sm rounded-full shadow-md shadow-indigo-200 hover:bg-primary/90 hover:-translate-y-0.5 transition-all"
+            className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm hover:bg-primary/90 hover:shadow active:scale-95 transition-all cursor-pointer"
           >
             <span className="material-symbols-outlined text-[18px]">add</span>
             Thêm mốc lịch trình
@@ -802,7 +794,7 @@ const OrganizerTimelinePage = () => {
                     value={formData.startTime}
                     onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
                     placeholder="08:00"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                   />
                 </div>
                 <div>
@@ -814,7 +806,7 @@ const OrganizerTimelinePage = () => {
                     value={formData.endTime}
                     onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
                     placeholder="09:30"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                   />
                 </div>
               </div>
@@ -828,7 +820,7 @@ const OrganizerTimelinePage = () => {
                   value={formData.speaker}
                   onChange={(e) => setFormData({ ...formData, speaker: e.target.value })}
                   placeholder="Ví dụ: TS. Nguyễn Thành Nam, Ban Tổ Chức..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                 />
               </div>
 
@@ -841,7 +833,7 @@ const OrganizerTimelinePage = () => {
                   value={formData.location}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                   placeholder="Ví dụ: Sảnh chính, Hội trường tầng 2..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                 />
               </div>
 
@@ -877,7 +869,7 @@ const OrganizerTimelinePage = () => {
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Mô tả các hoạt động cụ thể diễn ra trong giai đoạn này..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-none px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none"
                 />
               </div>
 

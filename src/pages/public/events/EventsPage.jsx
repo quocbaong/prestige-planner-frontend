@@ -57,7 +57,7 @@ const FilterSection = ({ onSearch }) => {
     <div className="max-w-[1400px] mx-auto px-6 mt-8 mb-12">
       <div className="flex flex-col md:flex-row items-center gap-4">
         {/* Search */}
-        <div className="flex-1 flex items-center bg-slate-100 rounded-full px-5 py-3.5 w-full focus-within:ring-2 focus-within:ring-[#5c46e5]/30">
+        <div className="flex-1 flex items-center bg-slate-100 rounded-lg px-5 py-3.5 w-full focus-within:ring-2 focus-within:ring-[#5c46e5]/30">
           <span 
             className="material-symbols-outlined text-slate-400 mr-3 cursor-pointer hover:text-[#5c46e5] transition-colors"
             onClick={() => onSearch(localQuery)}
@@ -76,15 +76,15 @@ const FilterSection = ({ onSearch }) => {
 
         {/* Filters */}
         <div className="flex items-center gap-3 w-full md:w-auto">
-          <div className="flex items-center bg-slate-100 rounded-full px-5 py-3.5 cursor-pointer hover:bg-slate-200 transition">
+          <div className="flex items-center bg-slate-100 rounded-lg px-5 py-3.5 cursor-pointer hover:bg-slate-200 transition">
             <span className="material-symbols-outlined text-slate-600 mr-2 text-[20px]">calendar_today</span>
             <span className="text-slate-700 font-medium text-[15px]">Ngày</span>
           </div>
-          <div className="flex items-center bg-slate-100 rounded-full px-5 py-3.5 cursor-pointer hover:bg-slate-200 transition">
+          <div className="flex items-center bg-slate-100 rounded-lg px-5 py-3.5 cursor-pointer hover:bg-slate-200 transition">
             <span className="material-symbols-outlined text-slate-600 mr-2 text-[20px]">location_on</span>
             <span className="text-slate-700 font-medium text-[15px]">Vị trí</span>
           </div>
-          <div className="flex items-center justify-center bg-[#5c46e5] rounded-full w-12 h-12 min-w-[3rem] cursor-pointer hover:bg-[#4d38da] transition shadow-md shadow-[#5c46e5]/20">
+          <div className="flex items-center justify-center bg-[#5c46e5] rounded-lg w-12 h-12 min-w-[3rem] cursor-pointer hover:bg-[#4d38da] transition shadow-md shadow-[#5c46e5]/20">
             <span className="material-symbols-outlined text-white text-[20px]">tune</span>
           </div>
         </div>

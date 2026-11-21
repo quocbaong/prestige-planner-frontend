@@ -175,6 +175,50 @@ const VendorDashboardPage = () => {
     });
   }, [bookings]);
 
+  // Biểu đồ doanh thu 7 tháng gần nhất từ dữ liệu thực
+  const chartData = useMemo(() => {
+    const now = new Date();
+    const months = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({
+        label: `T${d.getMonth() + 1}`,
+        year: d.getFullYear(),
+        month: d.getMonth() + 1,
+        total: 0,
+      });
+    }
+
+    bookings.forEach((b) => {
+      if (b.status === 'CANCELLED') return;
+      const d = b.createdAt ? new Date(b.createdAt) : null;
+      if (d && !isNaN(d.getTime())) {
+        const y = d.getFullYear();
+        const m = d.getMonth() + 1;
+        const target = months.find((entry) => entry.year === y && entry.month === m);
+        if (target) {
+          target.total += Number(b.quotedPrice) || 0;
+        }
+      }
+    });
+
+    const maxTotal = Math.max(...months.map((m) => m.total), 0);
+    return months.map((m) => {
+      const height = maxTotal > 0 && m.total > 0 ? Math.max(Math.round((m.total / maxTotal) * 100), 12) : 6;
+      const formatted =
+        m.total >= 1000000000
+          ? `₫${(m.total / 1000000000).toFixed(1)}B`
+          : m.total >= 1000000
+          ? `₫${(m.total / 1000000).toFixed(1)}M`
+          : `₫${m.total.toLocaleString('vi-VN')}`;
+      return {
+        ...m,
+        height,
+        formatted
+      };
+    });
+  }, [bookings]);
+
   return (
     <div className="space-y-8 pb-12">
       <section className="relative overflow-hidden rounded-[32px] border border-white/15 bg-gradient-to-br from-indigo-900 via-indigo-800 to-blue-900 p-7 sm:p-9 text-white shadow-2xl shadow-indigo-950/25">
@@ -257,15 +301,20 @@ const VendorDashboardPage = () => {
           </div>
 
           <div className="flex h-56 items-end gap-4">
-            {[45, 60, 52, 75, 68, 85, 95].map((value, index) => (
-              <div key={index} className="flex flex-1 flex-col items-center gap-3">
+            {chartData.map((item, index) => (
+              <div key={index} className="flex flex-1 flex-col items-center gap-3 group relative">
+                <div className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none z-20">
+                  <span className="bg-slate-900 text-white text-[10px] font-bold px-2 py-1 rounded shadow-md whitespace-nowrap">
+                    {item.formatted}
+                  </span>
+                </div>
                 <div
                   className="flex h-full w-full items-end justify-center rounded-t-[20px] bg-gradient-to-t from-indigo-500 to-blue-300/80 p-1"
-                  style={{ height: `${value}%` }}
+                  style={{ height: `${item.height}%` }}
                 >
                   <div className="w-full rounded-t-[14px] bg-gradient-to-t from-indigo-600 to-sky-400" />
                 </div>
-                <span className="text-[10px] font-medium text-slate-400">T{index + 1}</span>
+                <span className="text-[10px] font-medium text-slate-400 group-hover:text-indigo-600 transition-colors">{item.label}</span>
               </div>
             ))}
           </div>

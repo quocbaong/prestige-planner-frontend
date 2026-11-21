@@ -781,7 +781,7 @@ const OrganizerServicesPage = () => {
                   placeholder="Tìm kiếm theo tên gói dịch vụ, thiết bị, đối tác..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none transition"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none transition"
                 />
               </div>
 
@@ -791,7 +791,7 @@ const OrganizerServicesPage = () => {
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full pl-10 pr-8 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+                  className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
                 >
                   {SERVICE_CATEGORIES.map((cat) => (
                     <option key={cat.id} value={cat.id}>
@@ -808,7 +808,7 @@ const OrganizerServicesPage = () => {
                 <select
                   value={priceRange}
                   onChange={(e) => setPriceRange(e.target.value)}
-                  className="w-full pl-10 pr-8 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+                  className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
                 >
                   <option value="ALL">Tất cả mức giá</option>
                   <option value="UNDER_10M">Dưới 10.000.000 ₫</option>
@@ -824,7 +824,7 @@ const OrganizerServicesPage = () => {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="w-full pl-10 pr-8 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+                  className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
                 >
                   <option value="recommended">Đề xuất uy tín & SLA</option>
                   <option value="rating">Đánh giá sao cao nhất</option>
@@ -1707,7 +1707,7 @@ const OrganizerServicesPage = () => {
                       </span>
                       {!hireForm.isAllDay ? (
                         <div className="grid grid-cols-2 gap-2">
-                          <div className="flex items-center rounded-2xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 focus-within:bg-white focus-within:border-indigo-500 transition">
+                          <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2.5 focus-within:bg-white focus-within:border-indigo-500 transition">
                             <span className="text-xs font-medium text-slate-400 mr-1.5 shrink-0 select-none">
                               Từ
                             </span>
@@ -1720,7 +1720,7 @@ const OrganizerServicesPage = () => {
                             />
                           </div>
 
-                          <div className="flex items-center rounded-2xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 focus-within:bg-white focus-within:border-indigo-500 transition">
+                          <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2.5 focus-within:bg-white focus-within:border-indigo-500 transition">
                             <span className="text-xs font-medium text-slate-400 mr-1.5 shrink-0 select-none">
                               Đến
                             </span>
@@ -1764,7 +1764,7 @@ const OrganizerServicesPage = () => {
                       required
                       value={hireForm.contactPhone}
                       onChange={(e) => setHireForm({ ...hireForm, contactPhone: e.target.value })}
-                      className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                      className="w-full p-3 text-sm rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                     />
                   </div>
                   <div>
@@ -1775,7 +1775,7 @@ const OrganizerServicesPage = () => {
                       type="email"
                       value={hireForm.contactEmail}
                       onChange={(e) => setHireForm({ ...hireForm, contactEmail: e.target.value })}
-                      className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                      className="w-full p-3 text-sm rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                     />
                   </div>
                 </div>
@@ -1790,7 +1790,7 @@ const OrganizerServicesPage = () => {
                     placeholder="Mô tả cụ thể yêu cầu setup, kích thước sân khấu, thời gian bàn giao thử âm thanh..."
                     value={hireForm.specialNotes}
                     onChange={(e) => setHireForm({ ...hireForm, specialNotes: e.target.value })}
-                    className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                    className="w-full p-3 text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
 
@@ -1897,7 +1897,7 @@ const OrganizerServicesPage = () => {
                     placeholder="Chào đối tác, tôi muốn hỏi thêm về chi phí phụ trội nếu sự kiện kéo dài thêm 2 giờ, hoặc kiểm tra lịch trống vào ngày..."
                     value={chatMessage}
                     onChange={(e) => setChatMessage(e.target.value)}
-                    className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                    className="w-full p-3 text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
 
@@ -2056,7 +2056,7 @@ const OrganizerServicesPage = () => {
                   placeholder="Chia sẻ trải nghiệm của bạn về sự chuẩn bị, chất lượng trang thiết bị hoặc nhân sự của Vendor..."
                   value={reviewComment}
                   onChange={(e) => setReviewComment(e.target.value)}
-                  className="w-full p-3 text-xs sm:text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-amber-500 transition"
+                  className="w-full p-3 text-xs sm:text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-amber-500 transition"
                 />
               </div>
 
@@ -2224,7 +2224,7 @@ const OrganizerServicesPage = () => {
                     <select
                       value={newRequestForm.categoryId}
                       onChange={(e) => setNewRequestForm(prev => ({ ...prev, categoryId: e.target.value }))}
-                      className="w-full pl-4 pr-10 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none cursor-pointer"
+                      className="w-full pl-4 pr-10 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none cursor-pointer"
                     >
                       {SERVICE_CATEGORIES.filter(c => c.id !== 'all').map(c => (
                         <option key={c.id} value={c.id}>{c.name}</option>
@@ -2264,7 +2264,7 @@ const OrganizerServicesPage = () => {
                     type="date"
                     value={newRequestForm.eventDate}
                     onChange={(e) => setNewRequestForm(prev => ({ ...prev, eventDate: e.target.value }))}
-                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
 
@@ -2275,7 +2275,7 @@ const OrganizerServicesPage = () => {
                     placeholder="VD: 300 khách"
                     value={newRequestForm.attendeeCount}
                     onChange={(e) => setNewRequestForm(prev => ({ ...prev, attendeeCount: e.target.value }))}
-                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
 
@@ -2285,7 +2285,7 @@ const OrganizerServicesPage = () => {
                     type="date"
                     value={newRequestForm.deadline}
                     onChange={(e) => setNewRequestForm(prev => ({ ...prev, deadline: e.target.value }))}
-                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
               </div>
@@ -2298,7 +2298,7 @@ const OrganizerServicesPage = () => {
                   placeholder="VD: Sân vận động Thống Nhất, Quận 10, TP. Hồ Chí Minh"
                   value={newRequestForm.eventLocation}
                   onChange={(e) => setNewRequestForm(prev => ({ ...prev, eventLocation: e.target.value }))}
-                  className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none"
                 />
               </div>
 
@@ -2313,7 +2313,7 @@ const OrganizerServicesPage = () => {
                   placeholder="Nêu rõ các yêu cầu về loại thiết bị (loa line-array, mixer, micro...), nhân sự hỗ trợ, thời gian setup, kịch bản chương trình..."
                   value={newRequestForm.description}
                   onChange={(e) => setNewRequestForm(prev => ({ ...prev, description: e.target.value }))}
-                  className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none leading-relaxed"
+                  className="w-full px-4 py-3 rounded-none border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:bg-white focus:border-indigo-500 focus:outline-none leading-relaxed"
                 />
               </div>
 

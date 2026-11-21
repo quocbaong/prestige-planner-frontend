@@ -390,7 +390,7 @@ const AdminServicesPage = () => {
               placeholder="Tìm theo tên dịch vụ, tên đối tác Vendor, từ khóa..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none transition"
+              className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none transition"
             />
           </div>
 
@@ -400,7 +400,7 @@ const AdminServicesPage = () => {
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full pl-10 pr-8 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+              className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
             >
               {SERVICE_CATEGORIES.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -417,7 +417,7 @@ const AdminServicesPage = () => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="w-full pl-10 pr-8 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+              className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
             >
               <option value="pending_first">Ưu tiên chờ duyệt</option>
               <option value="price_desc">Giá cao đến thấp</option>
@@ -890,7 +890,7 @@ const AdminServicesPage = () => {
                       ? 'Nhập ghi chú hoặc lời dặn dò cho đối tác...'
                       : 'Nêu rõ lý do từ chối hoặc các giấy tờ/thông tin cần nhà cung cấp bổ sung...'
                   }
-                  className="w-full p-3 text-sm rounded-2xl border border-slate-200 focus:outline-none focus:border-indigo-500 bg-slate-50 focus:bg-white transition"
+                  className="w-full p-3 text-sm rounded-none border border-slate-200 focus:outline-none focus:border-indigo-500 bg-slate-50 focus:bg-white transition"
                 />
               </div>
 

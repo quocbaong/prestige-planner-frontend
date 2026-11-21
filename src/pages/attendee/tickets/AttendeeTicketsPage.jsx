@@ -29,7 +29,6 @@ import {
   User,
   Sparkles,
   Lock,
-  Smartphone,
   X
 } from 'lucide-react';
 import { registrationService } from '@/services/attendee/registrationService';
@@ -520,7 +519,7 @@ const AttendeeTicketsPage = () => {
                 placeholder="Tìm sự kiện bằng tên..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-2xl py-3.5 pl-12 pr-4 text-xs font-semibold placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 transition-all"
+                className="w-full bg-white border border-slate-200 rounded-lg py-3.5 pl-12 pr-4 text-xs font-semibold placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 transition-all"
               />
             </div>
           </div>
@@ -914,8 +913,8 @@ const AttendeeTicketsPage = () => {
             </div>
           </div>
 
-          {/* Premium Smart Wallet & Support Integrations */}
-          <div className="space-y-3 pt-2 flex-shrink-0">
+          {/* Support Integration */}
+          <div className="pt-2 flex-shrink-0">
             <button
               type="button"
               onClick={handleOpenContactModal}
@@ -923,14 +922,6 @@ const AttendeeTicketsPage = () => {
             >
               <MessageSquare className="w-4.5 h-4.5 text-white" />
               <span>Liên hệ Ban tổ chức</span>
-            </button>
-            <button className="w-full bg-white border-2 border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-900 py-3.5 rounded-2xl flex items-center justify-center gap-3 font-black transition-all active:scale-95 text-xs shadow-sm">
-              <Smartphone className="w-5 h-5 text-indigo-600" />
-              <span>Thêm vào Google Wallet</span>
-            </button>
-            <button className="w-full bg-black hover:bg-zinc-900 text-white py-3.5 rounded-2xl flex items-center justify-center gap-3 font-black transition-all active:scale-95 text-xs shadow-md">
-              <Wallet className="w-5 h-5 text-white/90" />
-              <span>Thêm vào Apple Wallet</span>
             </button>
           </div>
         </div>
@@ -967,7 +958,7 @@ const AttendeeTicketsPage = () => {
                 <select
                   value={contactTopic}
                   onChange={(e) => setContactTopic(e.target.value)}
-                  className="w-full p-3 text-sm font-semibold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
+                  className="w-full p-3 text-sm font-semibold rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
                 >
                   {Object.entries(TOPIC_LABELS).map(([key, label]) => (
                     <option key={key} value={key}>
@@ -986,7 +977,7 @@ const AttendeeTicketsPage = () => {
                   placeholder="Nhập câu hỏi về vé, mã QR check-in, lịch trình sự kiện hoặc yêu cầu hỗ trợ hoàn/đổi vé..."
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
-                  className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full p-3 text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
 
@@ -1055,7 +1046,7 @@ const AttendeeTicketsPage = () => {
                   value={transferName}
                   onChange={(e) => setTransferName(e.target.value)}
                   placeholder="Nguyễn Văn B"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:bg-white focus:border-indigo-500"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold outline-none focus:bg-white focus:border-indigo-500"
                 />
               </div>
 
@@ -1071,7 +1062,7 @@ const AttendeeTicketsPage = () => {
                     setTransferError('');
                   }}
                   placeholder="friend@example.com"
-                  className={`w-full px-3 py-2 bg-slate-50 border rounded-xl text-xs font-semibold outline-none focus:bg-white ${
+                  className={`w-full px-3 py-2 bg-slate-50 border rounded-lg text-xs font-semibold outline-none focus:bg-white ${
                     transferError ? 'border-rose-400' : 'border-slate-200 focus:border-indigo-500'
                   }`}
                 />

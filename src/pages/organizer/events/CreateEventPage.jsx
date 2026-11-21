@@ -564,7 +564,7 @@ const CreateEventPage = () => {
                       value={form.title}
                       onChange={handleInputChange}
                       placeholder="Ví dụ: Hội thảo Phát triển Kỹ năng AI 2026"
-                      className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                      className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
                     />
                   </div>
 
@@ -580,7 +580,7 @@ const CreateEventPage = () => {
                       value={form.description}
                       onChange={handleInputChange}
                       placeholder="Mô tả cụ thể về nội dung sự kiện, các diễn giả, lợi ích khi tham gia,..."
-                      className="w-full px-5 py-4 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-700 placeholder-slate-400 resize-none leading-relaxed"
+                      className="w-full px-4 py-3 rounded-none border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-700 placeholder-slate-400 resize-none leading-relaxed"
                     />
                     <p className="text-[11px] text-slate-400 font-medium ml-1">
                       Nhập toàn bộ thông tin mô tả sự kiện. Khách mời sẽ đọc thông tin này trên trang chi tiết sự kiện.
@@ -736,7 +736,7 @@ const CreateEventPage = () => {
                           value={form.venue}
                           onChange={handleInputChange}
                           placeholder="Ví dụ: Trung tâm Hội nghị Quốc gia"
-                          className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
                         />
                       </div>
 
@@ -752,7 +752,7 @@ const CreateEventPage = () => {
                           value={form.city}
                           onChange={handleInputChange}
                           placeholder="Ví dụ: Hà Nội"
-                          className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
                         />
                       </div>
 
@@ -768,7 +768,7 @@ const CreateEventPage = () => {
                           value={form.address}
                           onChange={handleInputChange}
                           placeholder="Ví dụ: Số 57 Phạm Hùng, Mễ Trì, Nam Từ Liêm"
-                          className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
                         />
                       </div>
                     </div>
@@ -830,7 +830,7 @@ const CreateEventPage = () => {
                               ? 'Ví dụ: https://meet.google.com/abc-defg-hij (Tùy chọn)'
                               : 'Ví dụ: https://teams.microsoft.com/l/meetup-join/... (Tùy chọn)'
                           }
-                          className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
                         />
                         <p className="text-[11px] text-slate-400 font-medium ml-1">
                           Bạn có thể để trống và bổ sung link này sau khi tạo sự kiện. Hệ thống sẽ gửi cho người tham dự sau khi đăng ký hoặc mua vé thành công.
@@ -849,7 +849,7 @@ const CreateEventPage = () => {
                             value={form.meetingId}
                             onChange={handleInputChange}
                             placeholder="Ví dụ: 890 1234 5678 (Tùy chọn)"
-                            className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
                           />
                         </div>
 
@@ -864,7 +864,7 @@ const CreateEventPage = () => {
                             value={form.meetingPassword}
                             onChange={handleInputChange}
                             placeholder="Ví dụ: 123456 (Tùy chọn)"
-                            className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
                           />
                         </div>
                       </div>
@@ -880,7 +880,7 @@ const CreateEventPage = () => {
                           value={form.accessInstructions}
                           onChange={handleInputChange}
                           placeholder="Ví dụ: Vui lòng vào phòng trước 10 phút để kiểm tra âm thanh, đặt tên hiển thị đúng với thông tin đăng ký..."
-                          className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-semibold text-slate-800 placeholder-slate-400 resize-none text-xs"
+                          className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-semibold text-slate-800 placeholder-slate-400 resize-none text-xs"
                         />
                       </div>
                     </div>
@@ -900,7 +900,7 @@ const CreateEventPage = () => {
                       onChange={handleInputChange}
                       placeholder="Ví dụ: 100"
                       min="1"
-                      className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
+                      className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800 placeholder-slate-400"
                     />
                   </div>
 
@@ -918,7 +918,7 @@ const CreateEventPage = () => {
                         name="startDate"
                         value={form.startDate}
                         onChange={handleInputChange}
-                        className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800"
+                        className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800"
                       />
                     </div>
 
@@ -934,7 +934,7 @@ const CreateEventPage = () => {
                         name="endDate"
                         value={form.endDate}
                         onChange={handleInputChange}
-                        className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800"
+                        className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800"
                       />
                     </div>
 
@@ -949,7 +949,7 @@ const CreateEventPage = () => {
                         name="registrationDeadline"
                         value={form.registrationDeadline}
                         onChange={handleInputChange}
-                        className="w-full px-5 py-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800"
+                        className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-bold text-slate-800"
                       />
                     </div>
                   </div>
@@ -1079,7 +1079,7 @@ const CreateEventPage = () => {
                           type="time"
                           value={newSchedule.startTime}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, startTime: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
                         />
                       </div>
 
@@ -1092,7 +1092,7 @@ const CreateEventPage = () => {
                           type="time"
                           value={newSchedule.endTime}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, endTime: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
                         />
                       </div>
 
@@ -1106,7 +1106,7 @@ const CreateEventPage = () => {
                           placeholder="Ví dụ: Lễ Khai mạc & Giới thiệu đại biểu"
                           value={newSchedule.title}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, title: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
                         />
                       </div>
 
@@ -1120,7 +1120,7 @@ const CreateEventPage = () => {
                           placeholder="Ví dụ: TS. Nguyễn Văn A hoặc Ban Tổ Chức"
                           value={newSchedule.speaker}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, speaker: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
                         />
                       </div>
 
@@ -1134,7 +1134,7 @@ const CreateEventPage = () => {
                           placeholder="Ví dụ: Hội trường chính hoặc Sảnh A"
                           value={newSchedule.location}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, location: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800"
                         />
                       </div>
 
@@ -1148,7 +1148,7 @@ const CreateEventPage = () => {
                           placeholder="Mô tả cụ thể về nội dung diễn ra trong khoảng thời gian này..."
                           value={newSchedule.description}
                           onChange={(e) => setNewSchedule(prev => ({ ...prev, description: e.target.value }))}
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-semibold text-slate-800 resize-none"
+                          className="w-full px-4 py-2.5 rounded-none border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-semibold text-slate-800 resize-none"
                         />
                       </div>
                     </div>
@@ -1313,7 +1313,7 @@ const CreateEventPage = () => {
                 type="button"
                 disabled={step === 1 || loading}
                 onClick={handleStepBack}
-                className="flex items-center gap-2 px-6 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 font-bold text-sm text-slate-600 disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95 cursor-pointer"
+                className="flex items-center gap-2 px-6 py-3 rounded-lg border border-slate-200 hover:bg-slate-50 font-bold text-sm text-slate-600 disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Trở lại
@@ -1327,7 +1327,7 @@ const CreateEventPage = () => {
                     e.preventDefault();
                     handleStepNext();
                   }}
-                  className="flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm transition-all shadow-lg shadow-indigo-200 active:scale-95 cursor-pointer"
+                  className="flex items-center gap-2 px-8 py-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm transition-all shadow-lg shadow-indigo-200 active:scale-95 cursor-pointer"
                 >
                   Tiếp theo
                   <ArrowRight className="w-4 h-4" />
@@ -1337,7 +1337,7 @@ const CreateEventPage = () => {
                   key="create-event"
                   type="submit"
                   disabled={loading}
-                  className="flex items-center gap-2 px-10 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:brightness-110 text-white font-black text-sm transition-all shadow-xl shadow-indigo-200 disabled:opacity-50 disabled:pointer-events-none active:scale-95 cursor-pointer"
+                  className="flex items-center gap-2 px-10 py-3 rounded-lg bg-gradient-to-r from-indigo-600 to-blue-600 hover:brightness-110 text-white font-black text-sm transition-all shadow-xl shadow-indigo-200 disabled:opacity-50 disabled:pointer-events-none active:scale-95 cursor-pointer"
                 >
                   {loading ? (
                     <>

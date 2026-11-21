@@ -237,8 +237,7 @@ const BroadcastPage = () => {
   const monthNames = ["Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6", "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12"];
 
   return (
-    <div className="p-8 bg-[#f8fafc] min-h-full font-sans animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="max-w-[1400px] mx-auto">
+    <div className="max-w-[1400px] mx-auto font-sans animate-in fade-in duration-500">
 
         {/* Header Title Section */}
         <div className="mb-8 max-w-2xl">
@@ -270,7 +269,7 @@ const BroadcastPage = () => {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Nhập tiêu đề để thông báo..."
-                    className="w-full bg-slate-100 border-none rounded-2xl p-4 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none placeholder:text-slate-400 font-bold"
+                    className="w-full bg-slate-100 border border-slate-200 rounded-lg p-3.5 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none placeholder:text-slate-400 font-bold"
                   />
                 </div>
 
@@ -282,7 +281,7 @@ const BroadcastPage = () => {
                       <select
                         value={type}
                         onChange={(e) => setType(e.target.value)}
-                        className="w-full bg-slate-100 border-none rounded-2xl p-4 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none appearance-none cursor-pointer font-bold pr-10"
+                        className="w-full bg-slate-100 border border-slate-200 rounded-lg p-3.5 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none appearance-none cursor-pointer font-bold pr-10"
                       >
                         <option>Bảo trì hệ thống</option>
                         <option>Tin tức mới</option>
@@ -297,7 +296,7 @@ const BroadcastPage = () => {
                       <select
                         value={target}
                         onChange={(e) => setTarget(e.target.value)}
-                        className="w-full bg-slate-100 border-none rounded-2xl p-4 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none appearance-none cursor-pointer font-bold pr-10"
+                        className="w-full bg-slate-100 border-none rounded-lg p-4 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none appearance-none cursor-pointer font-bold pr-10"
                       >
                         <option>Tất cả người dùng</option>
                         <option>Chỉ nhà tổ chức</option>
@@ -316,7 +315,7 @@ const BroadcastPage = () => {
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
                     placeholder="Soạn thảo nội dung chi tiết tại đây..."
-                    className="w-full bg-slate-100 border-none rounded-2xl p-4 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none resize-none placeholder:text-slate-400 font-medium leading-relaxed"
+                    className="w-full bg-slate-100 border border-slate-200 rounded-none p-3.5 text-slate-700 focus:ring-2 focus:ring-primary/20 transition-all outline-none resize-none placeholder:text-slate-400 font-medium leading-relaxed"
                   ></textarea>
                 </div>
 
@@ -445,7 +444,7 @@ const BroadcastPage = () => {
                              <select
                                value={selectedHour}
                                onChange={(e) => setSelectedHour(e.target.value)}
-                               className="bg-slate-100 rounded-xl p-2 text-xs font-bold text-slate-700 outline-none cursor-pointer hover:bg-slate-200/80 transition-colors"
+                               className="bg-slate-100 rounded-lg p-2 text-xs font-bold text-slate-700 outline-none cursor-pointer hover:bg-slate-200/80 transition-colors"
                              >
                                {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map(h => (
                                  <option key={h} value={h}>{h}</option>
@@ -455,7 +454,7 @@ const BroadcastPage = () => {
                              <select
                                value={selectedMinute}
                                onChange={(e) => setSelectedMinute(e.target.value)}
-                               className="bg-slate-100 rounded-xl p-2 text-xs font-bold text-slate-700 outline-none cursor-pointer hover:bg-slate-200/80 transition-colors"
+                               className="bg-slate-100 rounded-lg p-2 text-xs font-bold text-slate-700 outline-none cursor-pointer hover:bg-slate-200/80 transition-colors"
                              >
                                {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map(m => (
                                  <option key={m} value={m}>{m}</option>
@@ -695,7 +694,6 @@ const BroadcastPage = () => {
 
         </div>
       </div>
-    </div>
   );
 };
 

@@ -69,6 +69,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     }, 0);
     const handleNotificationState = () => fetchNotifications();
     window.addEventListener('notification_state_changed', handleNotificationState);
+    window.addEventListener('storage', handleNotificationState);
     const handleChatUnreadUpdated = () => fetchChatUnreadCount();
     window.addEventListener('chat:unread-updated', handleChatUnreadUpdated);
     const interval = setInterval(() => {
@@ -78,6 +79,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     return () => {
       clearTimeout(initialLoad);
       window.removeEventListener('notification_state_changed', handleNotificationState);
+      window.removeEventListener('storage', handleNotificationState);
       window.removeEventListener('chat:unread-updated', handleChatUnreadUpdated);
       clearInterval(interval);
     };
@@ -198,7 +200,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden w-[300px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500 md:flex">
+            <div className="hidden w-[300px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500 md:flex">
               <Search className="h-4 w-4" />
               <input
                 type="text"
@@ -449,7 +451,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                             placeholder="VD: Nguyễn Quốc Bảo"
                             value={accountForm.fullName}
                             onChange={(e) => setAccountForm({ ...accountForm, fullName: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
                           />
                         </div>
                       </div>
@@ -466,7 +468,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                             placeholder="VD: vendor@demo.local"
                             value={accountForm.email}
                             onChange={(e) => setAccountForm({ ...accountForm, email: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
                           />
                         </div>
                       </div>
@@ -482,7 +484,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                             placeholder="VD: 0908 123 456"
                             value={accountForm.phone}
                             onChange={(e) => setAccountForm({ ...accountForm, phone: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
                           />
                         </div>
                       </div>
@@ -496,7 +498,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                             placeholder="VD: Prestige Sound & Stage Solutions"
                             value={accountForm.businessName}
                             onChange={(e) => setAccountForm({ ...accountForm, businessName: e.target.value })}
-                            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
                           />
                         </div>
                       </div>
@@ -511,7 +513,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                           placeholder="VD: Âm thanh & Ánh sáng sân khấu"
                           value={accountForm.category}
                           onChange={(e) => setAccountForm({ ...accountForm, category: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
                         />
                       </div>
                     </div>
@@ -525,7 +527,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                           placeholder="VD: 120 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP.HCM"
                           value={accountForm.address}
                           onChange={(e) => setAccountForm({ ...accountForm, address: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
                         />
                       </div>
                     </div>
@@ -534,7 +536,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
 
                 {modalTab === 'security' && (
                   <div className="space-y-4">
-                    <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 text-xs text-amber-900">
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 text-xs text-amber-900">
                       <strong>Lưu ý bảo mật:</strong> Để trống các ô mật khẩu nếu bạn chỉ muốn cập nhật thông tin cá nhân và không muốn thay đổi mật khẩu.
                     </div>
 
@@ -547,7 +549,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                           placeholder="••••••••"
                           value={accountForm.currentPassword}
                           onChange={(e) => setAccountForm({ ...accountForm, currentPassword: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-primary focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-primary focus:bg-white"
                         />
                         <button
                           type="button"
@@ -568,7 +570,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                           placeholder="Tối thiểu 6 ký tự"
                           value={accountForm.newPassword}
                           onChange={(e) => setAccountForm({ ...accountForm, newPassword: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
                         />
                       </div>
                     </div>
@@ -582,7 +584,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                           placeholder="Nhập lại mật khẩu mới"
                           value={accountForm.confirmPassword}
                           onChange={(e) => setAccountForm({ ...accountForm, confirmPassword: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary focus:bg-white"
                         />
                       </div>
                     </div>
@@ -619,13 +621,13 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                 <button
                   type="button"
                   onClick={() => setIsEditAccountModalOpen(false)}
-                  className="rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
+                  className="rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-primary px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition"
                 >
                   <Save className="h-4 w-4" />
                   Lưu thay đổi

@@ -290,7 +290,7 @@ const OrganizerSettingsPage = () => {
                           placeholder="Nhập tên đơn vị tổ chức"
                           value={profileData.companyName || profileData.businessName}
                           onChange={(e) => setProfileData({ ...profileData, companyName: e.target.value, businessName: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
                     </div>
@@ -304,7 +304,7 @@ const OrganizerSettingsPage = () => {
                           placeholder="Nhập họ tên người đại diện"
                           value={profileData.representative}
                           onChange={(e) => setProfileData({ ...profileData, representative: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
                     </div>
@@ -320,7 +320,7 @@ const OrganizerSettingsPage = () => {
                           placeholder="VD: 0908123456"
                           value={profileData.phone}
                           onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
                     </div>
@@ -334,7 +334,7 @@ const OrganizerSettingsPage = () => {
                           disabled
                           value={profileData.email}
                           onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-100 py-2.5 pl-10 pr-4 text-sm text-slate-500 outline-none cursor-not-allowed"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-100 py-2.5 pl-10 pr-4 text-sm text-slate-500 outline-none cursor-not-allowed"
                         />
                       </div>
                     </div>
@@ -348,7 +348,7 @@ const OrganizerSettingsPage = () => {
                         placeholder="Nhập mã số thuế doanh nghiệp (nếu có)"
                         value={profileData.taxCode}
                         onChange={(e) => setProfileData({ ...profileData, taxCode: e.target.value })}
-                        className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                       />
                     </div>
 
@@ -361,7 +361,7 @@ const OrganizerSettingsPage = () => {
                           placeholder="https://example.com"
                           value={profileData.website}
                           onChange={(e) => setProfileData({ ...profileData, website: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
                     </div>
@@ -376,7 +376,7 @@ const OrganizerSettingsPage = () => {
                         placeholder="Nhập địa chỉ trụ sở"
                         value={profileData.address}
                         onChange={(e) => setProfileData({ ...profileData, address: e.target.value })}
-                        className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                       />
                     </div>
                   </div>
@@ -416,7 +416,7 @@ const OrganizerSettingsPage = () => {
                         <select
                           value={bankingData.bankName}
                           onChange={(e) => setBankingData({ ...bankingData, bankName: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         >
                           <option value="">-- Chọn ngân hàng thụ hưởng --</option>
                           {bankOptions.map((b) => (
@@ -471,7 +471,7 @@ const OrganizerSettingsPage = () => {
                     <select
                       value={ticketPolicy.refundPolicy}
                       onChange={(e) => setTicketPolicy({ ...ticketPolicy, refundPolicy: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                     >
                       <option value="flexible">Linh hoạt: Cho phép hoàn vé trước khi sự kiện diễn ra 48 giờ</option>
                       <option value="strict">Chặt chẽ: Chỉ hoàn vé khi sự kiện bị hủy từ phía ban tổ chức</option>
@@ -523,7 +523,7 @@ const OrganizerSettingsPage = () => {
                           placeholder="••••••••"
                           value={passwordData.currentPassword}
                           onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                         <button
                           type="button"
@@ -543,7 +543,7 @@ const OrganizerSettingsPage = () => {
                           placeholder="Tối thiểu 6 ký tự"
                           value={passwordData.newPassword}
                           onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
 
@@ -554,7 +554,7 @@ const OrganizerSettingsPage = () => {
                           placeholder="Nhập lại mật khẩu mới"
                           value={passwordData.confirmPassword}
                           onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 px-4 text-sm outline-none focus:border-indigo-600 focus:bg-white"
                         />
                       </div>
                     </div>

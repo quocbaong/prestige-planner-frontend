@@ -380,7 +380,7 @@ const GuestsPage = () => {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full bg-white border border-slate-200 rounded-2xl py-3 pl-12 pr-4 focus:ring-4 focus:ring-primary/10 focus:border-primary placeholder:text-slate-400 text-sm font-medium outline-none transition-all"
+              className="w-full bg-white border border-slate-200 rounded-lg py-2.5 pl-12 pr-4 focus:ring-4 focus:ring-primary/10 focus:border-primary placeholder:text-slate-400 text-sm font-medium outline-none transition-all"
               placeholder="Tìm theo họ tên khách mời, email hoặc số điện thoại..."
               type="text"
             />
@@ -428,7 +428,7 @@ const GuestsPage = () => {
                       <select
                         value={selectedCategory}
                         onChange={(e) => { setSelectedCategory(e.target.value); setCurrentPage(1); }}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-2.5 px-4 text-sm font-bold text-slate-700 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all cursor-pointer"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2.5 px-4 text-sm font-bold text-slate-700 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all cursor-pointer"
                       >
                         {categoriesList.map(cat => <option key={cat} value={cat}>{cat}</option>)}
                       </select>
@@ -780,7 +780,7 @@ const GuestsPage = () => {
                       value={messageTitle}
                       onChange={e => setMessageTitle(e.target.value)}
                       placeholder="Ví dụ: Cảnh báo bảo mật / Ưu đãi đặc biệt..."
-                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3 px-5 text-sm font-bold text-slate-900 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-600 transition-all outline-none"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg py-3 px-5 text-sm font-bold text-slate-900 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-600 transition-all outline-none"
                     />
                   </div>
                   <div className="space-y-2">
@@ -791,7 +791,7 @@ const GuestsPage = () => {
                       value={messageBody}
                       onChange={e => setMessageBody(e.target.value)}
                       placeholder="Nhập nội dung thông báo gửi trực tiếp vào hòm thư hệ thống của người dùng..."
-                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3.5 px-5 text-sm font-bold text-slate-900 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-600 transition-all outline-none resize-none"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-none py-3.5 px-5 text-sm font-bold text-slate-900 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-600 transition-all outline-none resize-none"
                     />
                   </div>
                 </div>

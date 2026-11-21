@@ -564,7 +564,7 @@ const OrderSummaryPage = () => {
                               value={comp.name}
                               onChange={(e) => handleCompanionChange(idx, 'name', e.target.value)}
                               placeholder={`Người sử dụng vé #${idx + 1}`}
-                              className="w-full pl-9 pr-3 py-2 bg-white rounded-xl border border-slate-200 text-xs font-semibold focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 outline-none"
+                              className="w-full pl-9 pr-3 py-2 bg-white rounded-lg border border-slate-200 text-xs font-semibold focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 outline-none"
                             />
                           </div>
                         </div>
@@ -581,7 +581,7 @@ const OrderSummaryPage = () => {
                               value={comp.email}
                               onChange={(e) => handleCompanionChange(idx, 'email', e.target.value)}
                               placeholder="receiver@example.com"
-                              className={`w-full pl-9 pr-3 py-2 bg-white rounded-xl border text-xs font-semibold outline-none ${
+                              className={`w-full pl-9 pr-3 py-2 bg-white rounded-lg border text-xs font-semibold outline-none ${
                                 validationErrors[`${idx}_email`]
                                   ? 'border-rose-400 focus:ring-2 focus:ring-rose-400/10'
                                   : 'border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10'
@@ -623,7 +623,7 @@ const OrderSummaryPage = () => {
                       type="text"
                       value={buyerName}
                       onChange={(e) => setBuyerName(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 focus:bg-white rounded-2xl border border-slate-200 text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 transition"
+                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 focus:bg-white rounded-lg border border-slate-200 text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 transition"
                       placeholder="Nguyễn Văn A"
                     />
                   </div>
@@ -669,7 +669,7 @@ const OrderSummaryPage = () => {
                       type="tel"
                       value={buyerPhone}
                       onChange={(e) => setBuyerPhone(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 focus:bg-white rounded-2xl border border-slate-200 text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 transition"
+                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 focus:bg-white rounded-lg border border-slate-200 text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 transition"
                       placeholder="0912 345 678"
                     />
                   </div>

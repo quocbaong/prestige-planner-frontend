@@ -166,10 +166,11 @@ const VendorReportsPage = () => {
       { month: 'T12', monthNum: 11, revenue: 0, orders: 0 }
     ];
 
+    const currentYear = new Date().getFullYear();
     bookings.forEach((b) => {
       if (b.status === 'CANCELLED') return;
       const d = b.createdAt ? new Date(b.createdAt) : null;
-      if (d && !isNaN(d.getTime())) {
+      if (d && !isNaN(d.getTime()) && d.getFullYear() === currentYear) {
         const mIdx = d.getMonth();
         if (mIdx >= 0 && mIdx < 12) {
           months[mIdx].revenue += Number(b.quotedPrice) || 0;
@@ -434,7 +435,7 @@ const VendorReportsPage = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5 rounded-2xl bg-white/15 px-3 py-2 text-xs font-bold text-white backdrop-blur-md border border-white/20">
+            <div className="flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-2 text-xs font-bold text-white backdrop-blur-md border border-white/20">
               <Calendar className="h-4 w-4" />
               <select
                 value={timeRange}

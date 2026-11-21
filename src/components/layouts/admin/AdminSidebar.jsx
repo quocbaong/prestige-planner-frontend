@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, createElement } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -13,7 +13,6 @@ import {
   ShieldAlert,
   BookOpen,
 } from 'lucide-react';
-import { useState, useEffect, createElement } from 'react';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
 import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
@@ -21,40 +20,47 @@ import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
 
-const SidebarItem = ({ icon, label, active = false, isCollapsed = false, badge, onClick }) => (
+const SidebarItem = ({ icon, label, active = false, isCollapsed = false, badge = 0, onClick }) => (
   <div className="relative group/adminitem">
     <button
       type="button"
       onClick={onClick}
       title={isCollapsed ? label : undefined}
-      className={`relative w-full flex items-center transition-all duration-200 cursor-pointer rounded-2xl ${
+      className={`relative w-full flex items-center transition-all duration-200 cursor-pointer rounded-xl font-bold ${
         isCollapsed
           ? 'justify-center p-3 h-12 w-12 mx-auto'
-          : 'gap-3.5 px-4 py-3 text-left'
+          : 'gap-3 px-4 py-3 hover:translate-x-1'
       } ${
         active
-          ? 'bg-primary/10 text-primary border border-primary/10 shadow-sm font-bold'
-          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium'
+          ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 shadow-sm'
+          : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-900 hover:text-slate-800 dark:hover:text-slate-200'
       }`}
     >
       <div className="relative">
         {createElement(icon, {
-          className: `w-5 h-5 shrink-0 transition-colors ${active ? 'text-primary' : 'text-slate-500'}`,
+          className: `w-[22px] h-[22px] shrink-0 transition-colors ${
+            active ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'
+          }`,
         })}
         {isCollapsed && badge > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-amber-500 text-white text-[10px] font-black rounded-full flex items-center justify-center shadow-xs">
-            {badge}
+          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 bg-indigo-600 text-white text-[9px] font-black rounded-full flex items-center justify-center border border-white">
+            {badge > 99 ? '99+' : badge}
           </span>
         )}
       </div>
-      {!isCollapsed && <span className="text-sm truncate flex-1">{label}</span>}
+
+      {!isCollapsed && (
+        <span className="font-headline text-sm truncate flex-1 text-left">{label}</span>
+      )}
+
       {!isCollapsed && badge > 0 && (
-        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-black">
-          {badge}
+        <span className="min-w-[20px] h-5 bg-indigo-600 text-white text-[10px] font-black rounded-full flex items-center justify-center px-1">
+          {badge > 99 ? '99+' : badge}
         </span>
       )}
+
       {isCollapsed && active && (
-        <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-primary rounded-r-full" />
+        <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-indigo-600 dark:bg-indigo-400 rounded-r-full" />
       )}
     </button>
 
@@ -117,19 +123,19 @@ const Sidebar = ({ isCollapsed = false }) => {
 
   return (
     <aside
-      className={`h-screen bg-white border-r border-slate-200 flex flex-col shadow-sm shrink-0 transition-all duration-300 ${
-        isCollapsed ? 'w-20 p-2.5' : 'w-64 px-4 py-5'
+      className={`h-screen bg-slate-50 dark:bg-slate-950 flex flex-col border-r border-slate-200/50 dark:border-slate-800/50 transition-all duration-300 select-none shrink-0 ${
+        isCollapsed ? 'w-20 p-2.5' : 'w-64 p-4'
       }`}
     >
-      {/* Logo */}
-      <div className={`transition-all duration-300 ${isCollapsed ? 'mb-6 pt-1 flex justify-center' : 'mb-6 px-2'}`}>
+      {/* Logo Section */}
+      <div className={`flex justify-center transition-all duration-300 ${isCollapsed ? 'mb-6 pt-1' : 'mb-8 px-2'}`}>
         <div
           onClick={() => navigate('/admin/dashboard')}
           title="Prestige Planner - Tổng quan"
-          className="flex cursor-pointer items-center justify-center rounded-2xl transition hover:opacity-90"
+          className="cursor-pointer group flex flex-col items-center text-center"
         >
           {isCollapsed ? (
-            <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center border border-slate-200 shadow-sm hover:scale-105 transition-transform overflow-hidden p-2">
+            <div className="w-11 h-11 rounded-2xl bg-white dark:bg-slate-900 flex items-center justify-center border border-slate-200/80 dark:border-slate-800 shadow-sm transition-transform group-hover:scale-105 overflow-hidden p-2">
               <img
                 src={logoIcon}
                 alt="Logo"
@@ -137,15 +143,24 @@ const Sidebar = ({ isCollapsed = false }) => {
               />
             </div>
           ) : (
-            <img src={logo} alt="Prestige Planner" className="h-12 w-auto object-contain" />
+            <>
+              <img
+                src={logo}
+                alt="Prestige Planner"
+                className="h-12 w-auto object-contain transition-transform group-hover:scale-105"
+              />
+              <div className="w-44 h-1 bg-indigo-100 dark:bg-indigo-900/50 my-2 rounded-full"></div>
+            </>
           )}
         </div>
       </div>
 
       {/* Main Menu */}
-      <nav className={`flex-1 space-y-1.5 pr-1 ${isCollapsed ? 'overflow-visible' : 'overflow-y-auto'}`}>
+      <nav className={`flex-grow space-y-1.5 ${isCollapsed ? 'overflow-visible' : 'overflow-y-auto overflow-x-hidden'}`}>
         {menuItems.map((item) => {
-          const isActive = location.pathname === item.path || (item.path !== '/admin' && location.pathname.startsWith(`${item.path}/`));
+          const isActive =
+            location.pathname === item.path ||
+            (item.path !== '/admin' && location.pathname.startsWith(`${item.path}/`));
           return (
             <SidebarItem
               key={item.label}
@@ -153,6 +168,7 @@ const Sidebar = ({ isCollapsed = false }) => {
               label={item.label}
               active={isActive}
               isCollapsed={isCollapsed}
+              badge={item.badge || 0}
               onClick={() => navigate(item.path)}
             />
           );

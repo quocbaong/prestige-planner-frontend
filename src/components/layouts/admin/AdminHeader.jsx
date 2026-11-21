@@ -29,10 +29,12 @@ const Header = ({ onToggleSidebar, isSidebarOpen = true }) => {
     const initialLoad = setTimeout(fetchNotifications, 0);
     const handleNotificationState = () => fetchNotifications();
     window.addEventListener('notification_state_changed', handleNotificationState);
+    window.addEventListener('storage', handleNotificationState);
     const interval = setInterval(fetchNotifications, 30000);
     return () => {
       clearTimeout(initialLoad);
       window.removeEventListener('notification_state_changed', handleNotificationState);
+      window.removeEventListener('storage', handleNotificationState);
       clearInterval(interval);
     };
   }, []);
@@ -74,7 +76,7 @@ const Header = ({ onToggleSidebar, isSidebarOpen = true }) => {
           <>
             <span className="text-slate-400 font-medium">Hệ thống</span>
             <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Kiểm duyệt phản hồi</span>
+            <span className="text-primary font-black uppercase tracking-wider text-sm">Xử lý phản hồi</span>
           </>
         );
       case '/admin/settings':

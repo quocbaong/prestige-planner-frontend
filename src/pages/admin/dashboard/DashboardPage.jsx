@@ -269,27 +269,39 @@ const DashboardPage = () => {
 
   // ─── 2. Monthly Revenue Bar Chart Data (Last 6 Months) ──────────────────────
   const barChartData = useMemo(() => {
-    const monthLabels = ['Th.5', 'Th.6', 'Th.7', 'Th.8', 'Th.9', 'Th.10'];
-    const revenueValues = [0, 0, 0, 0, 0, 0];
+    const now = new Date();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({
+        label: `Th.${d.getMonth() + 1}`,
+        year: d.getFullYear(),
+        month: d.getMonth() + 1,
+        revenue: 0,
+      });
+    }
 
     bookings.forEach((b) => {
       if (b.status === 'CANCELLED') return;
       const d = b.createdAt ? new Date(b.createdAt) : null;
       if (d && !isNaN(d.getTime())) {
+        const y = d.getFullYear();
         const m = d.getMonth() + 1;
-        // Month 10 is index 5
-        if (m === 10) {
-          revenueValues[5] += Number(b.quotedPrice) || 0;
-        } else if (m >= 5 && m <= 9) {
-          revenueValues[m - 5] += Number(b.quotedPrice) || 0;
+        const target = months.find((entry) => entry.year === y && entry.month === m);
+        if (target) {
+          target.revenue += Number(b.quotedPrice) || 0;
         }
       }
     });
 
-    // If month 10 revenue was from booking, ensure it reflects accurately
-    if (revenueValues[5] === 0 && kpiStats.rawRevenue > 0) {
-      revenueValues[5] = kpiStats.rawRevenue;
+    // If current month revenue was from booking, ensure it reflects accurately
+    const currentMonthEntry = months[months.length - 1];
+    if (currentMonthEntry && currentMonthEntry.revenue === 0 && kpiStats.rawRevenue > 0) {
+      currentMonthEntry.revenue = kpiStats.rawRevenue;
     }
+
+    const monthLabels = months.map((m) => m.label);
+    const revenueValues = months.map((m) => m.revenue);
 
     const targetValues = revenueValues.map((v) =>
       v > 0 ? Math.round(v * 1.25) : 80000000
@@ -1014,7 +1026,7 @@ const DashboardPage = () => {
                   <select
                     value={newDeadline.time}
                     onChange={(e) => setNewDeadline((prev) => ({ ...prev, time: e.target.value }))}
-                    className="w-full text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 px-3.5 py-3 rounded-2xl focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all cursor-pointer"
+                    className="w-full text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 px-3.5 py-3 rounded-lg focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all cursor-pointer"
                   >
                     <option value="Hôm nay">Hôm nay</option>
                     <option value="Ngày mai">Ngày mai</option>
@@ -1032,7 +1044,7 @@ const DashboardPage = () => {
                     placeholder="Ví dụ: 17:00 hoặc 12/10"
                     value={newDeadline.date}
                     onChange={(e) => setNewDeadline((prev) => ({ ...prev, date: e.target.value }))}
-                    className="w-full text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 px-4 py-3 rounded-2xl focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                    className="w-full text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 px-4 py-3 rounded-lg focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                   />
                 </div>
               </div>

@@ -597,14 +597,14 @@ const VendorServicesPage = () => {
             placeholder="Tìm theo tên dịch vụ, hạng mục, từ khóa..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
           />
         </div>
 
         {/* Lọc danh mục, trạng thái & Sắp xếp */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Lọc danh mục */}
-          <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
             <Layers className="h-3.5 w-3.5 text-slate-500" />
             <select
               value={selectedCategory}
@@ -620,7 +620,7 @@ const VendorServicesPage = () => {
           </div>
 
           {/* Lọc trạng thái */}
-          <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
             <Filter className="h-3.5 w-3.5 text-slate-500" />
             <select
               value={statusFilter}
@@ -635,7 +635,7 @@ const VendorServicesPage = () => {
           </div>
 
           {/* Sắp xếp */}
-          <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
             <ArrowUpDown className="h-3.5 w-3.5 text-slate-500" />
             <select
               value={sortBy}
@@ -879,12 +879,12 @@ const VendorServicesPage = () => {
                 placeholder="Tìm bài đăng theo tên sự kiện, từ khóa, nhà tổ chức..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
               />
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+              <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
                 <Layers className="h-3.5 w-3.5 text-slate-500" />
                 <select
                   value={selectedCategory}
@@ -1140,7 +1140,7 @@ const VendorServicesPage = () => {
                     <select
                       value={formData.categoryId}
                       onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                     >
                       {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
                         <option key={c.id} value={c.id}>
@@ -1241,7 +1241,7 @@ const VendorServicesPage = () => {
                       placeholder="VD: 100 - 500 khách hoặc Sân khấu 50m²"
                       value={formData.capacity}
                       onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                     />
                   </div>
 
@@ -1252,7 +1252,7 @@ const VendorServicesPage = () => {
                       placeholder="VD: 3 giờ trước sự kiện"
                       value={formData.leadTime}
                       onChange={(e) => setFormData({ ...formData, leadTime: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                     />
                   </div>
                 </div>
@@ -1333,7 +1333,7 @@ const VendorServicesPage = () => {
                     placeholder="Giới thiệu điểm mạnh, kinh nghiệm thực hiện và tiêu chuẩn phục vụ..."
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                    className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
 
@@ -1347,7 +1347,7 @@ const VendorServicesPage = () => {
                     placeholder="04 Loa Line Array RCF&#10;Bàn mixer Behringer X32&#10;02 Kỹ thuật viên sound engineer trực tiếp"
                     value={formData.includedItemsInput}
                     onChange={(e) => setFormData({ ...formData, includedItemsInput: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                    className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
 
@@ -1358,7 +1358,7 @@ const VendorServicesPage = () => {
                     type="text"
                     value={formData.cancellationPolicy}
                     onChange={(e) => setFormData({ ...formData, cancellationPolicy: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
               </div>
@@ -1630,7 +1630,7 @@ const VendorServicesPage = () => {
                     required
                     value={editingService.name}
                     onChange={(e) => setEditingService({ ...editingService, name: e.target.value })}
-                    className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
+                    className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
                   />
                 </div>
 
@@ -1642,7 +1642,7 @@ const VendorServicesPage = () => {
                       required
                       value={editingService.price}
                       onChange={(e) => setEditingService({ ...editingService, price: Number(e.target.value) })}
-                      className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
                     />
                   </div>
                   <div>
@@ -1676,7 +1676,7 @@ const VendorServicesPage = () => {
                         placeholder="Nhập đơn vị tính..."
                         value={editingService.priceUnit === 'custom' ? '' : editingService.priceUnit}
                         onChange={(e) => setEditingService({ ...editingService, priceUnit: e.target.value })}
-                        className="mt-1 w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-primary"
+                        className="mt-1 w-full rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-primary"
                       />
                     )}
                   </div>
@@ -1688,7 +1688,7 @@ const VendorServicesPage = () => {
                     <select
                       value={editingService.status}
                       onChange={(e) => setEditingService({ ...editingService, status: e.target.value })}
-                      className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
                     >
                       <option value="ACTIVE">Đang hoạt động</option>
                       <option value="PAUSED">Tạm ngưng</option>
@@ -1701,7 +1701,7 @@ const VendorServicesPage = () => {
                       type="number"
                       value={editingService.depositRate}
                       onChange={(e) => setEditingService({ ...editingService, depositRate: Number(e.target.value) })}
-                      className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
                     />
                   </div>
                 </div>
@@ -1712,7 +1712,7 @@ const VendorServicesPage = () => {
                     rows={3}
                     value={editingService.description}
                     onChange={(e) => setEditingService({ ...editingService, description: e.target.value })}
-                    className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
+                    className="mt-1 w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -1886,7 +1886,7 @@ const VendorServicesPage = () => {
                     placeholder="VD: - Cung cấp dàn Line Array 4 sub, 4 top&#10;- Màn hình LED P3 cabin nhôm đúc 6m x 3.5m hiển thị sắc nét&#10;- 4 Mic Shure ULX-D chính hãng&#10;- 2 Kỹ sư âm thanh & ánh sáng trực 8h-18h..."
                     value={proposalForm.scopeOfWork}
                     onChange={(e) => setProposalForm({ ...proposalForm, scopeOfWork: e.target.value })}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 leading-relaxed"
+                    className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 leading-relaxed"
                   />
                   <p className="text-[11px] text-slate-400">
                     Hãy nêu rõ giải pháp kỹ thuật, nhân sự túc trực và cam kết bàn giao đúng giờ để nâng cao tỷ lệ được Nhà tổ chức chọn thầu.

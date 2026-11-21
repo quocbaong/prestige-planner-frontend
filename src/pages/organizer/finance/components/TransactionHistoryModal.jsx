@@ -116,7 +116,7 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions, loadError, onR
             <input 
               type="text" 
               placeholder="Tìm kiếm theo mô tả hoặc mã giao dịch (ví dụ: TRX-101)..."
-              className="w-full pl-11 pr-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-indigo-500/10 dark:text-white transition-all shadow-sm"
+              className="w-full pl-11 pr-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium focus:outline-none focus:ring-4 focus:ring-indigo-500/10 dark:text-white transition-all shadow-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />

@@ -824,7 +824,7 @@ const OrganizerEventsPage = () => {
                           required
                           value={createForm.title}
                           onChange={e => setCreateForm(p => ({ ...p, title: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2 col-span-2">
@@ -834,7 +834,7 @@ const OrganizerEventsPage = () => {
                           rows={3}
                           value={createForm.description}
                           onChange={e => setCreateForm(p => ({ ...p, description: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none"
+                          className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none"
                         />
                       </div>
                       <div className="space-y-2 col-span-2">
@@ -843,7 +843,7 @@ const OrganizerEventsPage = () => {
                           required
                           value={createForm.category}
                           onChange={e => setCreateForm(p => ({ ...p, category: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 bg-white"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 bg-white"
                         >
                           <option value="MUSIC">Âm nhạc</option>
                           <option value="TECH">Công nghệ</option>
@@ -862,7 +862,7 @@ const OrganizerEventsPage = () => {
                           required
                           value={createForm.venue}
                           onChange={e => setCreateForm(p => ({ ...p, venue: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -871,7 +871,7 @@ const OrganizerEventsPage = () => {
                           required
                           value={createForm.city}
                           onChange={e => setCreateForm(p => ({ ...p, city: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2 col-span-2">
@@ -880,7 +880,7 @@ const OrganizerEventsPage = () => {
                           required
                           value={createForm.address}
                           onChange={e => setCreateForm(p => ({ ...p, address: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -890,7 +890,7 @@ const OrganizerEventsPage = () => {
                           type="datetime-local"
                           value={createForm.startDate}
                           onChange={e => setCreateForm(p => ({ ...p, startDate: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -900,7 +900,7 @@ const OrganizerEventsPage = () => {
                           type="datetime-local"
                           value={createForm.endDate}
                           onChange={e => setCreateForm(p => ({ ...p, endDate: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2 col-span-2">
@@ -909,7 +909,7 @@ const OrganizerEventsPage = () => {
                           type="datetime-local"
                           value={createForm.registrationDeadline}
                           onChange={e => setCreateForm(p => ({ ...p, registrationDeadline: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -918,7 +918,7 @@ const OrganizerEventsPage = () => {
                           type="number"
                           value={createForm.maxAttendees}
                           onChange={e => setCreateForm(p => ({ ...p, maxAttendees: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -927,7 +927,7 @@ const OrganizerEventsPage = () => {
                           type="url"
                           value={createForm.bannerUrl}
                           onChange={e => setCreateForm(p => ({ ...p, bannerUrl: e.target.value }))}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -937,7 +937,7 @@ const OrganizerEventsPage = () => {
                           name="thumbnailFile"
                           accept="image/*"
                           onChange={handleThumbnailChange}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                         {thumbnailFile && (
                           <p className="text-xs text-slate-500 font-medium">Đã chọn: {thumbnailFile.name}</p>
@@ -946,7 +946,7 @@ const OrganizerEventsPage = () => {
                       {thumbnailPreviewUrl && (
                         <div className="space-y-2">
                           <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1 block">Xem trước Thumbnail</span>
-                          <img src={thumbnailPreviewUrl} alt="Thumbnail Preview" className="w-full h-32 object-cover rounded-2xl border border-slate-100" />
+                          <img src={thumbnailPreviewUrl} alt="Thumbnail Preview" className="w-full h-32 object-cover rounded-lg border border-slate-100" />
                         </div>
                       )}
                       <div className="space-y-2">
@@ -955,7 +955,7 @@ const OrganizerEventsPage = () => {
                           value={createForm.timezone}
                           onChange={e => setCreateForm(p => ({ ...p, timezone: e.target.value }))}
                           placeholder="Asia/Ho_Chi_Minh"
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -966,7 +966,7 @@ const OrganizerEventsPage = () => {
                           value={createForm.latitude}
                           onChange={e => setCreateForm(p => ({ ...p, latitude: e.target.value }))}
                           placeholder="21.0285"
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                       <div className="space-y-2">
@@ -977,13 +977,13 @@ const OrganizerEventsPage = () => {
                           value={createForm.longitude}
                           onChange={e => setCreateForm(p => ({ ...p, longitude: e.target.value }))}
                           placeholder="105.8342"
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                         />
                       </div>
                     </div>
                     <div className="flex justify-end gap-3 pt-4">
-                      <button type="button" onClick={closeModal} className="px-6 py-3 rounded-2xl font-bold text-slate-500 hover:bg-slate-100 transition-all">Hủy</button>
-                      <button type="submit" className="px-10 py-3 rounded-2xl bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all">Tạo sự kiện</button>
+                      <button type="button" onClick={closeModal} className="px-6 py-2.5 rounded-lg font-bold text-slate-500 hover:bg-slate-100 transition-all">Hủy</button>
+                      <button type="submit" className="px-10 py-2.5 rounded-lg bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all">Tạo sự kiện</button>
                     </div>
                   </form>
                 )}
@@ -994,18 +994,18 @@ const OrganizerEventsPage = () => {
                     <div className="grid grid-cols-2 gap-6">
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Tên sự kiện</label>
-                        <input name="title" defaultValue={modalConfig.event?.name} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="title" defaultValue={modalConfig.event?.name} className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Mô tả</label>
-                        <textarea name="description" rows={3} defaultValue={modalConfig.event?.description} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none" />
+                        <textarea name="description" rows={3} defaultValue={modalConfig.event?.description} className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none" />
                       </div>
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Danh mục</label>
                         <select
                           name="category"
                           defaultValue={modalConfig.event?.category}
-                          className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 bg-white"
+                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 bg-white"
                         >
                           <option value="MUSIC">Âm nhạc</option>
                           <option value="TECH">Công nghệ</option>
@@ -1020,36 +1020,36 @@ const OrganizerEventsPage = () => {
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Địa điểm</label>
-                        <input name="venue" defaultValue={modalConfig.event?.venue} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="venue" defaultValue={modalConfig.event?.venue} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Thành phố</label>
-                        <input name="city" defaultValue={modalConfig.event?.city} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="city" defaultValue={modalConfig.event?.city} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2 col-span-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Địa chỉ chi tiết</label>
-                        <input name="address" defaultValue={modalConfig.event?.address} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="address" defaultValue={modalConfig.event?.address} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Ngày bắt đầu</label>
-                        <input name="startDate" type="datetime-local" defaultValue={modalConfig.event?.startDate ? toLocalISOString(modalConfig.event.startDate) : ''} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="startDate" type="datetime-local" defaultValue={modalConfig.event?.startDate ? toLocalISOString(modalConfig.event.startDate) : ''} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Ngày kết thúc</label>
-                        <input name="endDate" type="datetime-local" defaultValue={modalConfig.event?.endDate ? toLocalISOString(modalConfig.event.endDate) : ''} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="endDate" type="datetime-local" defaultValue={modalConfig.event?.endDate ? toLocalISOString(modalConfig.event.endDate) : ''} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">URL Banner</label>
-                        <input name="bannerUrl" defaultValue={modalConfig.event?.bannerUrl} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="bannerUrl" defaultValue={modalConfig.event?.bannerUrl} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Số lượng tối đa</label>
-                        <input name="maxAttendees" type="number" defaultValue={modalConfig.event?.maxAttendees || ''} className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                        <input name="maxAttendees" type="number" defaultValue={modalConfig.event?.maxAttendees || ''} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
                       </div>
                     </div>
                     <div className="flex justify-end gap-3 pt-4">
-                      <button type="button" onClick={closeModal} className="px-6 py-3 rounded-2xl font-bold text-slate-500 hover:bg-slate-100 transition-all">Hủy</button>
-                      <button type="submit" className="px-10 py-3 rounded-2xl bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all">Lưu thay đổi</button>
+                      <button type="button" onClick={closeModal} className="px-6 py-2.5 rounded-lg font-bold text-slate-500 hover:bg-slate-100 transition-all">Hủy</button>
+                      <button type="submit" className="px-10 py-2.5 rounded-lg bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all">Lưu thay đổi</button>
                     </div>
                   </form>
                 )}
@@ -1182,7 +1182,7 @@ const OrganizerEventsPage = () => {
                             required
                             value={newScheduleItem.startTime}
                             onChange={(e) => setNewScheduleItem(p => ({ ...p, startTime: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                           />
                         </div>
                         <div className="space-y-1">
@@ -1192,7 +1192,7 @@ const OrganizerEventsPage = () => {
                             required
                             value={newScheduleItem.endTime}
                             onChange={(e) => setNewScheduleItem(p => ({ ...p, endTime: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                           />
                         </div>
                         <div className="space-y-1 sm:col-span-2">
@@ -1216,7 +1216,7 @@ const OrganizerEventsPage = () => {
                             placeholder="Vd: TS. Nguyễn Văn A, Ban tổ chức..."
                             value={newScheduleItem.speaker}
                             onChange={(e) => setNewScheduleItem(p => ({ ...p, speaker: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                           />
                         </div>
                         <div className="space-y-1">
@@ -1226,7 +1226,7 @@ const OrganizerEventsPage = () => {
                             placeholder="Vd: Hội trường lớn, Sảnh A..."
                             value={newScheduleItem.location}
                             onChange={(e) => setNewScheduleItem(p => ({ ...p, location: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
                           />
                         </div>
                       </div>
@@ -1271,7 +1271,7 @@ const OrganizerEventsPage = () => {
                           placeholder="Mô tả nội dung công việc diễn ra trong mốc thời gian này..."
                           value={newScheduleItem.description}
                           onChange={(e) => setNewScheduleItem(p => ({ ...p, description: e.target.value }))}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none"
+                          className="w-full px-3 py-2 rounded-none border border-slate-200 text-xs font-bold text-slate-800 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none"
                         />
                       </div>
 
@@ -1378,7 +1378,7 @@ const OrganizerEventsPage = () => {
                             placeholder="Ví dụ: Vé Phổ Thông, Vé VIP..."
                             value={newTicket.name}
                             onChange={e => setNewTicket(p => ({ ...p, name: e.target.value }))}
-                            className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
+                            className="w-full px-5 py-3 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
                           />
                         </div>
                         <div className="space-y-1.5">
@@ -1388,7 +1388,7 @@ const OrganizerEventsPage = () => {
                             placeholder="0 (Miễn phí)"
                             value={newTicket.price}
                             onChange={e => setNewTicket(p => ({ ...p, price: e.target.value }))}
-                            className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
+                            className="w-full px-5 py-3 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
                           />
                         </div>
                         <div className="space-y-1.5">
@@ -1399,7 +1399,7 @@ const OrganizerEventsPage = () => {
                             placeholder="Ví dụ: 100, 500..."
                             value={newTicket.totalQuantity}
                             onChange={e => setNewTicket(p => ({ ...p, totalQuantity: e.target.value }))}
-                            className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
+                            className="w-full px-5 py-3 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
                           />
                         </div>
                         <div className="space-y-1.5 col-span-2">
@@ -1409,7 +1409,7 @@ const OrganizerEventsPage = () => {
                             placeholder="Mặc định: 5 vé"
                             value={newTicket.maxPerOrder}
                             onChange={e => setNewTicket(p => ({ ...p, maxPerOrder: e.target.value }))}
-                            className="w-full px-5 py-3 rounded-2xl border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
+                            className="w-full px-5 py-3 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all text-xs font-bold text-slate-700"
                           />
                         </div>
                       </div>
@@ -1765,11 +1765,11 @@ const OrganizerEventsPage = () => {
                         >
                           <div className="space-y-1">
                             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">Từ ngày</label>
-                            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
                           </div>
                           <div className="space-y-1">
                             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">Đến ngày</label>
-                            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
                           </div>
                         </Motion.div>
                       )}
@@ -1841,25 +1841,25 @@ const OrganizerEventsPage = () => {
               </div>
             </div>
           ) : (
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse table-auto">
               <thead>
                 <tr className="bg-slate-50/90 border-b border-slate-200">
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap min-w-[260px]">
+                  <th className="px-4 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider min-w-[200px]">
                     Tên Sự kiện
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap min-w-[130px]">
+                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap w-[105px]">
                     Ngày tổ chức
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap min-w-[130px]">
+                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap w-[115px]">
                     Trạng thái
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-center min-w-[110px]">
+                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-center w-[90px]">
                     Tham dự
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-right min-w-[130px]">
+                  <th className="px-3 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-right w-[110px]">
                     Doanh thu
                   </th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-right pr-6 min-w-[240px]">
+                  <th className="px-4 py-3.5 text-xs font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap text-right pr-4 w-[185px]">
                     Thao tác
                   </th>
                 </tr>
@@ -1867,12 +1867,12 @@ const OrganizerEventsPage = () => {
               <tbody className="divide-y divide-slate-100">
                 {paginatedEvents.map((event) => (
                   <tr key={event.id} className="hover:bg-slate-50/80 transition-colors group">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3.5">
-                        <div className="h-11 w-11 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 shadow-xs bg-slate-100">
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 shadow-xs bg-slate-100">
                           <img alt={event.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src={event.image} />
                         </div>
-                        <div className="min-w-0 max-w-[280px]">
+                        <div className="min-w-0 flex-1 max-w-[220px] 2xl:max-w-xs">
                           <p className="font-bold text-slate-900 group-hover:text-primary transition-colors truncate text-sm" title={event.name}>
                             {event.name}
                           </p>
@@ -1885,7 +1885,7 @@ const OrganizerEventsPage = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3.5 whitespace-nowrap">
                       <div className="flex flex-col">
                         <span className="text-sm font-bold text-slate-800">
                           {event.date !== '--' ? event.date.split('/').slice(0, 2).join('/') : '--'}
@@ -1895,82 +1895,82 @@ const OrganizerEventsPage = () => {
                         </span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3.5 whitespace-nowrap">
                       {renderStatusBadge(event)}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                    <td className="px-3 py-3.5 whitespace-nowrap text-center">
                       <span className="inline-flex items-center gap-1 text-sm font-bold text-slate-700">
                         <span className="material-symbols-outlined text-[15px] text-slate-400">group</span>
                         {event.attendance}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                    <td className="px-3 py-3.5 whitespace-nowrap text-right">
                       <span className="text-sm font-black text-emerald-600 tabular-nums">{event.revenue}</span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right pr-6">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="px-4 py-3.5 whitespace-nowrap text-right pr-4">
+                      <div className="flex items-center justify-end gap-1">
                         {event.rawStatus === 'DRAFT' && event.isApproved && (
                           <button
                             onClick={() => handlePublish(event)}
-                            className="w-8.5 h-8.5 flex items-center justify-center bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                            className="w-8 h-8 flex items-center justify-center bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                             title="Mở bán vé (Xuất bản)"
                           >
-                            <span className="material-symbols-outlined text-[17px]">publish</span>
+                            <span className="material-symbols-outlined text-[16px]">publish</span>
                           </button>
                         )}
                         {event.rawStatus === 'DRAFT' && !event.isApproved && !event.isPendingApproval && (
                           <button
                             onClick={() => handleSubmitApproval(event)}
-                            className="w-8.5 h-8.5 flex items-center justify-center bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                            className="w-8 h-8 flex items-center justify-center bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                             title="Gửi yêu cầu duyệt"
                           >
-                            <span className="material-symbols-outlined text-[17px]">rule</span>
+                            <span className="material-symbols-outlined text-[16px]">rule</span>
                           </button>
                         )}
                         {event.rawStatus === 'DRAFT' && event.isPendingApproval && (
                           <button
                             disabled
-                            className="w-8.5 h-8.5 flex items-center justify-center bg-orange-50 text-orange-400 rounded-xl cursor-not-allowed"
+                            className="w-8 h-8 flex items-center justify-center bg-orange-50 text-orange-400 rounded-lg cursor-not-allowed"
                             title="Đang chờ duyệt"
                           >
-                            <span className="material-symbols-outlined text-[17px] animate-pulse">hourglass_empty</span>
+                            <span className="material-symbols-outlined text-[16px] animate-pulse">hourglass_empty</span>
                           </button>
                         )}
                         <button
                           onClick={() => navigate(`/organizer/services?eventId=${event.id}&eventName=${encodeURIComponent(event.name || '')}`)}
-                          className="w-8.5 h-8.5 flex items-center justify-center bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                          className="w-8 h-8 flex items-center justify-center bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                           title="Thuê & tìm dịch vụ cho sự kiện"
                         >
-                          <span className="material-symbols-outlined text-[17px]">storefront</span>
+                          <span className="material-symbols-outlined text-[16px]">storefront</span>
                         </button>
                         <button
                           onClick={() => navigate(`/organizer/events/${event.id}/attendees`)}
-                          className="w-8.5 h-8.5 flex items-center justify-center bg-purple-50 text-purple-600 hover:bg-purple-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                          className="w-8 h-8 flex items-center justify-center bg-purple-50 text-purple-600 hover:bg-purple-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                           title="Quản lý khách mời"
                         >
-                          <span className="material-symbols-outlined text-[17px]">group</span>
+                          <span className="material-symbols-outlined text-[16px]">group</span>
                         </button>
                         <button
                           onClick={() => handleEdit(event)}
-                          className="w-8.5 h-8.5 flex items-center justify-center bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 rounded-xl transition-all shadow-xs active:scale-90"
+                          className="w-8 h-8 flex items-center justify-center bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 rounded-lg transition-all shadow-xs active:scale-90"
                           title="Chỉnh sửa thông tin"
                         >
-                          <span className="material-symbols-outlined text-[17px]">edit</span>
+                          <span className="material-symbols-outlined text-[16px]">edit</span>
                         </button>
                         <button
                           onClick={() => handleAnalytics(event)}
-                          className="w-8.5 h-8.5 flex items-center justify-center bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                          className="w-8 h-8 flex items-center justify-center bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                           title="Phân tích"
                         >
-                          <span className="material-symbols-outlined text-[17px]">analytics</span>
+                          <span className="material-symbols-outlined text-[16px]">analytics</span>
                         </button>
                         {(event.rawStatus === 'DRAFT' || event.rawStatus === 'CANCELLED') && (
                           <button
                             onClick={() => handleDelete(event)}
-                            className="w-8.5 h-8.5 flex items-center justify-center bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-xl transition-all shadow-xs active:scale-90"
+                            className="w-8 h-8 flex items-center justify-center bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-lg transition-all shadow-xs active:scale-90"
                             title="Xóa"
                           >
-                            <span className="material-symbols-outlined text-[17px]">delete</span>
+                            <span className="material-symbols-outlined text-[16px]">delete</span>
                           </button>
                         )}
                       </div>

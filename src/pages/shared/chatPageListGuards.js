@@ -59,27 +59,6 @@ export function applyConversationUpdatedToList(prevList, raw, mapFn, options = {
   if (recentFilter === 'unread' && mapped.unreadCount <= 0 && !isCurrentlyActive) {
     return prevList.filter((c) => c.id !== raw.id);
   }
-  if (
-    recentFilter === 'open' &&
-    (mapped.contextType !== 'EVENT' || mapped.handlingStatus !== 'OPEN') &&
-    !isCurrentlyActive
-  ) {
-    return prevList.filter((c) => c.id !== raw.id);
-  }
-  if (
-    recentFilter === 'pre_sale' &&
-    (mapped.contextType !== 'EVENT' || mapped.partnerBadge !== 'PRE_SALE') &&
-    !isCurrentlyActive
-  ) {
-    return prevList.filter((c) => c.id !== raw.id);
-  }
-  if (
-    recentFilter === 'ticket_holder' &&
-    (mapped.contextType !== 'EVENT' || mapped.partnerBadge !== 'TICKET_HOLDER') &&
-    !isCurrentlyActive
-  ) {
-    return prevList.filter((c) => c.id !== raw.id);
-  }
 
   if (!existing) return [mapped, ...prevList];
   return prevList.map((c) => (c.id === raw.id ? mapped : c));

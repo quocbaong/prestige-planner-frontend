@@ -229,7 +229,7 @@ const AttendeeExplorePage = () => {
         {/* Unified Search & Filter Bar */}
         <div className="bg-white p-2.5 lg:p-3 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
           {/* Keyword Search */}
-          <div className="flex-1 flex items-center px-3 py-2 bg-slate-50/70 rounded-xl border border-slate-200/50">
+          <div className="flex-1 flex items-center px-3 py-2 bg-slate-50/70 rounded-lg border border-slate-200/50">
             <Search className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
             <input
               type="text"
@@ -249,7 +249,7 @@ const AttendeeExplorePage = () => {
           </div>
 
           {/* City Selector */}
-          <div className="flex items-center px-3 py-2 bg-slate-50/70 rounded-xl border border-slate-200/50 min-w-[180px]">
+          <div className="flex items-center px-3 py-2 bg-slate-50/70 rounded-lg border border-slate-200/50 min-w-[180px]">
             <MapPin className="w-4 h-4 text-indigo-500 mr-2 shrink-0" />
             <select
               value={selectedCity}

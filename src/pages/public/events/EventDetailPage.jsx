@@ -1614,7 +1614,7 @@ const EventDetailPage = () => {
                 <select
                   value={contactTopic}
                   onChange={(e) => setContactTopic(e.target.value)}
-                  className="w-full p-3 text-sm font-semibold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
+                  className="w-full p-3 text-sm font-semibold rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition cursor-pointer"
                 >
                   {Object.entries(TOPIC_LABELS).map(([key, label]) => (
                     <option key={key} value={key}>
@@ -1633,7 +1633,7 @@ const EventDetailPage = () => {
                   placeholder="Nhập câu hỏi về hạng vé, lịch trình, quy định check-in hoặc đặt vé đoàn..."
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
-                  className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                  className="w-full p-3 text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
                   Nếu chưa mua vé, bạn có thể gửi tối đa 3 câu hỏi trước khi Ban tổ chức phản hồi.

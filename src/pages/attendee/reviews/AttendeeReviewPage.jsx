@@ -234,7 +234,7 @@ const AttendeeReviewPage = () => {
                   onChange={(e) => setLikeText(e.target.value)}
                   required
                   placeholder="Kể cho chúng tôi về khoảnh khắc ấn tượng nhất của bạn..."
-                  className="w-full bg-slate-50 border-none rounded-3xl p-6 min-h-[140px] text-slate-700 font-medium placeholder:text-slate-400 focus:ring-4 focus:ring-indigo-100 transition-all outline-none resize-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-none p-4 min-h-[140px] text-slate-700 font-medium placeholder:text-slate-400 focus:ring-4 focus:ring-indigo-100 transition-all outline-none resize-none"
                 />
               </div>
 
@@ -244,14 +244,14 @@ const AttendeeReviewPage = () => {
                   value={improveText}
                   onChange={(e) => setImproveText(e.target.value)}
                   placeholder="Điều gì có thể làm tốt hơn trong lần tới?"
-                  className="w-full bg-slate-50 border-none rounded-3xl p-6 min-h-[140px] text-slate-700 font-medium placeholder:text-slate-400 focus:ring-4 focus:ring-indigo-100 transition-all outline-none resize-none"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-none p-4 min-h-[140px] text-slate-700 font-medium placeholder:text-slate-400 focus:ring-4 focus:ring-indigo-100 transition-all outline-none resize-none"
                 />
               </div>
 
               <button
                 disabled={submitting}
                 type="submit"
-                className="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white py-5 rounded-[24px] font-black text-lg shadow-xl shadow-indigo-100 transition-all flex items-center justify-center gap-2"
+                className="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white py-4 rounded-lg font-black text-base shadow-lg shadow-indigo-100 transition-all flex items-center justify-center gap-2"
               >
                 {submitting ? (
                   <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>

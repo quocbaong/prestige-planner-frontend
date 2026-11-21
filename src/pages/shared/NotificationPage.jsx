@@ -39,6 +39,13 @@ const NotificationPage = () => {
 
   useEffect(() => {
     fetchNotifications();
+    const handleNotificationState = () => fetchNotifications();
+    window.addEventListener('notification_state_changed', handleNotificationState);
+    window.addEventListener('storage', handleNotificationState);
+    return () => {
+      window.removeEventListener('notification_state_changed', handleNotificationState);
+      window.removeEventListener('storage', handleNotificationState);
+    };
   }, []);
 
   const mockNotifications = [
@@ -327,6 +334,8 @@ const NotificationPage = () => {
                       navigate('/admin/services');
                     } else if (selectedNotif.actionLabel === 'CHI TIẾT VÉ') {
                       navigate('/attendee/tickets');
+                    } else if (selectedNotif.actionLabel === 'XEM PHẢN HỒI') {
+                      navigate('/support');
                     }
                   }}
                   className="flex-1 py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-[0.2em] rounded-2xl shadow-lg shadow-indigo-100 transition-all active:scale-95"

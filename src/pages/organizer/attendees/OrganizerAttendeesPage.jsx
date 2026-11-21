@@ -353,23 +353,23 @@ const OrganizerAttendeesPage = () => {
       {/* Page Header Area */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-2">Danh sách Khách mời</h1>
-          <p className="text-slate-500 max-w-2xl font-medium">Quản lý và theo dõi thông tin người tham dự cho tất cả các sự kiện hiện đang diễn ra trong hệ thống của bạn.</p>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight font-headline mb-1.5">Danh sách Khách mời</h1>
+          <p className="text-slate-500 max-w-2xl text-sm font-medium leading-relaxed">Quản lý và theo dõi thông tin người tham dự cho tất cả các sự kiện hiện đang diễn ra trong hệ thống của bạn.</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           <button
             onClick={handleExport}
-            className="flex items-center gap-2 bg-white text-slate-700 px-5 py-2.5 rounded-full font-semibold border-none shadow-sm hover:shadow-md hover:bg-slate-50 transition-all active:scale-95"
+            className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 px-4 py-2.5 rounded-xl font-bold text-sm border border-slate-200 hover:border-slate-300 shadow-xs transition-all active:scale-95 cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[20px]">ios_share</span>
-            Xuất danh sách (Excel)
+            <span className="material-symbols-outlined text-[19px] text-slate-500">ios_share</span>
+            <span>Xuất danh sách (Excel)</span>
           </button>
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-2 bg-primary text-white px-6 py-2.5 rounded-full font-semibold shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+            className="inline-flex items-center gap-2 bg-primary hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm hover:shadow transition-all active:scale-95 cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[20px]">person_add</span>
-            Thêm khách mời
+            <span className="material-symbols-outlined text-[19px]">person_add</span>
+            <span>Thêm khách mời</span>
           </button>
         </div>
       </div>
@@ -414,7 +414,7 @@ const OrganizerAttendeesPage = () => {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full bg-surface-container-lowest border-none rounded-xl py-3 pl-12 pr-4 focus:ring-2 focus:ring-primary/20 placeholder:text-slate-400 text-sm font-medium"
+              className="w-full bg-surface-container-lowest border border-slate-200/60 rounded-lg py-2.5 pl-12 pr-4 focus:ring-2 focus:ring-primary/20 placeholder:text-slate-400 text-sm font-medium"
               placeholder="Tìm theo tên khách mời, email hoặc mã vé..."
               type="text"
             />
@@ -461,7 +461,7 @@ const OrganizerAttendeesPage = () => {
                         <select
                           value={selectedEvent}
                           onChange={(e) => { setSelectedEvent(e.target.value); setCurrentPage(1); }}
-                          className="appearance-none w-full bg-slate-50 border border-slate-100 rounded-xl py-2.5 px-4 pr-10 text-sm font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary/30 outline-none transition-all cursor-pointer"
+                          className="appearance-none w-full bg-slate-50 border border-slate-100 rounded-lg py-2.5 px-4 pr-10 text-sm font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary/30 outline-none transition-all cursor-pointer"
                         >
                           {eventsList.map(ev => <option key={ev} value={ev}>{ev}</option>)}
                         </select>
@@ -741,7 +741,7 @@ const OrganizerAttendeesPage = () => {
                         value={newAttendee.name}
                         onChange={(e) => setNewAttendee({...newAttendee, name: e.target.value})}
                         type="text"
-                        className="w-full bg-slate-50/50 border border-slate-200 rounded-2xl py-4 px-5 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none placeholder:text-slate-400"
+                        className="w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none placeholder:text-slate-400"
                         placeholder="Ví dụ: Nguyễn Văn A"
                       />
                     </div>
@@ -756,7 +756,7 @@ const OrganizerAttendeesPage = () => {
                         value={newAttendee.email}
                         onChange={(e) => setNewAttendee({...newAttendee, email: e.target.value})}
                         type="email"
-                        className="w-full bg-slate-50/50 border border-slate-200 rounded-2xl py-4 px-5 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none placeholder:text-slate-400"
+                        className="w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none placeholder:text-slate-400"
                         placeholder="nguyenvana@gmail.com"
                       />
                     </div>
@@ -771,7 +771,7 @@ const OrganizerAttendeesPage = () => {
                           <select
                             value={newAttendee.event}
                             onChange={(e) => setNewAttendee({...newAttendee, event: e.target.value})}
-                            className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-2xl py-4 px-5 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
+                            className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
                           >
                             {eventsList.filter(ev => ev !== 'Tất cả sự kiện').map(ev => <option key={ev} value={ev}>{ev}</option>)}
                           </select>
@@ -789,7 +789,7 @@ const OrganizerAttendeesPage = () => {
                           <select
                             value={newAttendee.ticketType}
                             onChange={(e) => setNewAttendee({...newAttendee, ticketType: e.target.value})}
-                            className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-2xl py-4 px-5 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
+                            className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
                           >
                             <option value="Thường">Thường</option>
                             <option value="VIP">VIP</option>
@@ -806,14 +806,14 @@ const OrganizerAttendeesPage = () => {
                     <button
                       type="button"
                       onClick={() => setShowAddModal(false)}
-                      className="flex-1 py-4 rounded-2xl font-black text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:text-rose-500 hover:border-rose-200 transition-all active:scale-95 flex items-center justify-center gap-2"
+                      className="flex-1 py-3.5 rounded-lg font-black text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:text-rose-500 hover:border-rose-200 transition-all active:scale-95 flex items-center justify-center gap-2"
                     >
                       <span className="material-symbols-outlined text-xl">cancel</span>
                       Hủy bỏ
                     </button>
                     <button
                       type="submit"
-                      className="flex-[1.5] bg-primary text-white py-4 rounded-2xl font-black shadow-xl shadow-primary/30 hover:scale-[1.03] active:scale-[0.97] transition-all flex items-center justify-center gap-2"
+                      className="flex-[1.5] bg-primary text-white py-3.5 rounded-lg font-black shadow-xl shadow-primary/30 hover:scale-[1.03] active:scale-[0.97] transition-all flex items-center justify-center gap-2"
                     >
                       <span className="material-symbols-outlined text-xl">check_circle</span>
                       Xác nhận đăng ký

@@ -99,7 +99,7 @@ const AttendeeFavoritesPage = () => {
             {/* Filters Bar */}
             <div className="flex flex-col sm:flex-row items-center gap-4">
               {/* Search Box */}
-              <div className="flex-1 flex items-center bg-white border border-slate-200/80 rounded-2xl px-4 py-2.5 shadow-sm w-full sm:max-w-md">
+              <div className="flex-1 flex items-center bg-white border border-slate-200/80 rounded-lg px-4 py-2.5 shadow-sm w-full sm:max-w-md">
                 <Search className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
                 <input
                   type="text"
@@ -114,7 +114,7 @@ const AttendeeFavoritesPage = () => {
               <div className="relative w-full sm:w-auto">
                 <button
                   onClick={() => setShowFilterMenu(!showFilterMenu)}
-                  className="w-full sm:w-auto flex items-center justify-between gap-3 px-4 py-2.5 bg-white border border-slate-200 hover:border-slate-350 rounded-2xl text-xs font-bold text-slate-700 transition-all active:scale-95 shadow-sm shadow-slate-100/50 min-w-[140px]"
+                  className="w-full sm:w-auto flex items-center justify-between gap-3 px-4 py-2.5 bg-white border border-slate-200 hover:border-slate-350 rounded-lg text-xs font-bold text-slate-700 transition-all active:scale-95 shadow-sm shadow-slate-100/50 min-w-[140px]"
                 >
                   <div className="flex items-center gap-2">
                     <Filter className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
@@ -129,7 +129,7 @@ const AttendeeFavoritesPage = () => {
                     <div className="fixed inset-0 z-20" onClick={() => setShowFilterMenu(false)} />
                     
                     {/* Custom Popover Menu */}
-                    <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200/80 rounded-2xl shadow-xl p-1.5 z-30 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-200/80 rounded-lg shadow-xl p-1.5 z-30 animate-in fade-in slide-in-from-top-2 duration-200">
                       {categories.map(cat => (
                         <button
                           key={cat}
@@ -137,7 +137,7 @@ const AttendeeFavoritesPage = () => {
                             setSelectedCategory(cat);
                             setShowFilterMenu(false);
                           }}
-                          className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center justify-between ${
+                          className={`w-full text-left px-3.5 py-2.5 rounded-md text-xs font-semibold transition-all flex items-center justify-between ${
                             selectedCategory === cat 
                               ? 'bg-indigo-50/60 text-indigo-600 font-bold' 
                               : 'text-slate-650 hover:bg-slate-50/80'

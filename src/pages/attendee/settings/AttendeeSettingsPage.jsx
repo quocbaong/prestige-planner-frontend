@@ -515,7 +515,7 @@ const AttendeeSettingsPage = () => {
                         value={profileData.fullName}
                         onChange={(e) => setProfileData({ ...profileData, fullName: e.target.value })}
                         required
-                        className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-primary focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
@@ -530,7 +530,7 @@ const AttendeeSettingsPage = () => {
                         type="email"
                         value={profileData.email}
                         disabled
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-500 cursor-not-allowed"
                       />
                     </div>
                   </div>
@@ -546,7 +546,7 @@ const AttendeeSettingsPage = () => {
                         value={profileData.phone}
                         onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
                         required
-                        className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-primary focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
@@ -561,7 +561,7 @@ const AttendeeSettingsPage = () => {
                         type="text"
                         value={profileData.address}
                         onChange={(e) => setProfileData({ ...profileData, address: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-primary focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
@@ -576,7 +576,7 @@ const AttendeeSettingsPage = () => {
                         type="date"
                         value={profileData.dob}
                         onChange={(e) => setProfileData({ ...profileData, dob: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-primary focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
@@ -588,7 +588,7 @@ const AttendeeSettingsPage = () => {
                     <select
                       value={profileData.gender}
                       onChange={(e) => setProfileData({ ...profileData, gender: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-primary focus:outline-none bg-white"
+                      className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-primary focus:outline-none bg-white"
                     >
                       <option value="">Chưa chọn</option>
                       <option value="Nam">Nam</option>
@@ -639,7 +639,7 @@ const AttendeeSettingsPage = () => {
                     rows={3}
                     value={profileData.bio}
                     onChange={(e) => setProfileData({ ...profileData, bio: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-primary focus:outline-none"
+                    className="w-full rounded-none border border-slate-200 p-3 text-sm focus:border-primary focus:outline-none"
                     placeholder="Mô tả sở thích, nghề nghiệp hoặc mong muốn kết nối khi tham gia các sự kiện..."
                   />
                 </div>
@@ -1253,7 +1253,7 @@ const AttendeeSettingsPage = () => {
                             placeholder="Không bắt buộc - Có thể bổ sung sau"
                             value={upgradeForm.taxCode}
                             onChange={(e) => setUpgradeForm({ ...upgradeForm, taxCode: e.target.value })}
-                            className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none font-mono"
+                            className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none font-mono"
                           />
                         </div>
                       )}
@@ -1346,7 +1346,7 @@ const AttendeeSettingsPage = () => {
                           placeholder="https://"
                           value={upgradeForm.website}
                           onChange={(e) => setUpgradeForm({ ...upgradeForm, website: e.target.value })}
-                          className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
+                          className="w-full rounded-lg border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -1375,7 +1375,7 @@ const AttendeeSettingsPage = () => {
                         <select
                           value={upgradeForm.bankName}
                           onChange={(e) => setUpgradeForm({ ...upgradeForm, bankName: e.target.value })}
-                          className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-indigo-600 focus:outline-none bg-white font-medium"
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-indigo-600 focus:outline-none bg-white font-medium"
                         >
                           <option value="Vietcombank - Ngân hàng Ngoại Thương Việt Nam">Vietcombank (VCB)</option>
                           <option value="Techcombank - Ngân hàng Kỹ Thương Việt Nam">Techcombank (TCB)</option>
@@ -1456,7 +1456,7 @@ const AttendeeSettingsPage = () => {
                           <select
                             value={upgradeForm.eventScale}
                             onChange={(e) => setUpgradeForm({ ...upgradeForm, eventScale: e.target.value })}
-                            className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none bg-white"
+                            className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none bg-white"
                           >
                             <option value="Dưới 100 khách">Sự kiện nhỏ (Dưới 100 người tham dự)</option>
                             <option value="100 - 500 khách">Sự kiện vừa (100 - 500 người tham dự)</option>
@@ -1475,7 +1475,7 @@ const AttendeeSettingsPage = () => {
                             value={upgradeForm.experienceDescription}
                             onChange={(e) => setUpgradeForm({ ...upgradeForm, experienceDescription: e.target.value })}
                             required
-                            className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
+                            className="w-full rounded-none border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1489,7 +1489,7 @@ const AttendeeSettingsPage = () => {
                             <select
                               value={upgradeForm.vendorCategory}
                               onChange={(e) => setUpgradeForm({ ...upgradeForm, vendorCategory: e.target.value })}
-                              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none bg-white"
+                              className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none bg-white"
                             >
                               <option value="Âm thanh - Ánh sáng & Sân khấu">Âm thanh - Ánh sáng & Sân khấu</option>
                               <option value="Màn hình LED & Thiết bị trình chiếu">Màn hình LED & Trình chiếu</option>
@@ -1510,7 +1510,7 @@ const AttendeeSettingsPage = () => {
                               placeholder="VD: TP. Hồ Chí Minh & các tỉnh lân cận"
                               value={upgradeForm.serviceArea}
                               onChange={(e) => setUpgradeForm({ ...upgradeForm, serviceArea: e.target.value })}
-                              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
+                              className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
                             />
                           </div>
                         </div>
@@ -1525,7 +1525,7 @@ const AttendeeSettingsPage = () => {
                             value={upgradeForm.experienceDescription}
                             onChange={(e) => setUpgradeForm({ ...upgradeForm, experienceDescription: e.target.value })}
                             required
-                            className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
+                            className="w-full rounded-none border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
                           />
                         </div>
                       </div>
