@@ -592,7 +592,6 @@ const AdminReportsPage = () => {
         <StatCard
           title="Doanh thu hệ thống"
           value={kpiStats.formattedRevenue}
-          subtext="từ hợp đồng dịch vụ & vé sự kiện"
           trend="up"
           trendValue="+18.2%"
           icon={DollarSign}
@@ -602,7 +601,6 @@ const AdminReportsPage = () => {
         <StatCard
           title="Vé đã bán trên sàn"
           value={kpiStats.formattedTickets}
-          subtext="sẵn sàng mở bán theo đợt"
           trend="up"
           trendValue="+100%"
           icon={Ticket}
@@ -612,7 +610,6 @@ const AdminReportsPage = () => {
         <StatCard
           title="Sự kiện đang hoạt động"
           value={`${kpiStats.activeEventsCount} sự kiện`}
-          subtext="đã kiểm duyệt đạt chuẩn sàn"
           trend="up"
           trendValue={`+${kpiStats.activeEventsCount}`}
           icon={Calendar}
@@ -622,7 +619,6 @@ const AdminReportsPage = () => {
         <StatCard
           title="Báo cáo chờ xử lý"
           value={`${kpiStats.totalPendingReports} báo cáo`}
-          subtext={kpiStats.totalPendingReports === 0 ? "hệ thống an toàn 100%" : "cần rà soát xử lý"}
           trend={kpiStats.totalPendingReports === 0 ? "neutral" : "warning"}
           trendValue={kpiStats.totalPendingReports === 0 ? "An toàn" : "Cần duyệt"}
           icon={AlertTriangle}
