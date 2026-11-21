@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "vn.prestigeplanner.mobile",
+      "sha256_cert_fingerprints": [
+        "D1:2B:3D:75:3D:E7:9D:BB:D0:0A:64:F4:5E:5D:4B:58:96:25:D2:CE:ED:F5:32:AF:83:5E:D1:24:05:EB:36:9F"
+      ]
+    }
+  }
+]
