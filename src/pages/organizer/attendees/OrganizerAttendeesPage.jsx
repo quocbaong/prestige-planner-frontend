@@ -512,17 +512,17 @@ const OrganizerAttendeesPage = () => {
       </div>
 
       {/* Attendee Table */}
-      <div className="bg-surface-container-lowest rounded-lg shadow-sm overflow-hidden border border-slate-100/50">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+      <div className="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden border border-slate-100">
+        <div className="w-full">
+          <table className="w-full text-left border-collapse table-fixed">
             <thead>
-              <tr className="bg-slate-300/80 border-b border-slate-400">
-                <th className="px-6 py-5 text-[13px] font-black text-slate-900 uppercase tracking-[0.15em]">Khách mời</th>
-                <th className="px-6 py-5 text-[13px] font-black text-slate-900 uppercase tracking-[0.15em]">Sự kiện</th>
-                <th className="px-6 py-5 text-[13px] font-black text-slate-900 uppercase tracking-[0.15em]">Loại vé</th>
-                <th className="px-6 py-5 text-[13px] font-black text-slate-900 uppercase tracking-[0.15em]">Trạng thái</th>
-                <th className="px-6 py-5 text-[13px] font-black text-slate-900 uppercase tracking-[0.15em]">Thời gian</th>
-                <th className="px-8 py-5 text-[13px] font-black text-slate-900 uppercase tracking-[0.15em] text-center">Thao tác</th>
+              <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                <th className="w-[27%] px-4 py-3.5 text-left whitespace-nowrap">Khách mời</th>
+                <th className="w-[25%] px-3 py-3.5 text-left whitespace-nowrap">Sự kiện</th>
+                <th className="w-[11%] px-3 py-3.5 text-center whitespace-nowrap">Loại vé</th>
+                <th className="w-[15%] px-3 py-3.5 text-center whitespace-nowrap">Trạng thái</th>
+                <th className="w-[12%] px-3 py-3.5 text-center whitespace-nowrap">Thời gian</th>
+                <th className="w-[10%] px-3 py-3.5 text-center whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -536,111 +536,78 @@ const OrganizerAttendeesPage = () => {
               ) : paginatedAttendees.map((attendee) => (
                 <tr
                   key={attendee.id}
-                  className="hover:bg-slate-50/50 transition-colors group h-[81px]"
+                  className="hover:bg-slate-50/60 transition-colors group"
                 >
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-slate-100 bg-indigo-50 flex items-center justify-center">
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 bg-indigo-50 flex items-center justify-center shadow-2xs">
                         {attendee.avatar ? (
                           <img alt={attendee.name} className="w-full h-full object-cover" src={attendee.avatar} />
                         ) : (
-                          <span className="text-sm font-bold text-indigo-700">{attendee.name.split(' ').pop().charAt(0)}</span>
+                          <span className="text-xs font-bold text-indigo-700">
+                            {attendee.name.replace(/^Khách\s+tham\s+dự\s+#?/, '').slice(0, 2) || attendee.name.charAt(0)}
+                          </span>
                         )}
                       </div>
-                      <div>
-                        <p className="font-bold text-slate-900 leading-tight">{attendee.name}</p>
-                        <p className="text-xs text-slate-500">{attendee.email}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-slate-900 text-xs sm:text-sm truncate" title={attendee.name}>{attendee.name}</p>
+                        <p className="text-[11px] text-slate-400 font-medium truncate" title={attendee.email}>{attendee.email}</p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-6 py-4">
-                    <p className="text-sm font-semibold text-slate-700">{attendee.event}</p>
+                  <td className="px-3 py-3.5 whitespace-nowrap">
+                    <p className="text-xs sm:text-sm font-semibold text-slate-700 truncate" title={attendee.event}>{attendee.event}</p>
                   </td>
-                  <td className="px-6 py-4">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold
-                      ${attendee.ticketType === 'VIP' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
+                  <td className="px-3 py-3.5 whitespace-nowrap text-center">
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap
+                      ${attendee.ticketType === 'VIP' ? 'bg-amber-50 text-amber-700 border-amber-200/70' : 'bg-slate-50 text-slate-700 border-slate-200/70'}`}>
                       {attendee.ticketType}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
-                    <div className={`flex items-center gap-2 font-bold text-xs ${
-                      attendee.status === 'Đã Check-in' ? 'text-green-600' :
-                      attendee.status === 'Chưa Check-in' ? 'text-amber-600' :
-                      attendee.status === 'Vắng mặt' ? 'text-slate-400' : 'text-primary'}`}>
-                      <span className={`w-2 h-2 rounded-full ${
-                        attendee.status === 'Đã Check-in' ? 'bg-green-500' :
-                        attendee.status === 'Chưa Check-in' ? 'bg-amber-500' :
-                        attendee.status === 'Vắng mặt' ? 'bg-slate-300' : 'bg-primary'}`}></span>
-                      {attendee.status}
-                    </div>
+                  <td className="px-3 py-3.5 whitespace-nowrap text-center">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${
+                      attendee.status === 'Đã Check-in'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                        : attendee.status === 'Chưa Check-in' || attendee.status === 'Đang chờ'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200/70'
+                        : 'bg-slate-50 text-slate-600 border-slate-200/70'
+                    }`}>
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        attendee.status === 'Đã Check-in'
+                          ? 'bg-emerald-500'
+                          : attendee.status === 'Chưa Check-in' || attendee.status === 'Đang chờ'
+                          ? 'bg-amber-500 animate-pulse'
+                          : 'bg-slate-400'
+                      }`} />
+                      <span>{attendee.status}</span>
+                    </span>
                   </td>
-                  <td className="px-6 py-4 text-sm text-slate-500 italic font-medium">
+                  <td className="px-3 py-3.5 whitespace-nowrap text-center text-xs font-semibold text-slate-600 tabular-nums">
                     {attendee.time || '--:--'}
                   </td>
-                  <td className="px-8 py-4 text-center relative">
-                    <div className="flex justify-center">
+                  <td className="px-3 py-3.5 whitespace-nowrap text-center">
+                    <div className="flex items-center justify-center gap-1.5">
                       <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenMenuId(openMenuId === attendee.id ? null : attendee.id);
+                        onClick={() => {
+                          setSelectedAttendee(attendee);
+                          setIsDetailModalOpen(true);
                         }}
-                        className={`w-10 h-10 flex items-center justify-center transition-all rounded-xl ${openMenuId === attendee.id ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}
+                        className="w-7 h-7 flex items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-200/70 hover:bg-blue-100 transition active:scale-95 cursor-pointer shadow-2xs"
+                        title="Xem chi tiết"
                       >
-                        <span className="material-symbols-outlined">more_vert</span>
+                        <span className="material-symbols-outlined text-[15px]">visibility</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setSelectedAttendee(attendee);
+                          setIsEditModalOpen(true);
+                        }}
+                        className="w-7 h-7 flex items-center justify-center rounded-lg bg-sky-50 text-sky-600 border border-sky-200/70 hover:bg-sky-100 transition active:scale-95 cursor-pointer shadow-2xs"
+                        title="Chỉnh sửa thông tin"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">edit</span>
                       </button>
                     </div>
-
-                    <AnimatePresence>
-                      {openMenuId === attendee.id && (
-                        <>
-                          <div
-                            className="fixed inset-0 z-[10]"
-                            onClick={() => setOpenMenuId(null)}
-                          />
-                          <Motion.div
-                            initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                            className="absolute right-8 top-[70%] mt-2 w-52 bg-white rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.1)] border border-slate-100 py-2 z-[20] overflow-hidden text-left"
-                          >
-                            <button
-                              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                setSelectedAttendee(attendee);
-                                setIsDetailModalOpen(true);
-                              }}
-                            >
-                              <span className="material-symbols-outlined text-lg text-slate-400">visibility</span>
-                              Xem chi tiết
-                            </button>
-                            <button
-                              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                setSelectedAttendee(attendee);
-                                setIsEditModalOpen(true);
-                              }}
-                            >
-                              <span className="material-symbols-outlined text-lg text-slate-400">edit_square</span>
-                              Chỉnh sửa
-                            </button>
-                            <div className="h-px bg-slate-50 my-1 mx-2" />
-                            <button
-                              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-rose-600 hover:bg-rose-50 transition-colors"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                setAttendeeToDelete(attendee);
-                                setIsDeleteModalOpen(true);
-                              }}
-                            >
-                              <span className="material-symbols-outlined text-lg">delete</span>
-                              Xóa khách mời
-                            </button>
-                          </Motion.div>
-                        </>
-                      )}
-                    </AnimatePresence>
                   </td>
                 </tr>
               ))}

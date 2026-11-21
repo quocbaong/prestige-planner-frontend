@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { Users, DollarSign, Calendar, Plus } from 'lucide-react';
 import { dashboardService } from '@/services/admin/dashboardService';
 import { eventService } from '@/services/events/eventService';
 import { useAuth } from '@/stores/useAuth';
+import StatCard from '@/components/ui/StatCard';
 
 const getDatesInRange = (fromStr, toStr) => {
   const dates = [];
@@ -191,35 +194,57 @@ const OrganizerDashboardPage = () => {
 
   return (
     <div className="p-8 min-h-screen bg-[#fcfdff] animate-in fade-in duration-700">
-      <section className="mb-8">
-        <h2 className="text-3xl font-black font-headline text-slate-900 mb-1 tracking-tight">Chào, {user?.fullName || 'Nhà tổ chức'}! 👋</h2>
-        <p className="text-slate-500 font-semibold text-base opacity-80">Dưới đây là tóm tắt những gì đang diễn ra với các sự kiện của bạn.</p>
-      </section>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-        {[
-          { label: 'Tổng người tham dự', value: loading ? '...' : overview.totalAttendees.toLocaleString('vi-VN'), change: period === 'week' ? 'Trong tuần chọn' : `Năm ${selectedYear}`, icon: 'group', color: 'indigo' },
-          { label: 'Doanh thu tổng', value: loading ? '...' : new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(overview.totalRevenue || 0), change: period === 'week' ? 'Trong tuần chọn' : `Năm ${selectedYear}`, icon: 'payments', color: 'purple' },
-          { label: 'Sự kiện sắp tới', value: loading ? '...' : overview.upcomingEvents.toString(), change: 'Chưa diễn ra', icon: 'event_available', color: 'orange' },
-        ].map((card, i) => (
-          <Motion.div
-            key={i}
-            whileHover={{ y: -5, scale: 1.02 }}
-            className="bg-white p-5 rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100/80 hover:shadow-[0_20px_50px_rgba(79,70,229,0.08)] transition-all duration-500 group relative overflow-hidden"
+      {/* Header Greeting */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            Chào, {user?.fullName || 'Nhà tổ chức'}! 👋
+          </h1>
+          <p className="text-slate-500 text-xs sm:text-sm font-medium mt-1">
+            Dưới đây là tóm tắt những gì đang diễn ra với các sự kiện của bạn.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Link
+            to="/organizer/events/create"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white rounded-xl text-xs font-bold transition shadow-md shadow-indigo-600/20 active:scale-95 cursor-pointer"
           >
-            <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-slate-50 to-transparent opacity-50 rounded-full -mr-12 -mt-12"></div>
-            <div className="flex items-center justify-between mb-6 relative z-10">
-              <div className="flex items-center gap-3">
-                <div className={`p-2 bg-${card.color}-50 rounded-xl group-hover:bg-${card.color}-100 transition-colors duration-300`}>
-                  <span className={`material-symbols-outlined text-${card.color}-600 text-base`} style={{ fontVariationSettings: "'FILL' 1" }}>{card.icon}</span>
-                </div>
-                <p className="text-slate-500 text-xs font-black font-headline uppercase tracking-wider">{card.label}</p>
-              </div>
-              <span className={`text-[9px] font-black ${card.change.startsWith('+') ? 'text-green-600 bg-green-50' : 'text-slate-400 bg-slate-50'} px-2.5 py-1 rounded-full shadow-sm`}>{card.change}</span>
-            </div>
-            <h3 className="text-2xl font-black font-headline text-slate-900 relative z-10 tracking-tight">{card.value}</h3>
-          </Motion.div>
-        ))}
+            <Plus className="w-4 h-4" />
+            <span>Tạo sự kiện mới</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* 3 Metric Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <StatCard
+          title="Tổng người tham dự"
+          value={loading ? '...' : overview.totalAttendees.toLocaleString('vi-VN')}
+          trend="neutral"
+          trendValue={period === 'week' ? 'Trong tuần chọn' : `Năm ${selectedYear}`}
+          icon={Users}
+          iconBg="bg-indigo-50"
+          iconColor="text-indigo-600"
+        />
+        <StatCard
+          title="Doanh thu tổng"
+          value={loading ? '...' : `${Number(overview.totalRevenue || 0).toLocaleString('vi-VN')} đ`}
+          trend="up"
+          trendValue={period === 'week' ? 'Trong tuần chọn' : `Năm ${selectedYear}`}
+          icon={DollarSign}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+          valueColor="text-emerald-600"
+        />
+        <StatCard
+          title="Sự kiện sắp tới"
+          value={loading ? '...' : overview.upcomingEvents.toString()}
+          trend={overview.upcomingEvents > 0 ? "warning" : "neutral"}
+          trendValue="Chưa diễn ra"
+          icon={Calendar}
+          iconBg="bg-amber-50"
+          iconColor="text-amber-600"
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

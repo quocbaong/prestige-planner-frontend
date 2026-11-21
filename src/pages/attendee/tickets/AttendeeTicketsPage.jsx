@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -381,7 +382,7 @@ const AttendeeTicketsPage = () => {
       setSelectedReg(updated || (data.length > 0 ? data[0] : null));
     } catch (err) {
       console.error('Failed to cancel registration:', err);
-      alert('Không thể hủy đơn đăng ký. Vui lòng thử lại sau.');
+      toast.error('Không thể hủy đơn đăng ký. Vui lòng thử lại sau.');
     } finally {
       setIsProcessingPayment(false);
     }
@@ -477,9 +478,6 @@ const AttendeeTicketsPage = () => {
         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 lg:gap-6 relative z-10">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-[10px] font-black text-indigo-600 bg-indigo-50/70 border border-indigo-100/30 px-3 py-1 rounded-full uppercase tracking-[0.2em] shadow-2xs">
-                PRESTIGE WALLET
-              </span>
               <span className="flex items-center gap-1.5 text-[10px] font-black text-emerald-600 bg-emerald-50/70 border border-emerald-100/30 px-3 py-1 rounded-full uppercase tracking-wider shadow-2xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 {registrations.length} Vé hoạt động

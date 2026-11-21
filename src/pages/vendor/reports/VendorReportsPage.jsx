@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import StatCard from '@/components/ui/StatCard';
 import {
   BarChart3,
   TrendingUp,
@@ -122,15 +123,15 @@ const VendorReportsPage = () => {
 
     const formattedRev =
       totalRev >= 1000000000
-        ? `₫${(totalRev / 1000000000).toFixed(1)}B`
+        ? `${(totalRev / 1000000000).toFixed(1)}B đ`
         : totalRev >= 1000000
-        ? `₫${(totalRev / 1000000).toFixed(1)}M`
-        : `₫${totalRev.toLocaleString('vi-VN')}`;
+        ? `${(totalRev / 1000000).toFixed(1)}M đ`
+        : `${totalRev.toLocaleString('vi-VN')} đ`;
 
     const formattedAov =
       avgOrderVal >= 1000000
-        ? `₫${(avgOrderVal / 1000000).toFixed(1)}M`
-        : `₫${avgOrderVal.toLocaleString('vi-VN')}`;
+        ? `${(avgOrderVal / 1000000).toFixed(1)}M đ`
+        : `${avgOrderVal.toLocaleString('vi-VN')} đ`;
 
     const avgRating =
       services.length > 0
@@ -187,10 +188,10 @@ const VendorReportsPage = () => {
         maxRevVal > 0 ? Math.max(m.revenue > 0 ? 15 : 6, Math.round((m.revenue / maxRevVal) * 100)) : 6;
       const displayRev =
         m.revenue >= 1000000
-          ? `₫${(m.revenue / 1000000).toFixed(1)}M`
+          ? `${(m.revenue / 1000000).toFixed(1)}M đ`
           : m.revenue > 0
-          ? `₫${m.revenue.toLocaleString('vi-VN')}`
-          : '₫0';
+          ? `${m.revenue.toLocaleString('vi-VN')} đ`
+          : '0 đ';
 
       return {
         ...m,
@@ -242,7 +243,7 @@ const VendorReportsPage = () => {
         {
           name: 'Âm thanh & Ánh sáng',
           percentage: 100,
-          amount: '₫0',
+          amount: '0 đ',
           color: 'bg-indigo-600',
           text: 'text-indigo-600'
         }
@@ -255,8 +256,8 @@ const VendorReportsPage = () => {
           totalRev > 0 ? Math.round((item.revenue / totalRev) * 100) : idx === 0 ? 100 : 0;
         const amountStr =
           item.revenue >= 1000000
-            ? `₫${(item.revenue / 1000000).toFixed(1)}M`
-            : `₫${item.revenue.toLocaleString('vi-VN')}`;
+            ? `${(item.revenue / 1000000).toFixed(1)}M đ`
+            : `${item.revenue.toLocaleString('vi-VN')} đ`;
         const c = colors[idx % colors.length];
         return {
           name: item.name,
@@ -338,10 +339,10 @@ const VendorReportsPage = () => {
 
         const revenueStr =
           totalRev >= 1000000
-            ? `₫${(totalRev / 1000000).toFixed(1)}M`
+            ? `${(totalRev / 1000000).toFixed(1)}M đ`
             : totalRev > 0
-            ? `₫${totalRev.toLocaleString('vi-VN')}`
-            : `₫0`;
+            ? `${totalRev.toLocaleString('vi-VN')} đ`
+            : `0 đ`;
 
         let status = 'Đang hoạt động';
         if (ordersCount >= 3) status = 'Bán chạy nhất';
@@ -418,24 +419,23 @@ const VendorReportsPage = () => {
 
   return (
     <div className="space-y-8 pb-12">
-      {/* 1. Header Banner & Quick Controls */}
-      <section className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-gradient-to-br from-indigo-700 via-blue-600 to-sky-500 p-6 text-white shadow-xl shadow-indigo-500/15 sm:p-8">
+      {/* 1. Header Banner */}
+      <section className="relative overflow-hidden rounded-[32px] border border-blue-500/20 bg-gradient-to-r from-blue-700 via-indigo-600 to-indigo-800 p-6 text-white shadow-xl shadow-indigo-500/10 sm:p-8">
+        <div className="absolute -right-12 -top-12 h-64 w-64 rounded-full bg-white/10 blur-3xl pointer-events-none" />
+        <div className="absolute -left-12 -bottom-12 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
+
         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-blue-100 backdrop-blur-md">
-              <BarChart3 className="h-3.5 w-3.5" />
-              Trung Tâm Báo Cáo & Phân Tích
-            </div>
-            <h1 className="text-2xl font-black tracking-tight sm:text-4xl">
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl text-white">
               Báo cáo hiệu suất kinh doanh
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-blue-100 sm:text-base">
+            <p className="max-w-2xl text-sm leading-relaxed text-blue-100/90 sm:text-base">
               Theo dõi chi tiết tốc độ tăng trưởng doanh thu, hiệu quả từng gói dịch vụ, tỷ lệ chuyển đổi và phản hồi từ các Nhà tổ chức sự kiện (Organizer).
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-2 text-xs font-bold text-white backdrop-blur-md border border-white/20">
+            <div className="flex items-center gap-1.5 rounded-2xl bg-white/15 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-md border border-white/20">
               <Calendar className="h-4 w-4" />
               <select
                 value={timeRange}
@@ -455,62 +455,54 @@ const VendorReportsPage = () => {
 
             <button
               onClick={handleExportReport}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-primary shadow-lg shadow-blue-950/20 transition-all hover:bg-blue-50 active:translate-y-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-indigo-700 shadow-lg shadow-indigo-950/20 transition-all hover:bg-slate-50 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
             >
               <Download className="h-4 w-4" />
               Xuất báo cáo
             </button>
           </div>
         </div>
+      </section>
 
-        {/* 4 Chỉ số KPI Tăng trưởng chính từ dữ liệu thật */}
-        <div className="relative z-10 mt-8 grid grid-cols-2 gap-3 border-t border-white/15 pt-6 sm:grid-cols-4 sm:gap-4">
-          <div className="rounded-2xl bg-white/10 p-4 backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-blue-200">Tổng doanh thu chốt</span>
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                <ArrowUpRight className="h-3 w-3" /> {kpiStats.rawRev > 0 ? '+100%' : '0%'}
-              </span>
-            </div>
-            <p className="mt-2 text-2xl font-black">{kpiStats.totalRev}</p>
-            <p className="mt-1 text-[11px] text-blue-200">Ký quỹ qua Sàn</p>
-          </div>
-
-          <div className="rounded-2xl bg-white/10 p-4 backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-blue-200">Đơn đã phục vụ</span>
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                <ArrowUpRight className="h-3 w-3" /> {kpiStats.totalOrders > 0 ? `+${kpiStats.totalOrders}` : '0'}
-              </span>
-            </div>
-            <p className="mt-2 text-2xl font-black">{kpiStats.totalOrders} đơn</p>
-            <p className="mt-1 text-[11px] text-blue-200">
-              {kpiStats.confirmedCount} đang triển khai • {kpiStats.completedCount} hoàn tất
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-white/10 p-4 backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-blue-200">Giá trị trung bình/đơn</span>
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                <ArrowUpRight className="h-3 w-3" /> Chuẩn AOV
-              </span>
-            </div>
-            <p className="mt-2 text-2xl font-black">{kpiStats.aov}</p>
-            <p className="mt-1 text-[11px] text-blue-200">Hợp đồng thực tế trên Sàn</p>
-          </div>
-
-          <div className="rounded-2xl bg-white/10 p-4 backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-blue-200">Điểm đánh giá uy tín</span>
-              <span className="inline-flex items-center gap-0.5 text-amber-300 text-xs font-bold">
-                <Star className="h-3.5 w-3.5 fill-current" /> {kpiStats.rating}
-              </span>
-            </div>
-            <p className="mt-2 text-2xl font-black">{kpiStats.satisfactionRate}</p>
-            <p className="mt-1 text-[11px] text-blue-200">Hài lòng từ Organizer</p>
-          </div>
-        </div>
+      {/* 2. Hàng 4 StatCard chỉ số KPI tăng trưởng */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="Tổng doanh thu chốt"
+          value={kpiStats.totalRev}
+          trend="up"
+          trendValue={kpiStats.rawRev > 0 ? '+100%' : '0%'}
+          icon={TrendingUp}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+          valueColor="text-emerald-600"
+        />
+        <StatCard
+          title="Đơn đã phục vụ"
+          value={`${kpiStats.totalOrders} đơn`}
+          trend="up"
+          trendValue={kpiStats.totalOrders > 0 ? `+${kpiStats.totalOrders}` : '0'}
+          icon={ShoppingBag}
+          iconBg="bg-indigo-50"
+          iconColor="text-indigo-600"
+        />
+        <StatCard
+          title="Giá trị trung bình/đơn"
+          value={kpiStats.aov}
+          trend="neutral"
+          trendValue="Chuẩn AOV"
+          icon={DollarSign}
+          iconBg="bg-sky-50"
+          iconColor="text-sky-600"
+        />
+        <StatCard
+          title="Điểm đánh giá uy tín"
+          value={kpiStats.satisfactionRate}
+          rating={kpiStats.rating.replace('/5', '')}
+          icon={Star}
+          iconBg="bg-amber-50"
+          iconColor="text-amber-600"
+          valueColor="text-amber-600"
+        />
       </section>
 
       {/* 2. Biểu đồ Doanh thu & Phân bổ danh mục */}
@@ -810,28 +802,6 @@ const VendorReportsPage = () => {
               </tbody>
             </table>
           )}
-        </div>
-      </section>
-
-      {/* 5. Gợi ý chung (tĩnh) */}
-      <section className="rounded-[30px] border border-primary/20 bg-gradient-to-r from-indigo-50/80 via-blue-50/50 to-sky-50/80 p-6 shadow-sm">
-        <div className="flex items-start gap-4">
-          <div className="rounded-2xl bg-primary p-3 text-white shadow-md shadow-primary/30">
-            <Sparkles className="h-6 w-6" />
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                Gợi ý chung (tĩnh)
-              </span>
-            </div>
-            <h3 className="text-base font-bold text-slate-900">
-              Chiến lược tối ưu doanh thu cho dịch vụ của bạn
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed max-w-4xl">
-              Nhu cầu đặt các gói dịch vụ chất lượng cao thường có xu hướng tăng trưởng. Đề xuất: Vendor nên duy trì tốc độ phản hồi nhanh, cập nhật hình ảnh dự án sau các buổi diễn để nâng cao tỷ lệ hoàn tất hợp đồng và nhận thêm đánh giá 5 sao.
-            </p>
-          </div>
         </div>
       </section>
     </div>

@@ -26,7 +26,8 @@ import {
   RotateCw,
   Loader2,
   Building2,
-  Sparkles
+  Sparkles,
+  ChevronDown
 } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
 import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
@@ -46,6 +47,27 @@ const resolveCategoryName = (cat) => {
   if (c === 'ART') return 'Nghệ thuật';
   if (c === 'EDUCATION') return 'Giáo dục';
   if (c === 'SPORTS') return 'Thể thao';
+  if (c === 'ENTERTAINMENT') return 'Giải trí';
+  if (c === 'WORKSHOP') return 'Hội thảo';
+  if (c === 'CONFERENCE') return 'Hội nghị';
+  if (c === 'SEMINAR') return 'Tọa đàm';
+  if (c === 'COMMUNITY') return 'Cộng đồng';
+  if (c === 'NETWORKING') return 'Giao lưu';
+  if (c === 'OTHER' || c === 'OTHERS') return 'Khác';
+  return cat;
+};
+
+const resolveReportCategoryName = (cat) => {
+  if (!cat) return 'Báo cáo chung';
+  const c = cat.toUpperCase();
+  if (c === 'TECH_ISSUE') return 'Lỗi kỹ thuật';
+  if (c === 'SUGGESTION') return 'Góp ý nâng cấp';
+  if (c === 'CONTENT_REPORT') return 'Nội dung phản cảm';
+  if (c === 'FRAUD_REPORT') return 'Nghi vấn gian lận';
+  if (c === 'SPAM') return 'Tin nhắn rác';
+  if (c === 'SERVICE_FEEDBACK') return 'Phản ánh dịch vụ';
+  if (c === 'PAYMENT_ISSUE') return 'Sự cố thanh toán';
+  if (c === 'POLICY_VIOLATION') return 'Vi phạm chính sách';
   return cat;
 };
 
@@ -150,10 +172,7 @@ const AdminReportsPage = () => {
 
     // 2. Sold tickets / attendees
     const totalTicketsSold = events.reduce((sum, e) => sum + Number(e.currentAttendees || 0), 0);
-    const formattedTickets =
-      totalTicketsSold >= 1000
-        ? `${totalTicketsSold.toLocaleString('vi-VN')} vé`
-        : `${totalTicketsSold} vé`;
+    const formattedTickets = totalTicketsSold.toLocaleString('vi-VN');
 
     // 3. Active events
     const activeEventsCount = events.filter(
@@ -498,92 +517,108 @@ const AdminReportsPage = () => {
       </AnimatePresence>
 
       {/* ── Page Header ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-        <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-2">
-            Báo cáo & Phân tích Hệ thống
-          </h1>
-          <p className="text-slate-500 max-w-2xl font-medium">
-            Giám sát hiệu suất kinh doanh, quản lý chỉ số tăng trưởng và kiểm duyệt tính an toàn của tất cả sự kiện trên nền tảng.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-          {/* Quick Date Filter */}
-          <div className="relative">
-            <button
-              onClick={() => setShowDatePicker(!showDatePicker)}
-              className="flex items-center gap-2 bg-white text-slate-700 px-6 py-3.5 rounded-full font-bold border border-slate-200 shadow-sm hover:border-indigo-300 hover:text-indigo-600 transition-all active:scale-95 duration-200 whitespace-nowrap cursor-pointer"
-            >
-              <Calendar className="w-5 h-5 text-slate-400" />
-              <span>{period === 'custom' ? 'Tự chọn ngày' : `${period} ngày qua`}</span>
-            </button>
+      <div className="relative overflow-hidden rounded-[28px] border border-slate-200/80 bg-white p-6 sm:p-7 shadow-sm mb-8">
+        {/* Decorative background glow */}
+        <div className="absolute top-0 right-0 -mt-12 -mr-12 w-56 h-56 bg-gradient-to-br from-blue-100/40 via-indigo-100/20 to-transparent rounded-full blur-2xl pointer-events-none" />
 
-            <AnimatePresence>
-              {showDatePicker && (
-                <Motion.div
-                  initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                  className="absolute right-0 mt-2 bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 z-50 origin-top-right min-w-[240px]"
-                >
-                  <div className="space-y-2">
-                    {[7, 30, 90].map((d) => (
-                      <button
-                        key={d}
-                        onClick={() => {
-                          setPeriod(d);
-                          setShowDatePicker(false);
-                        }}
-                        className={`w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
-                          period === d
-                            ? 'bg-indigo-50 text-indigo-600 font-bold'
-                            : 'text-slate-500 hover:bg-slate-50'
-                        }`}
-                      >
-                        {d} ngày qua
-                      </button>
-                    ))}
-                    <div className="h-px bg-slate-100 my-2" />
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">
-                        Tự chọn khoảng
-                      </p>
-                      <input
-                        type="date"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary outline-none transition-all"
-                        value={customRange.start}
-                        onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
-                      />
-                      <input
-                        type="date"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-primary outline-none transition-all"
-                        value={customRange.end}
-                        onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
-                      />
-                    </div>
-                    <button
-                      onClick={() => {
-                        setPeriod('custom');
-                        setShowDatePicker(false);
-                      }}
-                      className="w-full mt-2 py-2.5 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary-hover transition-all cursor-pointer"
-                    >
-                      Áp dụng ngày
-                    </button>
-                  </div>
-                </Motion.div>
-              )}
-            </AnimatePresence>
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#0066ff] to-blue-700 shadow-md shadow-blue-500/25 flex items-center justify-center text-white shrink-0">
+              <TrendingUp className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                Báo cáo & Phân tích Hệ thống
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 font-medium">
+                Giám sát hiệu suất kinh doanh, quản lý chỉ số tăng trưởng và kiểm duyệt tính an toàn của tất cả sự kiện trên nền tảng.
+              </p>
+            </div>
           </div>
 
-          {/* Export Report CSV */}
-          <button
-            onClick={handleExportReport}
-            className="flex items-center gap-2 bg-primary text-white px-7 py-3.5 rounded-full font-bold border-none shadow-lg shadow-primary/20 hover:bg-primary-hover hover:shadow-xl hover:shadow-primary/30 transition-all active:scale-95 duration-200 cursor-pointer whitespace-nowrap"
-          >
-            <Download className="w-5 h-5 text-white" />
-            Tải Báo cáo Hệ thống
-          </button>
+          <div className="flex items-center gap-3 self-start md:self-center shrink-0">
+            {/* Quick Date Filter */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowDatePicker(!showDatePicker)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-bold text-slate-700 shadow-xs hover:border-blue-300 hover:text-[#0066ff] hover:bg-slate-50 transition active:scale-95 cursor-pointer whitespace-nowrap"
+              >
+                <Calendar className="w-4 h-4 text-slate-400" />
+                <span>{period === 'custom' ? 'Tự chọn ngày' : `${period} ngày qua`}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              </button>
+
+              <AnimatePresence>
+                {showDatePicker && (
+                  <Motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    className="absolute right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-5 z-50 origin-top-right min-w-[240px]"
+                  >
+                    <div className="space-y-2">
+                      {[7, 30, 90].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            setPeriod(d);
+                            setShowDatePicker(false);
+                          }}
+                          className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            period === d
+                              ? 'bg-blue-50 text-[#0066ff]'
+                              : 'text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {d} ngày qua
+                        </button>
+                      ))}
+                      <div className="h-px bg-slate-100 my-2" />
+                      <div className="space-y-1.5">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">
+                          Tự chọn khoảng
+                        </p>
+                        <input
+                          type="date"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
+                          value={customRange.start}
+                          onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
+                        />
+                        <input
+                          type="date"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 focus:bg-white focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
+                          value={customRange.end}
+                          onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPeriod('custom');
+                          setShowDatePicker(false);
+                        }}
+                        className="w-full mt-2 py-2 bg-[#0066ff] hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all cursor-pointer"
+                      >
+                        Áp dụng ngày
+                      </button>
+                    </div>
+                  </Motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Export Report CSV */}
+            <button
+              type="button"
+              onClick={handleExportReport}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-[#0066ff] to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white text-xs font-bold shadow-md shadow-blue-500/25 transition active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-4 h-4 text-white" />
+              <span>Tải Báo cáo Hệ thống</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -592,7 +627,6 @@ const AdminReportsPage = () => {
         <StatCard
           title="Doanh thu hệ thống"
           value={kpiStats.formattedRevenue}
-          subtext="từ hợp đồng dịch vụ & vé sự kiện"
           trend="up"
           trendValue="+18.2%"
           icon={DollarSign}
@@ -602,7 +636,6 @@ const AdminReportsPage = () => {
         <StatCard
           title="Vé đã bán trên sàn"
           value={kpiStats.formattedTickets}
-          subtext="sẵn sàng mở bán theo đợt"
           trend="up"
           trendValue="+100%"
           icon={Ticket}
@@ -611,8 +644,7 @@ const AdminReportsPage = () => {
         />
         <StatCard
           title="Sự kiện đang hoạt động"
-          value={`${kpiStats.activeEventsCount} sự kiện`}
-          subtext="đã kiểm duyệt đạt chuẩn sàn"
+          value={kpiStats.activeEventsCount.toLocaleString('vi-VN')}
           trend="up"
           trendValue={`+${kpiStats.activeEventsCount}`}
           icon={Calendar}
@@ -621,8 +653,7 @@ const AdminReportsPage = () => {
         />
         <StatCard
           title="Báo cáo chờ xử lý"
-          value={`${kpiStats.totalPendingReports} báo cáo`}
-          subtext={kpiStats.totalPendingReports === 0 ? "hệ thống an toàn 100%" : "cần rà soát xử lý"}
+          value={kpiStats.totalPendingReports.toLocaleString('vi-VN')}
           trend={kpiStats.totalPendingReports === 0 ? "neutral" : "warning"}
           trendValue={kpiStats.totalPendingReports === 0 ? "An toàn" : "Cần duyệt"}
           icon={AlertTriangle}
@@ -824,39 +855,49 @@ const AdminReportsPage = () => {
                     </p>
                   </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                <div className="w-full">
+                  <table className="w-full text-left border-collapse table-fixed">
                     <thead>
-                      <tr className="bg-slate-50/50 border-b border-slate-100">
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        <th className="w-[36%] px-4 py-3 text-left whitespace-nowrap">
                           Tên đơn vị đối tác
                         </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest text-center">
+                        <th className="w-[16%] px-3 py-3 text-center whitespace-nowrap">
                           Số sự kiện đã tạo
                         </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                        <th className="w-[18%] px-3 py-3 text-center whitespace-nowrap">
                           Tổng doanh thu hợp đồng/vé
                         </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                        <th className="w-[18%] px-3 py-3 text-center whitespace-nowrap">
                           Hoa hồng góp về (10%)
                         </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                        <th className="w-[12%] px-3 py-3 text-center whitespace-nowrap">
                           Đánh giá chung
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-50">
+                    <tbody className="divide-y divide-slate-100">
                       {topOrganizers.map((org) => (
-                        <tr key={org.id} className="hover:bg-slate-50/40 transition-colors">
-                          <td className="px-6 py-4 font-bold text-slate-900 flex items-center gap-2.5">
-                            <Building2 className="w-4 h-4 text-indigo-500 shrink-0" />
-                            {org.name}
+                        <tr key={org.id} className="hover:bg-slate-50/60 transition-colors">
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="flex items-center gap-2 max-w-full">
+                              <Building2 className="w-4 h-4 text-indigo-500 shrink-0" />
+                              <span className="font-bold text-slate-900 text-xs sm:text-sm truncate" title={org.name}>
+                                {org.name}
+                              </span>
+                            </div>
                           </td>
-                          <td className="px-6 py-4 text-center font-bold text-indigo-600">{org.eventsCount}</td>
-                          <td className="px-6 py-4 font-bold text-slate-800">{org.totalSales}</td>
-                          <td className="px-6 py-4 font-black text-emerald-600">{org.commission}</td>
-                          <td className="px-6 py-4">
-                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 px-3 py-1 rounded-xl font-bold text-xs">
+                          <td className="px-3 py-3 text-center font-bold text-indigo-600 text-xs sm:text-sm whitespace-nowrap">
+                            {org.eventsCount}
+                          </td>
+                          <td className="px-3 py-3 text-center font-bold text-slate-800 text-xs sm:text-sm whitespace-nowrap">
+                            {org.totalSales}
+                          </td>
+                          <td className="px-3 py-3 text-center font-bold text-emerald-600 text-xs sm:text-sm whitespace-nowrap">
+                            {org.commission}
+                          </td>
+                          <td className="px-3 py-3 text-center whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/60 px-2.5 py-0.5 rounded-md font-bold text-[11px]">
                               ★ {org.rating}
                             </span>
                           </td>
@@ -960,64 +1001,99 @@ const AdminReportsPage = () => {
                     </p>
                   </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50/50 border-b border-slate-100">
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Tiêu đề Sự kiện
-                        </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Danh mục
-                        </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Quy mô người tham gia
-                        </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Doanh thu đạt được
-                        </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Đánh giá sao
-                        </th>
-                        <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          Trạng thái
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-50">
-                      {topEvents.map((evt, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50/40 transition-colors">
-                          <td className="px-6 py-4 font-bold text-slate-900">{evt.name}</td>
-                          <td className="px-6 py-4">
-                            <span className="bg-slate-100 text-slate-700 px-3 py-1 rounded-xl font-bold text-xs">
-                              {evt.category}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 font-bold text-indigo-600">
-                            {evt.ticketsSold.toLocaleString('vi-VN')} khách
-                          </td>
-                          <td className="px-6 py-4 font-bold text-slate-800">{evt.revenue}</td>
-                          <td className="px-6 py-4 text-amber-500 font-bold">★ {evt.rating}</td>
-                          <td className="px-6 py-4">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
-                                evt.status === 'Hoàn tất'
-                                  ? 'bg-emerald-50 text-emerald-600'
-                                  : 'bg-blue-50 text-blue-600'
-                              }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  evt.status === 'Hoàn tất' ? 'bg-emerald-500' : 'bg-blue-500'
-                                }`}
-                              />
-                              {evt.status}
-                            </span>
-                          </td>
+                <div className="w-full">
+                  {topEvents.length === 0 ? (
+                    <div className="py-12 text-center text-xs text-slate-400">
+                      <Calendar className="w-10 h-10 text-slate-300 mx-auto mb-2 opacity-80" />
+                      <p className="font-bold text-slate-700 text-sm">Chưa có sự kiện nào</p>
+                      <p className="mt-1 text-slate-400">Danh sách sẽ hiển thị khi có sự kiện được phát hành trên hệ thống.</p>
+                    </div>
+                  ) : (
+                    <table className="w-full text-left border-collapse table-fixed">
+                      <thead>
+                        <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          <th className="w-[32%] px-4 py-3 text-left whitespace-nowrap">
+                            Tiêu đề Sự kiện
+                          </th>
+                          <th className="w-[14%] px-3 py-3 text-center whitespace-nowrap">
+                            Danh mục
+                          </th>
+                          <th className="w-[15%] px-3 py-3 text-center whitespace-nowrap">
+                            Quy mô người tham gia
+                          </th>
+                          <th className="w-[15%] px-3 py-3 text-center whitespace-nowrap">
+                            Doanh thu đạt được
+                          </th>
+                          <th className="w-[11%] px-2 py-3 text-center whitespace-nowrap">
+                            Đánh giá sao
+                          </th>
+                          <th className="w-[13%] px-3 py-3 text-center whitespace-nowrap">
+                            Trạng thái
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {topEvents.map((evt, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <p className="font-bold text-slate-900 text-xs sm:text-sm truncate" title={evt.name}>
+                                {evt.name}
+                              </p>
+                            </td>
+                            <td className="px-3 py-3 text-center whitespace-nowrap">
+                              <span
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-md font-semibold text-[11px] bg-slate-100 text-slate-700 border border-slate-200/60 whitespace-nowrap max-w-full truncate"
+                                title={evt.category}
+                              >
+                                {evt.category}
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-center whitespace-nowrap">
+                              <span className="font-bold text-indigo-600 text-xs sm:text-sm">
+                                {evt.ticketsSold.toLocaleString('vi-VN')} khách
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-center whitespace-nowrap">
+                              <span className="font-bold text-slate-800 text-xs sm:text-sm">
+                                {evt.revenue}
+                              </span>
+                            </td>
+                            <td className="px-2 py-3 text-center whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1 text-amber-500 font-bold text-xs sm:text-sm">
+                                ★ {evt.rating}
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-center whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${
+                                  evt.status === 'Đã khóa'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : evt.status === 'Hoàn tất'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : evt.status === 'Đang diễn ra'
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                    : 'bg-slate-50 text-slate-700 border-slate-200'
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    evt.status === 'Đã khóa'
+                                      ? 'bg-rose-500'
+                                      : evt.status === 'Hoàn tất'
+                                      ? 'bg-emerald-500'
+                                      : evt.status === 'Đang diễn ra'
+                                      ? 'bg-blue-500 animate-pulse'
+                                      : 'bg-slate-400'
+                                  }`}
+                                />
+                                <span>{evt.status}</span>
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
               </div>
             </div>
@@ -1025,24 +1101,6 @@ const AdminReportsPage = () => {
 
           {activeTab === 'moderation' && (
             <div className="space-y-8">
-              {/* Warning banner */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 bg-indigo-50 border border-indigo-100 rounded-3xl">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center shrink-0 text-white shadow-lg shadow-indigo-100">
-                    <ShieldAlert className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-slate-900">Trung tâm Điều phối & An toàn Hệ thống</h4>
-                    <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                      Giám sát trạng thái kiểm duyệt nội dung sự kiện và giải quyết khiếu nại từ khách hàng.
-                    </p>
-                  </div>
-                </div>
-                <div className="text-xs font-bold text-indigo-700 bg-white border border-indigo-200 px-4 py-2 rounded-xl">
-                  {reportedEvents.length === 0 ? 'Hệ thống đạt chuẩn an toàn 100%' : `Có ${reportedEvents.length} sự kiện cần lưu ý`}
-                </div>
-              </div>
-
               {/* Reported Events List */}
               <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
                 <div className="p-6 border-b border-slate-50 flex items-center justify-between">
@@ -1053,7 +1111,7 @@ const AdminReportsPage = () => {
                     </p>
                   </div>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="w-full">
                   {reportedEvents.length === 0 ? (
                     <div className="py-12 text-center text-xs text-slate-400">
                       <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2 opacity-80" />
@@ -1061,107 +1119,122 @@ const AdminReportsPage = () => {
                       <p className="mt-1 text-slate-400">Tất cả sự kiện đều tuân thủ chính sách kiểm duyệt của sàn.</p>
                     </div>
                   ) : (
-                    <table className="w-full text-left border-collapse">
+                    <table className="w-full text-left border-collapse table-fixed">
                       <thead>
-                        <tr className="bg-slate-50/50 border-b border-slate-100">
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                        <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          <th className="w-[28%] px-4 py-3 text-left whitespace-nowrap">
                             Sự kiện & Nhà tổ chức
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                          <th className="w-[18%] px-3 py-3 text-left whitespace-nowrap">
                             Lý do báo cáo
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                          <th className="w-[16%] px-3 py-3 text-left whitespace-nowrap">
                             Người tố cáo
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest text-center">
-                            Số lượt phản hồi
+                          <th className="w-[10%] px-2 py-3 text-center whitespace-nowrap">
+                            Lượt phản hồi
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                          <th className="w-[8%] px-2 py-3 text-center whitespace-nowrap">
                             Mức độ
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                          <th className="w-[10%] px-2 py-3 text-center whitespace-nowrap">
                             Trạng thái
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest text-center">
+                          <th className="w-[10%] px-3 py-3 text-center whitespace-nowrap">
                             Thao tác
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-50">
+                      <tbody className="divide-y divide-slate-100">
                         {reportedEvents.map((evt) => (
-                          <tr key={evt.id} className="hover:bg-slate-50/40 transition-colors">
-                            <td className="px-6 py-4">
-                              <p className="font-bold text-slate-900">{evt.eventName}</p>
-                              <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
-                                Bởi: {evt.organizer}
+                          <tr key={evt.id} className="hover:bg-slate-50/60 transition-colors">
+                            <td className="px-4 py-3">
+                              <p className="font-bold text-slate-900 text-xs sm:text-sm truncate" title={evt.eventName}>
+                                {evt.eventName}
+                              </p>
+                              <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5" title={evt.organizer}>
+                                Bởi: <span className="text-slate-600 font-semibold">{evt.organizer}</span>
                               </p>
                             </td>
-                            <td className="px-6 py-4">
-                              <span className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-700 px-3 py-1 rounded-xl font-bold text-xs">
-                                {evt.category}
+                            <td className="px-3 py-3 whitespace-nowrap">
+                              <span
+                                className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200/60 px-2 py-0.5 rounded-md font-semibold text-[11px] max-w-full"
+                                title={resolveReportCategoryName(evt.category)}
+                              >
+                                <AlertTriangle className="w-3 h-3 text-rose-500 shrink-0" />
+                                <span className="truncate">{resolveReportCategoryName(evt.category)}</span>
                               </span>
                             </td>
-                            <td className="px-6 py-4 text-xs font-semibold text-slate-600">{evt.reporter}</td>
-                            <td className="px-6 py-4 text-center font-bold text-slate-800">
-                              {evt.reportsCount} lượt
+                            <td className="px-3 py-3 whitespace-nowrap">
+                              <p className="text-xs font-medium text-slate-600 truncate" title={evt.reporter}>
+                                {evt.reporter}
+                              </p>
                             </td>
-                            <td className="px-6 py-4">
+                            <td className="px-2 py-3 text-center whitespace-nowrap">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">
+                                {evt.reportsCount} lượt
+                              </span>
+                            </td>
+                            <td className="px-2 py-3 text-center whitespace-nowrap">
                               <span
-                                className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${
                                   evt.severity === 'Cao'
-                                    ? 'bg-rose-100 text-rose-700'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
                                     : evt.severity === 'Trung bình'
-                                    ? 'bg-amber-100 text-amber-700'
-                                    : 'bg-slate-100 text-slate-600'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200'
                                 }`}
                               >
                                 {evt.severity}
                               </span>
                             </td>
-                            <td className="px-6 py-4">
+                            <td className="px-2 py-3 text-center whitespace-nowrap">
                               <span
-                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
+                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${
                                   evt.status === 'Đang xử lý'
-                                    ? 'bg-amber-50 text-amber-600'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
                                     : evt.status === 'Đã khóa'
-                                    ? 'bg-rose-50 text-rose-600'
-                                    : 'bg-emerald-50 text-emerald-600'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 }`}
                               >
                                 <span
-                                  className={`w-1.5 h-1.5 rounded-full ${
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                     evt.status === 'Đang xử lý'
-                                      ? 'bg-amber-400'
+                                      ? 'bg-amber-500 animate-pulse'
                                       : evt.status === 'Đã khóa'
                                       ? 'bg-rose-500'
                                       : 'bg-emerald-500'
                                   }`}
                                 />
-                                {evt.status}
+                                <span>{evt.status}</span>
                               </span>
                             </td>
-                            <td className="px-6 py-4 text-center">
-                              <div className="flex items-center justify-center gap-2">
+                            <td className="px-3 py-3 text-center whitespace-nowrap">
+                              <div className="flex items-center justify-center gap-1">
                                 <button
+                                  type="button"
                                   onClick={() => setSelectedReportedEvent(evt)}
-                                  className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all cursor-pointer"
-                                  title="Xem chi tiết"
+                                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-200/70 hover:bg-blue-100 hover:border-blue-300 transition active:scale-95 cursor-pointer shadow-2xs"
+                                  title="Xem chi tiết báo cáo"
                                 >
-                                  <Eye className="w-4 h-4" />
+                                  <Eye className="w-3.5 h-3.5" />
                                 </button>
                                 <button
+                                  type="button"
                                   onClick={() => promptModerateAction(evt, 'approve')}
-                                  className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all cursor-pointer"
-                                  title="Duyệt / Bỏ qua"
+                                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/70 hover:bg-emerald-100 hover:border-emerald-300 transition active:scale-95 cursor-pointer shadow-2xs"
+                                  title="Phê duyệt / Đánh dấu an toàn"
                                 >
-                                  <Check className="w-4 h-4" />
+                                  <Check className="w-3.5 h-3.5" />
                                 </button>
                                 <button
+                                  type="button"
                                   onClick={() => promptModerateAction(evt, 'suspend')}
-                                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all cursor-pointer"
-                                  title="Đình chỉ"
+                                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-rose-50 text-rose-600 border border-rose-200/70 hover:bg-rose-100 hover:border-rose-300 transition active:scale-95 cursor-pointer shadow-2xs"
+                                  title="Đình chỉ sự kiện vi phạm"
                                 >
-                                  <Ban className="w-4 h-4" />
+                                  <Ban className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </td>

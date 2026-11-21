@@ -655,10 +655,6 @@ const OrganizerServicesPage = () => {
       <section className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-gradient-to-br from-indigo-900 via-indigo-700 to-blue-600 p-6 text-white shadow-xl shadow-indigo-500/15 sm:p-8">
         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-blue-100 backdrop-blur-md">
-              <Store className="h-3.5 w-3.5" />
-              Chợ Dịch Vụ Sự Kiện &bull; Đối Tác Đã Kiểm Duyệt
-            </div>
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl">
               Khám phá & Thuê dịch vụ cho Sự kiện
             </h1>

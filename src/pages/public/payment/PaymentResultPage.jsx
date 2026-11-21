@@ -1,5 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import { useSearchParams, Link } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
@@ -244,7 +245,7 @@ const PaymentResultPage = () => {
       sessionStorage.removeItem('pendingRegistrationId');
     } catch (err) {
       console.error('Cancel registration error:', err);
-      alert('Không thể hủy đơn đăng ký. Vui lòng thử lại sau.');
+      toast.error('Không thể hủy đơn đăng ký. Vui lòng thử lại sau.');
     }
   };
 

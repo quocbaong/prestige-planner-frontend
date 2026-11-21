@@ -395,14 +395,14 @@ const UserManagementPage = () => {
     switch (role?.toUpperCase()) {
       case 'ADMIN':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-purple-50 text-purple-700 border border-purple-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
             <Shield className="w-3.5 h-3.5 text-purple-600" />
             Admin
           </span>
         );
       case 'ORGANIZER':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-700 border border-amber-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
             <Building2 className="w-3.5 h-3.5 text-amber-600" />
             Nhà tổ chức
           </span>
@@ -410,7 +410,7 @@ const UserManagementPage = () => {
       case 'ATTENDEE':
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
             <Users className="w-3.5 h-3.5 text-blue-600" />
             Khách tham dự
           </span>
@@ -466,11 +466,7 @@ const UserManagementPage = () => {
             <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-600 shadow-md shadow-indigo-500/25 flex items-center justify-center text-white shrink-0">
               <Users className="w-6 h-6" />
             </div>
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100/80">
-                <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Phân hệ Quản trị & Phân quyền</span>
-              </div>
+            <div>
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                 Quản lý người dùng
               </h1>
@@ -508,7 +504,6 @@ const UserManagementPage = () => {
         <StatCard
           title="Tổng người dùng"
           value={stats.total.toLocaleString()}
-          subtext="Toàn bộ tài khoản hệ thống"
           trend="up"
           trendValue="Đang hoạt động"
           icon={Users}
@@ -518,9 +513,8 @@ const UserManagementPage = () => {
         <StatCard
           title="Quản trị viên (Admin)"
           value={stats.admins.toLocaleString()}
-          subtext="Quyền điều hành cao nhất"
           badge={
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-100/80 text-purple-700 border border-purple-200/60">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-purple-100/80 text-purple-700 border border-purple-200/60">
               <Shield className="w-3 h-3 text-purple-600" /> Root
             </span>
           }
@@ -531,9 +525,8 @@ const UserManagementPage = () => {
         <StatCard
           title="Nhà tổ chức (Organizer)"
           value={stats.organizers.toLocaleString()}
-          subtext="Doanh nghiệp & đoàn thể"
           badge={
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100/80 text-amber-800 border border-amber-200/60">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100/80 text-amber-800 border border-amber-200/60">
               <Building2 className="w-3 h-3 text-amber-600" /> Đối tác
             </span>
           }
@@ -544,7 +537,6 @@ const UserManagementPage = () => {
         <StatCard
           title="Đã xác thực"
           value={`${stats.verified} / ${stats.total}`}
-          subtext={`${stats.total ? Math.round((stats.verified / stats.total) * 100) : 0}% hồ sơ tin cậy`}
           trend="up"
           trendValue="100% Đạt chuẩn"
           icon={UserCheck}
@@ -554,7 +546,7 @@ const UserManagementPage = () => {
       </div>
 
       {/* Filters and Controls */}
-      <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm space-y-4">
+      <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
         <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
           {/* Search Bar */}
           <div className="relative w-full lg:w-96">
@@ -630,42 +622,36 @@ const UserManagementPage = () => {
               <option value="oldest">Cũ nhất</option>
               <option value="name">Tên A-Z</option>
             </select>
-          </div>
-        </div>
 
-        {/* Filter stats banner */}
-        <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
-          <span>
-            Tìm thấy <strong className="text-slate-900">{filteredUsers.length}</strong> người dùng phù hợp
-          </span>
-          {(searchTerm || selectedRole !== 'ALL' || selectedStatus !== 'ALL') && (
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setSelectedRole('ALL');
-                setSelectedStatus('ALL');
-                setCurrentPage(1);
-              }}
-              className="text-indigo-600 hover:text-indigo-800 font-bold"
-            >
-              Đặt lại bộ lọc
-            </button>
-          )}
+            {(searchTerm || selectedRole !== 'ALL' || selectedStatus !== 'ALL') && (
+              <button
+                onClick={() => {
+                  setSearchTerm('');
+                  setSelectedRole('ALL');
+                  setSelectedStatus('ALL');
+                  setCurrentPage(1);
+                }}
+                className="text-xs font-bold text-indigo-600 hover:text-indigo-800 whitespace-nowrap px-2 py-1.5"
+              >
+                Đặt lại
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Users Table */}
       <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="w-full">
+          <table className="w-full text-left border-collapse table-fixed">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-black uppercase tracking-wider text-slate-400">
-                <th className="py-4 px-6">Người dùng</th>
-                <th className="py-4 px-6">Vai trò</th>
-                <th className="py-4 px-6">Liên hệ</th>
-                <th className="py-4 px-6">Xác minh</th>
-                <th className="py-4 px-6">Trạng thái</th>
-                <th className="py-4 px-6 text-right">Thao tác</th>
+              <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th className="w-[32%] py-3.5 px-4">Người dùng</th>
+                <th className="w-[15%] py-3.5 px-3">Vai trò</th>
+                <th className="w-[19%] py-3.5 px-3">Liên hệ</th>
+                <th className="w-[12%] py-3.5 px-3 text-center">Xác minh</th>
+                <th className="w-[12%] py-3.5 px-3 text-center">Trạng thái</th>
+                <th className="w-[10%] py-3.5 px-4 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
@@ -673,7 +659,7 @@ const UserManagementPage = () => {
                 // Skeletons
                 Array.from({ length: 5 }).map((_, idx) => (
                   <tr key={idx} className="animate-pulse">
-                    <td className="py-4 px-6">
+                    <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-2xl bg-slate-200" />
                         <div className="space-y-1.5">
@@ -682,11 +668,16 @@ const UserManagementPage = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="py-4 px-6"><div className="w-20 h-6 bg-slate-200 rounded-full" /></td>
-                    <td className="py-4 px-6"><div className="w-28 h-4 bg-slate-100 rounded" /></td>
-                    <td className="py-4 px-6"><div className="w-16 h-5 bg-slate-200 rounded-full" /></td>
-                    <td className="py-4 px-6"><div className="w-16 h-5 bg-slate-200 rounded-full" /></td>
-                    <td className="py-4 px-6 text-right"><div className="w-8 h-8 bg-slate-200 rounded-xl ml-auto" /></td>
+                    <td className="py-3 px-3"><div className="w-20 h-6 bg-slate-200 rounded-md" /></td>
+                    <td className="py-3 px-3"><div className="w-28 h-4 bg-slate-100 rounded" /></td>
+                    <td className="py-3 px-3 text-center"><div className="w-16 h-5 bg-slate-200 rounded-md mx-auto" /></td>
+                    <td className="py-3 px-3 text-center"><div className="w-16 h-5 bg-slate-200 rounded-md mx-auto" /></td>
+                    <td className="py-3 px-4 text-center">
+                      <div className="flex items-center justify-center gap-1.5 w-16 mx-auto">
+                        <div className="w-7 h-7 bg-slate-200 rounded-lg shrink-0" />
+                        <div className="w-7 h-7 bg-slate-200 rounded-lg shrink-0" />
+                      </div>
+                    </td>
                   </tr>
                 ))
               ) : paginatedUsers.length === 0 ? (
@@ -708,52 +699,52 @@ const UserManagementPage = () => {
                       className="hover:bg-slate-50/80 transition-colors group"
                     >
                       {/* User Info */}
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-3">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-3 min-w-0">
                           {user.avatar ? (
                             <img
                               src={user.avatar}
                               alt={user.fullName || user.email}
-                              className="w-10 h-10 rounded-2xl object-cover border border-slate-200"
+                              className="w-10 h-10 rounded-2xl object-cover border border-slate-200 shrink-0"
                             />
                           ) : (
-                            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-indigo-700 text-white font-bold flex items-center justify-center text-xs shadow-sm">
+                            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-indigo-700 text-white font-bold flex items-center justify-center text-xs shadow-sm shrink-0">
                               {getInitials(user.fullName, user.email)}
                             </div>
                           )}
-                          <div>
-                            <div className="font-bold text-slate-900 group-hover:text-indigo-600 transition flex items-center gap-1.5">
-                              <span>{user.fullName || 'Chưa đặt tên'}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-slate-900 group-hover:text-indigo-600 transition flex items-center gap-1.5 truncate">
+                              <span className="truncate">{user.fullName || 'Chưa đặt tên'}</span>
                               {user.role === 'ADMIN' && (
                                 <Shield className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                               )}
                             </div>
-                            <div className="text-slate-400 font-medium text-[11px] flex items-center gap-1 mt-0.5">
-                              <Mail className="w-3 h-3" />
-                              <span>{user.email}</span>
+                            <div className="text-slate-400 font-medium text-[11px] flex items-center gap-1 mt-0.5 truncate">
+                              <Mail className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{user.email}</span>
                             </div>
                           </div>
                         </div>
                       </td>
 
                       {/* Role */}
-                      <td className="py-4 px-6">
+                      <td className="py-3 px-3">
                         {renderRoleBadge(user.role)}
                       </td>
 
                       {/* Contact */}
-                      <td className="py-4 px-6">
-                        <div className="space-y-1 text-[11px] text-slate-600">
+                      <td className="py-3 px-3">
+                        <div className="space-y-1 text-[11px] text-slate-600 min-w-0">
                           {user.phone ? (
-                            <div className="flex items-center gap-1.5 font-medium">
-                              <Phone className="w-3 h-3 text-slate-400" />
-                              <span>{user.phone}</span>
+                            <div className="flex items-center gap-1.5 font-medium truncate">
+                              <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span className="truncate">{user.phone}</span>
                             </div>
                           ) : (
                             <span className="text-slate-400 italic">Chưa có SĐT</span>
                           )}
                           {user.address && (
-                            <div className="flex items-center gap-1.5 text-slate-400 truncate max-w-[180px]">
+                            <div className="flex items-center gap-1.5 text-slate-400 truncate">
                               <MapPin className="w-3 h-3 shrink-0" />
                               <span className="truncate">{user.address}</span>
                             </div>
@@ -762,12 +753,12 @@ const UserManagementPage = () => {
                       </td>
 
                       {/* Verification Status */}
-                      <td className="py-4 px-6">
+                      <td className="py-3 px-3 text-center">
                         <button
                           type="button"
                           onClick={() => handleToggleVerification(user)}
                           title="Bấm để bật/tắt trạng thái xác thực"
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition hover:scale-105 ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold transition hover:scale-105 ${
                             isVerified
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : 'bg-slate-100 text-slate-500 border border-slate-200'
@@ -788,14 +779,14 @@ const UserManagementPage = () => {
                       </td>
 
                       {/* Account Status */}
-                      <td className="py-4 px-6">
+                      <td className="py-3 px-3 text-center">
                         {isLocked ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                             Đã khóa
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             Hoạt động
                           </span>
@@ -803,26 +794,26 @@ const UserManagementPage = () => {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-4 px-6 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-3 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1.5 w-16 mx-auto">
                           <button
                             onClick={() => {
                               setSelectedUser(user);
                               setIsDetailModalOpen(true);
                             }}
-                            className="p-2 rounded-xl bg-slate-50 hover:bg-indigo-50 hover:text-indigo-600 text-slate-500 transition"
+                            className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-indigo-50 hover:text-indigo-600 text-slate-500 transition flex items-center justify-center cursor-pointer shrink-0"
                             title="Xem chi tiết người dùng"
                           >
-                            <Eye className="w-4 h-4" />
+                            <Eye className="w-3.5 h-3.5" />
                           </button>
 
-                          {user.role !== 'ADMIN' && (
+                          {user.role !== 'ADMIN' ? (
                             <button
                               onClick={() => {
                                 setUserToToggle(user);
                                 setIsToggleModalOpen(true);
                               }}
-                              className={`p-2 rounded-xl transition ${
+                              className={`w-7 h-7 rounded-lg transition flex items-center justify-center cursor-pointer shrink-0 ${
                                 isLocked
                                   ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
                                   : 'bg-rose-50 text-rose-600 hover:bg-rose-100'
@@ -830,11 +821,13 @@ const UserManagementPage = () => {
                               title={isLocked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
                             >
                               {isLocked ? (
-                                <UserCheck className="w-4 h-4" />
+                                <UserCheck className="w-3.5 h-3.5" />
                               ) : (
-                                <UserX className="w-4 h-4" />
+                                <UserX className="w-3.5 h-3.5" />
                               )}
                             </button>
+                          ) : (
+                            <div className="w-7 h-7 shrink-0" aria-hidden="true" />
                           )}
                         </div>
                       </td>
@@ -1020,7 +1013,7 @@ const UserManagementPage = () => {
                         <Shield className="w-4 h-4 text-indigo-600" />
                         Phê duyệt nâng cấp vai trò tài khoản:
                       </span>
-                      <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider bg-white px-2 py-0.5 rounded-full border border-indigo-200">
+                      <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider bg-white px-2 py-0.5 rounded-md border border-indigo-200">
                         Quyền Admin
                       </span>
                     </div>

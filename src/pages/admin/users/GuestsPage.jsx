@@ -198,7 +198,6 @@ const GuestsPage = () => {
     {
       title: 'Tổng người dùng',
       value: '2,540',
-      subtext: 'so với tháng trước',
       trend: 'up',
       trendValue: '+15%',
       icon: Users2,
@@ -208,23 +207,24 @@ const GuestsPage = () => {
     {
       title: 'Khách hàng VIP',
       value: '380',
-      subtext: '12% hệ thống',
+      trend: 'neutral',
+      trendValue: 'VIP',
       icon: Ticket,
       iconBg: 'bg-amber-50',
       iconColor: 'text-amber-500'
     },
     {
       title: 'Chi tiêu nhiều nhất',
-      value: '24,000,000đ',
-      subtext: 'Đỗ Kim Liên',
+      value: '24.000.000 đ',
+      trend: 'up',
+      trendValue: 'Top 1',
       icon: DollarSign,
       iconBg: 'bg-emerald-50',
       iconColor: 'text-emerald-500'
     },
     {
       title: 'Đang bị khóa',
-      value: '14 tài khoản',
-      subtext: 'giảm so với tháng trước',
+      value: '14',
       trend: 'down',
       trendValue: '-2%',
       icon: UserX,
