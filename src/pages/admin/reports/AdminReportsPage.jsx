@@ -50,6 +50,20 @@ const resolveCategoryName = (cat) => {
   return cat;
 };
 
+const resolveReportCategoryName = (cat) => {
+  if (!cat) return 'Báo cáo chung';
+  const c = cat.toUpperCase();
+  if (c === 'TECH_ISSUE') return 'Lỗi kỹ thuật';
+  if (c === 'SUGGESTION') return 'Góp ý nâng cấp';
+  if (c === 'CONTENT_REPORT') return 'Nội dung phản cảm';
+  if (c === 'FRAUD_REPORT') return 'Nghi vấn gian lận';
+  if (c === 'SPAM') return 'Tin nhắn rác';
+  if (c === 'SERVICE_FEEDBACK') return 'Phản ánh dịch vụ';
+  if (c === 'PAYMENT_ISSUE') return 'Sự cố thanh toán';
+  if (c === 'POLICY_VIOLATION') return 'Vi phạm chính sách';
+  return cat;
+};
+
 const resolveStatusText = (status) => {
   if (!status) return 'Đang diễn ra';
   const s = status.toUpperCase();
@@ -1048,7 +1062,7 @@ const AdminReportsPage = () => {
                     </p>
                   </div>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="w-full">
                   {reportedEvents.length === 0 ? (
                     <div className="py-12 text-center text-xs text-slate-400">
                       <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2 opacity-80" />
@@ -1056,110 +1070,122 @@ const AdminReportsPage = () => {
                       <p className="mt-1 text-slate-400">Tất cả sự kiện đều tuân thủ chính sách kiểm duyệt của sàn.</p>
                     </div>
                   ) : (
-                    <table className="w-full text-left border-collapse">
+                    <table className="w-full text-left border-collapse table-fixed">
                       <thead>
-                        <tr className="bg-slate-50/50 border-b border-slate-100">
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                        <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          <th className="w-[28%] px-4 py-3 text-left whitespace-nowrap">
                             Sự kiện & Nhà tổ chức
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                          <th className="w-[18%] px-3 py-3 text-left whitespace-nowrap">
                             Lý do báo cáo
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                          <th className="w-[16%] px-3 py-3 text-left whitespace-nowrap">
                             Người tố cáo
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest text-center">
-                            Số lượt phản hồi
+                          <th className="w-[10%] px-2 py-3 text-center whitespace-nowrap">
+                            Lượt phản hồi
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                          <th className="w-[8%] px-2 py-3 text-center whitespace-nowrap">
                             Mức độ
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">
+                          <th className="w-[10%] px-2 py-3 text-center whitespace-nowrap">
                             Trạng thái
                           </th>
-                          <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest text-center">
+                          <th className="w-[10%] px-3 py-3 text-center whitespace-nowrap">
                             Thao tác
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-50">
+                      <tbody className="divide-y divide-slate-100">
                         {reportedEvents.map((evt) => (
-                          <tr key={evt.id} className="hover:bg-slate-50/40 transition-colors">
-                            <td className="px-6 py-4">
-                              <p className="font-bold text-slate-900">{evt.eventName}</p>
-                              <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
-                                Bởi: {evt.organizer}
+                          <tr key={evt.id} className="hover:bg-slate-50/60 transition-colors">
+                            <td className="px-4 py-3">
+                              <p className="font-bold text-slate-900 text-xs sm:text-sm truncate" title={evt.eventName}>
+                                {evt.eventName}
+                              </p>
+                              <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5" title={evt.organizer}>
+                                Bởi: <span className="text-slate-600 font-semibold">{evt.organizer}</span>
                               </p>
                             </td>
-                            <td className="px-6 py-4">
-                              <span className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-700 px-3 py-1 rounded-xl font-bold text-xs">
-                                {evt.category}
+                            <td className="px-3 py-3 whitespace-nowrap">
+                              <span
+                                className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-200/60 px-2 py-0.5 rounded-md font-semibold text-[11px] max-w-full"
+                                title={resolveReportCategoryName(evt.category)}
+                              >
+                                <AlertTriangle className="w-3 h-3 text-rose-500 shrink-0" />
+                                <span className="truncate">{resolveReportCategoryName(evt.category)}</span>
                               </span>
                             </td>
-                            <td className="px-6 py-4 text-xs font-semibold text-slate-600">{evt.reporter}</td>
-                            <td className="px-6 py-4 text-center font-bold text-slate-800">
-                              {evt.reportsCount} lượt
+                            <td className="px-3 py-3 whitespace-nowrap">
+                              <p className="text-xs font-medium text-slate-600 truncate" title={evt.reporter}>
+                                {evt.reporter}
+                              </p>
                             </td>
-                            <td className="px-6 py-4">
+                            <td className="px-2 py-3 text-center whitespace-nowrap">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">
+                                {evt.reportsCount} lượt
+                              </span>
+                            </td>
+                            <td className="px-2 py-3 text-center whitespace-nowrap">
                               <span
-                                className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${
                                   evt.severity === 'Cao'
-                                    ? 'bg-rose-100 text-rose-700'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
                                     : evt.severity === 'Trung bình'
-                                    ? 'bg-amber-100 text-amber-700'
-                                    : 'bg-slate-100 text-slate-600'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200'
                                 }`}
                               >
                                 {evt.severity}
                               </span>
                             </td>
-                            <td className="px-6 py-4">
+                            <td className="px-2 py-3 text-center whitespace-nowrap">
                               <span
-                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
+                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${
                                   evt.status === 'Đang xử lý'
-                                    ? 'bg-amber-50 text-amber-600'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
                                     : evt.status === 'Đã khóa'
-                                    ? 'bg-rose-50 text-rose-600'
-                                    : 'bg-emerald-50 text-emerald-600'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 }`}
                               >
                                 <span
-                                  className={`w-1.5 h-1.5 rounded-full ${
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                     evt.status === 'Đang xử lý'
-                                      ? 'bg-amber-400'
+                                      ? 'bg-amber-500 animate-pulse'
                                       : evt.status === 'Đã khóa'
                                       ? 'bg-rose-500'
                                       : 'bg-emerald-500'
                                   }`}
                                 />
-                                {evt.status}
+                                <span>{evt.status}</span>
                               </span>
                             </td>
-                            <td className="px-6 py-4 text-center">
-                              <div className="flex items-center justify-center gap-2">
+                            <td className="px-3 py-3 text-center whitespace-nowrap">
+                              <div className="flex items-center justify-center gap-1">
                                 <button
                                   type="button"
                                   onClick={() => setSelectedReportedEvent(evt)}
-                                  className="p-2 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200/60 transition-all cursor-pointer shadow-2xs"
-                                  title="Xem chi tiết"
+                                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-200/70 hover:bg-blue-100 hover:border-blue-300 transition active:scale-95 cursor-pointer shadow-2xs"
+                                  title="Xem chi tiết báo cáo"
                                 >
-                                  <Eye className="w-4 h-4" />
+                                  <Eye className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => promptModerateAction(evt, 'approve')}
-                                  className="p-2 rounded-xl bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200/60 transition-all cursor-pointer shadow-2xs"
-                                  title="Duyệt / Bỏ qua"
+                                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/70 hover:bg-emerald-100 hover:border-emerald-300 transition active:scale-95 cursor-pointer shadow-2xs"
+                                  title="Phê duyệt / Đánh dấu an toàn"
                                 >
-                                  <Check className="w-4 h-4" />
+                                  <Check className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => promptModerateAction(evt, 'suspend')}
-                                  className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200/60 transition-all cursor-pointer shadow-2xs"
-                                  title="Đình chỉ"
+                                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-rose-50 text-rose-600 border border-rose-200/70 hover:bg-rose-100 hover:border-rose-300 transition active:scale-95 cursor-pointer shadow-2xs"
+                                  title="Đình chỉ sự kiện vi phạm"
                                 >
-                                  <Ban className="w-4 h-4" />
+                                  <Ban className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </td>
