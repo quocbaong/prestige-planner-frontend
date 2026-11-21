@@ -91,10 +91,11 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
       { path: "/organizer/schedule", label: "Quản lý Dòng thời gian" },
       { path: "/organizer/timeline", label: "Quản lý Lịch trình" },
       { path: "/organizer/finance", label: "Quản lý tài chính" },
+      { path: "/organizer/knowledge", label: "Nguồn tri thức AI" },
       { path: "/organizer/settings", label: "Cài đặt Hệ thống" },
       { path: "/organizer/help", label: "Trung tâm Hỗ trợ" },
     ];
-    const current = items.find(item => item.path === path);
+    const current = items.find(item => item.path === path || path.startsWith(item.path + '/'));
     return { main: current ? current.label : "Quản lý Sự kiện" };
   };
 

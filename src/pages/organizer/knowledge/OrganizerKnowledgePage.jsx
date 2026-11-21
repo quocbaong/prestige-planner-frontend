@@ -472,19 +472,6 @@ export function OrganizerKnowledgePage() {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => selectedEventId && fetchDocuments(selectedEventId)}
-            disabled={!selectedEventId || page.loading}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition shadow-xs active:scale-95 disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw
-              className={`w-4 h-4 ${page.loading ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            <span>Làm mới</span>
-          </button>
-
-          <button
-            type="button"
             disabled={!selectedEventId}
             onClick={() => {
               clearActionKey('createDocument');
@@ -674,25 +661,8 @@ export function OrganizerKnowledgePage() {
                 Huấn luyện AI trả lời tự động câu hỏi của khách tham dự bằng cách thêm FAQ, chính sách vé, nội quy hoặc lịch trình sự kiện.
               </p>
 
-              <div className="mt-6 flex justify-center">
-                <button
-                  type="button"
-                  disabled={!selectedEventId}
-                  onClick={() => {
-                    clearActionKey('createDocument');
-                    setFormError(null);
-                    setActionError(null);
-                    setFormMode('create');
-                  }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-md shadow-indigo-600/20 active:scale-95 disabled:opacity-50 cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>Tạo nguồn tri thức đầu tiên</span>
-                </button>
-              </div>
-
               {/* Suggestions / Categories */}
-              <div className="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left max-w-3xl mx-auto border-t border-slate-100 pt-8">
+              <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left max-w-3xl mx-auto border-t border-slate-100 pt-6">
                 <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-indigo-100 hover:bg-indigo-50/30 transition">
                   <div className="flex items-center gap-2 text-indigo-600 font-bold text-xs mb-1">
                     <FileQuestion className="w-4 h-4" />

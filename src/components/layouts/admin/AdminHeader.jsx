@@ -87,6 +87,14 @@ const Header = ({ onToggleSidebar, isSidebarOpen = true }) => {
             <span className="text-primary font-black uppercase tracking-wider text-sm">Cấu hình hệ thống</span>
           </>
         );
+      case '/admin/knowledge':
+        return (
+          <>
+            <span className="text-slate-400 font-medium">Hệ thống</span>
+            <ChevronRight className="w-3 h-3 text-slate-300" />
+            <span className="text-primary font-black uppercase tracking-wider text-sm">Nguồn tri thức AI</span>
+          </>
+        );
       case '/admin/events':
         return (
           <>
