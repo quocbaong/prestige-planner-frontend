@@ -230,13 +230,8 @@ const AttendeeDashboardPage = () => {
                   <History className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-lg lg:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                    <span>Đã xem gần đây</span>
-                    {recentlyViewed.length > 0 && (
-                      <span className="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100">
-                        {recentlyViewed.length} sự kiện
-                      </span>
-                    )}
+                  <h3 className="text-lg lg:text-xl font-black text-slate-900 tracking-tight">
+                    Đã xem gần đây
                   </h3>
                   <p className="text-xs text-slate-500 font-medium">
                     Các sự kiện bạn đã quan tâm và bấm xem chi tiết gần đây.
@@ -415,7 +410,7 @@ const AttendeeDashboardPage = () => {
                   >
                     <div className="p-5 space-y-3">
                       <div className="flex items-start justify-between gap-3">
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${
+                        <span className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold flex items-center gap-1 ${
                           reg.status === 'CONFIRMED'
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             : 'bg-amber-50 text-amber-700 border border-amber-300'
