@@ -735,17 +735,17 @@ export const VendorFinancePage = () => {
                 <p className="text-[11px] text-slate-400 mt-0.5">Các đơn đặt từ Nhà tổ chức sẽ hiển thị tại đây.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-600">
+              <div className="w-full">
+                <table className="w-full text-left text-xs text-slate-600 border-collapse">
                   <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
                     <tr>
-                      <th className="py-3 px-4">Mã đơn &amp; Sự kiện</th>
-                      <th className="py-3 px-4">Gói dịch vụ</th>
-                      <th className="py-3 px-4">Nhà tổ chức</th>
-                      <th className="py-3 px-4 text-right">Tổng chi phí</th>
-                      <th className="py-3 px-4 text-right">Cọc sàn giữ (30%)</th>
-                      <th className="py-3 px-4 text-right">Còn lại sau NT (70%)</th>
-                      <th className="py-3 px-4 text-center">Trạng thái đơn</th>
+                      <th className="py-3 px-4 w-[22%]">Mã đơn &amp; Sự kiện</th>
+                      <th className="py-3 px-4 w-[16%]">Gói dịch vụ</th>
+                      <th className="py-3 px-4 w-[14%]">Nhà tổ chức</th>
+                      <th className="py-3 px-4 text-right w-[13%] whitespace-nowrap">Tổng chi phí</th>
+                      <th className="py-3 px-4 text-right w-[11%] whitespace-nowrap">Cọc giữ (30%)</th>
+                      <th className="py-3 px-4 text-right w-[11%] whitespace-nowrap">Sau NT (70%)</th>
+                      <th className="py-3 px-4 text-center w-[13%] whitespace-nowrap">Trạng thái</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -777,18 +777,18 @@ export const VendorFinancePage = () => {
                             <span className="font-semibold text-slate-900 block">{b.organizerName || 'Nhà tổ chức'}</span>
                             <span className="text-[10px] text-slate-400">{b.organizerPhone || '--'}</span>
                           </td>
-                          <td className="py-3 px-4 text-right font-bold text-slate-900">
+                          <td className="py-3 px-4 text-right font-bold font-mono text-slate-900 whitespace-nowrap">
                             {formatCurrency(quoted)}
                           </td>
-                          <td className="py-3 px-4 text-right font-bold text-emerald-600">
+                          <td className="py-3 px-4 text-right font-bold font-mono text-emerald-600 whitespace-nowrap">
                             {formatCurrency(deposit)}
                           </td>
-                          <td className="py-3 px-4 text-right font-bold text-indigo-600">
+                          <td className="py-3 px-4 text-right font-bold font-mono text-indigo-600 whitespace-nowrap">
                             {formatCurrency(remaining)}
                           </td>
-                          <td className="py-3 px-4 text-center">
+                          <td className="py-3 px-4 text-center whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${statusConfig.badge}`}
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border whitespace-nowrap ${statusConfig.badge}`}
                             >
                               {statusConfig.label}
                             </span>
@@ -841,64 +841,79 @@ export const VendorFinancePage = () => {
                 <p className="text-[11px] text-slate-400 mt-0.5">Bấm "Yêu cầu rút tiền" ở trên để gửi lệnh rút.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-600">
+              <div className="w-full">
+                <table className="w-full text-left text-xs text-slate-600 border-collapse">
                   <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
                     <tr>
-                      <th className="py-3 px-4">Mã lệnh</th>
-                      <th className="py-3 px-4 text-right">Số tiền rút</th>
-                      <th className="py-3 px-4">Ngân hàng &amp; Tài khoản</th>
-                      <th className="py-3 px-4">Thời gian tạo</th>
-                      <th className="py-3 px-4 text-center">Trạng thái</th>
-                      <th className="py-3 px-4">Mã đối soát</th>
-                      <th className="py-3 px-4 text-right">Thao tác</th>
+                      <th className="py-3.5 px-4 w-[14%] whitespace-nowrap">Mã lệnh</th>
+                      <th className="py-3.5 px-4 w-[15%] whitespace-nowrap">Thời gian tạo</th>
+                      <th className="py-3.5 px-4 w-[27%]">Tài khoản nhận</th>
+                      <th className="py-3.5 px-4 text-right w-[16%] whitespace-nowrap">Số tiền rút</th>
+                      <th className="py-3.5 px-4 text-center w-[14%] whitespace-nowrap">Trạng thái</th>
+                      <th className="py-3.5 px-4 text-right w-[14%] whitespace-nowrap">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredWithdrawals.map((w) => {
                       const statusConfig = WITHDRAWAL_STATUS_MAP[w.status] || {
                         label: w.status,
-                        badge: 'bg-slate-100 text-slate-700'
+                        badge: 'bg-slate-100 text-slate-700 border-slate-200'
                       };
 
                       return (
-                        <tr key={w.id} className="hover:bg-slate-50/70 transition">
-                          <td className="py-3 px-4 font-mono font-bold text-slate-900">
-                            {w.id}
+                        <tr key={w.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3.5 px-4">
+                            <span className="font-mono font-bold text-xs text-slate-800 bg-slate-100 px-2 py-1 rounded-md border border-slate-200/70 inline-block whitespace-nowrap">
+                              {w.id}
+                            </span>
+                            {w.transferReference && (
+                              <span className="block mt-1 font-mono text-[10px] text-slate-400 whitespace-nowrap" title={`Mã đối soát: ${w.transferReference}`}>
+                                Ref: {w.transferReference}
+                              </span>
+                            )}
                           </td>
-                          <td className="py-3 px-4 text-right font-black text-indigo-600 text-sm">
-                            {formatCurrency(w.amount)}
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="font-bold text-slate-800 block">{w.bankName}</span>
-                            <span className="font-mono text-slate-500 text-[11px] block">
-                              STK: {w.bankAccount} • {w.accountOwner}
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span className="text-xs font-medium text-slate-600 block whitespace-nowrap">
+                              {formatDate(w.requestedAt || w.createdAt)}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-slate-500">
-                            {formatDate(w.requestedAt || w.createdAt)}
+                          <td className="py-3.5 px-4">
+                            <p className="font-bold text-slate-800 truncate max-w-[240px]" title={w.bankName}>
+                              {w.bankName}
+                            </p>
+                            <p className="font-mono text-slate-500 text-[11px] mt-0.5 truncate max-w-[240px]">
+                              STK: <strong className="text-slate-700">{w.bankAccount}</strong> · <span className="uppercase text-slate-700 font-semibold">{w.accountOwner}</span>
+                            </p>
                           </td>
-                          <td className="py-3 px-4 text-center">
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <span className="font-black font-mono text-slate-900 text-sm whitespace-nowrap">
+                              {formatCurrency(w.amount)}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-center whitespace-nowrap">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${statusConfig.badge}`}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap ${statusConfig.badge}`}
                             >
+                              {w.status === 'COMPLETED' ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : w.status === 'PENDING' ? (
+                                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                              ) : null}
                               {statusConfig.label}
                             </span>
                           </td>
-                          <td className="py-3 px-4 font-mono text-slate-600">
-                            {w.transferReference || '--'}
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={() => {
                                   setSelectedWithdrawalDetail(w);
                                   setIsDetailModalOpen(true);
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition shadow-2xs cursor-pointer whitespace-nowrap"
+                                title="Xem chi tiết"
                               >
-                                <Eye className="w-3.5 h-3.5" />
+                                <Eye className="w-3.5 h-3.5 text-slate-500" />
                                 <span>Chi tiết</span>
                               </button>
 
@@ -907,7 +922,7 @@ export const VendorFinancePage = () => {
                                   type="button"
                                   disabled={downloadingId === w.id}
                                   onClick={() => handleDownloadProof(w.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition shadow-2xs cursor-pointer whitespace-nowrap"
                                   title="Tải chứng từ ủy nhiệm chi"
                                 >
                                   {downloadingId === w.id ? (
