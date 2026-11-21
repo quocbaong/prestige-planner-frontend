@@ -18,8 +18,9 @@ import {
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 
 const formatCurrency = (value) => {
-  if (value === undefined || value === null) return '0 ₫';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+  if (value === undefined || value === null) return '0 đ';
+  const num = Number(value) || 0;
+  return `${num.toLocaleString('vi-VN')} đ`;
 };
 
 export const VendorWithdrawalModal = ({
@@ -69,7 +70,7 @@ export const VendorWithdrawalModal = ({
       return false;
     }
     if (numAmount < 50000) {
-      setError('Số tiền rút tối thiểu là 50.000 ₫');
+      setError('Số tiền rút tối thiểu là 50.000 đ');
       return false;
     }
     if (numAmount > numBalance) {
@@ -188,14 +189,14 @@ export const VendorWithdrawalModal = ({
               {/* Ô nhập số tiền */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Số tiền muốn rút (₫) <span className="text-rose-600">*</span>
+                  Số tiền muốn rút (đ) <span className="text-rose-600">*</span>
                 </label>
                 <div className="relative">
                   <input
                     type="number"
                     min="50000"
                     step="10000"
-                    placeholder="Tối thiểu 50.000 ₫"
+                    placeholder="Tối thiểu 50.000 đ"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
@@ -253,7 +254,7 @@ export const VendorWithdrawalModal = ({
               <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-center">
                 <span className="text-xs font-semibold text-slate-600 block">Số tiền yêu cầu rút:</span>
                 <span className="text-2xl font-black text-slate-900">{formatCurrency(numAmount)}</span>
-                <span className="text-xs text-emerald-600 font-bold block mt-1">Phí rút tiền: 0 ₫ (Miễn phí)</span>
+                <span className="text-xs text-emerald-600 font-bold block mt-1">Phí rút tiền: 0 đ (Miễn phí)</span>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">

@@ -34,9 +34,9 @@ import { financeService } from '@/services/organizer/financeService';
 import { useAuth } from '@/stores/useAuth';
 
 const formatCurrency = (val) => {
-  if (val === undefined || val === null) return '0 ₫';
+  if (val === undefined || val === null) return '0 đ';
   const num = Number(val) || 0;
-  return `${num.toLocaleString('vi-VN')} ₫`;
+  return `${num.toLocaleString('vi-VN')} đ`;
 };
 
 const formatDate = (dateStr) => {
@@ -414,53 +414,49 @@ export const VendorFinancePage = () => {
         </div>
       </div>
 
-      {/* 2. StatCards Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <StatCard
-          title="Tổng giá trị hợp đồng"
-          value={formatCurrency(metrics.totalContractRevenue)}
-          subtext={`Từ ${bookings.filter((b) => b.status !== 'CANCELLED').length} đơn dịch vụ`}
-          icon={Wallet}
-          iconBg="bg-emerald-50"
-          iconColor="text-emerald-600"
-          trend="up"
-          trendValue="Doanh số"
-        />
-
+      {/* 2. StatCards Row - Đồng bộ hoàn toàn với Organizer */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard
           title="Số dư khả dụng"
           value={formatCurrency(metrics.availableBalance)}
-          subtext="Có thể tạo lệnh rút về ngân hàng"
+          trend="up"
+          trendValue="Sẵn sàng rút"
           icon={CheckCircle2}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+          valueColor="text-emerald-600"
+        />
+
+        <StatCard
+          title="Tổng giá trị hợp đồng"
+          value={formatCurrency(metrics.totalContractRevenue)}
+          trend="neutral"
+          trendValue="Doanh số"
+          icon={Wallet}
           iconBg="bg-indigo-50"
           iconColor="text-indigo-600"
-          valueColor="text-indigo-600"
-          trend="up"
-          trendValue="Sẵn sàng"
         />
 
         <StatCard
           title="Ký quỹ Sàn đang giữ"
           value={formatCurrency(metrics.escrowHolding)}
-          subtext="Giải ngân khi sự kiện hoàn thành"
+          trend={metrics.escrowHolding > 0 ? 'warning' : 'neutral'}
+          trendValue="Escrow bảo chứng"
           icon={Layers}
           iconBg="bg-amber-50"
           iconColor="text-amber-600"
-          valueColor="text-amber-600"
-          trend="warning"
-          trendValue="Escrow"
+          valueColor={metrics.escrowHolding > 0 ? 'text-amber-600' : undefined}
         />
 
         <StatCard
           title="Chờ duyệt rút tiền"
           value={formatCurrency(metrics.pendingWithdrawalsAmount)}
-          subtext="Admin sàn đang kiểm duyệt & đối soát"
+          trend={metrics.pendingWithdrawalsAmount > 0 ? 'warning' : 'neutral'}
+          trendValue={metrics.pendingWithdrawalsAmount > 0 ? 'Đang xử lý' : 'Đã duyệt hết'}
           icon={Clock}
-          iconBg="bg-blue-50"
-          iconColor="text-blue-600"
-          valueColor="text-blue-600"
-          trend="neutral"
-          trendValue="Đang chờ"
+          iconBg="bg-sky-50"
+          iconColor="text-sky-600"
+          valueColor={metrics.pendingWithdrawalsAmount > 0 ? 'text-amber-600' : undefined}
         />
       </div>
 
