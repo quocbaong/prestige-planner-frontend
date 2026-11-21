@@ -672,7 +672,12 @@ const UserManagementPage = () => {
                     <td className="py-3 px-3"><div className="w-28 h-4 bg-slate-100 rounded" /></td>
                     <td className="py-3 px-3 text-center"><div className="w-16 h-5 bg-slate-200 rounded-md mx-auto" /></td>
                     <td className="py-3 px-3 text-center"><div className="w-16 h-5 bg-slate-200 rounded-md mx-auto" /></td>
-                    <td className="py-3 px-4 text-center"><div className="w-7 h-7 bg-slate-200 rounded-lg mx-auto" /></td>
+                    <td className="py-3 px-4 text-center">
+                      <div className="flex items-center justify-center gap-1.5 w-16 mx-auto">
+                        <div className="w-7 h-7 bg-slate-200 rounded-lg shrink-0" />
+                        <div className="w-7 h-7 bg-slate-200 rounded-lg shrink-0" />
+                      </div>
+                    </td>
                   </tr>
                 ))
               ) : paginatedUsers.length === 0 ? (
@@ -790,25 +795,25 @@ const UserManagementPage = () => {
 
                       {/* Actions */}
                       <td className="py-3 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
+                        <div className="flex items-center justify-center gap-1.5 w-16 mx-auto">
                           <button
                             onClick={() => {
                               setSelectedUser(user);
                               setIsDetailModalOpen(true);
                             }}
-                            className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-indigo-50 hover:text-indigo-600 text-slate-500 transition flex items-center justify-center cursor-pointer"
+                            className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-indigo-50 hover:text-indigo-600 text-slate-500 transition flex items-center justify-center cursor-pointer shrink-0"
                             title="Xem chi tiết người dùng"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
 
-                          {user.role !== 'ADMIN' && (
+                          {user.role !== 'ADMIN' ? (
                             <button
                               onClick={() => {
                                 setUserToToggle(user);
                                 setIsToggleModalOpen(true);
                               }}
-                              className={`w-7 h-7 rounded-lg transition flex items-center justify-center cursor-pointer ${
+                              className={`w-7 h-7 rounded-lg transition flex items-center justify-center cursor-pointer shrink-0 ${
                                 isLocked
                                   ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
                                   : 'bg-rose-50 text-rose-600 hover:bg-rose-100'
@@ -821,6 +826,8 @@ const UserManagementPage = () => {
                                 <UserX className="w-3.5 h-3.5" />
                               )}
                             </button>
+                          ) : (
+                            <div className="w-7 h-7 shrink-0" aria-hidden="true" />
                           )}
                         </div>
                       </td>
