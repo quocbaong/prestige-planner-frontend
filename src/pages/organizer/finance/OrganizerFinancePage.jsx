@@ -19,15 +19,17 @@ import {
   Search
 } from 'lucide-react';
 import WithdrawalDetailModal from '@/components/modals/WithdrawalDetailModal';
+import StatCard from '@/components/ui/StatCard';
 import { financeService } from '@/services/organizer/financeService';
 import { eventService } from '@/services/events/eventService';
 import { dashboardService } from '@/services/admin/dashboardService';
 import TransactionHistoryModal from './components/TransactionHistoryModal';
 import WithdrawalModal from './components/WithdrawalModal';
 
-const formatCurrency = (value) => {
-  if (value === undefined || value === null) return '0 ₫';
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+const formatCurrency = (val) => {
+  if (val === undefined || val === null) return '0 đ';
+  const num = Number(val) || 0;
+  return `${num.toLocaleString('vi-VN')} đ`;
 };
 
 const formatDate = (dateStr) => {
@@ -325,77 +327,44 @@ const OrganizerFinancePage = () => {
 
       {/* 4 Financial Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {/* 1. Số dư khả dụng (Có thể rút) */}
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-emerald-200 dark:border-emerald-950/60 relative overflow-hidden group hover:shadow-md transition">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Số dư khả dụng
-            </span>
-            <span className="p-2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-xl">
-              <CheckCircle2 className="w-5 h-5" />
-            </span>
-          </div>
-          <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono tracking-tight">
-            {formatCurrency(overview.availableBalance)}
-          </h3>
-          <p className="text-[11px] text-slate-400 mt-2 font-medium">
-            Có thể tạo lệnh rút về ngân hàng ngay
-          </p>
-        </div>
-
-        {/* 2. Tổng doanh thu (Escrow) */}
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 relative overflow-hidden group hover:shadow-md transition">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Tổng doanh thu bán vé
-            </span>
-            <span className="p-2 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-xl">
-              <Wallet className="w-5 h-5" />
-            </span>
-          </div>
-          <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
-            {formatCurrency(overview.totalRevenue)}
-          </h3>
-          <p className="text-[11px] text-slate-400 mt-2 font-medium">
-            Bảo chứng trong Escrow, giải phóng sau sự kiện
-          </p>
-        </div>
-
-        {/* 3. Tiền đang chờ rút */}
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 relative overflow-hidden group hover:shadow-md transition">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Đang chờ giải ngân
-            </span>
-            <span className="p-2 bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl">
-              <Clock className="w-5 h-5" />
-            </span>
-          </div>
-          <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 font-mono tracking-tight">
-            {formatCurrency(overview.pendingWithdrawals)}
-          </h3>
-          <p className="text-[11px] text-slate-400 mt-2 font-medium">
-            Các lệnh rút đang được Admin xử lý
-          </p>
-        </div>
-
-        {/* 4. Tổng vé đã bán */}
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 relative overflow-hidden group hover:shadow-md transition">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Tổng vé bán ra
-            </span>
-            <span className="p-2 bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 rounded-xl">
-              <Layers className="w-5 h-5" />
-            </span>
-          </div>
-          <h3 className="text-2xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
-            {overview.totalTicketsSold?.toLocaleString() || '0'}
-          </h3>
-          <p className="text-[11px] text-slate-400 mt-2 font-medium">
-            Tổng số vé qua tất cả các sự kiện
-          </p>
-        </div>
+        <StatCard
+          title="Số dư khả dụng"
+          value={formatCurrency(overview.availableBalance)}
+          trend="up"
+          trendValue="Sẵn sàng rút"
+          icon={CheckCircle2}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
+          valueColor="text-emerald-600"
+        />
+        <StatCard
+          title="Tổng doanh thu bán vé"
+          value={formatCurrency(overview.totalRevenue)}
+          trend="neutral"
+          trendValue="Escrow bảo chứng"
+          icon={Wallet}
+          iconBg="bg-indigo-50"
+          iconColor="text-indigo-600"
+        />
+        <StatCard
+          title="Đang chờ giải ngân"
+          value={formatCurrency(overview.pendingWithdrawals)}
+          trend={Number(overview.pendingWithdrawals) > 0 ? "warning" : "neutral"}
+          trendValue={Number(overview.pendingWithdrawals) > 0 ? "Đang xử lý" : "Đã duyệt hết"}
+          icon={Clock}
+          iconBg="bg-amber-50"
+          iconColor="text-amber-600"
+          valueColor={Number(overview.pendingWithdrawals) > 0 ? "text-amber-600" : undefined}
+        />
+        <StatCard
+          title="Tổng vé bán ra"
+          value={(overview.totalTicketsSold || 0).toLocaleString('vi-VN')}
+          trend="neutral"
+          trendValue="Tất cả sự kiện"
+          icon={Layers}
+          iconBg="bg-sky-50"
+          iconColor="text-sky-600"
+        />
       </div>
 
       {/* Chart & Quick Transactions Summary */}
