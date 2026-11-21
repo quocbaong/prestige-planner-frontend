@@ -17,7 +17,6 @@ import {
   Eye,
   Search,
   Landmark,
-  ShieldCheck,
   Building2,
   CreditCard,
   FileText,
@@ -460,60 +459,7 @@ export const VendorFinancePage = () => {
         />
       </div>
 
-      {/* 3. KYC Verified Bank Account Card */}
-      <div className="rounded-2xl border border-slate-100 bg-white p-5 sm:p-6 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl shrink-0 mt-0.5">
-              <Landmark className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-slate-900">
-                  Tài khoản ngân hàng nhận quyết toán (Đã duyệt KYC K1)
-                </h3>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
-                  <ShieldCheck className="w-3.5 h-3.5" /> Tick xanh đối tác uy tín
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-slate-500">
-                Doanh thu ký quỹ từ Organizer sau khi nghiệm thu sẽ được chuyển khoản trực tiếp vào tài khoản này.
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-xs">
-                <div>
-                  <span className="text-slate-400">Ngân hàng: </span>
-                  <span className="font-bold text-slate-800">{bankInfo.bankName}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400">Số tài khoản: </span>
-                  <span className="font-mono font-bold text-indigo-600 text-sm">{bankInfo.accountNumber}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400">Chủ tài khoản: </span>
-                  <span className="font-bold text-slate-800 uppercase">{bankInfo.accountHolder}</span>
-                </div>
-                {bankInfo.branch && (
-                  <div>
-                    <span className="text-slate-400">Chi nhánh: </span>
-                    <span className="text-slate-700">{bankInfo.branch}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/vendor/settings')}
-            className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 hover:underline shrink-0 cursor-pointer"
-          >
-            <span>Cập nhật tài khoản</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* 4. Chart: Cash flow & Revenue */}
+      {/* 3. Chart: Cash flow & Revenue */}
       <div className="rounded-2xl border border-slate-100 bg-white p-5 sm:p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
