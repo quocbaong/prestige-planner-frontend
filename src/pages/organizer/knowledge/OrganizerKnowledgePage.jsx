@@ -584,49 +584,58 @@ export function OrganizerKnowledgePage() {
         />
       )}
 
-      {/* Create / New Version Form Panel */}
+      {/* Create / New Version Form Modal */}
       {formMode && (
-        <div className="rounded-2xl border border-indigo-200 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">
-              {formMode === 'create'
-                ? 'Tạo nguồn tri thức sự kiện mới'
-                : `Tạo phiên bản mới cho "${detail?.title}"`}
-            </h2>
-            <button
-              type="button"
-              onClick={() => {
-                setFormMode(null);
-                setFormError(null);
-              }}
-              aria-label="Đóng biểu mẫu"
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="organizer-form-modal-title"
+        >
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <h2 id="organizer-form-modal-title" className="text-base font-bold text-slate-900">
+                {formMode === 'create'
+                  ? 'Tạo nguồn tri thức sự kiện mới'
+                  : `Tạo phiên bản mới cho "${detail?.title}"`}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormMode(null);
+                  setFormError(null);
+                }}
+                aria-label="Đóng biểu mẫu"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="overflow-y-auto p-6">
+              <DocumentForm
+                key={
+                  formMode === 'create'
+                    ? `create-form-${selectedEventId}`
+                    : `new-version-${detail?.id}-${detail?.documentVersion}`
+                }
+                mode={formMode}
+                initialValues={formMode === 'newVersion' ? detail : null}
+                allowedSourceTypes={ORGANIZER_SOURCE_TYPES}
+                allowedScopes={ORGANIZER_SCOPES}
+                defaultSourceType="EVENT_FAQ"
+                defaultScope="EVENT_PUBLIC"
+                defaultEventId={selectedEventId}
+                eventOptions={events}
+                submitting={busyAction === 'create' || busyAction === 'newVersion'}
+                serverError={formError}
+                onSubmit={handleCreateOrVersionSubmit}
+                onCancel={() => {
+                  setFormMode(null);
+                  setFormError(null);
+                }}
+              />
+            </div>
           </div>
-          <DocumentForm
-            key={
-              formMode === 'create'
-                ? `create-form-${selectedEventId}`
-                : `new-version-${detail?.id}-${detail?.documentVersion}`
-            }
-            mode={formMode}
-            initialValues={formMode === 'newVersion' ? detail : null}
-            allowedSourceTypes={ORGANIZER_SOURCE_TYPES}
-            allowedScopes={ORGANIZER_SCOPES}
-            defaultSourceType="EVENT_FAQ"
-            defaultScope="EVENT_PUBLIC"
-            defaultEventId={selectedEventId}
-            eventOptions={events}
-            submitting={busyAction === 'create' || busyAction === 'newVersion'}
-            serverError={formError}
-            onSubmit={handleCreateOrVersionSubmit}
-            onCancel={() => {
-              setFormMode(null);
-              setFormError(null);
-            }}
-          />
         </div>
       )}
 
@@ -663,7 +672,16 @@ export function OrganizerKnowledgePage() {
 
               {/* Suggestions / Categories */}
               <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left max-w-3xl mx-auto border-t border-slate-100 pt-6">
-                <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-indigo-100 hover:bg-indigo-50/30 transition">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearActionKey('createDocument');
+                    setFormError(null);
+                    setActionError(null);
+                    setFormMode('create');
+                  }}
+                  className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-indigo-100 hover:bg-indigo-50/30 transition text-left cursor-pointer"
+                >
                   <div className="flex items-center gap-2 text-indigo-600 font-bold text-xs mb-1">
                     <FileQuestion className="w-4 h-4" />
                     <span>FAQ Sự kiện</span>
@@ -671,9 +689,18 @@ export function OrganizerKnowledgePage() {
                   <p className="text-[11px] text-slate-500 leading-relaxed">
                     Giải đáp thời gian mở cửa, địa điểm, bãi gửi xe, dress code và các thắc mắc chung.
                   </p>
-                </div>
+                </button>
 
-                <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-indigo-100 hover:bg-indigo-50/30 transition">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearActionKey('createDocument');
+                    setFormError(null);
+                    setActionError(null);
+                    setFormMode('create');
+                  }}
+                  className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-indigo-100 hover:bg-indigo-50/30 transition text-left cursor-pointer"
+                >
                   <div className="flex items-center gap-2 text-indigo-600 font-bold text-xs mb-1">
                     <FileCheck className="w-4 h-4" />
                     <span>Chính sách vé & Check-in</span>
@@ -681,9 +708,18 @@ export function OrganizerKnowledgePage() {
                   <p className="text-[11px] text-slate-500 leading-relaxed">
                     Quy định chuyển nhượng, đổi trả vé, quyền lợi vé VIP và hướng dẫn quét mã QR check-in.
                   </p>
-                </div>
+                </button>
 
-                <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-indigo-100 hover:bg-indigo-50/30 transition">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearActionKey('createDocument');
+                    setFormError(null);
+                    setActionError(null);
+                    setFormMode('create');
+                  }}
+                  className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-indigo-100 hover:bg-indigo-50/30 transition text-left cursor-pointer"
+                >
                   <div className="flex items-center gap-2 text-indigo-600 font-bold text-xs mb-1">
                     <Info className="w-4 h-4" />
                     <span>Lịch trình & Diễn giả</span>
@@ -691,7 +727,7 @@ export function OrganizerKnowledgePage() {
                   <p className="text-[11px] text-slate-500 leading-relaxed">
                     Thông tin các phiên hội thảo, sơ đồ sân khấu, diễn giả khách mời và lưu ý quan trọng.
                   </p>
-                </div>
+                </button>
               </div>
             </div>
           ) : (
