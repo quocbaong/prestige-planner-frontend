@@ -22,8 +22,7 @@ import {
   CreditCard,
   FileText,
   ShoppingBag,
-  ExternalLink,
-  ChevronRight
+  ExternalLink
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import StatCard from '@/components/ui/StatCard';
@@ -382,11 +381,6 @@ export const VendorFinancePage = () => {
       {/* 1. Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 mb-1">
-            <span>Tài chính</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-            <span className="text-indigo-600 font-bold">Ví &amp; Rút tiền</span>
-          </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
             <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
               <Wallet className="w-6 h-6" />
