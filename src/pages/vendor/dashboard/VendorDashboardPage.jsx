@@ -96,10 +96,10 @@ const VendorDashboardPage = () => {
 
     const formattedRev =
       totalRev >= 1000000000
-        ? `₫${(totalRev / 1000000000).toFixed(1)}B`
+        ? `${(totalRev / 1000000000).toFixed(1)}B đ`
         : totalRev >= 1000000
-        ? `₫${(totalRev / 1000000).toFixed(1)}M`
-        : `₫${totalRev.toLocaleString('vi-VN')}`;
+        ? `${(totalRev / 1000000).toFixed(1)}M đ`
+        : `${totalRev.toLocaleString('vi-VN')} đ`;
 
     return [
       {
@@ -161,7 +161,7 @@ const VendorDashboardPage = () => {
 
       const price = Number(b.quotedPrice) || 0;
       const formattedPrice =
-        price >= 1000000 ? `₫${(price / 1000000).toFixed(1)}M` : `₫${price.toLocaleString('vi-VN')}`;
+        price >= 1000000 ? `${(price / 1000000).toFixed(1)}M đ` : `${price.toLocaleString('vi-VN')} đ`;
 
       return {
         id: b.id,
@@ -178,39 +178,57 @@ const VendorDashboardPage = () => {
   // Biểu đồ doanh thu 7 tháng gần nhất từ dữ liệu thực
   const chartData = useMemo(() => {
     const now = new Date();
+    const currentMonth = now.getMonth();
     const months = [];
     for (let i = 6; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const d = new Date(now.getFullYear(), currentMonth - i, 1);
       months.push({
         label: `T${d.getMonth() + 1}`,
         year: d.getFullYear(),
         month: d.getMonth() + 1,
         total: 0,
+        orders: 0,
+        isCurrent: i === 0,
       });
     }
 
+    const parseDate = (val) => {
+      if (!val) return null;
+      if (Array.isArray(val)) {
+        return new Date(val[0], (val[1] || 1) - 1, val[2] || 1, val[3] || 0, val[4] || 0, val[5] || 0);
+      }
+      const d = new Date(val);
+      return !isNaN(d.getTime()) ? d : null;
+    };
+
     bookings.forEach((b) => {
       if (b.status === 'CANCELLED') return;
-      const d = b.createdAt ? new Date(b.createdAt) : null;
-      if (d && !isNaN(d.getTime())) {
+      const d = parseDate(b.createdAt) || parseDate(b.created_at);
+      if (d) {
         const y = d.getFullYear();
         const m = d.getMonth() + 1;
         const target = months.find((entry) => entry.year === y && entry.month === m);
         if (target) {
           target.total += Number(b.quotedPrice) || 0;
+          target.orders += 1;
         }
       }
     });
 
-    const maxTotal = Math.max(...months.map((m) => m.total), 0);
+    const maxTotal = Math.max(...months.map((m) => m.total), 10000000);
     return months.map((m) => {
-      const height = maxTotal > 0 && m.total > 0 ? Math.max(Math.round((m.total / maxTotal) * 100), 12) : 6;
+      const height =
+        maxTotal > 0 && m.total > 0
+          ? Math.max(Math.round((m.total / maxTotal) * 100), 16)
+          : m.isCurrent ? 8 : 4;
       const formatted =
         m.total >= 1000000000
-          ? `₫${(m.total / 1000000000).toFixed(1)}B`
+          ? `${(m.total / 1000000000).toFixed(1)}B đ`
           : m.total >= 1000000
-          ? `₫${(m.total / 1000000).toFixed(1)}M`
-          : `₫${m.total.toLocaleString('vi-VN')}`;
+          ? `${(m.total / 1000000).toFixed(1)}M đ`
+          : m.total > 0
+          ? `${m.total.toLocaleString('vi-VN')} đ`
+          : '0 đ';
       return {
         ...m,
         height,
@@ -280,42 +298,138 @@ const VendorDashboardPage = () => {
         })}
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-6 flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900">Doanh thu & Tiến độ</h2>
-              <p className="text-sm text-slate-500">Tăng trưởng dịch vụ theo chu kỳ</p>
+      {/* Khối nội dung chính 2 cột: Cột trái (Biểu đồ + Gói dịch vụ) & Cột phải (Hành động + Đơn hàng + Mẹo) */}
+      <section className="grid gap-6 xl:grid-cols-[1.5fr_1fr] items-start">
+        {/* Cột trái */}
+        <div className="space-y-6">
+          {/* Doanh thu & Tiến độ */}
+          <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-6 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Doanh thu & Tiến độ</h2>
+                <p className="text-sm text-slate-500">Tăng trưởng dịch vụ theo chu kỳ</p>
+              </div>
+              <button
+                onClick={() => navigate('/vendor/reports')}
+                className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 transition cursor-pointer"
+              >
+                Chi tiết báo cáo
+              </button>
             </div>
-            <button
-              onClick={() => navigate('/vendor/reports')}
-              className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 transition cursor-pointer"
-            >
-              Chi tiết báo cáo
-            </button>
-          </div>
 
-          <div className="flex h-56 items-end gap-4">
-            {chartData.map((item, index) => (
-              <div key={index} className="flex flex-1 flex-col items-center gap-3 group relative">
-                <div className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none z-20">
-                  <span className="bg-slate-900 text-white text-[10px] font-bold px-2 py-1 rounded shadow-md whitespace-nowrap">
-                    {item.formatted}
+            {/* Biểu đồ thanh doanh thu 7 tháng gần nhất */}
+            <div className="flex h-56 items-end gap-3 sm:gap-4 pt-6 border-b border-slate-100">
+              {chartData.map((item, index) => (
+                <div
+                  key={index}
+                  className="group relative flex flex-1 flex-col items-center gap-2 h-full justify-end"
+                >
+                  {/* Tooltip khi hover */}
+                  <div className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none z-20">
+                    <span className="bg-slate-900 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg shadow-md whitespace-nowrap">
+                      {item.formatted} {item.orders > 0 ? `• ${item.orders} đơn` : ''}
+                    </span>
+                  </div>
+
+                  {/* Cột biểu đồ */}
+                  <div
+                    className={`w-full rounded-t-2xl transition-all duration-500 group-hover:brightness-110 ${
+                      item.total > 0
+                        ? 'bg-gradient-to-t from-indigo-600 via-indigo-500 to-sky-400 shadow-md shadow-indigo-500/25'
+                        : item.isCurrent
+                        ? 'bg-indigo-100/70 border-t-2 border-indigo-400'
+                        : 'bg-slate-100 hover:bg-slate-200'
+                    }`}
+                    style={{ height: `${item.height}%` }}
+                  />
+
+                  {/* Nhãn tháng */}
+                  <span
+                    className={`text-[11px] font-bold transition-colors ${
+                      item.isCurrent
+                        ? 'text-indigo-600 font-extrabold'
+                        : 'text-slate-400 group-hover:text-slate-700'
+                    }`}
+                  >
+                    {item.label}
                   </span>
                 </div>
-                <div
-                  className="flex h-full w-full items-end justify-center rounded-t-[20px] bg-gradient-to-t from-indigo-500 to-blue-300/80 p-1"
-                  style={{ height: `${item.height}%` }}
-                >
-                  <div className="w-full rounded-t-[14px] bg-gradient-to-t from-indigo-600 to-sky-400" />
+              ))}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between text-xs text-slate-500 font-medium">
+              <span>
+                Tổng đơn: <strong className="text-slate-800">{bookings.filter((b) => b.status !== 'CANCELLED').length} đơn thành công</strong>
+              </span>
+              <span>
+                Tháng này ({chartData.find((m) => m.isCurrent)?.label}): <strong className="text-indigo-600 font-bold">{chartData.find((m) => m.isCurrent)?.formatted || '0 đ'}</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* Gói dịch vụ của bạn */}
+          <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-slate-900">
+                Gói dịch vụ của bạn ({services.length})
+              </h2>
+              <button
+                onClick={() => navigate('/vendor/services')}
+                className="text-sm font-semibold text-primary hover:underline cursor-pointer"
+              >
+                Xem tất cả
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {services.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">
+                  Bạn chưa đăng ký gói dịch vụ nào. Bấm "+ Tạo gói dịch vụ" để bắt đầu.
                 </div>
-                <span className="text-[10px] font-medium text-slate-400 group-hover:text-indigo-600 transition-colors">{item.label}</span>
-              </div>
-            ))}
+              ) : (
+                services.slice(0, 3).map((service) => (
+                  <div key={service.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <h3 className="text-base font-bold text-slate-800">{service.name}</h3>
+                        <p className="mt-1 text-xs font-medium text-emerald-600">
+                          {service.status === 'ACTIVE'
+                            ? 'Đang hoạt động'
+                            : service.status === 'PENDING'
+                            ? 'Chờ duyệt'
+                            : 'Tạm ẩn'}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-slate-500">Đơn giá niêm yết</p>
+                        <p className="text-lg font-bold text-slate-900">
+                          {(service.price || 0).toLocaleString('vi-VN')} đ
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4">
+                      <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                        <span>Lượt đặt: {service.bookingsCount || 0} lần</span>
+                        <span>Đánh giá: 5.0 ⭐</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-200">
+                        <div
+                          className="h-2 rounded-full bg-gradient-to-r from-indigo-500 to-blue-400"
+                          style={{ width: `${Math.min(100, Math.max(20, (service.bookingsCount || 1) * 25))}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
 
+        {/* Cột phải */}
         <div className="space-y-6">
+          {/* Hành động nhanh */}
           <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-bold text-slate-900">Hành động nhanh</h3>
@@ -345,6 +459,50 @@ const VendorDashboardPage = () => {
             </div>
           </div>
 
+          {/* Đơn hàng mới */}
+          <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-slate-900">Đơn hàng mới</h2>
+              <button
+                onClick={() => navigate('/vendor/orders')}
+                className="text-sm font-semibold text-primary hover:underline cursor-pointer"
+              >
+                Xem tất cả
+              </button>
+            </div>
+            <div className="space-y-3">
+              {recentOrders.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">
+                  Chưa có đơn đặt dịch vụ nào. Khi khách hàng đặt lịch sẽ hiển thị tại đây.
+                </div>
+              ) : (
+                recentOrders.map((order) => (
+                  <div
+                    key={order.id}
+                    onClick={() => navigate('/vendor/orders')}
+                    className="rounded-2xl border border-slate-200 bg-slate-50 p-3 transition hover:bg-slate-100 cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-bold text-slate-800">{order.item}</p>
+                        <p className="mt-1 text-xs text-slate-500">{order.client}</p>
+                      </div>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${order.statusClass}`}>
+                        {order.status}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+                      <span className="font-mono font-semibold">{order.id}</span>
+                      <span>{order.date}</span>
+                    </div>
+                    <div className="mt-2 text-right text-sm font-bold text-slate-900">{order.amount}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Mẹo cho nhà cung cấp */}
           <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="mb-3 text-lg font-bold text-slate-900">Mẹo cho nhà cung cấp</h3>
             <div className="rounded-2xl bg-gradient-to-r from-indigo-50 to-sky-50 p-4">
@@ -356,109 +514,6 @@ const VendorDashboardPage = () => {
                 Thêm hình ảnh thực tế chất lượng cao và các gói âm thanh ánh sáng cho mùa sự kiện cuối năm để khách hàng dễ hình dung dịch vụ hơn.
               </p>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Dịch vụ & Đơn hàng thật */}
-      <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-900">
-              Gói dịch vụ của bạn ({services.length})
-            </h2>
-            <button
-              onClick={() => navigate('/vendor/services')}
-              className="text-sm font-semibold text-primary hover:underline cursor-pointer"
-            >
-              Xem tất cả
-            </button>
-          </div>
-
-          <div className="space-y-4">
-            {services.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                Bạn chưa đăng ký gói dịch vụ nào. Bấm "+ Tạo gói dịch vụ" để bắt đầu.
-              </div>
-            ) : (
-              services.slice(0, 3).map((service) => (
-                <div key={service.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-800">{service.name}</h3>
-                      <p className="mt-1 text-xs font-medium text-emerald-600">
-                        {service.status === 'ACTIVE'
-                          ? 'Đang hoạt động'
-                          : service.status === 'PENDING'
-                          ? 'Chờ duyệt'
-                          : 'Tạm ẩn'}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs text-slate-500">Đơn giá niêm yết</p>
-                      <p className="text-lg font-bold text-slate-900">
-                        ₫{(service.price || 0).toLocaleString('vi-VN')}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4">
-                    <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-500">
-                      <span>Lượt đặt: {service.bookingsCount || 0} lần</span>
-                      <span>Đánh giá: 5.0 ⭐</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-200">
-                      <div
-                        className="h-2 rounded-full bg-gradient-to-r from-indigo-500 to-blue-400"
-                        style={{ width: `${Math.min(100, Math.max(20, (service.bookingsCount || 1) * 25))}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-900">Đơn hàng mới</h2>
-            <button
-              onClick={() => navigate('/vendor/orders')}
-              className="text-sm font-semibold text-primary hover:underline cursor-pointer"
-            >
-              Xem tất cả
-            </button>
-          </div>
-          <div className="space-y-3">
-            {recentOrders.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                Chưa có đơn đặt dịch vụ nào. Khi khách hàng đặt lịch sẽ hiển thị tại đây.
-              </div>
-            ) : (
-              recentOrders.map((order) => (
-                <div
-                  key={order.id}
-                  onClick={() => navigate('/vendor/orders')}
-                  className="rounded-2xl border border-slate-200 bg-slate-50 p-3 transition hover:bg-slate-100 cursor-pointer"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-bold text-slate-800">{order.item}</p>
-                      <p className="mt-1 text-xs text-slate-500">{order.client}</p>
-                    </div>
-                    <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${order.statusClass}`}>
-                      {order.status}
-                    </span>
-                  </div>
-                  <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-                    <span className="font-mono font-semibold">{order.id}</span>
-                    <span>{order.date}</span>
-                  </div>
-                  <div className="mt-2 text-right text-sm font-bold text-slate-900">{order.amount}</div>
-                </div>
-              ))
-            )}
           </div>
         </div>
       </section>
