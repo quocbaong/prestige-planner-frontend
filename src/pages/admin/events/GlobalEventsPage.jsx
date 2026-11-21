@@ -522,7 +522,7 @@ const GlobalEventsPage = () => {
         <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <h3 className="text-base font-bold text-slate-900">Danh sách sự kiện</h3>
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200/60">
               Đã chọn <strong className="text-primary ml-1">{selectedIds.length}</strong>
             </span>
           </div>
@@ -555,7 +555,7 @@ const GlobalEventsPage = () => {
         </div>
 
         {/* Table */}
-        <div className="overflow-x-auto">
+        <div className="w-full">
           {loading ? (
             <div className="py-24 flex flex-col items-center justify-center gap-3">
               <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
@@ -583,10 +583,10 @@ const GlobalEventsPage = () => {
               )}
             </div>
           ) : (
-            <table className="w-full text-left">
-              <thead className="bg-slate-50/90 border-y border-slate-200/80 sticky top-0 z-10 select-none">
-                <tr className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                  <th className="px-6 py-4.5 w-12">
+            <table className="w-full text-left border-collapse table-fixed">
+              <thead className="bg-slate-50/80 border-y border-slate-200 select-none">
+                <tr className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <th className="w-[4%] px-2 py-3.5 text-center">
                     <input
                       type="checkbox"
                       className="rounded-md accent-primary w-4 h-4 cursor-pointer transition-all"
@@ -594,39 +594,39 @@ const GlobalEventsPage = () => {
                       onChange={handleToggleSelectAll}
                     />
                   </th>
-                  <th className="px-6 py-4.5 whitespace-nowrap">
-                    <div className="flex items-center gap-1.5 text-slate-600">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                  <th className="w-[30%] px-3 py-3.5 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 text-slate-500">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <span>Sự kiện & ID</span>
                     </div>
                   </th>
-                  <th className="px-6 py-4.5 whitespace-nowrap">
-                    <div className="flex items-center gap-1.5 text-slate-600">
-                      <User className="w-3.5 h-3.5 text-slate-400" />
+                  <th className="w-[18%] px-3 py-3.5 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 text-slate-500">
+                      <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <span>Người tổ chức</span>
                     </div>
                   </th>
-                  <th className="px-6 py-4.5 whitespace-nowrap">
-                    <div className="flex items-center gap-1.5 text-slate-600">
-                      <Activity className="w-3.5 h-3.5 text-slate-400" />
+                  <th className="w-[14%] px-2 py-3.5 whitespace-nowrap text-center">
+                    <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                      <Activity className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <span>Trạng thái</span>
                     </div>
                   </th>
-                  <th className="px-6 py-4.5 whitespace-nowrap text-center">
-                    <div className="flex items-center justify-center gap-1.5 text-slate-600">
-                      <Users className="w-3.5 h-3.5 text-slate-400" />
+                  <th className="w-[12%] px-2 py-3.5 whitespace-nowrap text-center">
+                    <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                      <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <span>Tham gia</span>
                     </div>
                   </th>
-                  <th className="px-6 py-4.5 whitespace-nowrap">
-                    <div className="flex items-center gap-1.5 text-slate-600">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                  <th className="w-[12%] px-2 py-3.5 whitespace-nowrap text-center">
+                    <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                      <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <span>Thời gian</span>
                     </div>
                   </th>
-                  <th className="px-6 py-4.5 whitespace-nowrap text-right">
-                    <div className="flex items-center justify-end gap-1.5 text-slate-600">
-                      <Settings className="w-3.5 h-3.5 text-slate-400" />
+                  <th className="w-[10%] px-2 py-3.5 whitespace-nowrap text-center">
+                    <div className="flex items-center justify-center gap-1.5 text-slate-500">
+                      <Settings className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <span>Thao tác</span>
                     </div>
                   </th>
@@ -637,41 +637,41 @@ const GlobalEventsPage = () => {
                   const statusInfo = getStatusInfo(row.status.text);
                   return (
                     <tr key={row.dbId} className="hover:bg-slate-50/70 transition-colors group">
-                      <td className="px-6 py-5" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-2 py-3 text-center" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
-                          className="rounded-lg accent-primary w-4 h-4 cursor-pointer"
+                          className="rounded-md accent-primary w-4 h-4 cursor-pointer"
                           checked={selectedIds.includes(row.dbId)}
                           onChange={() => handleToggleSelectOne(row.dbId)}
                         />
                       </td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-3.5">
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           <img
                             src={row.image}
                             alt={row.name}
-                            className="w-12 h-12 rounded-2xl object-cover shadow-sm ring-1 ring-slate-100 shrink-0 group-hover:scale-105 transition-transform"
+                            className="w-10 h-10 rounded-xl object-cover shadow-xs border border-slate-200/80 shrink-0 group-hover:scale-105 transition-transform"
                           />
-                          <div className="min-w-0">
-                            <p className="text-slate-900 text-sm font-bold truncate max-w-xs group-hover:text-primary transition-colors">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-slate-900 text-sm font-bold truncate group-hover:text-primary transition-colors" title={row.name}>
                               {row.name}
                             </p>
-                            <p className="text-[11px] text-slate-400 font-semibold font-mono mt-0.5 truncate">
+                            <p className="text-[11px] text-slate-400 font-semibold font-mono mt-0.5 truncate" title={`#${row.id}`}>
                               #{row.id}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-2.5">
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-2 min-w-0">
                           <img
                             src={row.organizer.avatar}
                             alt={row.organizer.name}
-                            className="w-8 h-8 rounded-full border border-slate-200 shrink-0"
+                            className="w-7 h-7 rounded-full border border-slate-200 shrink-0"
                           />
-                          <div>
-                            <p className="text-xs font-bold text-slate-800">{row.organizer.name}</p>
-                            <span className={`inline-block text-[9px] font-bold uppercase px-2 py-0.5 rounded-md border border-slate-200/70 mt-0.5 ${
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-slate-800 truncate" title={row.organizer.name}>{row.organizer.name}</p>
+                            <span className={`inline-block text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-md border border-slate-200/70 mt-0.5 ${
                               row.organizer.role === 'Platinum' ? 'bg-indigo-50 text-indigo-700' :
                               row.organizer.role === 'Verified' ? 'bg-emerald-50 text-emerald-700' :
                               'bg-slate-100 text-slate-600'
@@ -681,15 +681,15 @@ const GlobalEventsPage = () => {
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-5">
+                      <td className="px-2 py-3 text-center whitespace-nowrap">
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${statusInfo.badgeClass}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${statusInfo.dotClass} animate-pulse`} />
                           {row.status.text}
                         </span>
                       </td>
-                      <td className="px-6 py-5 text-center">
-                        <div className="flex flex-col items-center gap-1.5 min-w-[100px]">
-                          <span className="text-xs font-bold text-slate-800">
+                      <td className="px-2 py-3 text-center">
+                        <div className="flex flex-col items-center gap-1 max-w-[90px] mx-auto">
+                          <span className="text-xs font-bold text-slate-800 whitespace-nowrap">
                             {row.joined.current} <span className="text-slate-400 font-medium">/ {row.joined.total}</span>
                           </span>
                           <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -700,41 +700,44 @@ const GlobalEventsPage = () => {
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-5 whitespace-nowrap">
+                      <td className="px-2 py-3 text-center whitespace-nowrap">
                         <p className="text-xs font-bold text-slate-800">{row.date}</p>
                         <p className="text-[11px] text-slate-400 font-medium mt-0.5">{row.time}</p>
                       </td>
-                      <td className="px-6 py-5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex justify-end gap-1.5">
+                      <td className="px-2 py-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-1">
                           {row.status.text === 'Chờ phê duyệt' && (
-                            <button
-                              disabled={processingIds.includes(row.dbId)}
-                              onClick={() => promptApprove(row)}
-                              className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition cursor-pointer disabled:opacity-50"
-                              title="Phê duyệt sự kiện"
-                            >
-                              <CheckCircle2 className="w-4 h-4" />
-                            </button>
-                          )}
-                          {row.status.text === 'Chờ phê duyệt' && (
-                            <button
-                              disabled={processingIds.includes(row.dbId)}
-                              onClick={() => promptReject(row)}
-                              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer disabled:opacity-50"
-                              title="Từ chối sự kiện"
-                            >
-                              <XCircle className="w-4 h-4" />
-                            </button>
+                            <>
+                              <button
+                                disabled={processingIds.includes(row.dbId)}
+                                onClick={() => promptApprove(row)}
+                                className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition flex items-center justify-center cursor-pointer disabled:opacity-50"
+                                title="Phê duyệt sự kiện"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                disabled={processingIds.includes(row.dbId)}
+                                onClick={() => promptReject(row)}
+                                className="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition flex items-center justify-center cursor-pointer disabled:opacity-50"
+                                title="Từ chối sự kiện"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                              </button>
+                            </>
                           )}
                           {['Đang diễn ra', 'Sắp diễn ra'].includes(row.status.text) && (
                             <button
                               disabled={processingIds.includes(row.dbId)}
                               onClick={() => promptSuspend(row)}
-                              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer disabled:opacity-50"
+                              className="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition flex items-center justify-center cursor-pointer disabled:opacity-50"
                               title="Đình chỉ sự kiện"
                             >
-                              <Ban className="w-4 h-4" />
+                              <Ban className="w-3.5 h-3.5" />
                             </button>
+                          )}
+                          {!['Chờ phê duyệt', 'Đang diễn ra', 'Sắp diễn ra'].includes(row.status.text) && (
+                            <span className="text-xs text-slate-300 font-bold">--</span>
                           )}
                         </div>
                       </td>
