@@ -172,10 +172,7 @@ const AdminReportsPage = () => {
 
     // 2. Sold tickets / attendees
     const totalTicketsSold = events.reduce((sum, e) => sum + Number(e.currentAttendees || 0), 0);
-    const formattedTickets =
-      totalTicketsSold >= 1000
-        ? `${totalTicketsSold.toLocaleString('vi-VN')} vé`
-        : `${totalTicketsSold} vé`;
+    const formattedTickets = totalTicketsSold.toLocaleString('vi-VN');
 
     // 3. Active events
     const activeEventsCount = events.filter(
@@ -647,7 +644,7 @@ const AdminReportsPage = () => {
         />
         <StatCard
           title="Sự kiện đang hoạt động"
-          value={`${kpiStats.activeEventsCount} sự kiện`}
+          value={kpiStats.activeEventsCount.toLocaleString('vi-VN')}
           trend="up"
           trendValue={`+${kpiStats.activeEventsCount}`}
           icon={Calendar}
@@ -656,7 +653,7 @@ const AdminReportsPage = () => {
         />
         <StatCard
           title="Báo cáo chờ xử lý"
-          value={`${kpiStats.totalPendingReports} báo cáo`}
+          value={kpiStats.totalPendingReports.toLocaleString('vi-VN')}
           trend={kpiStats.totalPendingReports === 0 ? "neutral" : "warning"}
           trendValue={kpiStats.totalPendingReports === 0 ? "An toàn" : "Cần duyệt"}
           icon={AlertTriangle}
