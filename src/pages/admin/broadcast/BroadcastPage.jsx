@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import { broadcastService } from '@/services/admin/broadcastService';
 import {
   Send,
@@ -152,11 +153,11 @@ const BroadcastPage = () => {
 
   const handleSendBroadcast = async () => {
     if (!title.trim()) {
-      alert('Vui lòng nhập tiêu đề bản tin!');
+      toast.error('Vui lòng nhập tiêu đề bản tin!');
       return;
     }
     if (!body.trim()) {
-      alert('Vui lòng nhập nội dung bản tin!');
+      toast.error('Vui lòng nhập nội dung bản tin!');
       return;
     }
 
@@ -171,7 +172,7 @@ const BroadcastPage = () => {
         scheduleTime: schedule === 'now' ? '' : apiFormattedTime
       });
 
-      alert(schedule === 'now' ? 'Bản tin đã được phát đi thành công!' : 'Đã lên lịch phát bản tin thành công!');
+      toast.success(schedule === 'now' ? 'Bản tin đã được phát đi thành công!' : 'Đã lên lịch phát bản tin thành công!');
 
       // Reset Form
       setTitle('');
@@ -182,7 +183,7 @@ const BroadcastPage = () => {
       fetchData();
     } catch (error) {
       console.error('Lỗi khi phát bản tin', error);
-      alert('Có lỗi xảy ra khi phát bản tin. Vui lòng thử lại!');
+      toast.error('Có lỗi xảy ra khi phát bản tin. Vui lòng thử lại!');
     } finally {
       setSubmitting(false);
     }

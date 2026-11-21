@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { motion as Motion } from 'framer-motion';
@@ -424,7 +425,7 @@ const CheckoutPage = () => {
       sessionStorage.removeItem('pendingRegistrationId');
     } catch (err) {
       console.error('Cancel order error:', err);
-      alert('Không thể hủy đơn hàng. Vui lòng thử lại sau.');
+      toast.error('Không thể hủy đơn hàng. Vui lòng thử lại sau.');
     } finally {
       setLoading(false);
     }

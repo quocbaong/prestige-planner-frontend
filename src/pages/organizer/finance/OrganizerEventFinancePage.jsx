@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer
@@ -166,7 +167,7 @@ const OrganizerEventFinancePage = () => {
                 window.URL.revokeObjectURL(url);
               } catch (e) {
                 console.error('Export error', e);
-                alert('Không thể tải xuất tệp báo cáo tài chính.');
+                toast.error('Không thể tải xuất tệp báo cáo tài chính.');
               }
             }}
             className="px-5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-medium transition-all shadow-sm flex items-center gap-2 text-sm"

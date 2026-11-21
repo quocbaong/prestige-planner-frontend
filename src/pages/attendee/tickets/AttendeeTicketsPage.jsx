@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -381,7 +382,7 @@ const AttendeeTicketsPage = () => {
       setSelectedReg(updated || (data.length > 0 ? data[0] : null));
     } catch (err) {
       console.error('Failed to cancel registration:', err);
-      alert('Không thể hủy đơn đăng ký. Vui lòng thử lại sau.');
+      toast.error('Không thể hủy đơn đăng ký. Vui lòng thử lại sau.');
     } finally {
       setIsProcessingPayment(false);
     }
