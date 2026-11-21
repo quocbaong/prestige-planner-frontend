@@ -14,7 +14,6 @@ import {
   Lock,
   Eye,
   EyeOff,
-  Sparkles,
   Loader2,
   CheckCircle2
 } from 'lucide-react';
@@ -224,10 +223,6 @@ const OrganizerSettingsPage = () => {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold uppercase tracking-wider mb-2">
-              <Sparkles className="w-3.5 h-3.5" />
-              Cấu hình Nhà tổ chức
-            </div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight font-headline">
               Cài đặt hệ thống Nhà tổ chức
             </h1>
