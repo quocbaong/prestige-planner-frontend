@@ -412,7 +412,6 @@ const GlobalEventsPage = () => {
         <StatCard
           title="Tổng sự kiện"
           value={stats.totalEvents.toLocaleString()}
-          subtext="Toàn bộ sự kiện trên sàn"
           trend="up"
           trendValue={stats.totalEventsTrend || "+12%"}
           icon={Calendar}
@@ -422,9 +421,8 @@ const GlobalEventsPage = () => {
         <StatCard
           title="Đang diễn ra"
           value={stats.ongoingEvents.toLocaleString()}
-          subtext={stats.totalEvents > 0 ? `${Math.round((stats.ongoingEvents / stats.totalEvents) * 100)}% trên tổng số` : "Đang mở bán & hoạt động"}
-          trend="up"
-          trendValue={stats.ongoingEvents > 0 ? "Hoạt động" : "0"}
+          trend={stats.ongoingEvents > 0 ? "up" : "neutral"}
+          trendValue={stats.ongoingEvents > 0 ? `+${stats.ongoingEvents}` : "Hoạt động"}
           icon={Activity}
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
@@ -432,7 +430,6 @@ const GlobalEventsPage = () => {
         <StatCard
           title="Chờ phê duyệt"
           value={stats.pendingEvents.toLocaleString()}
-          subtext="Yêu cầu kiểm duyệt mới"
           trend={stats.pendingEvents > 0 ? "warning" : "neutral"}
           trendValue={stats.pendingEvents > 0 ? "Khẩn cấp" : "Đã duyệt hết"}
           icon={Clock}
@@ -442,7 +439,6 @@ const GlobalEventsPage = () => {
         <StatCard
           title="Bị báo cáo / Đình chỉ"
           value={stats.reportedEvents.toLocaleString()}
-          subtext="Cần xem xét an toàn"
           trend={stats.reportedEvents > 0 ? "down" : "neutral"}
           trendValue={stats.reportedEvents > 0 ? "Cần xử lý" : "An toàn"}
           icon={AlertTriangle}
@@ -675,7 +671,7 @@ const GlobalEventsPage = () => {
                           />
                           <div>
                             <p className="text-xs font-bold text-slate-800">{row.organizer.name}</p>
-                            <span className={`inline-block text-[9px] font-bold uppercase px-2 py-0.5 rounded-full mt-0.5 ${
+                            <span className={`inline-block text-[9px] font-bold uppercase px-2 py-0.5 rounded-md border border-slate-200/70 mt-0.5 ${
                               row.organizer.role === 'Platinum' ? 'bg-indigo-50 text-indigo-700' :
                               row.organizer.role === 'Verified' ? 'bg-emerald-50 text-emerald-700' :
                               'bg-slate-100 text-slate-600'
@@ -686,7 +682,7 @@ const GlobalEventsPage = () => {
                         </div>
                       </td>
                       <td className="px-6 py-5">
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusInfo.badgeClass}`}>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${statusInfo.badgeClass}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${statusInfo.dotClass} animate-pulse`} />
                           {row.status.text}
                         </span>
