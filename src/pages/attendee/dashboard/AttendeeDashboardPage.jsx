@@ -177,11 +177,7 @@ const AttendeeDashboardPage = () => {
 
         <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8">
           {/* Left: Content */}
-          <div className="space-y-4 max-w-2xl">
-            <div className="flex items-center gap-2.5 opacity-80">
-              <span className="h-[2px] w-8 bg-indigo-500"></span>
-              <span className="text-[11px] font-black uppercase tracking-[0.25em] text-indigo-400">TRANG DÀNH CHO NGƯỜI THAM DỰ</span>
-            </div>
+          <div className="space-y-3 max-w-2xl">
             <h2 className="text-3xl lg:text-4xl font-black leading-tight tracking-tight">
               Chào mừng quay lại, <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400">{displayName}!</span> 👋
             </h2>
