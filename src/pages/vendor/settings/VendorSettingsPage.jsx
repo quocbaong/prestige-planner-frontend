@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Building2,
   CreditCard,
@@ -16,16 +16,21 @@ import {
   FileCheck,
   Smartphone,
   Eye,
-  EyeOff
+  EyeOff,
+  UserMinus,
+  Loader2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
+import { userService } from '@/services/core/userService';
+import RoleRevocationSection from '@/components/settings/RoleRevocationSection';
 
 const navTabs = [
   { id: 'profile', label: 'Hồ sơ & Thông tin tài khoản', icon: Building2 },
   { id: 'banking', label: 'Tài khoản Nhận tiền & Quyết toán', icon: CreditCard },
   { id: 'security', label: 'Bảo mật & Mật khẩu', icon: ShieldCheck },
   { id: 'notifications', label: 'Cài đặt thông báo', icon: Bell },
+  { id: 'revocation', label: 'Từ bỏ vai trò', icon: UserMinus },
 ];
 
 const VIETNAM_BANKS = [
@@ -72,14 +77,46 @@ const VendorSettingsPage = () => {
     }
   }, [user]);
 
-  // Form State - Ngân hàng
+  // Form State - Ngân hàng (tải từ GET /api/v1/users/me/bank-account)
+  const [loadingBank, setLoadingBank] = useState(false);
+  const [savingBank, setSavingBank] = useState(false);
+  const [hasSavedBank, setHasSavedBank] = useState(false);
   const [bankingData, setBankingData] = useState({
-    bankName: 'Vietcombank - Ngân hàng Ngoại thương Việt Nam',
-    accountNumber: '0071001234567',
-    accountHolder: (user?.fullName || 'NGUYEN QUOC BAO').toUpperCase(),
-    branch: 'Chi nhánh TP. Hồ Chí Minh',
-    autoPayout: true
+    bankName: '',
+    bankAccount: '',
+    bankOwner: ''
   });
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchBankAccount = async () => {
+      setLoadingBank(true);
+      try {
+        const res = await userService.getBankAccount();
+        if (cancelled) return;
+        const data = res.data || {};
+        const bankName = data.bankName || '';
+        const bankAccount = data.bankAccount || '';
+        const bankOwner = data.bankOwner || '';
+        setBankingData({ bankName, bankAccount, bankOwner });
+        setHasSavedBank(Boolean(bankName && bankAccount && bankOwner));
+      } catch (err) {
+        if (!cancelled) {
+          setBankingData({ bankName: '', bankAccount: '', bankOwner: '' });
+          setHasSavedBank(false);
+          const msg = err.response?.data?.message || err.apiError?.message || 'Không thể tải thông tin tài khoản ngân hàng!';
+          toast.error(msg);
+        }
+      } finally {
+        if (!cancelled) setLoadingBank(false);
+      }
+    };
+
+    fetchBankAccount();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Form State - Mật khẩu
   const [passwordData, setPasswordData] = useState({
@@ -114,15 +151,49 @@ const VendorSettingsPage = () => {
         website: profileData.website.trim()
       });
       toast.success('Đã lưu thông tin hồ sơ & tài khoản Nhà cung cấp thành công!');
-    } catch (err) {
+    } catch {
       toast.error('Có lỗi xảy ra khi lưu thông tin!');
     }
   };
 
-  const handleSaveBanking = (e) => {
+  const handleSaveBanking = async (e) => {
     e.preventDefault();
-    toast.success('Đã cập nhật thông tin tài khoản ngân hàng nhận thanh toán!');
+    const bankName = bankingData.bankName.trim();
+    const bankAccount = bankingData.bankAccount.trim();
+    const bankOwner = bankingData.bankOwner.trim().toUpperCase();
+
+    if (!bankName || !bankAccount || !bankOwner) {
+      toast.error('Vui lòng nhập đầy đủ Ngân hàng, Số tài khoản và Tên chủ tài khoản!');
+      return;
+    }
+
+    setSavingBank(true);
+    try {
+      const res = await userService.updateBankAccount({
+        bankName,
+        bankAccount,
+        bankOwner
+      });
+      const saved = res.data || { bankName, bankAccount, bankOwner };
+      setBankingData({
+        bankName: saved.bankName || bankName,
+        bankAccount: saved.bankAccount || bankAccount,
+        bankOwner: saved.bankOwner || bankOwner
+      });
+      setHasSavedBank(true);
+      toast.success('Đã cập nhật thông tin tài khoản ngân hàng nhận thanh toán!');
+    } catch (err) {
+      const msg = err.response?.data?.message || err.apiError?.message || 'Có lỗi xảy ra khi lưu thông tin ngân hàng!';
+      toast.error(msg);
+    } finally {
+      setSavingBank(false);
+    }
   };
+
+  const bankOptions =
+    bankingData.bankName && !VIETNAM_BANKS.includes(bankingData.bankName)
+      ? [bankingData.bankName, ...VIETNAM_BANKS]
+      : VIETNAM_BANKS;
 
   const handleSavePassword = (e) => {
     e.preventDefault();
@@ -328,11 +399,19 @@ const VendorSettingsPage = () => {
           {/* TAB 2: TÀI KHOẢN NGÂN HÀNG & QUYẾT TOÁN */}
           {activeTab === 'banking' && (
             <form onSubmit={handleSaveBanking} className="space-y-6">
-              <div>
-                <h2 className="text-xl font-black text-slate-900">Tài khoản Ngân hàng nhận thanh toán</h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Doanh thu đặt cọc từ Organizer và tiền quyết toán hợp đồng sau sự kiện sẽ được Sàn chuyển thẳng vào tài khoản này.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-black text-slate-900">Tài khoản Ngân hàng nhận thanh toán</h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Doanh thu đặt cọc từ Organizer và tiền quyết toán hợp đồng sau sự kiện sẽ được Sàn chuyển thẳng vào tài khoản này.
+                  </p>
+                </div>
+                {hasSavedBank && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Đã cấu hình mặc định
+                  </span>
+                )}
               </div>
 
               <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 flex items-start gap-3">
@@ -343,80 +422,77 @@ const VendorSettingsPage = () => {
                 </div>
               </div>
 
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">Ngân hàng thụ hưởng</label>
-                  <select
-                    value={bankingData.bankName}
-                    onChange={(e) => setBankingData({ ...bankingData, bankName: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-medium"
-                  >
-                    {VIETNAM_BANKS.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
+              {loadingBank ? (
+                <div className="py-12 flex items-center justify-center gap-2 text-sm text-slate-500">
+                  <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                  Đang tải thông tin tài khoản ngân hàng...
                 </div>
+              ) : (
+                <>
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-700">
+                        Ngân hàng thụ hưởng <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={bankingData.bankName}
+                        onChange={(e) => setBankingData({ ...bankingData, bankName: e.target.value })}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-medium"
+                      >
+                        <option value="">-- Chọn ngân hàng thụ hưởng --</option>
+                        {bankOptions.map((b) => (
+                          <option key={b} value={b}>
+                            {b}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Số tài khoản ngân hàng</label>
-                    <input
-                      type="text"
-                      required
-                      value={bankingData.accountNumber}
-                      onChange={(e) => setBankingData({ ...bankingData, accountNumber: e.target.value })}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-mono font-bold"
-                    />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-700">
+                          Số tài khoản ngân hàng <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={30}
+                          placeholder="VD: 0123456789"
+                          value={bankingData.bankAccount}
+                          onChange={(e) => setBankingData({ ...bankingData, bankAccount: e.target.value.replace(/\s+/g, '') })}
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-mono font-bold"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-700">
+                          Tên chủ tài khoản (In hoa không dấu) <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={200}
+                          placeholder="VD: NGUYEN VAN A"
+                          value={bankingData.bankOwner}
+                          onChange={(e) => setBankingData({ ...bankingData, bankOwner: e.target.value.toUpperCase() })}
+                          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-bold uppercase"
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Tên chủ tài khoản (In hoa không dấu)</label>
-                    <input
-                      type="text"
-                      required
-                      value={bankingData.accountHolder}
-                      onChange={(e) => setBankingData({ ...bankingData, accountHolder: e.target.value.toUpperCase() })}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white font-bold"
-                    />
+                  <div className="flex justify-end pt-4 border-t border-slate-100">
+                    <button
+                      type="submit"
+                      disabled={savingBank}
+                      className="inline-flex items-center gap-2 rounded-2xl bg-primary px-7 py-3 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/95 disabled:opacity-60 transition-all cursor-pointer"
+                    >
+                      {savingBank ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                      {savingBank ? 'Đang lưu...' : 'Cập nhật tài khoản thanh toán'}
+                    </button>
                   </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">Chi nhánh ngân hàng mở tài khoản</label>
-                  <input
-                    type="text"
-                    value={bankingData.branch}
-                    onChange={(e) => setBankingData({ ...bankingData, branch: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white"
-                  />
-                </div>
-
-                <div className="pt-2">
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={bankingData.autoPayout}
-                      onChange={(e) => setBankingData({ ...bankingData, autoPayout: e.target.checked })}
-                      className="h-4 w-4 rounded text-primary focus:ring-primary"
-                    />
-                    <span className="text-xs text-slate-700 font-semibold">
-                      Tự động quyết toán chuyển tiền về tài khoản sau 24h kể từ khi sự kiện kết thúc
-                    </span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="flex justify-end pt-4 border-t border-slate-100">
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-primary px-7 py-3 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/95 transition-all"
-                >
-                  <Save className="h-4 w-4" />
-                  Cập nhật tài khoản thanh toán
-                </button>
-              </div>
+                </>
+              )}
             </form>
           )}
 
@@ -562,6 +638,11 @@ const VendorSettingsPage = () => {
                 ))}
               </div>
             </div>
+          )}
+
+          {/* TAB 5: TỪ BỎ VAI TRÒ */}
+          {activeTab === 'revocation' && (
+            <RoleRevocationSection roleLabel="Nhà cung cấp (VENDOR)" />
           )}
         </main>
       </div>
