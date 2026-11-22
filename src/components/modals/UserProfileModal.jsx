@@ -25,6 +25,27 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
 import { authService } from '@/services/core/authService';
+import { upgradeRequestService } from '@/services/core/upgradeRequestService';
+
+const UPGRADE_BANNER_BY_STATUS = {
+  PENDING: {
+    title: 'Hồ sơ nâng cấp đang chờ duyệt',
+    buttonLabel: 'Xem hồ sơ',
+  },
+  APPROVING: {
+    title: 'Hồ sơ đang được xử lý',
+    buttonLabel: 'Xem hồ sơ',
+  },
+  REJECTED: {
+    title: 'Hồ sơ nâng cấp bị từ chối',
+    buttonLabel: 'Nộp lại hồ sơ',
+  },
+};
+
+const DEFAULT_UPGRADE_BANNER = {
+  title: 'Nâng cấp lên Nhà tổ chức / Đối tác Vendor',
+  buttonLabel: 'Nâng cấp ngay',
+};
 
 const UserProfileModal = ({ isOpen, onClose, role }) => {
   const navigate = useNavigate();
@@ -34,6 +55,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
   const [modalTab, setModalTab] = useState('profile'); // 'profile' | 'security'
   const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [latestUpgradeRequest, setLatestUpgradeRequest] = useState(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -89,6 +111,32 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
       setModalTab('profile');
     }
   }, [user, isOpen, currentRole]);
+
+  useEffect(() => {
+    if (!isOpen || currentRole !== 'ATTENDEE') {
+      setLatestUpgradeRequest(null);
+      return;
+    }
+
+    let isMounted = true;
+    const loadLatestUpgradeRequest = async () => {
+      try {
+        const latest = await upgradeRequestService.getMyLatestUpgradeRequest();
+        if (isMounted) {
+          setLatestUpgradeRequest(latest);
+        }
+      } catch {
+        if (isMounted) {
+          setLatestUpgradeRequest(null);
+        }
+      }
+    };
+
+    loadLatestUpgradeRequest();
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, currentRole]);
 
   if (!isOpen) return null;
 
@@ -597,28 +645,39 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
                     </div>
 
                     {/* Attendee Upgrade to Organizer/Vendor Banner */}
-                    <div className="mt-4 p-4 rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-blue-50 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="space-y-0.5">
-                        <div className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
-                          <Sparkles className="w-4 h-4 text-indigo-600" />
-                          Nâng cấp lên Nhà tổ chức / Đối tác Vendor
+                    {(() => {
+                      const upgradeBanner =
+                        UPGRADE_BANNER_BY_STATUS[latestUpgradeRequest?.status] || DEFAULT_UPGRADE_BANNER;
+                      const upgradeSubtitle =
+                        latestUpgradeRequest?.status === 'REJECTED' && latestUpgradeRequest?.adminNote?.trim()
+                          ? `Lý do: ${latestUpgradeRequest.adminNote.trim()}`
+                          : 'Tạo sự kiện, phát hành vé hoặc mở bán dịch vụ trên Marketplace';
+
+                      return (
+                        <div className="mt-4 p-4 rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-blue-50 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <div className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                              <Sparkles className="w-4 h-4 text-indigo-600" />
+                              {upgradeBanner.title}
+                            </div>
+                            <p className="text-[11px] text-indigo-700">
+                              {upgradeSubtitle}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              navigate('/attendee/settings?tab=upgrade');
+                            }}
+                            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition shadow-sm whitespace-nowrap cursor-pointer flex items-center gap-1 self-start sm:self-auto"
+                          >
+                            <span>{upgradeBanner.buttonLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-                        <p className="text-[11px] text-indigo-700">
-                          Tạo sự kiện, phát hành vé hoặc mở bán dịch vụ trên Marketplace
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          navigate('/attendee/settings?tab=upgrade');
-                        }}
-                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition shadow-sm whitespace-nowrap cursor-pointer flex items-center gap-1 self-start sm:self-auto"
-                      >
-                        <span>Nâng cấp ngay</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                      );
+                    })()}
                   </>
                 )}
               </>
