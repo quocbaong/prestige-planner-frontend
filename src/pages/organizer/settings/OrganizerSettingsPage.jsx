@@ -15,12 +15,14 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  CheckCircle2
+  CheckCircle2,
+  UserMinus
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
 import { userService } from '@/services/core/userService';
 import { authService } from '@/services/core/authService';
+import RoleRevocationSection from '@/components/settings/RoleRevocationSection';
 
 const navTabs = [
   { id: 'profile', label: 'Hồ sơ đơn vị tổ chức', icon: Building2 },
@@ -28,6 +30,7 @@ const navTabs = [
   { id: 'ticketing', label: 'Chính sách Vé & Bán vé', icon: Ticket },
   { id: 'security', label: 'Bảo mật & Mật khẩu', icon: ShieldCheck },
   { id: 'notifications', label: 'Cài đặt thông báo', icon: Bell },
+  { id: 'revocation', label: 'Từ bỏ vai trò', icon: UserMinus },
 ];
 
 export const VIETNAM_BANKS = [
@@ -260,15 +263,17 @@ const OrganizerSettingsPage = () => {
               Quản lý hồ sơ thương hiệu, tài khoản nhận tiền vé, chính sách phát hành vé và bảo mật.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSave}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 transition cursor-pointer"
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-          </button>
+          {activeTab !== 'revocation' && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 transition cursor-pointer"
+            >
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+            </button>
+          )}
         </div>
 
         {/* Content Layout */}
@@ -297,6 +302,9 @@ const OrganizerSettingsPage = () => {
 
           {/* Form Content */}
           <div className="lg:col-span-3 bg-white rounded-[28px] border border-slate-200/80 p-6 sm:p-8 shadow-sm">
+            {activeTab === 'revocation' ? (
+              <RoleRevocationSection roleLabel="Nhà tổ chức (ORGANIZER)" />
+            ) : (
             <form onSubmit={handleSave} className="space-y-6">
               {/* TAB 1: PROFILE */}
               {activeTab === 'profile' && (
@@ -637,6 +645,7 @@ const OrganizerSettingsPage = () => {
                 </div>
               )}
             </form>
+            )}
           </div>
         </div>
       </div>

@@ -296,7 +296,7 @@ const LoginPage = () => {
               to="/signup"
               className="font-bold text-indigo-600 hover:text-indigo-800 underline underline-offset-4 decoration-1 decoration-indigo-200 hover:decoration-indigo-600 transition-all cursor-pointer"
             >
-              Tạo tài khoản tổ chức sự kiện
+              Tạo tài khoản
             </Link>
           </p>
         </div>

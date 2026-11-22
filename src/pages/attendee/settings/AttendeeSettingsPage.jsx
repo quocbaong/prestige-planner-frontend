@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   User,
@@ -31,18 +31,21 @@ import {
   UploadCloud,
   Globe,
   ArrowRight,
-  RotateCcw,
   Check,
   X,
   ExternalLink,
   Award,
   Crown,
   Info,
-  Loader2
+  Loader2,
+  LogOut
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
 import { authService } from '@/services/core/authService';
+import { upgradeRequestService } from '@/services/core/upgradeRequestService';
+import { registrationService } from '@/services/attendee/registrationService';
+import { validateUpgradeForm, validateKycFile } from '@/services/core/upgradeRequestValidation';
 
 const navTabs = [
   { id: 'profile', label: 'Hồ sơ cá nhân & Sở thích', icon: User },
@@ -64,8 +67,57 @@ const EVENT_CATEGORIES = [
   'Giao lưu cộng đồng & Networking'
 ];
 
+const INITIAL_UPGRADE_FORM = {
+  targetRole: 'ORGANIZER',
+  entityType: 'BUSINESS',
+  legalName: '',
+  taxCode: '',
+  representativeName: '',
+  phone: '',
+  address: '',
+  portfolioUrl: '',
+  capability: '',
+  bankName: '',
+  bankAccountNumber: '',
+};
+
+const computeBankAccountName = (entityType, legalName, representativeName) => {
+  if (entityType === 'HOUSEHOLD') {
+    return (legalName || representativeName || '').trim().toUpperCase();
+  }
+  return (legalName || '').trim().toUpperCase();
+};
+
+const getApiErrorMessage = (error, fallback) =>
+  error?.apiError?.message || error?.response?.data?.message || error?.message || fallback;
+
+const getFavoritesCount = () => {
+  try {
+    const raw = localStorage.getItem('favorites');
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
+};
+
+const populateFormFromRequest = (req) => ({
+  targetRole: req?.targetRole || 'ORGANIZER',
+  entityType: req?.entityType || 'BUSINESS',
+  legalName: req?.legalName || '',
+  taxCode: req?.taxCode || '',
+  representativeName: req?.representativeName || '',
+  phone: req?.phone || '',
+  address: req?.address || '',
+  portfolioUrl: req?.portfolioUrl || '',
+  capability: req?.capability || '',
+  bankName: req?.bankName || '',
+  bankAccountNumber: req?.bankAccountNumber || '',
+});
+
 const AttendeeSettingsPage = () => {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -105,198 +157,186 @@ const AttendeeSettingsPage = () => {
         : []
   });
 
-  // State - Upgrade Role Request
-  const UPGRADE_STORAGE_KEY = `prestige_upgrade_request_${user?.id || user?.email || 'attendee'}`;
-  const [selectedUpgradeRole, setSelectedUpgradeRole] = useState('ORGANIZER');
-  const [isEditingUpgrade, setIsEditingUpgrade] = useState(false);
-  const [isSubmittingUpgrade, setIsSubmittingUpgrade] = useState(false);
+  // State - Header stats
+  const [ownedTicketsCount, setOwnedTicketsCount] = useState('');
+  const [favoritesCount] = useState(getFavoritesCount);
 
-  const [upgradeRequest, setUpgradeRequest] = useState(() => {
-    try {
-      const saved = localStorage.getItem(UPGRADE_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : null;
-    } catch (e) {
-      return null;
-    }
-  });
-
-  const [upgradeForm, setUpgradeForm] = useState({
-    // Entity Type: 'BUSINESS' | 'HOUSEHOLD' | 'INDIVIDUAL'
-    entityType: 'BUSINESS',
-    organizationName: '',
-    taxCode: '',
-    representativeName: user?.fullName || '',
-    phone: user?.phone || '',
-    email: user?.email || '',
-    address: user?.address || '',
-    website: '',
-    // Payout Bank Account Details
-    bankName: 'Vietcombank - Ngân hàng Ngoại Thương Việt Nam',
-    bankAccountNumber: '1028999888',
-    // Domain & Experience
-    eventScale: '100 - 500 khách',
-    eventCategories: ['Hội thảo chuyên ngành & Tech Summit', 'Âm nhạc & Hòa nhạc'],
-    experienceDescription: '',
-    vendorCategory: 'Âm thanh - Ánh sáng & Sân khấu',
-    serviceArea: 'TP. Hồ Chí Minh & Khu vực lân cận',
-    priceRange: '5.000.000đ - 50.000.000đ',
-    portfolioUrl: '',
-    equipmentList: '',
-    documentFileName: 'Giay_Phep_DKKD_Ho_So_Nang_Luc.pdf'
-  });
-
-  // Pre-fill representative info from user profile
   useEffect(() => {
-    if (user) {
-      setUpgradeForm((prev) => ({
-        ...prev,
-        representativeName: user.fullName || prev.representativeName,
-        phone: user.phone || prev.phone,
-        email: user.email || prev.email,
-        address: user.address || prev.address,
-      }));
+    let isMounted = true;
+    const loadOwnedTickets = async () => {
+      try {
+        const response = await registrationService.getMyRegistrations();
+        const regs = Array.isArray(response?.data) ? response.data : [];
+        let ticketsCount = 0;
+        regs.forEach((reg) => {
+          if (reg.status === 'CONFIRMED' && reg.tickets) {
+            ticketsCount += reg.tickets.length;
+          }
+        });
+        if (isMounted) {
+          setOwnedTicketsCount(ticketsCount);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setOwnedTicketsCount('');
+          toast.error(getApiErrorMessage(error, 'Không thể tải số lượng vé đã sở hữu.'));
+        }
+      }
+    };
+    loadOwnedTickets();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // State - Upgrade Role Request
+  const [upgradeRequest, setUpgradeRequest] = useState(null);
+  const [isLoadingUpgrade, setIsLoadingUpgrade] = useState(true);
+  const [upgradeLoadError, setUpgradeLoadError] = useState('');
+  const [isEditingUpgrade, setIsEditingUpgrade] = useState(false);
+  const [isResubmittingUpgrade, setIsResubmittingUpgrade] = useState(false);
+  const [isSubmittingUpgrade, setIsSubmittingUpgrade] = useState(false);
+  const [isWithdrawingUpgrade, setIsWithdrawingUpgrade] = useState(false);
+  const [upgradeForm, setUpgradeForm] = useState(INITIAL_UPGRADE_FORM);
+  const [selectedKycFile, setSelectedKycFile] = useState(null);
+  const [upgradeFieldErrors, setUpgradeFieldErrors] = useState({});
+  const [upgradeSubmitError, setUpgradeSubmitError] = useState('');
+
+  const loadLatestUpgradeRequest = useCallback(async () => {
+    setIsLoadingUpgrade(true);
+    setUpgradeLoadError('');
+    try {
+      const latest = await upgradeRequestService.getMyLatestUpgradeRequest();
+      setUpgradeRequest(latest);
+    } catch (error) {
+      setUpgradeLoadError(getApiErrorMessage(error, 'Không thể tải thông tin hồ sơ nâng cấp.'));
+    } finally {
+      setIsLoadingUpgrade(false);
     }
-  }, [user]);
+  }, []);
+
+  useEffect(() => {
+    loadLatestUpgradeRequest();
+  }, [loadLatestUpgradeRequest]);
 
   // Upgrade handlers
   const handleStartEdit = () => {
-    if (upgradeRequest?.formData) {
-      setUpgradeForm(upgradeRequest.formData);
-      setSelectedUpgradeRole(upgradeRequest.targetRole || 'ORGANIZER');
-    }
+    if (!upgradeRequest) return;
+    setUpgradeForm(populateFormFromRequest(upgradeRequest));
+    setSelectedKycFile(null);
+    setUpgradeFieldErrors({});
+    setUpgradeSubmitError('');
+    setIsResubmittingUpgrade(false);
     setIsEditingUpgrade(true);
   };
 
-  const handleSubmitUpgrade = (e) => {
+  const handleStartResubmit = () => {
+    setUpgradeForm(upgradeRequest ? populateFormFromRequest(upgradeRequest) : INITIAL_UPGRADE_FORM);
+    setSelectedKycFile(null);
+    setUpgradeFieldErrors({});
+    setUpgradeSubmitError('');
+    setIsEditingUpgrade(false);
+    setIsResubmittingUpgrade(true);
+  };
+
+  const handleSubmitUpgrade = async (e) => {
     e.preventDefault();
+    if (isSubmittingUpgrade) return;
 
-    // Validation according to entity type
-    if (upgradeForm.entityType === 'BUSINESS') {
-      if (!upgradeForm.organizationName.trim()) {
-        toast.error('Vui lòng nhập tên Doanh nghiệp / Công ty theo GPKD!');
-        return;
-      }
-      if (!upgradeForm.taxCode.trim()) {
-        toast.error('Doanh nghiệp bắt buộc phải có Mã số thuế (MST)!');
-        return;
-      }
-      if (!upgradeForm.representativeName.trim()) {
-        toast.error('Vui lòng nhập tên người đại diện pháp luật!');
-        return;
-      }
-    } else if (upgradeForm.entityType === 'HOUSEHOLD') {
-      if (!upgradeForm.organizationName.trim()) {
-        toast.error('Vui lòng nhập tên Hộ kinh doanh cá thể!');
-        return;
-      }
-      if (!upgradeForm.representativeName.trim()) {
-        toast.error('Vui lòng nhập tên chủ Hộ kinh doanh!');
-        return;
-      }
-    } else {
-      // INDIVIDUAL
-      if (!upgradeForm.representativeName.trim()) {
-        toast.error('Vui lòng nhập họ và tên cá nhân!');
-        return;
-      }
+    const bankAccountName = computeBankAccountName(
+      upgradeForm.entityType,
+      upgradeForm.legalName,
+      upgradeForm.representativeName
+    );
+    const payload = {
+      targetRole: upgradeForm.targetRole,
+      entityType: upgradeForm.entityType,
+      legalName: upgradeForm.legalName.trim(),
+      taxCode: upgradeForm.entityType === 'INDIVIDUAL' ? '' : upgradeForm.taxCode.trim(),
+      representativeName: upgradeForm.representativeName.trim(),
+      phone: upgradeForm.phone.trim(),
+      address: upgradeForm.address.trim(),
+      portfolioUrl: upgradeForm.portfolioUrl.trim(),
+      capability: upgradeForm.capability.trim(),
+      bankName: upgradeForm.bankName.trim(),
+      bankAccountNumber: upgradeForm.bankAccountNumber.trim(),
+      bankAccountName,
+    };
+
+    const formValidation = validateUpgradeForm(payload);
+    const fileValidation = validateKycFile(selectedKycFile, { required: !isEditingUpgrade });
+    const nextErrors = { ...formValidation.errors };
+    if (!fileValidation.valid && fileValidation.error) {
+      nextErrors.document = fileValidation.error;
     }
 
-    if (!upgradeForm.phone.trim()) {
-      toast.error('Vui lòng nhập số điện thoại liên hệ!');
-      return;
-    }
-    if (!upgradeForm.bankAccountNumber.trim()) {
-      toast.error('Vui lòng nhập số tài khoản ngân hàng để nhận giải ngân!');
-      return;
-    }
-    if (!upgradeForm.experienceDescription.trim()) {
-      toast.error('Vui lòng nhập mô tả năng lực & kinh nghiệm hoạt động!');
+    setUpgradeFieldErrors(nextErrors);
+    setUpgradeSubmitError('');
+
+    if (!formValidation.valid || !fileValidation.valid) {
+      const firstError = Object.values(nextErrors)[0] || 'Vui lòng kiểm tra lại thông tin hồ sơ.';
+      toast.error(firstError);
       return;
     }
 
     setIsSubmittingUpgrade(true);
+    try {
+      const saved = isEditingUpgrade && upgradeRequest?.id
+        ? await upgradeRequestService.updateUpgradeRequest(upgradeRequest.id, payload, selectedKycFile)
+        : await upgradeRequestService.submitUpgradeRequest(payload, selectedKycFile);
 
-    setTimeout(() => {
-      // Compute effective bank account name
-      const effectiveAccountName =
-        upgradeForm.entityType === 'BUSINESS'
-          ? upgradeForm.organizationName.toUpperCase()
-          : upgradeForm.entityType === 'HOUSEHOLD'
-          ? (upgradeForm.organizationName || upgradeForm.representativeName).toUpperCase()
-          : upgradeForm.representativeName.toUpperCase();
-
-      const requestData = {
-        id: upgradeRequest?.id || 'REQ-' + Math.floor(100000 + Math.random() * 900000),
-        userId: user?.id || 'att-01',
-        userName: user?.fullName || 'Người tham gia',
-        userEmail: user?.email || 'attendee@prestigeplanner.com',
-        targetRole: selectedUpgradeRole,
-        entityType: upgradeForm.entityType,
-        status: 'PENDING',
-        submittedAt: upgradeRequest?.submittedAt || new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        formData: {
-          ...upgradeForm,
-          targetRole: selectedUpgradeRole,
-          bankAccountName: effectiveAccountName
-        },
-        adminNote: 'Hồ sơ đã được tiếp nhận. Ban Quản Trị đang đối soát thông tin pháp lý và tài khoản ngân hàng giải ngân.'
-      };
-
-      try {
-        localStorage.setItem(UPGRADE_STORAGE_KEY, JSON.stringify(requestData));
-        setUpgradeRequest(requestData);
-        setIsEditingUpgrade(false);
-        toast.success(
-          `Đã gửi hồ sơ nâng cấp vai trò ${
-            selectedUpgradeRole === 'ORGANIZER' ? 'Nhà tổ chức' : 'Nhà cung cấp'
-          } (${upgradeForm.entityType === 'BUSINESS' ? 'Doanh nghiệp' : upgradeForm.entityType === 'HOUSEHOLD' ? 'Hộ kinh doanh' : 'Cá nhân'})! Admin sẽ xem xét và phản hồi trong 24h - 48h.`
-        );
-      } catch (err) {
-        console.error(err);
-        toast.error('Có lỗi xảy ra khi lưu yêu cầu.');
-      } finally {
-        setIsSubmittingUpgrade(false);
-      }
-    }, 600);
-  };
-
-  const handleCancelUpgrade = () => {
-    if (window.confirm('Bạn có chắc chắn muốn hủy hồ sơ yêu cầu nâng cấp này không?')) {
-      localStorage.removeItem(UPGRADE_STORAGE_KEY);
-      setUpgradeRequest(null);
+      setUpgradeRequest(saved);
       setIsEditingUpgrade(false);
-      toast.success('Đã hủy hồ sơ yêu cầu nâng cấp.');
+      setIsResubmittingUpgrade(false);
+      setSelectedKycFile(null);
+      setUpgradeFieldErrors({});
+      toast.success(
+        isEditingUpgrade
+          ? 'Đã cập nhật hồ sơ nâng cấp vai trò thành công!'
+          : `Đã gửi hồ sơ nâng cấp vai trò ${
+              payload.targetRole === 'ORGANIZER' ? 'Nhà tổ chức' : 'Nhà cung cấp'
+            }! Ban Quản Trị sẽ xem xét và phản hồi.`
+      );
+    } catch (error) {
+      const msg = getApiErrorMessage(error, 'Có lỗi xảy ra khi gửi hồ sơ nâng cấp.');
+      setUpgradeSubmitError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmittingUpgrade(false);
     }
   };
 
-  const handleDemoAdminApprove = () => {
-    if (!upgradeRequest) return;
-    const target = upgradeRequest.targetRole;
-    const approved = {
-      ...upgradeRequest,
-      status: 'APPROVED',
-      approvedAt: new Date().toISOString(),
-      adminNote: `Ban Quản Trị Prestige Planner đã thẩm định và phê duyệt quyền ${
-        target === 'ORGANIZER' ? 'Nhà tổ chức sự kiện' : 'Nhà cung cấp dịch vụ'
-      } thành công!`
-    };
-    localStorage.setItem(UPGRADE_STORAGE_KEY, JSON.stringify(approved));
-    setUpgradeRequest(approved);
-    if (updateUser) {
-      updateUser({ ...user, role: target });
+  const handleWithdrawUpgrade = async () => {
+    if (!upgradeRequest?.id || isWithdrawingUpgrade) return;
+    if (!window.confirm('Bạn có chắc chắn muốn rút hồ sơ yêu cầu nâng cấp này không?')) {
+      return;
     }
-    toast.success(`[Demo Admin] Đã phê duyệt cấp quyền ${target} cho tài khoản!`);
+    setIsWithdrawingUpgrade(true);
+    setUpgradeSubmitError('');
+    try {
+      await upgradeRequestService.withdrawUpgradeRequest(upgradeRequest.id);
+      setIsEditingUpgrade(false);
+      setIsResubmittingUpgrade(false);
+      setUpgradeForm(INITIAL_UPGRADE_FORM);
+      setSelectedKycFile(null);
+      setUpgradeFieldErrors({});
+      toast.success('Đã rút hồ sơ yêu cầu nâng cấp.');
+      await loadLatestUpgradeRequest();
+    } catch (error) {
+      const msg = getApiErrorMessage(error, 'Không thể rút hồ sơ yêu cầu nâng cấp.');
+      setUpgradeSubmitError(msg);
+      toast.error(msg);
+    } finally {
+      setIsWithdrawingUpgrade(false);
+    }
   };
 
-  const handleResetUpgrade = () => {
-    localStorage.removeItem(UPGRADE_STORAGE_KEY);
-    setUpgradeRequest(null);
-    setIsEditingUpgrade(false);
-    if (updateUser) {
-      updateUser({ ...user, role: 'ATTENDEE' });
+  const handleReloginAfterApproval = async () => {
+    try {
+      await logout();
+    } finally {
+      navigate('/login');
     }
-    toast.success('Đã hoàn tác về tài khoản Khách tham dự mặc định.');
   };
 
   // Đồng bộ khi user thay đổi
@@ -466,11 +506,11 @@ const AttendeeSettingsPage = () => {
 
             <div className="flex items-center gap-3">
               <div className="rounded-2xl bg-white/10 px-4 py-2.5 backdrop-blur-md border border-white/10 text-center">
-                <span className="block text-xl font-black text-white">5</span>
+                <span className="block text-xl font-black text-white">{ownedTicketsCount}</span>
                 <span className="block text-[11px] text-indigo-100 font-medium">Vé đã sở hữu</span>
               </div>
               <div className="rounded-2xl bg-white/10 px-4 py-2.5 backdrop-blur-md border border-white/10 text-center">
-                <span className="block text-xl font-black text-white">12</span>
+                <span className="block text-xl font-black text-white">{favoritesCount}</span>
                 <span className="block text-[11px] text-indigo-100 font-medium">Đã quan tâm</span>
               </div>
             </div>
@@ -706,7 +746,29 @@ const AttendeeSettingsPage = () => {
           {/* TAB 2: Upgrade to Organizer or Vendor */}
           {activeTab === 'upgrade' && (
             <div className="space-y-6 animate-fade-in">
-              {upgradeRequest && !isEditingUpgrade ? (
+              {isLoadingUpgrade ? (
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-10 shadow-sm flex flex-col items-center justify-center gap-3 text-slate-500">
+                  <Loader2 className="w-7 h-7 animate-spin text-indigo-600" />
+                  <p className="text-sm font-medium">Đang tải thông tin hồ sơ nâng cấp...</p>
+                </div>
+              ) : upgradeLoadError ? (
+                <div className="bg-white rounded-2xl border border-rose-200 p-6 shadow-sm space-y-4">
+                  <div className="flex items-start gap-3 text-rose-800">
+                    <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold">Không thể tải hồ sơ nâng cấp</h3>
+                      <p className="text-xs text-rose-700">{upgradeLoadError}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadLatestUpgradeRequest}
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              ) : upgradeRequest && upgradeRequest.status !== 'WITHDRAWN' && !isEditingUpgrade && !isResubmittingUpgrade ? (
                 /* STATUS DASHBOARD FOR SUBMITTED REQUEST */
                 <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
@@ -717,7 +779,10 @@ const AttendeeSettingsPage = () => {
                         </h3>
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Mã hồ sơ: <span className="font-mono font-bold text-slate-700">{upgradeRequest.id}</span> • Ngày gửi: {new Date(upgradeRequest.submittedAt).toLocaleString('vi-VN')}
+                        Mã hồ sơ: <span className="font-mono font-bold text-slate-700">{upgradeRequest.id}</span>
+                        {upgradeRequest.createdAt && (
+                          <> • Ngày gửi: {new Date(upgradeRequest.createdAt).toLocaleString('vi-VN')}</>
+                        )}
                       </p>
                     </div>
 
@@ -726,6 +791,12 @@ const AttendeeSettingsPage = () => {
                         <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 shadow-sm">
                           <Clock className="w-4 h-4 text-amber-600 animate-spin" />
                           Đang chờ Ban Quản Trị thẩm định
+                        </span>
+                      )}
+                      {upgradeRequest.status === 'APPROVING' && (
+                        <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-sm">
+                          <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
+                          Đang xử lý
                         </span>
                       )}
                       {upgradeRequest.status === 'APPROVED' && (
@@ -770,7 +841,7 @@ const AttendeeSettingsPage = () => {
                             ? 'bg-rose-500 text-white'
                             : 'bg-amber-500 text-white animate-pulse shadow-sm shadow-amber-500/20'
                         }`}>
-                          {upgradeRequest.status === 'APPROVED' ? <Check className="w-4 h-4" /> : '2'}
+                          {upgradeRequest.status === 'APPROVED' ? <Check className="w-4 h-4" /> : upgradeRequest.status === 'REJECTED' ? <X className="w-4 h-4" /> : '2'}
                         </div>
                         <div className="space-y-0.5">
                           <p className="text-xs font-bold text-slate-800">2. Admin thẩm định</p>
@@ -782,7 +853,7 @@ const AttendeeSettingsPage = () => {
                               ? 'text-rose-600'
                               : 'text-amber-600'
                           }`}>
-                            {upgradeRequest.status === 'APPROVED' ? 'Đã duyệt' : upgradeRequest.status === 'REJECTED' ? 'Không đạt' : 'Đang xử lý (24h - 48h)'}
+                            {upgradeRequest.status === 'APPROVED' ? 'Đã duyệt' : upgradeRequest.status === 'REJECTED' ? 'Không đạt' : 'Đang xử lý'}
                           </span>
                         </div>
                       </div>
@@ -811,7 +882,7 @@ const AttendeeSettingsPage = () => {
                     </div>
                   </div>
 
-                  {/* Admin note message box */}
+                  {/* Status / Admin note message box */}
                   <div className={`p-4 rounded-2xl border flex items-start gap-3 ${
                     upgradeRequest.status === 'APPROVED'
                       ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
@@ -821,10 +892,29 @@ const AttendeeSettingsPage = () => {
                   }`}>
                     <Info className="w-5 h-5 shrink-0 mt-0.5 text-current opacity-80" />
                     <div className="space-y-1 text-xs">
-                      <span className="font-bold block">Thông báo từ Ban Quản Trị Hệ Thống:</span>
-                      <p className="leading-relaxed opacity-90">{upgradeRequest.adminNote}</p>
+                      <span className="font-bold block">
+                        {upgradeRequest.status === 'APPROVED'
+                          ? 'Hồ sơ đã được phê duyệt — Cần đăng nhập lại:'
+                          : upgradeRequest.status === 'REJECTED'
+                          ? 'Lý do từ chối từ Ban Quản Trị:'
+                          : 'Thông báo từ Ban Quản Trị Hệ Thống:'}
+                      </span>
+                      <p className="leading-relaxed opacity-90">
+                        {upgradeRequest.status === 'APPROVED'
+                          ? 'Tài khoản của bạn đã được cấp quyền mới và các phiên đăng nhập trước đó đã bị thu hồi. Vui lòng đăng nhập lại để sử dụng đầy đủ tính năng của vai trò mới.'
+                          : upgradeRequest.status === 'REJECTED'
+                          ? (upgradeRequest.adminNote || 'Hồ sơ chưa đạt yêu cầu. Vui lòng kiểm tra lại thông tin và nộp hồ sơ mới.')
+                          : (upgradeRequest.adminNote || 'Hồ sơ đã được tiếp nhận. Ban Quản Trị đang đối soát thông tin pháp lý và tài khoản ngân hàng giải ngân.')}
+                      </p>
                     </div>
                   </div>
+
+                  {upgradeSubmitError && (
+                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <span>{upgradeSubmitError}</span>
+                    </div>
+                  )}
 
                   {/* Submitted Information Summary */}
                   <div className="space-y-3">
@@ -832,44 +922,59 @@ const AttendeeSettingsPage = () => {
                       Chi tiết hồ sơ đăng ký
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
                         <span className="text-slate-500">Tư cách pháp lý:</span>
                         <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">
                           {upgradeRequest.entityType === 'BUSINESS'
-                            ? '🏢 Doanh nghiệp / Công ty (TNHH/CP)'
+                            ? '🏢 Doanh nghiệp / Công ty'
                             : upgradeRequest.entityType === 'HOUSEHOLD'
                             ? '🏪 Hộ kinh doanh cá thể'
                             : '👤 Cá nhân / Freelancer / CLB'}
                         </span>
                       </div>
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
                         <span className="text-slate-500">
                           {upgradeRequest.entityType === 'BUSINESS' ? 'Tên Công ty:' : upgradeRequest.entityType === 'HOUSEHOLD' ? 'Tên Hộ kinh doanh:' : 'Họ và tên cá nhân:'}
                         </span>
                         <span className="font-bold text-slate-800 truncate max-w-[190px]">
-                          {upgradeRequest.formData?.organizationName || upgradeRequest.formData?.representativeName}
+                          {upgradeRequest.legalName}
                         </span>
                       </div>
                       {upgradeRequest.entityType !== 'INDIVIDUAL' && (
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
                           <span className="text-slate-500">Mã số thuế (MST):</span>
-                          <span className="font-mono font-bold text-slate-800">{upgradeRequest.formData?.taxCode || 'Chưa cung cấp'}</span>
+                          <span className="font-mono font-bold text-slate-800">{upgradeRequest.taxCode || 'Chưa cung cấp'}</span>
                         </div>
                       )}
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                        <span className="text-slate-500">
-                          {upgradeRequest.entityType === 'BUSINESS' ? 'Người đại diện pháp luật:' : upgradeRequest.entityType === 'HOUSEHOLD' ? 'Chủ hộ kinh doanh:' : 'Người liên hệ:'}
-                        </span>
-                        <span className="font-bold text-slate-800">{upgradeRequest.formData?.representativeName}</span>
-                      </div>
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                      {upgradeRequest.representativeName && (
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                          <span className="text-slate-500">
+                            {upgradeRequest.entityType === 'BUSINESS' ? 'Người đại diện pháp luật:' : upgradeRequest.entityType === 'HOUSEHOLD' ? 'Chủ hộ kinh doanh:' : 'Người liên hệ:'}
+                          </span>
+                          <span className="font-bold text-slate-800">{upgradeRequest.representativeName}</span>
+                        </div>
+                      )}
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
                         <span className="text-slate-500">Số điện thoại:</span>
-                        <span className="font-mono font-bold text-slate-800">{upgradeRequest.formData?.phone}</span>
+                        <span className="font-mono font-bold text-slate-800">{upgradeRequest.phone}</span>
                       </div>
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                        <span className="text-slate-500">Email làm việc:</span>
-                        <span className="font-bold text-slate-800">{upgradeRequest.formData?.email}</span>
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                        <span className="text-slate-500">Địa chỉ:</span>
+                        <span className="font-bold text-slate-800 truncate max-w-[190px]">{upgradeRequest.address}</span>
                       </div>
+                      {upgradeRequest.portfolioUrl && (
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2 sm:col-span-2">
+                          <span className="text-slate-500">Website / Portfolio:</span>
+                          <a
+                            href={upgradeRequest.portfolioUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-bold text-indigo-600 hover:underline truncate max-w-[300px]"
+                          >
+                            {upgradeRequest.portfolioUrl}
+                          </a>
+                        </div>
+                      )}
                     </div>
 
                     {/* Bank Payout Account Summary Box */}
@@ -890,64 +995,43 @@ const AttendeeSettingsPage = () => {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-blue-950">
                         <div>
                           <span className="text-blue-700 block text-[10px]">Ngân hàng:</span>
-                          <span className="font-bold">{upgradeRequest.formData?.bankName || 'Vietcombank'}</span>
+                          <span className="font-bold">{upgradeRequest.bankName}</span>
                         </div>
                         <div>
                           <span className="text-blue-700 block text-[10px]">Số tài khoản:</span>
-                          <span className="font-mono font-bold">{upgradeRequest.formData?.bankAccountNumber || 'Chưa cập nhật'}</span>
+                          <span className="font-mono font-bold">{upgradeRequest.bankAccountNumber}</span>
                         </div>
                         <div>
                           <span className="text-blue-700 block text-[10px]">Tên chủ tài khoản:</span>
-                          <span className="font-bold uppercase">{upgradeRequest.formData?.bankAccountName || upgradeRequest.formData?.organizationName || upgradeRequest.formData?.representativeName}</span>
+                          <span className="font-bold uppercase">{upgradeRequest.bankAccountName}</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
-                      <span className="text-slate-500 font-bold block">
-                        {upgradeRequest.targetRole === 'ORGANIZER' ? 'Năng lực tổ chức & Kinh nghiệm:' : 'Năng lực thiết bị & Dịch vụ:'}
-                      </span>
-                      <p className="text-slate-700 leading-relaxed italic">
-                        "{upgradeRequest.formData?.experienceDescription}"
-                      </p>
-                    </div>
+                    {upgradeRequest.capability && (
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
+                        <span className="text-slate-500 font-bold block">
+                          {upgradeRequest.targetRole === 'ORGANIZER' ? 'Năng lực tổ chức & Kinh nghiệm:' : 'Năng lực thiết bị & Dịch vụ:'}
+                        </span>
+                        <p className="text-slate-700 leading-relaxed italic">
+                          "{upgradeRequest.capability}"
+                        </p>
+                      </div>
+                    )}
 
-                    {upgradeRequest.formData?.documentFileName && (
+                    {upgradeRequest.documentName && (
                       <div className="p-3 rounded-xl bg-indigo-50/50 border border-indigo-100 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2 text-indigo-900">
-                          <FileText className="w-4 h-4 text-indigo-600" />
-                          <span className="font-medium">Tài liệu đính kèm:</span>
-                          <span className="font-bold font-mono">{upgradeRequest.formData.documentFileName}</span>
+                        <div className="flex items-center gap-2 text-indigo-900 min-w-0">
+                          <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
+                          <span className="font-medium shrink-0">Tài liệu đính kèm:</span>
+                          <span className="font-bold font-mono truncate">{upgradeRequest.documentName}</span>
                         </div>
-                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 shrink-0">
                           Đã tải lên
                         </span>
                       </div>
                     )}
                   </div>
-
-                  {/* Demo Fast-Approval Box for Presentation */}
-                  {upgradeRequest.status === 'PENDING' && (
-                    <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-inner">
-                      <div className="space-y-0.5">
-                        <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
-                          <Sparkles className="w-4 h-4 text-indigo-600" />
-                          Chế độ Trình diễn / Chấm đồ án KLTN:
-                        </span>
-                        <p className="text-[11px] text-indigo-700">
-                          Thử nghiệm quy trình Admin phê duyệt hồ sơ trực tiếp mà không cần chuyển tài khoản.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleDemoAdminApprove}
-                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition shadow-md whitespace-nowrap cursor-pointer flex items-center gap-1.5 shrink-0"
-                      >
-                        <Check className="w-4 h-4" />
-                        <span>⚡ Admin phê duyệt ngay (Demo)</span>
-                      </button>
-                    </div>
-                  )}
 
                   {/* Action Buttons */}
                   <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100">
@@ -959,26 +1043,26 @@ const AttendeeSettingsPage = () => {
                             onClick={handleStartEdit}
                             className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold transition cursor-pointer"
                           >
-                            Chỉnh sửa hồ sơ
+                            Sửa hồ sơ
                           </button>
                           <button
                             type="button"
-                            onClick={handleCancelUpgrade}
-                            className="px-4 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold transition cursor-pointer"
+                            onClick={handleWithdrawUpgrade}
+                            disabled={isWithdrawingUpgrade}
+                            className="px-4 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold transition disabled:opacity-50 cursor-pointer"
                           >
-                            Hủy yêu cầu
+                            {isWithdrawingUpgrade ? 'Đang rút hồ sơ...' : 'Rút hồ sơ'}
                           </button>
                         </>
                       )}
-                      {upgradeRequest.status === 'APPROVED' && (
+                      {upgradeRequest.status === 'REJECTED' && (
                         <button
                           type="button"
-                          onClick={handleResetUpgrade}
-                          className="px-3.5 py-2 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 text-xs font-medium transition cursor-pointer flex items-center gap-1"
-                          title="Đặt lại về tài khoản khách tham dự để thử nghiệm lại"
+                          onClick={handleStartResubmit}
+                          className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-md cursor-pointer inline-flex items-center gap-2"
                         >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Thử nghiệm lại từ đầu</span>
+                          <Sparkles className="w-4 h-4" />
+                          <span>Nộp lại hồ sơ</span>
                         </button>
                       )}
                     </div>
@@ -987,20 +1071,11 @@ const AttendeeSettingsPage = () => {
                       {upgradeRequest.status === 'APPROVED' && (
                         <button
                           type="button"
-                          onClick={() => {
-                            if (upgradeRequest.targetRole === 'ORGANIZER') {
-                              navigate('/organizer/dashboard');
-                            } else {
-                              navigate('/vendor/dashboard');
-                            }
-                          }}
+                          onClick={handleReloginAfterApproval}
                           className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-lg shadow-indigo-600/25 flex items-center gap-2 cursor-pointer"
                         >
-                          <Sparkles className="w-4 h-4" />
-                          <span>
-                            Truy cập {upgradeRequest.targetRole === 'ORGANIZER' ? 'Dashboard Nhà tổ chức' : 'Dashboard Vendor'}
-                          </span>
-                          <ArrowRight className="w-4 h-4" />
+                          <LogOut className="w-4 h-4" />
+                          <span>Đăng nhập lại</span>
                         </button>
                       )}
                     </div>
@@ -1011,12 +1086,23 @@ const AttendeeSettingsPage = () => {
                 <form onSubmit={handleSubmitUpgrade} className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-6">
                   <div>
                     <h3 className="text-lg font-bold text-slate-900">
-                      {isEditingUpgrade ? 'Cập nhật Hồ sơ Nâng cấp Tài khoản' : 'Hồ sơ Đăng ký Nâng cấp Vai trò'}
+                      {isEditingUpgrade
+                        ? 'Cập nhật Hồ sơ Nâng cấp Tài khoản'
+                        : isResubmittingUpgrade
+                        ? 'Nộp lại Hồ sơ Nâng cấp Vai trò'
+                        : 'Hồ sơ Đăng ký Nâng cấp Vai trò'}
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
                       Vui lòng chọn vai trò mong muốn và cung cấp thông tin pháp lý / chuyên môn để Ban Quản Trị xem xét và phê duyệt quyền hạn.
                     </p>
                   </div>
+
+                  {upgradeSubmitError && (
+                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <span>{upgradeSubmitError}</span>
+                    </div>
+                  )}
 
                   {/* Step 1: Target Role Selection Cards */}
                   <div>
@@ -1026,14 +1112,14 @@ const AttendeeSettingsPage = () => {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {/* Card A: ORGANIZER */}
                       <div
-                        onClick={() => setSelectedUpgradeRole('ORGANIZER')}
+                        onClick={() => setUpgradeForm((prev) => ({ ...prev, targetRole: 'ORGANIZER' }))}
                         className={`p-5 rounded-2xl border-2 transition-all cursor-pointer relative ${
-                          selectedUpgradeRole === 'ORGANIZER'
+                          upgradeForm.targetRole === 'ORGANIZER'
                             ? 'border-indigo-600 bg-indigo-50/40 ring-4 ring-indigo-500/10 shadow-sm'
                             : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
                         }`}
                       >
-                        {selectedUpgradeRole === 'ORGANIZER' && (
+                        {upgradeForm.targetRole === 'ORGANIZER' && (
                           <div className="absolute top-4 right-4 w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center">
                             <Check className="w-3.5 h-3.5" />
                           </div>
@@ -1060,14 +1146,14 @@ const AttendeeSettingsPage = () => {
 
                       {/* Card B: VENDOR */}
                       <div
-                        onClick={() => setSelectedUpgradeRole('VENDOR')}
+                        onClick={() => setUpgradeForm((prev) => ({ ...prev, targetRole: 'VENDOR' }))}
                         className={`p-5 rounded-2xl border-2 transition-all cursor-pointer relative ${
-                          selectedUpgradeRole === 'VENDOR'
+                          upgradeForm.targetRole === 'VENDOR'
                             ? 'border-indigo-600 bg-indigo-50/40 ring-4 ring-indigo-500/10 shadow-sm'
                             : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
                         }`}
                       >
-                        {selectedUpgradeRole === 'VENDOR' && (
+                        {upgradeForm.targetRole === 'VENDOR' && (
                           <div className="absolute top-4 right-4 w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center">
                             <Check className="w-3.5 h-3.5" />
                           </div>
@@ -1106,13 +1192,7 @@ const AttendeeSettingsPage = () => {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       {/* Option A: BUSINESS */}
                       <div
-                        onClick={() => {
-                          setUpgradeForm(prev => ({
-                            ...prev,
-                            entityType: 'BUSINESS',
-                            documentFileName: 'Giay_Phep_DKKD_Cong_Ty.pdf'
-                          }));
-                        }}
+                        onClick={() => setUpgradeForm((prev) => ({ ...prev, entityType: 'BUSINESS' }))}
                         className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative ${
                           upgradeForm.entityType === 'BUSINESS'
                             ? 'border-indigo-600 bg-indigo-50/40 ring-2 ring-indigo-500/20 shadow-sm'
@@ -1140,13 +1220,7 @@ const AttendeeSettingsPage = () => {
 
                       {/* Option B: HOUSEHOLD */}
                       <div
-                        onClick={() => {
-                          setUpgradeForm(prev => ({
-                            ...prev,
-                            entityType: 'HOUSEHOLD',
-                            documentFileName: 'Giay_Chung_Nhan_Ho_Kinh_Doanh.pdf'
-                          }));
-                        }}
+                        onClick={() => setUpgradeForm((prev) => ({ ...prev, entityType: 'HOUSEHOLD' }))}
                         className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative ${
                           upgradeForm.entityType === 'HOUSEHOLD'
                             ? 'border-indigo-600 bg-indigo-50/40 ring-2 ring-indigo-500/20 shadow-sm'
@@ -1174,13 +1248,7 @@ const AttendeeSettingsPage = () => {
 
                       {/* Option C: INDIVIDUAL */}
                       <div
-                        onClick={() => {
-                          setUpgradeForm(prev => ({
-                            ...prev,
-                            entityType: 'INDIVIDUAL',
-                            documentFileName: 'Ho_So_Nang_Luc_Portfolio_Ca_Nhan.pdf'
-                          }));
-                        }}
+                        onClick={() => setUpgradeForm((prev) => ({ ...prev, entityType: 'INDIVIDUAL', taxCode: '' }))}
                         className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative ${
                           upgradeForm.entityType === 'INDIVIDUAL'
                             ? 'border-indigo-600 bg-indigo-50/40 ring-2 ring-indigo-500/20 shadow-sm'
@@ -1215,14 +1283,14 @@ const AttendeeSettingsPage = () => {
                     </label>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {/* Name field */}
+                      {/* Legal name field */}
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           {upgradeForm.entityType === 'BUSINESS'
                             ? 'Tên Doanh nghiệp / Công ty (theo GPKD) *'
                             : upgradeForm.entityType === 'HOUSEHOLD'
                             ? 'Tên Hộ kinh doanh cá thể *'
-                            : 'Họ và tên cá nhân / Nghệ danh *'}
+                            : 'Họ và tên cá nhân *'}
                         </label>
                         <div className="relative">
                           {upgradeForm.entityType === 'BUSINESS' ? (
@@ -1236,46 +1304,39 @@ const AttendeeSettingsPage = () => {
                             type="text"
                             placeholder={
                               upgradeForm.entityType === 'BUSINESS'
-                                ? "VD: Công ty TNHH Sự Kiện Sài Gòn"
+                                ? 'Nhập tên doanh nghiệp theo GPKD'
                                 : upgradeForm.entityType === 'HOUSEHOLD'
-                                ? "VD: Hộ Kinh Doanh Dịch Vụ Âm Thanh Ánh Sáng Minh Quân"
-                                : "VD: Nguyễn Minh Quân"
+                                ? 'Nhập tên hộ kinh doanh cá thể'
+                                : 'Nhập họ và tên cá nhân'
                             }
-                            value={upgradeForm.organizationName}
-                            onChange={(e) => setUpgradeForm({ ...upgradeForm, organizationName: e.target.value })}
-                            required={upgradeForm.entityType !== 'INDIVIDUAL'}
+                            value={upgradeForm.legalName}
+                            onChange={(e) => setUpgradeForm({ ...upgradeForm, legalName: e.target.value })}
+                            required
                             className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
                           />
                         </div>
+                        {upgradeFieldErrors.legalName && (
+                          <p className="mt-1 text-[11px] text-rose-600">{upgradeFieldErrors.legalName}</p>
+                        )}
                       </div>
 
                       {/* Tax code: only for Business and Household */}
-                      {upgradeForm.entityType !== 'INDIVIDUAL' ? (
+                      {upgradeForm.entityType !== 'INDIVIDUAL' && (
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
                             {upgradeForm.entityType === 'BUSINESS' ? 'Mã số thuế Doanh nghiệp (MST) *' : 'Mã số thuế Hộ KD (10 số) *'}
                           </label>
                           <input
                             type="text"
-                            placeholder="VD: 0318999888"
+                            placeholder="10 chữ số hoặc 10 số - 3 số"
                             value={upgradeForm.taxCode}
                             onChange={(e) => setUpgradeForm({ ...upgradeForm, taxCode: e.target.value })}
                             required
                             className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none font-mono"
                           />
-                        </div>
-                      ) : (
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Mã số định danh / CCCD (Tùy chọn)
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="Không bắt buộc - Có thể bổ sung sau"
-                            value={upgradeForm.taxCode}
-                            onChange={(e) => setUpgradeForm({ ...upgradeForm, taxCode: e.target.value })}
-                            className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none font-mono"
-                          />
+                          {upgradeFieldErrors.taxCode && (
+                            <p className="mt-1 text-[11px] text-rose-600">{upgradeFieldErrors.taxCode}</p>
+                          )}
                         </div>
                       )}
 
@@ -1286,19 +1347,22 @@ const AttendeeSettingsPage = () => {
                             ? 'Người đại diện pháp luật *'
                             : upgradeForm.entityType === 'HOUSEHOLD'
                             ? 'Họ tên Chủ hộ kinh doanh *'
-                            : 'Họ và tên người đại diện liên hệ *'}
+                            : 'Người đại diện liên hệ (Tùy chọn)'}
                         </label>
                         <div className="relative">
                           <User className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                           <input
                             type="text"
-                            placeholder="Nguyễn Văn A"
+                            placeholder="Nhập họ và tên"
                             value={upgradeForm.representativeName}
                             onChange={(e) => setUpgradeForm({ ...upgradeForm, representativeName: e.target.value })}
-                            required
+                            required={upgradeForm.entityType !== 'INDIVIDUAL'}
                             className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
                           />
                         </div>
+                        {upgradeFieldErrors.representativeName && (
+                          <p className="mt-1 text-[11px] text-rose-600">{upgradeFieldErrors.representativeName}</p>
+                        )}
                       </div>
 
                       {/* Phone */}
@@ -1310,35 +1374,20 @@ const AttendeeSettingsPage = () => {
                           <Phone className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                           <input
                             type="text"
-                            placeholder="0908 123 456"
+                            placeholder="Nhập số điện thoại liên hệ"
                             value={upgradeForm.phone}
                             onChange={(e) => setUpgradeForm({ ...upgradeForm, phone: e.target.value })}
                             required
                             className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
                           />
                         </div>
-                      </div>
-
-                      {/* Email */}
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Email làm việc chính thức *
-                        </label>
-                        <div className="relative">
-                          <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                          <input
-                            type="email"
-                            placeholder="contact@company.vn"
-                            value={upgradeForm.email}
-                            onChange={(e) => setUpgradeForm({ ...upgradeForm, email: e.target.value })}
-                            required
-                            className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
-                          />
-                        </div>
+                        {upgradeFieldErrors.phone && (
+                          <p className="mt-1 text-[11px] text-rose-600">{upgradeFieldErrors.phone}</p>
+                        )}
                       </div>
 
                       {/* Address */}
-                      <div>
+                      <div className={upgradeForm.entityType === 'INDIVIDUAL' ? '' : 'sm:col-span-2'}>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           {upgradeForm.entityType === 'BUSINESS' ? 'Địa chỉ trụ sở theo GPKD *' : 'Địa chỉ liên hệ / Hoạt động *'}
                         </label>
@@ -1346,13 +1395,16 @@ const AttendeeSettingsPage = () => {
                           <MapPin className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                           <input
                             type="text"
-                            placeholder="Số nhà, đường, quận/huyện, TP..."
+                            placeholder="Số nhà, đường, quận/huyện, tỉnh/thành phố"
                             value={upgradeForm.address}
                             onChange={(e) => setUpgradeForm({ ...upgradeForm, address: e.target.value })}
                             required
                             className="w-full rounded-xl border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
                           />
                         </div>
+                        {upgradeFieldErrors.address && (
+                          <p className="mt-1 text-[11px] text-rose-600">{upgradeFieldErrors.address}</p>
+                        )}
                       </div>
                     </div>
 
@@ -1365,8 +1417,8 @@ const AttendeeSettingsPage = () => {
                         <input
                           type="url"
                           placeholder="https://"
-                          value={upgradeForm.website}
-                          onChange={(e) => setUpgradeForm({ ...upgradeForm, website: e.target.value })}
+                          value={upgradeForm.portfolioUrl}
+                          onChange={(e) => setUpgradeForm({ ...upgradeForm, portfolioUrl: e.target.value })}
                           className="w-full rounded-lg border border-slate-200 pl-10 pr-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
                         />
                       </div>
@@ -1396,8 +1448,10 @@ const AttendeeSettingsPage = () => {
                         <select
                           value={upgradeForm.bankName}
                           onChange={(e) => setUpgradeForm({ ...upgradeForm, bankName: e.target.value })}
+                          required
                           className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-indigo-600 focus:outline-none bg-white font-medium"
                         >
+                          <option value="">Chọn ngân hàng thụ hưởng</option>
                           <option value="Vietcombank - Ngân hàng Ngoại Thương Việt Nam">Vietcombank (VCB)</option>
                           <option value="Techcombank - Ngân hàng Kỹ Thương Việt Nam">Techcombank (TCB)</option>
                           <option value="MB Bank - Ngân hàng Quân Đội">MB Bank (MB)</option>
@@ -1407,6 +1461,9 @@ const AttendeeSettingsPage = () => {
                           <option value="VPBank - Ngân hàng Việt Nam Thịnh Vượng">VPBank</option>
                           <option value="TPBank - Ngân hàng Tiên Phong">TPBank</option>
                         </select>
+                        {upgradeFieldErrors.bankName && (
+                          <p className="mt-1 text-[11px] text-rose-600">{upgradeFieldErrors.bankName}</p>
+                        )}
                       </div>
 
                       <div>
@@ -1415,12 +1472,15 @@ const AttendeeSettingsPage = () => {
                         </label>
                         <input
                           type="text"
-                          placeholder="VD: 1028999888"
+                          placeholder="Nhập số tài khoản (6-30 chữ số)"
                           value={upgradeForm.bankAccountNumber}
                           onChange={(e) => setUpgradeForm({ ...upgradeForm, bankAccountNumber: e.target.value })}
                           required
                           className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none font-mono font-bold"
                         />
+                        {upgradeFieldErrors.bankAccountNumber && (
+                          <p className="mt-1 text-[11px] text-rose-600">{upgradeFieldErrors.bankAccountNumber}</p>
+                        )}
                       </div>
 
                       <div>
@@ -1431,14 +1491,22 @@ const AttendeeSettingsPage = () => {
                           type="text"
                           disabled
                           value={
-                            upgradeForm.entityType === 'BUSINESS'
-                              ? (upgradeForm.organizationName || 'TÊN CÔNG TY TRÊN GPKD').toUpperCase()
+                            computeBankAccountName(
+                              upgradeForm.entityType,
+                              upgradeForm.legalName,
+                              upgradeForm.representativeName
+                            ) ||
+                            (upgradeForm.entityType === 'BUSINESS'
+                              ? 'TÊN CÔNG TY TRÊN GPKD'
                               : upgradeForm.entityType === 'HOUSEHOLD'
-                              ? (upgradeForm.organizationName || upgradeForm.representativeName || 'TÊN HỘ KINH DOANH').toUpperCase()
-                              : (upgradeForm.representativeName || 'HỌ TÊN CÁ NHÂN CHÍNH CHỦ').toUpperCase()
+                              ? 'TÊN HỘ KINH DOANH'
+                              : 'HỌ TÊN CÁ NHÂN CHÍNH CHỦ')
                           }
                           className="w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-700 cursor-not-allowed"
                         />
+                        {upgradeFieldErrors.bankAccountName && (
+                          <p className="mt-1 text-[11px] text-rose-600">{upgradeFieldErrors.bankAccountName}</p>
+                        )}
                       </div>
                     </div>
 
@@ -1455,8 +1523,8 @@ const AttendeeSettingsPage = () => {
                       <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5 leading-relaxed">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                         <div>
-                          <strong className="block text-emerald-950 font-bold">Giải ngân an toàn qua Tài khoản Cá nhân:</strong>
-                          Dòng tiền bán vé sẽ được giải ngân trực tiếp về tài khoản ngân hàng chính chủ của bạn (tên chủ tài khoản trùng khớp với họ tên cá nhân đăng ký).
+                          <strong className="block text-emerald-950 font-bold">Giải ngân an toàn qua Tài khoản Chính chủ:</strong>
+                          Dòng tiền bán vé và dịch vụ sẽ được giải ngân trực tiếp về tài khoản ngân hàng có tên chủ tài khoản trùng khớp với thông tin pháp lý đã đăng ký.
                         </div>
                       </div>
                     )}
@@ -1468,121 +1536,102 @@ const AttendeeSettingsPage = () => {
                       5. Năng lực chuyên môn & Kinh nghiệm thực tế
                     </label>
 
-                    {selectedUpgradeRole === 'ORGANIZER' ? (
-                      <div className="space-y-4">
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Quy mô sự kiện dự kiến tổ chức
-                          </label>
-                          <select
-                            value={upgradeForm.eventScale}
-                            onChange={(e) => setUpgradeForm({ ...upgradeForm, eventScale: e.target.value })}
-                            className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none bg-white"
-                          >
-                            <option value="Dưới 100 khách">Sự kiện nhỏ (Dưới 100 người tham dự)</option>
-                            <option value="100 - 500 khách">Sự kiện vừa (100 - 500 người tham dự)</option>
-                            <option value="500 - 2.000 khách">Sự kiện lớn (500 - 2.000 người tham dự)</option>
-                            <option value="Trên 2.000 khách / Sân vận động">Đại nhạc hội / Sân vận động (Trên 2.000 người)</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Giới thiệu năng lực, các sự kiện từng tổ chức & kế hoạch sắp tới *
-                          </label>
-                          <textarea
-                            rows={4}
-                            placeholder="Mô tả kinh nghiệm tổ chức, các dự án tiêu biểu đã thực hiện, đối tác bảo trợ hoặc kế hoạch tổ chức sự kiện trên nền tảng..."
-                            value={upgradeForm.experienceDescription}
-                            onChange={(e) => setUpgradeForm({ ...upgradeForm, experienceDescription: e.target.value })}
-                            required
-                            className="w-full rounded-none border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">
-                              Danh mục dịch vụ cung cấp chính *
-                            </label>
-                            <select
-                              value={upgradeForm.vendorCategory}
-                              onChange={(e) => setUpgradeForm({ ...upgradeForm, vendorCategory: e.target.value })}
-                              className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none bg-white"
-                            >
-                              <option value="Âm thanh - Ánh sáng & Sân khấu">Âm thanh - Ánh sáng & Sân khấu</option>
-                              <option value="Màn hình LED & Thiết bị trình chiếu">Màn hình LED & Trình chiếu</option>
-                              <option value="MC, Ca sĩ & Vũ đoàn biểu diễn">MC, Ca sĩ & Nghệ sĩ biểu diễn</option>
-                              <option value="Quay phim, Chụp ảnh & Livestream">Quay phim, Chụp ảnh & Livestream</option>
-                              <option value="Catering ẩm thực & Tiệc teabreak">Catering ẩm thực & Tiệc teabreak</option>
-                              <option value="Thiết kế, Trang trí & Thi công photobooth">Trang trí & Thi công photobooth</option>
-                              <option value="Địa điểm & Trung tâm hội nghị">Địa điểm & Trung tâm hội nghị</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-semibold text-slate-700 mb-1">
-                              Khu vực hoạt động & Cung cấp dịch vụ
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="VD: TP. Hồ Chí Minh & các tỉnh lân cận"
-                              value={upgradeForm.serviceArea}
-                              onChange={(e) => setUpgradeForm({ ...upgradeForm, serviceArea: e.target.value })}
-                              className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-600 focus:outline-none"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Mô tả trang thiết bị, gói dịch vụ & năng lực cung ứng *
-                          </label>
-                          <textarea
-                            rows={4}
-                            placeholder="Mô tả chi tiết trang thiết bị sở hữu (nhãn hiệu loa, đèn, kích thước sân khấu...), đội ngũ nhân sự kỹ thuật và các gói dịch vụ sẵn sàng cung cấp..."
-                            value={upgradeForm.experienceDescription}
-                            onChange={(e) => setUpgradeForm({ ...upgradeForm, experienceDescription: e.target.value })}
-                            required
-                            className="w-full rounded-none border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    )}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        {upgradeForm.targetRole === 'ORGANIZER'
+                          ? 'Giới thiệu năng lực, các sự kiện từng tổ chức & kế hoạch sắp tới'
+                          : 'Mô tả trang thiết bị, gói dịch vụ & năng lực cung ứng'}
+                      </label>
+                      <textarea
+                        rows={4}
+                        placeholder={
+                          upgradeForm.targetRole === 'ORGANIZER'
+                            ? 'Mô tả kinh nghiệm tổ chức, các dự án tiêu biểu đã thực hiện hoặc kế hoạch tổ chức sự kiện trên nền tảng...'
+                            : 'Mô tả chi tiết trang thiết bị sở hữu, đội ngũ nhân sự kỹ thuật và các gói dịch vụ sẵn sàng cung cấp...'
+                        }
+                        value={upgradeForm.capability}
+                        onChange={(e) => setUpgradeForm({ ...upgradeForm, capability: e.target.value })}
+                        className="w-full rounded-none border border-slate-200 p-3 text-sm focus:border-indigo-600 focus:outline-none"
+                      />
+                    </div>
                   </div>
 
-                  {/* Step 6: KYC & Document Attachment Simulation */}
+                  {/* Step 6: KYC Document Upload */}
                   <div className="space-y-3 pt-2 border-t border-slate-100">
                     <div className="flex items-center justify-between">
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        6. Đính kèm Hồ sơ pháp lý / Hồ sơ năng lực (KYC)
+                        6. Đính kèm Hồ sơ pháp lý / Hồ sơ năng lực (KYC) {isEditingUpgrade ? '(Tùy chọn khi sửa)' : '*'}
                       </label>
                       <span className="text-[11px] text-slate-500 font-medium">
                         {upgradeForm.entityType === 'BUSINESS'
                           ? 'Giấy phép ĐKKD / Quyết định thành lập'
                           : upgradeForm.entityType === 'HOUSEHOLD'
                           ? 'Giấy chứng nhận Đăng ký Hộ kinh doanh'
-                          : 'Hồ sơ năng lực / Portfolio (Tùy chọn)'}
+                          : 'Hồ sơ năng lực / Tài liệu xác minh'}
                       </span>
                     </div>
-                    <div className="p-4 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 hover:bg-slate-50 transition text-center flex flex-col items-center justify-center gap-2">
+
+                    <label
+                      htmlFor="kyc-document-input"
+                      className="p-4 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 hover:bg-slate-50 transition text-center flex flex-col items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <input
+                        id="kyc-document-input"
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null;
+                          setSelectedKycFile(file);
+                          if (file) {
+                            const check = validateKycFile(file, { required: !isEditingUpgrade });
+                            setUpgradeFieldErrors((prev) => ({
+                              ...prev,
+                              document: check.valid ? undefined : check.error,
+                            }));
+                          } else {
+                            setUpgradeFieldErrors((prev) => ({ ...prev, document: undefined }));
+                          }
+                        }}
+                        className="sr-only"
+                      />
                       <div className="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center">
                         <UploadCloud className="w-5 h-5" />
                       </div>
                       <div className="space-y-0.5">
-                        <p className="text-xs font-bold text-slate-700">
-                          {upgradeForm.documentFileName}
-                        </p>
-                        <p className="text-[11px] text-slate-400">
-                          Đã đính kèm tệp PDF xác thực (Tối đa 25MB)
-                        </p>
+                        {selectedKycFile ? (
+                          <>
+                            <p className="text-xs font-bold text-slate-700">{selectedKycFile.name}</p>
+                            <p className="text-[11px] text-slate-400">
+                              {(selectedKycFile.size / (1024 * 1024)).toFixed(2)} MB • Nhấn để chọn tệp khác
+                            </p>
+                          </>
+                        ) : isEditingUpgrade && upgradeRequest?.documentName ? (
+                          <>
+                            <p className="text-xs font-bold text-slate-700">
+                              Tệp hiện tại: {upgradeRequest.documentName}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              Giữ nguyên hoặc nhấn để tải lên tệp thay thế (PDF, JPG, PNG — tối đa 10MB)
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <p className="text-xs font-bold text-slate-700">
+                              Chọn tệp tài liệu xác minh (PDF, JPG, PNG)
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              Dung lượng tối đa 10MB
+                            </p>
+                          </>
+                        )}
                       </div>
-                      <span className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer">
-                        Thay đổi tệp đính kèm
+                      <span className="text-[11px] font-bold text-indigo-600 hover:underline">
+                        {selectedKycFile || (isEditingUpgrade && upgradeRequest?.documentName) ? 'Thay đổi tệp đính kèm' : 'Tải tệp lên'}
                       </span>
-                    </div>
+                    </label>
+                    {upgradeFieldErrors.document && (
+                      <p className="text-[11px] text-rose-600">{upgradeFieldErrors.document}</p>
+                    )}
                     <p className="text-[11px] text-slate-400 italic">
                       * Hồ sơ cung cấp được bảo mật tuyệt đối và chỉ dùng để Ban Quản Trị đối soát quyền hạn pháp lý trước khi cấp quyền tổ chức/bán dịch vụ.
                     </p>
@@ -1590,13 +1639,19 @@ const AttendeeSettingsPage = () => {
 
                   {/* Form Submission Actions */}
                   <div className="flex items-center justify-between pt-4 border-t border-slate-100">
-                    {isEditingUpgrade ? (
+                    {(isEditingUpgrade || isResubmittingUpgrade) ? (
                       <button
                         type="button"
-                        onClick={() => setIsEditingUpgrade(false)}
+                        onClick={() => {
+                          setIsEditingUpgrade(false);
+                          setIsResubmittingUpgrade(false);
+                          setSelectedKycFile(null);
+                          setUpgradeFieldErrors({});
+                          setUpgradeSubmitError('');
+                        }}
                         className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 transition cursor-pointer"
                       >
-                        Hủy chỉnh sửa
+                        {isEditingUpgrade ? 'Hủy chỉnh sửa' : 'Quay lại'}
                       </button>
                     ) : <div />}
 
@@ -1608,12 +1663,12 @@ const AttendeeSettingsPage = () => {
                       {isSubmittingUpgrade ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Đang gửi hồ sơ...</span>
+                          <span>{isEditingUpgrade ? 'Đang cập nhật...' : 'Đang gửi hồ sơ...'}</span>
                         </>
                       ) : (
                         <>
                           <Sparkles className="w-4 h-4" />
-                          <span>Gửi hồ sơ yêu cầu nâng cấp</span>
+                          <span>{isEditingUpgrade ? 'Cập nhật hồ sơ' : 'Gửi hồ sơ yêu cầu nâng cấp'}</span>
                         </>
                       )}
                     </button>

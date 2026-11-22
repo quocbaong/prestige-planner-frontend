@@ -15,7 +15,9 @@ import {
   Filter,
   AlertTriangle,
   XCircle,
-  Briefcase
+  Briefcase,
+  ShieldCheck,
+  ShieldAlert
 } from 'lucide-react';
 
 const NotificationPage = () => {
@@ -24,14 +26,17 @@ const NotificationPage = () => {
   const [selectedNotif, setSelectedNotif] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   const fetchNotifications = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await notificationService.list();
-      setNotifications(response.data || []);
-    } catch (error) {
-      console.error('Lỗi khi tải thông báo:', error);
+      setNotifications(Array.isArray(response?.data) ? response.data : []);
+    } catch (err) {
+      console.error('Lỗi khi tải thông báo:', err);
+      setError('Không thể tải danh sách thông báo. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
@@ -48,55 +53,7 @@ const NotificationPage = () => {
     };
   }, []);
 
-  const mockNotifications = [
-    {
-      id: 'mock-1',
-      type: 'location',
-      title: 'Thay đổi địa điểm: Hội thảo AI 2024',
-      description: 'Sự kiện đã được chuyển sang Grand Ballroom, Khách sạn Park Hyatt thay vì địa điểm cũ tại Trung tâm Hội nghị Quốc gia. Vui lòng cập nhật lộ trình của bạn.',
-      time: '10 phút trước',
-      location: 'Quận 1, TP. HCM',
-      actionLabel: 'XEM BẢN ĐỒ',
-      isNew: true,
-      unread: true,
-    },
-    {
-      id: 'mock-2',
-      type: 'reminder',
-      title: 'Nhắc nhở lịch trình: Lễ ra mắt sản phẩm X',
-      description: 'Chương trình sẽ bắt đầu trong vòng 2 giờ tới. Đừng quên mang theo mã QR để check-in nhanh chóng tại quầy đón tiếp.',
-      time: '2 giờ trước',
-      actionLabel: 'Xem mã QR',
-      isNew: true,
-      unread: true,
-    },
-    {
-      id: 'mock-3',
-      type: 'approval',
-      title: 'Xác nhận đăng ký: Đêm nhạc Indigo',
-      description: 'Yêu cầu đăng ký của bạn đã được phê duyệt thành công. Vé điện tử đã được gửi tới email cá nhân của bạn.',
-      date: '15 Th05, 2024',
-      actionLabel: 'CHI TIẾT VÉ',
-      isNew: false,
-      unread: false,
-    },
-    {
-      id: 'mock-4',
-      type: 'update',
-      title: 'Cập nhật phiên thảo luận',
-      description: 'Phiên thảo luận "Tương lai của thiết kế" sẽ bắt đầu muộn hơn 15 phút so với dự kiến ban đầu. Rất xin lỗi vì sự bất tiện này.',
-      date: '14 Th05, 2024',
-      isNew: false,
-      unread: false,
-    }
-  ];
-  void mockNotifications;
-
-  const getNotificationsList = () => {
-    return notifications;
-  };
-
-  const unreadCount = getNotificationsList().filter(n => n.unread).length;
+  const unreadCount = notifications.filter(n => n.unread).length;
 
   const filters = [
     { id: 'all', label: 'Tất cả' },
@@ -105,7 +62,7 @@ const NotificationPage = () => {
     { id: 'confirmation', label: 'Xác nhận' }
   ];
 
-  const filteredNotifications = getNotificationsList().filter(notif => {
+  const filteredNotifications = notifications.filter(notif => {
     if (activeFilter === 'unread') return notif.unread;
     if (activeFilter === 'calendar') return notif.type === 'location' || notif.type === 'reminder' || notif.type === 'update';
     if (activeFilter === 'confirmation') return notif.type === 'approval';
@@ -114,7 +71,7 @@ const NotificationPage = () => {
 
   const handleSelectNotification = async (notif) => {
     setSelectedNotif(notif);
-    if (notif.unread && !String(notif.id).startsWith('mock-')) {
+    if (notif.unread) {
       try {
         await notificationService.markRead(notif.id);
         setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, unread: false, isNew: false } : n));
@@ -143,6 +100,8 @@ const NotificationPage = () => {
       case 'revision': return <AlertTriangle className="w-6 h-6 text-amber-600" />;
       case 'reject': case 'rejection': return <XCircle className="w-6 h-6 text-rose-600" />;
       case 'service': return <Briefcase className="w-6 h-6 text-blue-600" />;
+      case 'UPGRADE_REQUEST': return <ShieldCheck className="w-6 h-6 text-indigo-600" />;
+      case 'ROLE_REVOCATION': return <ShieldAlert className="w-6 h-6 text-amber-600" />;
       default: return <Bell className="w-6 h-6 text-indigo-600" />;
     }
   };
@@ -156,6 +115,8 @@ const NotificationPage = () => {
       case 'revision': return 'bg-amber-50';
       case 'reject': case 'rejection': return 'bg-rose-50';
       case 'service': return 'bg-blue-50';
+      case 'UPGRADE_REQUEST': return 'bg-indigo-50';
+      case 'ROLE_REVOCATION': return 'bg-amber-50';
       default: return 'bg-indigo-50/20';
     }
   };
@@ -195,7 +156,27 @@ const NotificationPage = () => {
       {/* Content Area */}
       <div className="flex-1 overflow-y-auto no-scrollbar bg-slate-50/50">
         <div className="max-w-[1000px] mx-auto p-10 space-y-4">
-          {filteredNotifications.map((notif) => (
+          {error ? (
+            <div className="bg-white rounded-[32px] p-10 border border-rose-100 text-center space-y-4">
+              <div className="w-14 h-14 bg-rose-50 rounded-[20px] flex items-center justify-center mx-auto">
+                <AlertTriangle className="w-6 h-6 text-rose-600" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-lg font-black text-slate-800">Không thể tải thông báo</h3>
+                <p className="text-sm text-slate-500 font-medium">{error}</p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchNotifications}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-widest transition-all cursor-pointer"
+              >
+                <RefreshCcw className="w-4 h-4" />
+                Thử lại
+              </button>
+            </div>
+          ) : (
+            <>
+              {filteredNotifications.map((notif) => (
             <div
               key={notif.id}
               onClick={() => handleSelectNotification(notif)}
@@ -268,6 +249,8 @@ const NotificationPage = () => {
               Hiển thị {filteredNotifications.length} trên tổng số {notifications.length} thông báo
             </p>
           </div>
+            </>
+          )}
         </div>
       </div>
 
