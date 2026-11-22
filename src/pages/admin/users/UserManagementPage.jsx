@@ -20,183 +20,28 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
-  Filter,
   X,
-  MoreVertical,
   RefreshCw,
-  ShieldCheck
+  FileCheck2,
+  UserMinus
 } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
 import { userService } from '@/services/core/userService';
-
-// Seeded fallback users representing Admin, Organizer, and Attendee roles
-const SEEDED_USERS = [
-  {
-    id: 'a1b2c3d4-0001-4000-8000-000000000001',
-    fullName: 'Lê Phan Quốc Đại (System Admin)',
-    email: 'admin@prestigeplanner.com',
-    role: 'ADMIN',
-    isVerified: true,
-    status: 'ACTIVE',
-    phone: '0901 234 567',
-    address: 'Quận 1, TP. Hồ Chí Minh',
-    website: 'https://prestigeplanner.com',
-    updatedAt: '2026-10-12T14:30:00Z',
-    joinedDate: '01/01/2024',
-    eventsManaged: 48,
-    ticketsCount: 0,
-    avatar: null
-  },
-  {
-    id: 'a1b2c3d4-0002-4000-8000-000000000002',
-    fullName: 'Quốc Bảo (Tech & Event Director)',
-    email: 'quocbao.director@prestige.vn',
-    role: 'ADMIN',
-    isVerified: true,
-    status: 'ACTIVE',
-    phone: '0908 999 888',
-    address: 'Ba Đình, Hà Nội',
-    website: 'https://prestige.vn',
-    updatedAt: '2026-10-10T09:15:00Z',
-    joinedDate: '15/01/2024',
-    eventsManaged: 35,
-    ticketsCount: 0,
-    avatar: null
-  },
-  {
-    id: 'a1b2c3d4-0003-4000-8000-000000000003',
-    fullName: 'Công ty TNHH Sự Kiện Sài Gòn (Saigon Events)',
-    email: 'contact@saigonevents.com.vn',
-    role: 'ORGANIZER',
-    isVerified: true,
-    status: 'ACTIVE',
-    phone: '028 3822 5566',
-    address: '72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP.HCM',
-    website: 'https://saigonevents.com.vn',
-    updatedAt: '2026-10-08T11:20:00Z',
-    joinedDate: '10/02/2024',
-    eventsManaged: 16,
-    ticketsCount: 0,
-    avatar: null
-  },
-  {
-    id: 'a1b2c3d4-0004-4000-8000-000000000004',
-    fullName: 'Tổ chức Âm nhạc Quốc tế Melodia',
-    email: 'info@melodia-music.org',
-    role: 'ORGANIZER',
-    isVerified: true,
-    status: 'ACTIVE',
-    phone: '024 3943 7890',
-    address: 'Nhà hát Lớn Hà Nội, 1 Tràng Tiền, Hoàn Kiếm, Hà Nội',
-    website: 'https://melodia-music.org',
-    updatedAt: '2026-10-05T16:40:00Z',
-    joinedDate: '20/02/2024',
-    eventsManaged: 9,
-    ticketsCount: 0,
-    avatar: null
-  },
-  {
-    id: 'a1b2c3d4-0005-4000-8000-000000000005',
-    fullName: 'Công ty CP Công nghệ AI Summit',
-    email: 'organizer@aisummit.vn',
-    role: 'ORGANIZER',
-    isVerified: false,
-    status: 'ACTIVE',
-    phone: '0912 888 777',
-    address: 'Khu Công nghệ cao, TP. Thủ Đức, TP.HCM',
-    website: 'https://aisummit.vn',
-    updatedAt: '2026-10-01T10:00:00Z',
-    joinedDate: '01/03/2024',
-    eventsManaged: 3,
-    ticketsCount: 0,
-    avatar: null
-  },
-  {
-    id: 'a1b2c3d4-0006-4000-8000-000000000006',
-    fullName: 'Lê Minh Anh',
-    email: 'minhanh.le@email.com',
-    role: 'ATTENDEE',
-    isVerified: true,
-    status: 'ACTIVE',
-    phone: '0912 345 678',
-    address: 'Bình Thạnh, TP. Hồ Chí Minh',
-    website: null,
-    updatedAt: '2026-09-28T08:00:00Z',
-    joinedDate: '12/03/2024',
-    eventsManaged: 0,
-    ticketsCount: 8,
-    avatar: null
-  },
-  {
-    id: 'a1b2c3d4-0007-4000-8000-000000000007',
-    fullName: 'Nguyễn Thành Trung',
-    email: 'trung.nt@workmail.vn',
-    role: 'ATTENDEE',
-    isVerified: true,
-    status: 'ACTIVE',
-    phone: '0988 765 432',
-    address: 'Cầu Giấy, Hà Nội',
-    website: null,
-    updatedAt: '2026-09-25T14:10:00Z',
-    joinedDate: '28/03/2024',
-    eventsManaged: 0,
-    ticketsCount: 3,
-    avatar: null
-  },
-  {
-    id: 'a1b2c3d4-0008-4000-8000-000000000008',
-    fullName: 'Trần Hoàng Long',
-    email: 'long.th@creative-agency.com',
-    role: 'ATTENDEE',
-    isVerified: true,
-    status: 'ACTIVE',
-    phone: '0909 112 233',
-    address: 'Hải Châu, Đà Nẵng',
-    website: null,
-    updatedAt: '2026-09-20T17:30:00Z',
-    joinedDate: '05/04/2024',
-    eventsManaged: 0,
-    ticketsCount: 12,
-    avatar: null
-  },
-  {
-    id: 'a1b2c3d4-0009-4000-8000-000000000009',
-    fullName: 'Phạm Thúy Hằng',
-    email: 'hang.pt@marketinghub.vn',
-    role: 'ATTENDEE',
-    isVerified: false,
-    status: 'LOCKED',
-    phone: '0933 445 566',
-    address: 'Đống Đa, Hà Nội',
-    website: null,
-    updatedAt: '2026-09-18T10:00:00Z',
-    joinedDate: '19/04/2024',
-    eventsManaged: 0,
-    ticketsCount: 2,
-    avatar: null
-  },
-  {
-    id: 'a1b2c3d4-0010-4000-8000-000000000010',
-    fullName: 'Đỗ Kim Liên',
-    email: 'lien.dk@vietcombank.com.vn',
-    role: 'ATTENDEE',
-    isVerified: true,
-    status: 'ACTIVE',
-    phone: '0922 334 455',
-    address: 'Quận 3, TP. Hồ Chí Minh',
-    website: null,
-    updatedAt: '2026-09-15T09:25:00Z',
-    joinedDate: '22/04/2024',
-    eventsManaged: 0,
-    ticketsCount: 15,
-    avatar: null
-  }
-];
+import { upgradeRequestService } from '@/services/core/upgradeRequestService';
+import KycReviewSection from './components/KycReviewSection';
+import KycDetailModal from './components/KycDetailModal';
+import KycRejectModal from './components/KycRejectModal';
+import RoleRevocationSection from './components/RoleRevocationSection';
+import RoleRevocationDetailModal from './components/RoleRevocationDetailModal';
+import { getApiErrorMessage, extractConflictBlockers } from './components/kycUtils';
 
 const UserManagementPage = () => {
+  const [activeTab, setActiveTab] = useState('users');
+
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [usersError, setUsersError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRole, setSelectedRole] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
@@ -211,58 +56,174 @@ const UserManagementPage = () => {
   const [isToggleModalOpen, setIsToggleModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // KYC upgrade requests state
+  const [kycRequests, setKycRequests] = useState([]);
+  const [kycLoading, setKycLoading] = useState(true);
+  const [kycRefreshing, setKycRefreshing] = useState(false);
+  const [kycError, setKycError] = useState(null);
+  const [kycStatusFilter, setKycStatusFilter] = useState('PENDING');
+  const [kycPage, setKycPage] = useState(0);
+  const [kycTotalPages, setKycTotalPages] = useState(1);
+  const [kycTotalElements, setKycTotalElements] = useState(0);
+  const [pendingKycCount, setPendingKycCount] = useState(0);
+
+  const [selectedKycRequest, setSelectedKycRequest] = useState(null);
+  const [isKycDetailOpen, setIsKycDetailOpen] = useState(false);
+  const [kycDocumentLoading, setKycDocumentLoading] = useState(false);
+  const [approvingKycId, setApprovingKycId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+  const [rejectingKyc, setRejectingKyc] = useState(false);
+
+  // Role revocation requests state
+  const [roleRevocations, setRoleRevocations] = useState([]);
+  const [revocationLoading, setRevocationLoading] = useState(true);
+  const [revocationRefreshing, setRevocationRefreshing] = useState(false);
+  const [revocationError, setRevocationError] = useState(null);
+  const [revocationStatusFilter, setRevocationStatusFilter] = useState('PENDING');
+  const [revocationPage, setRevocationPage] = useState(0);
+  const [revocationTotalPages, setRevocationTotalPages] = useState(1);
+  const [revocationTotalElements, setRevocationTotalElements] = useState(0);
+  const [pendingRevocationCount, setPendingRevocationCount] = useState(0);
+
+  const [selectedRevocation, setSelectedRevocation] = useState(null);
+  const [isRevocationDetailOpen, setIsRevocationDetailOpen] = useState(false);
+  const [obligations, setObligations] = useState(null);
+  const [obligationsLoading, setObligationsLoading] = useState(false);
+  const [obligationsError, setObligationsError] = useState(null);
+  const [approvingRevocationId, setApprovingRevocationId] = useState(null);
+  const [revocationRejectTarget, setRevocationRejectTarget] = useState(null);
+  const [isRevocationRejectOpen, setIsRevocationRejectOpen] = useState(false);
+  const [rejectingRevocation, setRejectingRevocation] = useState(false);
+
   // Toast notification
   const [toast, setToast] = useState({ message: '', type: 'success', visible: false });
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type, visible: true });
     setTimeout(() => setToast(prev => ({ ...prev, visible: false })), 3500);
-  };
+  }, []);
 
-  // The role is a claim of the access token, so auth-service changes it and signs the user out
-  // everywhere; they get the new dashboard at their next login.
-  const [grantingRole, setGrantingRole] = useState(null);
-  const handleGrantRole = async (role) => {
-    if (!selectedUser || grantingRole) return;
-    setGrantingRole(role);
-    try {
-      await userService.grantRole(selectedUser.id, role);
-      setUsers(prev => prev.map(u => u.id === selectedUser.id ? { ...u, role } : u));
-      setSelectedUser(prev => ({ ...prev, role }));
-      showToast(`Đã nâng cấp ${selectedUser.fullName || selectedUser.email} thành ${role}. Người dùng cần đăng nhập lại.`);
-    } catch (error) {
-      showToast(error.apiError?.message || 'Nâng cấp vai trò thất bại, vui lòng thử lại.', 'error');
-    } finally {
-      setGrantingRole(null);
-    }
-  };
-
-  // Fetch users from API with fallback to seeded dataset
+  // Fetch users from API
   const fetchUsers = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
     else setRefreshing(true);
+    setUsersError(null);
 
     try {
       const response = await userService.getUsers();
       const data = response?.data;
-      if (Array.isArray(data) && data.length > 0) {
-        setUsers(data);
-      } else {
-        // Fallback gracefully to rich seeded data if endpoint is empty
-        setUsers(SEEDED_USERS);
-      }
+      setUsers(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.warn('API /api/v1/users unavailable or unconfigured, using seeded users database:', err?.message);
-      setUsers(SEEDED_USERS);
+      setUsers([]);
+      setUsersError(getApiErrorMessage(err, 'Không thể tải danh sách người dùng.'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
+  const fetchPendingKycCount = useCallback(async () => {
+    try {
+      const res = await upgradeRequestService.listUpgradeRequests({
+        status: 'PENDING',
+        page: 0,
+        size: 1,
+      });
+      setPendingKycCount(res?.totalElements ?? 0);
+    } catch {
+      // Keep previous count if background count check fails
+    }
+  }, []);
+
+  const fetchUpgradeRequests = useCallback(async (isSilent = false) => {
+    if (!isSilent) setKycLoading(true);
+    else setKycRefreshing(true);
+    setKycError(null);
+
+    try {
+      const statusParam = kycStatusFilter === 'ALL' ? undefined : kycStatusFilter;
+      const res = await upgradeRequestService.listUpgradeRequests({
+        status: statusParam,
+        page: kycPage,
+        size: 10,
+      });
+      const content = Array.isArray(res?.content) ? res.content : [];
+      setKycRequests(content);
+      setKycTotalPages(res?.totalPages ?? 1);
+      setKycTotalElements(res?.totalElements ?? content.length);
+      if (kycStatusFilter === 'PENDING') {
+        setPendingKycCount(res?.totalElements ?? content.length);
+      } else {
+        fetchPendingKycCount();
+      }
+    } catch (err) {
+      setKycRequests([]);
+      setKycTotalElements(0);
+      setKycTotalPages(1);
+      setKycError(getApiErrorMessage(err, 'Không thể tải danh sách hồ sơ nâng cấp.'));
+    } finally {
+      setKycLoading(false);
+      setKycRefreshing(false);
+    }
+  }, [kycStatusFilter, kycPage, fetchPendingKycCount]);
+
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
+
+  useEffect(() => {
+    fetchUpgradeRequests();
+  }, [fetchUpgradeRequests]);
+
+  const fetchPendingRevocationCount = useCallback(async () => {
+    try {
+      const res = await upgradeRequestService.listRoleRevocations({
+        status: 'PENDING',
+        page: 0,
+        size: 1,
+      });
+      setPendingRevocationCount(res?.totalElements ?? 0);
+    } catch {
+      // Keep previous count if background count check fails
+    }
+  }, []);
+
+  const fetchRoleRevocations = useCallback(async (isSilent = false) => {
+    if (!isSilent) setRevocationLoading(true);
+    else setRevocationRefreshing(true);
+    setRevocationError(null);
+
+    try {
+      const statusParam = revocationStatusFilter === 'ALL' ? undefined : revocationStatusFilter;
+      const res = await upgradeRequestService.listRoleRevocations({
+        status: statusParam,
+        page: revocationPage,
+        size: 10,
+      });
+      const content = Array.isArray(res?.content) ? res.content : [];
+      setRoleRevocations(content);
+      setRevocationTotalPages(res?.totalPages ?? 1);
+      setRevocationTotalElements(res?.totalElements ?? content.length);
+      if (revocationStatusFilter === 'PENDING') {
+        setPendingRevocationCount(res?.totalElements ?? content.length);
+      } else {
+        fetchPendingRevocationCount();
+      }
+    } catch (err) {
+      setRoleRevocations([]);
+      setRevocationTotalElements(0);
+      setRevocationTotalPages(1);
+      setRevocationError(getApiErrorMessage(err, 'Không thể tải danh sách yêu cầu từ bỏ vai trò.'));
+    } finally {
+      setRevocationLoading(false);
+      setRevocationRefreshing(false);
+    }
+  }, [revocationStatusFilter, revocationPage, fetchPendingRevocationCount]);
+
+  useEffect(() => {
+    fetchRoleRevocations();
+  }, [fetchRoleRevocations]);
 
   // Statistics calculations
   const stats = useMemo(() => {
@@ -341,9 +302,12 @@ const UserManagementPage = () => {
     const newStatus = userToToggle.status === 'LOCKED' ? 'ACTIVE' : 'LOCKED';
 
     try {
-      await userService.updateUserStatus(userToToggle.id, newStatus).catch(() => {});
+      await userService.updateUserStatus(userToToggle.id, newStatus);
       setUsers(prev =>
         prev.map(u => (u.id === userToToggle.id ? { ...u, status: newStatus } : u))
+      );
+      setSelectedUser(prev =>
+        prev && prev.id === userToToggle.id ? { ...prev, status: newStatus } : prev
       );
       showToast(
         `Đã ${newStatus === 'LOCKED' ? 'khóa' : 'mở khóa'} tài khoản ${userToToggle.fullName || userToToggle.email} thành công!`,
@@ -351,8 +315,11 @@ const UserManagementPage = () => {
       );
       setIsToggleModalOpen(false);
       setUserToToggle(null);
-    } catch {
-      showToast('Có lỗi xảy ra khi cập nhật trạng thái người dùng', 'error');
+    } catch (error) {
+      showToast(
+        getApiErrorMessage(error, 'Có lỗi xảy ra khi cập nhật trạng thái người dùng'),
+        'error'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -364,16 +331,200 @@ const UserManagementPage = () => {
     const newVerified = !currentVerified;
 
     try {
-      await userService.toggleUserVerification(user.id, newVerified).catch(() => {});
+      await userService.toggleUserVerification(user.id, newVerified);
       setUsers(prev =>
         prev.map(u => (u.id === user.id ? { ...u, isVerified: newVerified, verified: newVerified } : u))
+      );
+      setSelectedUser(prev =>
+        prev && prev.id === user.id ? { ...prev, isVerified: newVerified, verified: newVerified } : prev
       );
       showToast(
         `Đã ${newVerified ? 'xác thực' : 'hủy xác thực'} người dùng ${user.fullName || user.email}!`,
         'success'
       );
+    } catch (error) {
+      showToast(
+        getApiErrorMessage(error, 'Không thể cập nhật trạng thái xác thực'),
+        'error'
+      );
+    }
+  };
+
+  // KYC Review Handlers
+  const handleSelectKycRequest = async (req) => {
+    setSelectedKycRequest(req);
+    setIsKycDetailOpen(true);
+    try {
+      const fresh = await upgradeRequestService.getUpgradeRequest(req.id);
+      if (fresh) {
+        setSelectedKycRequest(prev => (prev && prev.id === req.id ? fresh : prev));
+      }
     } catch {
-      showToast('Không thể cập nhật trạng thái xác thực', 'error');
+      // Keep row data if detail refresh fails
+    }
+  };
+
+  const handleViewKycDocument = async (req) => {
+    if (!req?.id || kycDocumentLoading) return;
+    setKycDocumentLoading(true);
+    try {
+      const { blob } = await upgradeRequestService.fetchUpgradeRequestDocument(req.id);
+      const objectUrl = URL.createObjectURL(blob);
+      window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    } catch (error) {
+      showToast(
+        getApiErrorMessage(error, 'Không thể tải tài liệu đính kèm.'),
+        'error'
+      );
+    } finally {
+      setKycDocumentLoading(false);
+    }
+  };
+
+  const handleApproveKyc = async (req) => {
+    if (!req || req.status !== 'PENDING' || approvingKycId) return;
+    setApprovingKycId(req.id);
+    try {
+      await upgradeRequestService.approveUpgradeRequest(req.id);
+      showToast(
+        'Đã duyệt hồ sơ nâng cấp thành công. Người dùng cần đăng nhập lại.',
+        'success'
+      );
+      setIsKycDetailOpen(false);
+      setSelectedKycRequest(null);
+      fetchUsers(true);
+    } catch (error) {
+      showToast(
+        getApiErrorMessage(error, 'Duyệt hồ sơ nâng cấp thất bại.'),
+        'error'
+      );
+    } finally {
+      setApprovingKycId(null);
+      fetchUpgradeRequests(true);
+    }
+  };
+
+  const handleOpenRejectKyc = (req) => {
+    if (!req || req.status !== 'PENDING') return;
+    setRejectTarget(req);
+    setIsRejectModalOpen(true);
+  };
+
+  const handleConfirmRejectKyc = async (note) => {
+    if (!rejectTarget || rejectTarget.status !== 'PENDING' || rejectingKyc) return;
+    setRejectingKyc(true);
+    try {
+      await upgradeRequestService.rejectUpgradeRequest(rejectTarget.id, note);
+      showToast('Đã từ chối hồ sơ nâng cấp.', 'success');
+      setIsRejectModalOpen(false);
+      setRejectTarget(null);
+      setIsKycDetailOpen(false);
+      setSelectedKycRequest(null);
+    } catch (error) {
+      showToast(
+        getApiErrorMessage(error, 'Từ chối hồ sơ nâng cấp thất bại.'),
+        'error'
+      );
+    } finally {
+      setRejectingKyc(false);
+      fetchUpgradeRequests(true);
+    }
+  };
+
+  // Role Revocation Handlers
+  const fetchRoleRevocationObligations = useCallback(async (id) => {
+    if (!id) return;
+    setObligationsLoading(true);
+    setObligationsError(null);
+    try {
+      const result = await upgradeRequestService.getRoleRevocationObligations(id);
+      setObligations(result || { clear: false, blockers: [] });
+    } catch (error) {
+      setObligations(null);
+      setObligationsError(
+        getApiErrorMessage(error, 'Không thể kiểm tra nghĩa vụ ràng buộc.')
+      );
+    } finally {
+      setObligationsLoading(false);
+    }
+  }, []);
+
+  const handleSelectRoleRevocation = async (req) => {
+    setSelectedRevocation(req);
+    setIsRevocationDetailOpen(true);
+    setObligations(null);
+    setObligationsError(null);
+    fetchRoleRevocationObligations(req.id);
+    try {
+      const fresh = await upgradeRequestService.getRoleRevocation(req.id);
+      if (fresh) {
+        setSelectedRevocation(prev => (prev && prev.id === req.id ? fresh : prev));
+      }
+    } catch {
+      // Keep row data if detail refresh fails
+    }
+  };
+
+  const handleApproveRoleRevocation = async (req) => {
+    if (!req || req.status !== 'PENDING' || approvingRevocationId) return;
+    setApprovingRevocationId(req.id);
+    try {
+      await upgradeRequestService.approveRoleRevocation(req.id);
+      showToast(
+        'Đã duyệt yêu cầu từ bỏ vai trò thành công. Tài khoản đã trở về vai trò Khách tham dự.',
+        'success'
+      );
+      setIsRevocationDetailOpen(false);
+      setSelectedRevocation(null);
+      setObligations(null);
+      fetchUsers(true);
+    } catch (error) {
+      const conflictBlockers = extractConflictBlockers(error);
+      if (conflictBlockers) {
+        setObligations({ clear: false, blockers: conflictBlockers });
+        setObligationsError(null);
+        showToast(
+          'Không thể duyệt: tài khoản vẫn còn nghĩa vụ ràng buộc hoặc dịch vụ chưa kiểm tra được.',
+          'error'
+        );
+      } else {
+        showToast(
+          getApiErrorMessage(error, 'Duyệt yêu cầu từ bỏ vai trò thất bại.'),
+          'error'
+        );
+      }
+    } finally {
+      setApprovingRevocationId(null);
+      fetchRoleRevocations(true);
+    }
+  };
+
+  const handleOpenRejectRoleRevocation = (req) => {
+    if (!req || req.status !== 'PENDING') return;
+    setRevocationRejectTarget(req);
+    setIsRevocationRejectOpen(true);
+  };
+
+  const handleConfirmRejectRoleRevocation = async (note) => {
+    if (!revocationRejectTarget || revocationRejectTarget.status !== 'PENDING' || rejectingRevocation) return;
+    setRejectingRevocation(true);
+    try {
+      await upgradeRequestService.rejectRoleRevocation(revocationRejectTarget.id, note);
+      showToast('Đã từ chối yêu cầu từ bỏ vai trò.', 'success');
+      setIsRevocationRejectOpen(false);
+      setRevocationRejectTarget(null);
+      setIsRevocationDetailOpen(false);
+      setSelectedRevocation(null);
+      setObligations(null);
+    } catch (error) {
+      showToast(
+        getApiErrorMessage(error, 'Từ chối yêu cầu từ bỏ vai trò thất bại.'),
+        'error'
+      );
+    } finally {
+      setRejectingRevocation(false);
+      fetchRoleRevocations(true);
     }
   };
 
@@ -562,14 +713,134 @@ const UserManagementPage = () => {
         <StatCard
           title="Đã xác thực"
           value={`${stats.verified} / ${stats.total}`}
-          trend="up"
-          trendValue="100% Đạt chuẩn"
+          trend={stats.total > 0 ? 'up' : 'neutral'}
+          trendValue={
+            stats.total > 0
+              ? `${Math.round((stats.verified / stats.total) * 100)}%`
+              : '0%'
+          }
           icon={UserCheck}
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
         />
       </div>
 
+      {/* Main View Tabs: Users vs Pending KYC */}
+      <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white border border-slate-200/80 rounded-2xl w-fit shadow-xs">
+        <button
+          type="button"
+          onClick={() => setActiveTab('users')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeTab === 'users'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>Danh sách người dùng</span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+              activeTab === 'users'
+                ? 'bg-white/20 text-white'
+                : 'bg-slate-100 text-slate-700'
+            }`}
+          >
+            {stats.total}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('kyc')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeTab === 'kyc'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <FileCheck2 className="w-4 h-4" />
+          <span>Hồ sơ nâng cấp chờ duyệt</span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+              activeTab === 'kyc'
+                ? 'bg-white/20 text-white'
+                : pendingKycCount > 0
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {pendingKycCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('revocations')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeTab === 'revocations'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <UserMinus className="w-4 h-4" />
+          <span>Yêu cầu từ bỏ vai trò</span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+              activeTab === 'revocations'
+                ? 'bg-white/20 text-white'
+                : pendingRevocationCount > 0
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {pendingRevocationCount}
+          </span>
+        </button>
+      </div>
+
+      {activeTab === 'kyc' ? (
+        <KycReviewSection
+          requests={kycRequests}
+          loading={kycLoading}
+          refreshing={kycRefreshing}
+          error={kycError}
+          statusFilter={kycStatusFilter}
+          onStatusFilterChange={(nextStatus) => {
+            setKycStatusFilter(nextStatus);
+            setKycPage(0);
+          }}
+          page={kycPage}
+          totalPages={kycTotalPages}
+          totalElements={kycTotalElements}
+          onPageChange={(nextPage) => setKycPage(Math.max(0, nextPage))}
+          onRetry={() => fetchUpgradeRequests(false)}
+          onSelectRequest={handleSelectKycRequest}
+          onApprove={handleApproveKyc}
+          onOpenReject={handleOpenRejectKyc}
+          approvingId={approvingKycId}
+        />
+      ) : activeTab === 'revocations' ? (
+        <RoleRevocationSection
+          requests={roleRevocations}
+          loading={revocationLoading}
+          refreshing={revocationRefreshing}
+          error={revocationError}
+          statusFilter={revocationStatusFilter}
+          onStatusFilterChange={(nextStatus) => {
+            setRevocationStatusFilter(nextStatus);
+            setRevocationPage(0);
+          }}
+          page={revocationPage}
+          totalPages={revocationTotalPages}
+          totalElements={revocationTotalElements}
+          onPageChange={(nextPage) => setRevocationPage(Math.max(0, nextPage))}
+          onRetry={() => fetchRoleRevocations(false)}
+          onSelectRequest={handleSelectRoleRevocation}
+          onOpenReject={handleOpenRejectRoleRevocation}
+          approvingId={approvingRevocationId}
+        />
+      ) : (
+      <>
       {/* Filters and Controls */}
       <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
         <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
@@ -706,6 +977,22 @@ const UserManagementPage = () => {
                     </td>
                   </tr>
                 ))
+              ) : usersError ? (
+                <tr>
+                  <td colSpan={6} className="py-16 text-center text-slate-500">
+                    <AlertTriangle className="w-12 h-12 mx-auto text-rose-400 mb-3" />
+                    <p className="font-bold text-slate-800">Không thể tải danh sách người dùng</p>
+                    <p className="text-xs text-rose-600 mt-1">{usersError}</p>
+                    <button
+                      type="button"
+                      onClick={() => fetchUsers(false)}
+                      className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Thử lại</span>
+                    </button>
+                  </td>
+                </tr>
               ) : paginatedUsers.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-16 text-center text-slate-400">
@@ -925,6 +1212,8 @@ const UserManagementPage = () => {
           </div>
         )}
       </div>
+      </>
+      )}
 
       {/* User Detail Modal */}
       {typeof document !== 'undefined' && createPortal(
@@ -1030,45 +1319,6 @@ const UserManagementPage = () => {
                     </span>
                   </div>
                 </div>
-
-                {/* Admin Role Upgrade Control */}
-                {selectedUser.role === 'ATTENDEE' && (
-                  <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-100 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-indigo-900 flex items-center gap-1.5">
-                        <Shield className="w-4 h-4 text-indigo-600" />
-                        Phê duyệt nâng cấp vai trò tài khoản:
-                      </span>
-                      <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider bg-white px-2 py-0.5 rounded-md border border-indigo-200">
-                        Quyền Admin
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-indigo-700 leading-relaxed">
-                      Chấp thuận hồ sơ đăng ký và cấp quyền truy cập Dashboard cho người dùng này:
-                    </p>
-                    <div className="flex items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => handleGrantRole('ORGANIZER')}
-                        disabled={!!grantingRole}
-                        className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Building2 className="w-3.5 h-3.5" />
-                        <span>{grantingRole === 'ORGANIZER' ? 'Đang duyệt...' : 'Duyệt làm ORGANIZER'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleGrantRole('VENDOR')}
-                        disabled={!!grantingRole}
-                        className="flex-1 py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <Building2 className="w-3.5 h-3.5" />
-                        <span>{grantingRole === 'VENDOR' ? 'Đang duyệt...' : 'Duyệt làm VENDOR'}</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* Footer */}
@@ -1155,6 +1405,67 @@ const UserManagementPage = () => {
       </AnimatePresence>,
       document.body
     )}
+
+      {/* KYC Detail Modal */}
+      <KycDetailModal
+        isOpen={isKycDetailOpen}
+        request={selectedKycRequest}
+        onClose={() => {
+          setIsKycDetailOpen(false);
+          setSelectedKycRequest(null);
+        }}
+        onViewDocument={handleViewKycDocument}
+        documentLoading={kycDocumentLoading}
+        onApprove={handleApproveKyc}
+        onOpenReject={handleOpenRejectKyc}
+        approving={Boolean(approvingKycId && selectedKycRequest?.id === approvingKycId)}
+      />
+
+      {/* KYC Reject Modal */}
+      <KycRejectModal
+        isOpen={isRejectModalOpen}
+        request={rejectTarget}
+        submitting={rejectingKyc}
+        onClose={() => {
+          setIsRejectModalOpen(false);
+          setRejectTarget(null);
+        }}
+        onConfirm={handleConfirmRejectKyc}
+      />
+
+      {/* Role Revocation Detail Modal */}
+      <RoleRevocationDetailModal
+        isOpen={isRevocationDetailOpen}
+        request={selectedRevocation}
+        obligations={obligations}
+        obligationsLoading={obligationsLoading}
+        obligationsError={obligationsError}
+        onRefreshObligations={fetchRoleRevocationObligations}
+        onClose={() => {
+          setIsRevocationDetailOpen(false);
+          setSelectedRevocation(null);
+          setObligations(null);
+          setObligationsError(null);
+        }}
+        onApprove={handleApproveRoleRevocation}
+        onOpenReject={handleOpenRejectRoleRevocation}
+        approving={Boolean(approvingRevocationId && selectedRevocation?.id === approvingRevocationId)}
+      />
+
+      {/* Role Revocation Reject Modal */}
+      <KycRejectModal
+        isOpen={isRevocationRejectOpen}
+        request={revocationRejectTarget}
+        submitting={rejectingRevocation}
+        title="Từ chối yêu cầu từ bỏ vai trò?"
+        subtitle={revocationRejectTarget?.userEmail}
+        placeholder="Nhập lý do từ chối yêu cầu từ bỏ vai trò..."
+        onClose={() => {
+          setIsRevocationRejectOpen(false);
+          setRevocationRejectTarget(null);
+        }}
+        onConfirm={handleConfirmRejectRoleRevocation}
+      />
     </div>
   );
 };
