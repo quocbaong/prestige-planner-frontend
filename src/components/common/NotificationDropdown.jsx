@@ -11,7 +11,9 @@ import {
   Settings,
   AlertTriangle,
   XCircle,
-  Briefcase
+  Briefcase,
+  ShieldCheck,
+  ShieldAlert
 } from 'lucide-react';
 
 const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) => {
@@ -21,14 +23,17 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
   const [selectedNotif, setSelectedNotif] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   const fetchNotifications = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await notificationService.list();
-      setNotifications(response.data || []);
-    } catch (error) {
-      console.error('Lỗi khi tải thông báo:', error);
+      setNotifications(Array.isArray(response?.data) ? response.data : []);
+    } catch (err) {
+      console.error('Lỗi khi tải thông báo:', err);
+      setError('Không thể tải thông báo. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
@@ -91,61 +96,9 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
 
   if (!isOpen) return null;
 
-  const mockNotifications = [
-    {
-      id: 'mock-1',
-      type: 'location',
-      title: 'Thay đổi địa điểm',
-      subtitle: 'Hội thảo AI 2024 đã chuyển sang Park Hyatt.',
-      description: 'Sự kiện đã được chuyển sang Grand Ballroom, Khách sạn Park Hyatt thay vì địa điểm cũ tại Trung tâm Hội nghị Quốc gia. Vui lòng cập nhật lộ trình của bạn.',
-      time: '10 phút trước',
-      isNew: true,
-      actionLabel: 'XEM BẢN ĐỒ',
-      location: 'Quận 1, TP. HCM',
-      unread: true
-    },
-    {
-      id: 'mock-2',
-      type: 'reminder',
-      title: 'Nhắc nhở lịch trình',
-      subtitle: 'Lễ ra mắt sản phẩm X sẽ bắt đầu trong 2 giờ tới.',
-      description: 'Chương trình sẽ bắt đầu trong vòng 2 giờ tới. Đừng quên mang theo mã QR để check-in nhanh chóng tại quầy đón tiếp.',
-      time: '2 giờ trước',
-      isNew: true,
-      actionLabel: 'XEM MÃ QR',
-      unread: true
-    },
-    {
-      id: 'mock-3',
-      type: 'approval',
-      title: 'Xác nhận đăng ký',
-      subtitle: 'Vé của bạn đã được phê duyệt thành công.',
-      description: 'Yêu cầu đăng ký của bạn đã được phê duyệt thành công. Vé điện tử đã được gửi tới email cá nhân của bạn.',
-      time: '5 giờ trước',
-      isNew: false,
-      actionLabel: 'CHI TIẾT VÉ',
-      unread: false
-    },
-    {
-      id: 'mock-4',
-      type: 'update',
-      title: 'Cập nhật phiên thảo luận',
-      subtitle: 'Phiên thảo luận sẽ bắt đầu muộn hơn 15 phút.',
-      description: 'Phiên thảo luận "Tương lai của thiết kế" sẽ bắt đầu muộn hơn 15 phút so với dự kiến ban đầu. Rất xin lỗi vì sự bất tiện này.',
-      time: '8 giờ trước',
-      isNew: false,
-      unread: false
-    }
-  ];
-  void mockNotifications;
-
-  const getNotificationsList = () => {
-    return notifications;
-  };
-
   const handleSelectNotif = async (notif) => {
     setSelectedNotif(notif);
-    if (notif.unread && !String(notif.id).startsWith('mock-')) {
+    if (notif.unread) {
       try {
         await notificationService.markRead(notif.id);
         setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, unread: false, isNew: false } : n));
@@ -176,6 +129,8 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
       case 'revision': return <AlertTriangle className="w-4 h-4 text-amber-600" />;
       case 'reject': case 'rejection': return <XCircle className="w-4 h-4 text-rose-600" />;
       case 'service': return <Briefcase className="w-4 h-4 text-blue-600" />;
+      case 'UPGRADE_REQUEST': return <ShieldCheck className="w-4 h-4 text-indigo-600" />;
+      case 'ROLE_REVOCATION': return <ShieldAlert className="w-4 h-4 text-amber-600" />;
       default: return <Bell className="w-4 h-4 text-primary" />;
     }
   };
@@ -189,6 +144,8 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
       case 'revision': return 'bg-amber-50';
       case 'reject': case 'rejection': return 'bg-rose-50';
       case 'service': return 'bg-blue-50';
+      case 'UPGRADE_REQUEST': return 'bg-indigo-50';
+      case 'ROLE_REVOCATION': return 'bg-amber-50';
       default: return 'bg-primary/5';
     }
   };
@@ -223,7 +180,7 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
           <div className="flex items-center gap-2">
              <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest">Thông báo</h3>
              <span className="bg-primary text-white text-[10px] font-black px-2 py-0.5 rounded-full">
-               {getNotificationsList().filter(n => n.unread).length} MỚI
+               {notifications.filter(n => n.unread).length} MỚI
              </span>
           </div>
           <button
@@ -249,31 +206,52 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
 
         {/* Notifications List */}
         <div className="max-h-[480px] overflow-y-auto no-scrollbar">
-          {getNotificationsList().map((notif) => (
-            <div
-              key={notif.id}
-              onClick={() => handleSelectNotif(notif)}
-              className="p-6 border-b border-slate-50 hover:bg-slate-50 transition-all cursor-pointer group relative flex items-start gap-4"
-            >
-              {notif.isNew && (
-                <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
-              )}
-
-              <div className={`w-10 h-10 ${getBgColor(notif.type)} rounded-2xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110`}>
-                  {getIcon(notif.type)}
+          {error ? (
+            <div className="p-8 text-center space-y-3">
+              <div className="w-10 h-10 bg-rose-50 rounded-2xl flex items-center justify-center mx-auto">
+                <AlertTriangle className="w-5 h-5 text-rose-500" />
               </div>
-
-              <div className="flex-1">
-                <div className="flex items-center justify-between mb-1">
-                  <h4 className="text-[13px] font-black text-slate-800 group-hover:text-primary transition-colors line-clamp-1">{notif.title}</h4>
-                  <span className="text-[10px] text-slate-400 font-bold">{notif.time}</span>
-                </div>
-                <p className="text-[11px] text-slate-500 font-medium leading-relaxed line-clamp-2">
-                  {notif.description || notif.subtitle}
-                </p>
-              </div>
+              <p className="text-xs font-semibold text-slate-600">{error}</p>
+              <button
+                type="button"
+                onClick={fetchNotifications}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-[11px] font-black uppercase tracking-wider hover:bg-primary-hover transition-colors cursor-pointer"
+              >
+                <RefreshCcw className="w-3.5 h-3.5" />
+                Thử lại
+              </button>
             </div>
-          ))}
+          ) : notifications.length === 0 && !loading ? (
+            <div className="p-8 text-center">
+              <p className="text-xs font-semibold text-slate-400">Không có thông báo nào.</p>
+            </div>
+          ) : (
+            notifications.map((notif) => (
+              <div
+                key={notif.id}
+                onClick={() => handleSelectNotif(notif)}
+                className="p-6 border-b border-slate-50 hover:bg-slate-50 transition-all cursor-pointer group relative flex items-start gap-4"
+              >
+                {notif.isNew && (
+                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+                )}
+
+                <div className={`w-10 h-10 ${getBgColor(notif.type)} rounded-2xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110`}>
+                    {getIcon(notif.type)}
+                </div>
+
+                <div className="flex-1">
+                  <div className="flex items-center justify-between mb-1">
+                    <h4 className="text-[13px] font-black text-slate-800 group-hover:text-primary transition-colors line-clamp-1">{notif.title}</h4>
+                    <span className="text-[10px] text-slate-400 font-bold">{notif.time}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 font-medium leading-relaxed line-clamp-2">
+                    {notif.description || notif.subtitle}
+                  </p>
+                </div>
+              </div>
+            ))
+          )}
         </div>
 
         {/* Footer */}

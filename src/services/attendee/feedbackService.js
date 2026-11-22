@@ -1,5 +1,4 @@
 import api from '@/lib/axios';
-import { notificationService } from '@/services/core/notificationService';
 
 const LOCAL_STORAGE_KEY = 'prestige_platform_feedbacks';
 const LOGS_STORAGE_KEY = 'prestige_platform_feedback_logs';
@@ -173,36 +172,6 @@ export const feedbackService = {
     };
     storedLogs.unshift(newLog);
     localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(storedLogs.slice(0, 30)));
-
-    // Create Notification on the bell for the user who sent the feedback
-    const replyContent = data.replyText || (
-      data.actionType === 'APPROVE' ? 'Admin đã giải quyết yêu cầu hỗ trợ của bạn.' :
-      data.actionType === 'TRANSFER_TECH' ? 'Sự cố của bạn đã được chuyển đến Đội ngũ Kỹ thuật để xử lý.' :
-      data.actionType === 'WARN' ? 'Tài khoản của bạn nhận được cảnh báo về nội dung phản hồi.' :
-      'Admin đã tiếp nhận và phản hồi yêu cầu hỗ trợ của bạn.'
-    );
-
-    const ticketTitle = targetItem?.message
-      ? `"${targetItem.message.slice(0, 40)}${targetItem.message.length > 40 ? '...' : ''}"`
-      : 'Yêu cầu hỗ trợ của bạn';
-
-    const notif = {
-      id: 'notif-fb-' + Date.now(),
-      type: data.actionType === 'WARN' ? 'revision' : 'approval',
-      title: data.actionType === 'WARN' ? 'Cảnh báo vi phạm từ Admin' : 'Admin đã phản hồi yêu cầu hỗ trợ',
-      subtitle: `Phản hồi cho ${ticketTitle}`,
-      description: `Phản hồi của Admin: "${replyContent}"`,
-      time: 'Vừa xong',
-      date: new Date().toLocaleDateString('vi-VN'),
-      actionLabel: 'XEM PHẢN HỒI',
-      unread: true,
-      isNew: true,
-      recipient: targetItem?.username || '@attendee',
-      targetRole: targetItem?.username?.replace('@', '').toUpperCase() || 'ATTENDEE',
-      createdAt: new Date().toISOString()
-    };
-
-    notificationService.addNotification(notif);
 
     try {
       const res = await api.post('/admin/feedback/action', data);
