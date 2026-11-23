@@ -139,7 +139,8 @@ const renderTicketQrDisplay = (
   onOpenTransfer = null,
   onCopyMagicLink = null,
   isCopied = false,
-  ticketIndex = 0
+  ticketIndex = 0,
+  currentUserEmail = ''
 ) => {
   const isPending = ticket.status === 'PENDING' || !ticket.qrCodeToken;
   const isUsed = ticket.status === 'USED';
@@ -169,8 +170,17 @@ const renderTicketQrDisplay = (
     );
   }
 
-  // SINGLE OWNERSHIP: If ticket has been assigned to a companion, HIDE THE QR on Buyer screen!
-  if (assignedCompanion && assignedCompanion.email) {
+  // SINGLE OWNERSHIP: Only hide QR if ticket has been assigned to a DIFFERENT companion (not the buyer!)
+  const normalizedBuyerEmail = (currentUserEmail || '').toLowerCase().trim();
+  const companionEmail = (assignedCompanion?.email || '').toLowerCase().trim();
+  const isTransferredToOther = Boolean(
+    assignedCompanion &&
+    companionEmail &&
+    assignedCompanion.isAssigned !== false &&
+    (!normalizedBuyerEmail || companionEmail !== normalizedBuyerEmail)
+  );
+
+  if (isTransferredToOther) {
     if (!isSingle) {
       return (
         <div className="w-18 h-18 sm:w-20 sm:h-20 bg-indigo-50 border border-indigo-200/80 rounded-2xl flex flex-col items-center justify-center p-2 text-center shrink-0 shadow-2xs">
@@ -226,7 +236,7 @@ const renderTicketQrDisplay = (
     );
   }
 
-  // QR Code Value
+  // QR Code Value for Main Account Holder / Non-transferred tickets
   const qrValue = ticket.qrCodeToken || ticket.ticketCode;
 
   return (
@@ -324,15 +334,21 @@ const AttendeeTicketsPage = () => {
       const stored = JSON.parse(localStorage.getItem(key) || '[]');
       const map = {};
 
+      const currentBuyerEmail = (user?.email || selectedReg?.attendeeEmail || '').toLowerCase().trim();
+
       stored.forEach(item => {
-        if (item.ticketIndex !== undefined && item.isAssigned && item.email) {
+        const itemEmail = (item?.email || '').toLowerCase().trim();
+        // Ignore any assignment if it belongs to the buyer themselves!
+        if (item.ticketIndex !== undefined && item.isAssigned && itemEmail && itemEmail !== currentBuyerEmail) {
           map[item.ticketIndex] = item;
         }
       });
 
       if (Array.isArray(selectedReg.tickets)) {
         selectedReg.tickets.forEach((t, idx) => {
-          if (t.holderEmail) {
+          const tEmail = (t.holderEmail || '').toLowerCase().trim();
+          // Only mark as companion assignment if holderEmail is present AND is NOT the buyer's own email!
+          if (tEmail && tEmail !== currentBuyerEmail) {
             map[idx] = {
               ticketIndex: idx,
               isSelf: false,
@@ -346,7 +362,7 @@ const AttendeeTicketsPage = () => {
 
       setAssignmentsMap(map);
     }
-  }, [selectedReg?.id, selectedReg?.tickets]);
+  }, [selectedReg?.id, selectedReg?.tickets, user?.email, selectedReg?.attendeeEmail]);
 
   const handleRevoke = async (ticketIndex) => {
     if (!selectedReg?.id) return;
@@ -354,17 +370,15 @@ const AttendeeTicketsPage = () => {
 
     try {
       if (currentTicket?.ticketCode) {
-        await ticketService.revokeTransfer(currentTicket.ticketCode);
+        await ticketService.revokeTransfer(currentTicket.ticketCode, {
+          eventTitle: selectedReg?.eventTitle || 'Sự kiện',
+          senderName: user?.fullName || user?.name || selectedReg?.attendeeName || 'Người mua vé'
+        });
       }
 
       const key = `ticket_assignments_${selectedReg.id}`;
       const stored = JSON.parse(localStorage.getItem(key) || '[]');
-      const updated = stored.map(item => {
-        if (item.ticketIndex === ticketIndex) {
-          return { ...item, isAssigned: false, email: '', name: '' };
-        }
-        return item;
-      });
+      const updated = stored.filter(item => item.ticketIndex !== ticketIndex);
       localStorage.setItem(key, JSON.stringify(updated));
 
       setAssignmentsMap(prev => {
@@ -404,6 +418,12 @@ const AttendeeTicketsPage = () => {
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(transferEmail.trim())) {
       setTransferError('Email không hợp lệ.');
+      return;
+    }
+
+    const currentBuyerEmail = (user?.email || selectedReg?.attendeeEmail || '').toLowerCase().trim();
+    if (transferEmail.trim().toLowerCase() === currentBuyerEmail) {
+      setTransferError('Đây là email tài khoản của bạn (chủ sở hữu vé). Bạn không cần chuyển vé cho chính mình.');
       return;
     }
 
@@ -868,7 +888,8 @@ const AttendeeTicketsPage = () => {
                           () => handleOpenTransferModal(activeTicketIndex),
                           () => handleCopyMagicLink(currentTicket, assignmentsMap[activeTicketIndex], activeTicketIndex),
                           copiedIndex === activeTicketIndex,
-                          activeTicketIndex
+                          activeTicketIndex,
+                          user?.email || activeReg?.attendeeEmail || ''
                         )}
 
                         {/* Ticket Details */}
@@ -932,7 +953,8 @@ const AttendeeTicketsPage = () => {
                   <div className="flex flex-col gap-3 flex-1">
                     {activeReg.tickets.map((t, idx) => {
                       const companion = assignmentsMap[idx];
-                      const isAssigned = Boolean(companion && companion.email);
+                      const currentBuyerEmail = (user?.email || activeReg?.attendeeEmail || '').toLowerCase().trim();
+                      const isAssigned = Boolean(companion && companion.email && companion.email.toLowerCase().trim() !== currentBuyerEmail);
 
                       return (
                         <div
@@ -948,7 +970,8 @@ const AttendeeTicketsPage = () => {
                               () => handleOpenTransferModal(idx),
                               () => handleCopyMagicLink(t, companion, idx),
                               copiedIndex === idx,
-                              idx
+                              idx,
+                              currentBuyerEmail
                             )}
 
                             <div className="text-left space-y-1 min-w-0 flex-1">

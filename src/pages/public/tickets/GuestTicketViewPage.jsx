@@ -17,6 +17,7 @@ import {
   Video,
   Share2
 } from 'lucide-react';
+import { ticketService } from '@/services/attendee/ticketService';
 
 const GuestTicketViewPage = () => {
   const [searchParams] = useSearchParams();
@@ -34,6 +35,60 @@ const GuestTicketViewPage = () => {
   const [secondsLeft, setSecondsLeft] = useState(30);
   const [timeStep, setTimeStep] = useState(Math.floor(Date.now() / 30000));
   const [qrKey, setQrKey] = useState(0);
+
+  // Ticket status verification from backend
+  const [ticketStatus, setTicketStatus] = useState({
+    loading: true,
+    valid: true,
+    message: ''
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+    const verifyTicket = async () => {
+      if (!ticketCode || ticketCode === 'PP-VIP-8892') {
+        if (isMounted) setTicketStatus({ loading: false, valid: true, message: '' });
+        return;
+      }
+
+      try {
+        const res = await ticketService.getGuestStatus(ticketCode, assignedEmail);
+        if (isMounted) {
+          if (res?.data?.valid === false) {
+            setTicketStatus({
+              loading: false,
+              valid: false,
+              message: res.data.message || 'Vé này đã được chủ sở hữu thu hồi về tài khoản chính. Liên kết và mã QR không còn tồn tại.'
+            });
+          } else {
+            setTicketStatus({ loading: false, valid: true, message: '' });
+          }
+        }
+      } catch (err) {
+        if (isMounted) {
+          const status = err.response?.status;
+          if (status === 404) {
+            setTicketStatus({
+              loading: false,
+              valid: false,
+              message: 'Không tìm thấy thông tin vé hoặc liên kết không hợp lệ.'
+            });
+          } else if (err.response?.data?.valid === false) {
+            setTicketStatus({
+              loading: false,
+              valid: false,
+              message: err.response.data.message || 'Vé này đã được chủ sở hữu thu hồi về tài khoản chính.'
+            });
+          } else {
+            setTicketStatus({ loading: false, valid: true, message: '' });
+          }
+        }
+      }
+    };
+
+    verifyTicket();
+    return () => { isMounted = false; };
+  }, [ticketCode, assignedEmail]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -67,10 +122,17 @@ const GuestTicketViewPage = () => {
           </div>
           <span className="font-black text-sm tracking-tight text-white">Prestige Ticket</span>
         </div>
-        <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-          <ShieldCheck className="w-3.5 h-3.5" />
-          Vé chính chủ
-        </span>
+        {ticketStatus.valid ? (
+          <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            Vé chính chủ
+          </span>
+        ) : (
+          <span className="px-2.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+            <Lock className="w-3.5 h-3.5" />
+            Vé đã thu hồi
+          </span>
+        )}
       </header>
 
       {/* Main Ticket Pass Card */}
@@ -114,70 +176,97 @@ const GuestTicketViewPage = () => {
           </div>
 
           {/* Ticket Body / Dynamic QR Code Section */}
-          <div className="p-6 flex flex-col items-center bg-white text-slate-900">
-            <div className="w-full flex items-center justify-between text-xs font-bold text-slate-500 mb-4 px-2">
-              <span>Người thụ hưởng:</span>
-              <span className="text-indigo-700 truncate max-w-[200px]">{assignedEmail}</span>
+          {!ticketStatus.valid ? (
+            <div className="p-8 flex flex-col items-center bg-white text-slate-900 text-center">
+              <div className="w-16 h-16 rounded-3xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mb-4 shadow-sm">
+                <Lock className="w-8 h-8" />
+              </div>
+              <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase tracking-wider mb-2">
+                Vé Đã Bị Thu Hồi
+              </span>
+              <h2 className="text-xl font-black text-slate-900 tracking-tight mb-2">
+                Liên kết không còn tồn tại
+              </h2>
+              <p className="text-xs text-slate-500 max-w-sm leading-relaxed mb-6 font-medium">
+                {ticketStatus.message || 'Vé này đã được chủ sở hữu thu hồi về tài khoản chính. Mã QR động và liên kết truy cập này đã hết hiệu lực và không thể sử dụng để check-in tại cổng.'}
+              </p>
+              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-slate-500 text-xs font-semibold w-full flex items-center justify-between">
+                <span>Mã vé:</span>
+                <span className="font-mono font-bold text-rose-700">#{ticketCode}</span>
+              </div>
+              <Link
+                to="/"
+                className="mt-6 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
+              >
+                Về trang chủ Prestige Planner
+              </Link>
             </div>
-
-            {/* Dynamic QR Display with Active Watermark */}
-            <div className="relative p-4 bg-slate-50 rounded-3xl border-2 border-indigo-100 shadow-inner flex flex-col items-center">
-              <div className="relative bg-white p-3 rounded-2xl shadow-sm border border-slate-100">
-                <QRCodeSVG
-                  key={qrKey}
-                  value={dynamicQrValue}
-                  size={200}
-                  level="H"
-                  marginSize={1}
-                  className="rounded-lg transition-transform duration-300"
-                />
-
-                {/* Animated scanline effect to prove live screen, not screenshot */}
-                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-indigo-500/10 to-transparent pointer-events-none rounded-2xl animate-pulse"></div>
+          ) : (
+            <div className="p-6 flex flex-col items-center bg-white text-slate-900">
+              <div className="w-full flex items-center justify-between text-xs font-bold text-slate-500 mb-4 px-2">
+                <span>Người thụ hưởng:</span>
+                <span className="text-indigo-700 truncate max-w-[200px]">{assignedEmail}</span>
               </div>
 
-              {/* Countdown Progress Bar (30s) */}
-              <div className="w-full mt-4 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-bold">
-                  <span className="text-slate-500 flex items-center gap-1">
-                    <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
-                    Làm mới sau:
-                  </span>
-                  <span className={`font-mono font-black ${secondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
-                    {secondsLeft}s
-                  </span>
+              {/* Dynamic QR Display with Active Watermark */}
+              <div className="relative p-4 bg-slate-50 rounded-3xl border-2 border-indigo-100 shadow-inner flex flex-col items-center">
+                <div className="relative bg-white p-3 rounded-2xl shadow-sm border border-slate-100">
+                  <QRCodeSVG
+                    key={qrKey}
+                    value={dynamicQrValue}
+                    size={200}
+                    level="H"
+                    marginSize={1}
+                    className="rounded-lg transition-transform duration-300"
+                  />
+
+                  {/* Animated scanline effect to prove live screen, not screenshot */}
+                  <div className="absolute inset-0 bg-gradient-to-b from-transparent via-indigo-500/10 to-transparent pointer-events-none rounded-2xl animate-pulse"></div>
                 </div>
 
-                <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-1000 rounded-full ${
-                      secondsLeft <= 5 ? 'bg-rose-500' : 'bg-indigo-600'
-                    }`}
-                    style={{ width: `${progressPercent}%` }}
-                  ></div>
+                {/* Countdown Progress Bar (30s) */}
+                <div className="w-full mt-4 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-bold">
+                    <span className="text-slate-500 flex items-center gap-1">
+                      <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
+                      Làm mới sau:
+                    </span>
+                    <span className={`font-mono font-black ${secondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
+                      {secondsLeft}s
+                    </span>
+                  </div>
+
+                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-1000 rounded-full ${
+                        secondsLeft <= 5 ? 'bg-rose-500' : 'bg-indigo-600'
+                      }`}
+                      style={{ width: `${progressPercent}%` }}
+                    ></div>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Anti-Screenshot Security Notice */}
-            <div className="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-center w-full">
-              <p className="text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1 text-amber-700">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                Không dùng ảnh chụp màn hình
-              </p>
-              <p className="text-[10px] text-amber-800/80 font-medium mt-0.5">
-                Mã QR xoay vòng liên tục theo chuẩn TOTP. Ảnh chụp tĩnh sẽ bị máy quét từ chối tại cổng.
-              </p>
-            </div>
-
-            {/* Seat Info Badge */}
-            {seatNumber && (
-              <div className="mt-4 w-full py-2.5 px-4 rounded-xl bg-slate-900 text-white flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400">Vị trí chỗ ngồi:</span>
-                <span className="text-base font-black font-mono text-indigo-400">GHẾ {seatNumber}</span>
+              {/* Anti-Screenshot Security Notice */}
+              <div className="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-center w-full">
+                <p className="text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1 text-amber-700">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                  Không dùng ảnh chụp màn hình
+                </p>
+                <p className="text-[10px] text-amber-800/80 font-medium mt-0.5">
+                  Mã QR xoay vòng liên tục theo chuẩn TOTP. Ảnh chụp tĩnh sẽ bị máy quét từ chối tại cổng.
+                </p>
               </div>
-            )}
-          </div>
+
+              {/* Seat Info Badge */}
+              {seatNumber && (
+                <div className="mt-4 w-full py-2.5 px-4 rounded-xl bg-slate-900 text-white flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-400">Vị trí chỗ ngồi:</span>
+                  <span className="text-base font-black font-mono text-indigo-400">GHẾ {seatNumber}</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Cut-out ticket notch effect */}
           <div className="relative h-6 bg-slate-900 flex items-center justify-between px-[-12px]">
