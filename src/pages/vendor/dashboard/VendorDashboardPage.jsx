@@ -11,7 +11,6 @@ import {
   TrendingUp,
   Users,
   Layers,
-  Lightbulb,
   Loader2,
   Plus
 } from 'lucide-react';
@@ -281,18 +280,22 @@ const VendorDashboardPage = () => {
         {metrics.map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.label} className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="mb-4 flex items-center justify-between">
-                <div className={`rounded-2xl p-2 ${item.tone}`}>
+            <div key={item.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between">
+              <div className="flex items-center gap-3">
+                <div className={`rounded-xl p-2 ${item.tone}`}>
                   <Icon className="h-5 w-5" />
                 </div>
+                <p className="text-sm font-semibold text-slate-600 truncate" title={item.label}>
+                  {item.label}
+                </p>
+              </div>
+              <div className="mt-4 flex items-baseline justify-between">
+                <h3 className="text-3xl font-bold text-slate-900 tracking-tight">{item.value}</h3>
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-600">
                   <ArrowUpRight className="h-3 w-3" />
                   {item.change}
                 </span>
               </div>
-              <p className="text-sm font-medium text-slate-500">{item.label}</p>
-              <h3 className="mt-2 text-3xl font-bold text-slate-900">{item.value}</h3>
             </div>
           );
         })}
@@ -499,20 +502,6 @@ const VendorDashboardPage = () => {
                   </div>
                 ))
               )}
-            </div>
-          </div>
-
-          {/* Mẹo cho nhà cung cấp */}
-          <div className="rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="mb-3 text-lg font-bold text-slate-900">Mẹo cho nhà cung cấp</h3>
-            <div className="rounded-2xl bg-gradient-to-r from-indigo-50 to-sky-50 p-4">
-              <div className="flex items-center gap-2 text-primary">
-                <Lightbulb className="h-4 w-4" />
-                <span className="text-xs font-bold uppercase tracking-[0.12em]">Mẹo chung</span>
-              </div>
-              <p className="mt-2 text-sm leading-6 text-slate-700">
-                Thêm hình ảnh thực tế chất lượng cao và các gói âm thanh ánh sáng cho mùa sự kiện cuối năm để khách hàng dễ hình dung dịch vụ hơn.
-              </p>
             </div>
           </div>
         </div>

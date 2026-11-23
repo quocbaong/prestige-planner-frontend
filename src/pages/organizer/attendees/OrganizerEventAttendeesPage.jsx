@@ -994,17 +994,17 @@ const OrganizerEventAttendeesPage = () => {
           <Motion.div
             key={i}
             whileHover={{ y: -4, scale: 1.02 }}
-            className="p-6 bg-white rounded-[2rem] shadow-sm border border-slate-100/80 transition-all group"
+            className="p-5 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col justify-between group"
           >
-            <div className="flex items-center gap-4 mb-4">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center bg-${card.color}-50 text-${card.color}-600 group-hover:scale-110 transition-transform`}>
-                <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>{card.icon}</span>
+            <div className="flex items-center gap-3">
+              <div className={`p-2.5 rounded-xl flex items-center justify-center bg-${card.color}-50 text-${card.color}-600 group-hover:scale-110 transition-transform`}>
+                <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>{card.icon}</span>
               </div>
-              <p className="text-[14px] font-black uppercase tracking-widest text-slate-600 leading-tight">{card.label}</p>
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-tight truncate">{card.label}</p>
             </div>
-            <div className="flex items-baseline gap-2 ml-1">
-              <h3 className="text-3xl font-black text-slate-900 tracking-tight">{card.value}</h3>
-              <p className="text-xs font-bold text-slate-400">Khách</p>
+            <div className="mt-4 flex items-baseline justify-between gap-2">
+              <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">{card.value}</h3>
+              <span className="text-xs font-medium text-slate-400">Khách</span>
             </div>
           </Motion.div>
         ))}
