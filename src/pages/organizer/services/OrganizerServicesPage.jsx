@@ -737,7 +737,7 @@ const OrganizerServicesPage = () => {
   };
 
   return (
-    <div className="space-y-8 pb-16">
+    <div className="p-4 sm:p-6 lg:p-10 max-w-[1600px] mx-auto animate-in fade-in duration-500 bg-[#f8fafc] min-h-[calc(100vh-80px)] space-y-8">
       {/* 1. Hero Banner */}
       <section className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-gradient-to-br from-indigo-900 via-indigo-700 to-blue-600 p-6 text-white shadow-xl shadow-indigo-500/15 sm:p-8">
         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
