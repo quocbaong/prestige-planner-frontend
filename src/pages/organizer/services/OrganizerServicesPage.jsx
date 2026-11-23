@@ -43,6 +43,7 @@ import {
   SERVICE_CATEGORIES,
   SERVICE_STATUSES
 } from '@/services/vendor/marketplaceService';
+import { formatBookingDateTime, buildBookingCheckoutPath } from '@/services/vendor/bookingStatus';
 import { eventService } from '@/services/events/eventService';
 import { formatVendorSlaBadge } from '@/services/core/chatService';
 import { useAuth } from '@/stores/useAuth';
@@ -83,22 +84,7 @@ const formatServiceDate = (dateStr, startTime, endTime, isAllDay) => {
   }
 };
 
-const formatBookingTime = (isoStr) => {
-  if (!isoStr) return '';
-  try {
-    const d = new Date(isoStr);
-    if (isNaN(d.getTime())) return isoStr;
-    return d.toLocaleString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  } catch {
-    return isoStr;
-  }
-};
+const formatBookingTime = (isoStr) => formatBookingDateTime(isoStr, '');
 
 const OrganizerServicesPage = () => {
   const { user } = useAuth();
@@ -467,6 +453,64 @@ const OrganizerServicesPage = () => {
     }
   };
 
+  const refreshBookings = useCallback(async () => {
+    try {
+      const myBookings = await marketplaceService.getBookings(
+        user?.id ? { organizerId: user.id } : {}
+      );
+      setBookings(Array.isArray(myBookings) ? myBookings : []);
+    } catch (err) {
+      console.error('Failed to refresh organizer bookings:', err);
+    }
+  }, [user?.id]);
+
+  const hasPendingBooking = useMemo(
+    () =>
+      bookings.some((b) =>
+        ['REQUESTED', 'ACCEPTED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'DISPUTED'].includes(
+          b.status
+        )
+      ),
+    [bookings]
+  );
+
+  // Reload bookings when switching to "Gói đã thuê & Trao đổi" and when returning to the tab/window.
+  useEffect(() => {
+    if (activeTab !== 'my_bookings') return undefined;
+
+    refreshBookings();
+
+    const handleFocus = () => {
+      refreshBookings();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshBookings();
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [activeTab, refreshBookings]);
+
+  // Light polling while any booking is waiting on vendor/system status updates.
+  useEffect(() => {
+    if (activeTab !== 'my_bookings' || !hasPendingBooking) return undefined;
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshBookings();
+      }
+    }, 20000);
+
+    return () => clearInterval(intervalId);
+  }, [activeTab, hasPendingBooking, refreshBookings]);
+
   // Booking action & dispute modal state
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [actionBookingId, setActionBookingId] = useState(null);
@@ -481,38 +525,14 @@ const OrganizerServicesPage = () => {
     return () => clearInterval(timer);
   }, [activeTab]);
 
-  // Pay booking deposit via PayOS
-  const handlePayDeposit = async (booking) => {
-    try {
-      setActionBookingId(booking.id);
-      const res = await marketplaceService.payDeposit(booking.id);
-      if (res?.paymentUrl) {
-        window.location.assign(res.paymentUrl);
-        return;
-      }
-      toast.error('Không nhận được đường dẫn thanh toán từ hệ thống');
-    } catch (err) {
-      toast.error(err?.response?.data?.message || err?.message || 'Không thể khởi tạo thanh toán cọc');
-    } finally {
-      setActionBookingId(null);
-    }
+  // Pay booking deposit on the in-app VietQR checkout page
+  const handlePayDeposit = (booking) => {
+    navigate(buildBookingCheckoutPath(booking.id, 'deposit'));
   };
 
-  // Pay booking shortfall via PayOS
-  const handlePayShortfall = async (booking) => {
-    try {
-      setActionBookingId(booking.id);
-      const res = await marketplaceService.payShortfall(booking.id);
-      if (res?.paymentUrl) {
-        window.location.assign(res.paymentUrl);
-        return;
-      }
-      toast.error('Không nhận được đường dẫn thanh toán phần còn thiếu');
-    } catch (err) {
-      toast.error(err?.response?.data?.message || err?.message || 'Không thể khởi tạo thanh toán phần còn thiếu');
-    } finally {
-      setActionBookingId(null);
-    }
+  // Pay booking shortfall on the in-app VietQR checkout page
+  const handlePayShortfall = (booking) => {
+    navigate(buildBookingCheckoutPath(booking.id, 'shortfall'));
   };
 
   // Accept completed work
