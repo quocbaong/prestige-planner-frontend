@@ -13,6 +13,8 @@ const CONFLICT_MESSAGES = {
   ATTENDEE_LIMIT_EXCEEDED: 'Sự kiện đã đạt số người tham dự tối đa.',
   FULFILLMENT_CAPACITY_CONFLICT: 'Không còn đủ vé để hoàn tất đăng ký. Vui lòng chọn lại số lượng.',
   TICKET_ISSUANCE_PAYLOAD_MISMATCH: 'Đăng ký chưa hoàn tất. Vui lòng thử lại.',
+  // 503 from order-service: ticket or payment service too slow or down; the booking was rolled back.
+  ORDER_DEPENDENCY_UNAVAILABLE: 'Hệ thống đang bận, vui lòng thử lại.',
 };
 
 export const apiErrorMessage = (error, fallback) => {
