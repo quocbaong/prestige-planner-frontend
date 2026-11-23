@@ -32,7 +32,9 @@ import {
   Lock,
   X
 } from 'lucide-react';
+import { useAuth } from '@/stores/AuthContext';
 import { registrationService } from '@/services/attendee/registrationService';
+import { ticketService } from '@/services/attendee/ticketService';
 import { TOPIC_LABELS } from '@/services/core/chatService';
 import { eventPath } from '@/lib/eventPath';
 
@@ -250,6 +252,7 @@ const renderTicketQrDisplay = (
 
 
 const AttendeeTicketsPage = () => {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [registrations, setRegistrations] = useState([]);
@@ -296,6 +299,7 @@ const AttendeeTicketsPage = () => {
   const [transferEmail, setTransferEmail] = useState('');
   const [transferName, setTransferName] = useState('');
   const [transferError, setTransferError] = useState('');
+  const [transferLoading, setTransferLoading] = useState(false);
 
   // Load assignments for active registration
   useEffect(() => {
@@ -303,31 +307,70 @@ const AttendeeTicketsPage = () => {
       const key = `ticket_assignments_${selectedReg.id}`;
       const stored = JSON.parse(localStorage.getItem(key) || '[]');
       const map = {};
+
       stored.forEach(item => {
         if (item.ticketIndex !== undefined && item.isAssigned && item.email) {
           map[item.ticketIndex] = item;
         }
       });
+
+      if (Array.isArray(selectedReg.tickets)) {
+        selectedReg.tickets.forEach((t, idx) => {
+          if (t.holderEmail) {
+            map[idx] = {
+              ticketIndex: idx,
+              isSelf: false,
+              isAssigned: true,
+              email: t.holderEmail,
+              name: t.holderName || ''
+            };
+          }
+        });
+      }
+
       setAssignmentsMap(map);
     }
-  }, [selectedReg?.id]);
+  }, [selectedReg?.id, selectedReg?.tickets]);
 
-  const handleRevoke = (ticketIndex) => {
+  const handleRevoke = async (ticketIndex) => {
     if (!selectedReg?.id) return;
-    const key = `ticket_assignments_${selectedReg.id}`;
-    const stored = JSON.parse(localStorage.getItem(key) || '[]');
-    const updated = stored.map(item => {
-      if (item.ticketIndex === ticketIndex) {
-        return { ...item, isAssigned: false, email: '', name: '' };
+    const currentTicket = selectedReg?.tickets?.[ticketIndex];
+
+    try {
+      if (currentTicket?.ticketCode) {
+        await ticketService.revokeTransfer(currentTicket.ticketCode);
       }
-      return item;
-    });
-    localStorage.setItem(key, JSON.stringify(updated));
-    setAssignmentsMap(prev => {
-      const next = { ...prev };
-      delete next[ticketIndex];
-      return next;
-    });
+
+      const key = `ticket_assignments_${selectedReg.id}`;
+      const stored = JSON.parse(localStorage.getItem(key) || '[]');
+      const updated = stored.map(item => {
+        if (item.ticketIndex === ticketIndex) {
+          return { ...item, isAssigned: false, email: '', name: '' };
+        }
+        return item;
+      });
+      localStorage.setItem(key, JSON.stringify(updated));
+
+      setAssignmentsMap(prev => {
+        const next = { ...prev };
+        delete next[ticketIndex];
+        return next;
+      });
+
+      setSelectedReg(prev => {
+        if (!prev || !Array.isArray(prev.tickets)) return prev;
+        const updatedTickets = prev.tickets.map((t, idx) =>
+          idx === ticketIndex ? { ...t, holderEmail: null, holderName: null } : t
+        );
+        return { ...prev, tickets: updatedTickets };
+      });
+
+      toast.success('Đã thu hồi vé về tài khoản chính thành công!');
+    } catch (err) {
+      console.error('Lỗi thu hồi vé:', err);
+      const msg = err.response?.data?.message || err.message || 'Không thể thu hồi vé. Vui lòng thử lại.';
+      toast.error(msg);
+    }
   };
 
   const handleOpenTransferModal = (ticketIndex) => {
@@ -338,7 +381,7 @@ const AttendeeTicketsPage = () => {
     setIsTransferModalOpen(true);
   };
 
-  const handleConfirmTransfer = () => {
+  const handleConfirmTransfer = async () => {
     if (!transferEmail.trim()) {
       setTransferError('Vui lòng nhập email người nhận vé.');
       return;
@@ -348,24 +391,69 @@ const AttendeeTicketsPage = () => {
       return;
     }
 
-    const key = `ticket_assignments_${selectedReg.id}`;
-    const stored = JSON.parse(localStorage.getItem(key) || '[]');
-    const existingIdx = stored.findIndex(i => i.ticketIndex === transferTicketIndex);
-    const newEntry = {
-      ticketIndex: transferTicketIndex,
-      isSelf: false,
-      isAssigned: true,
-      email: transferEmail.trim(),
-      name: transferName.trim()
-    };
-    if (existingIdx >= 0) {
-      stored[existingIdx] = newEntry;
-    } else {
-      stored.push(newEntry);
+    const currentTicket = selectedReg?.tickets?.[transferTicketIndex];
+    if (!currentTicket) {
+      setTransferError('Không tìm thấy thông tin vé cần chuyển.');
+      return;
     }
-    localStorage.setItem(key, JSON.stringify(stored));
-    setAssignmentsMap(prev => ({ ...prev, [transferTicketIndex]: newEntry }));
-    setIsTransferModalOpen(false);
+
+    try {
+      setTransferLoading(true);
+      setTransferError('');
+
+      const targetEmail = transferEmail.trim();
+      const targetName = transferName.trim();
+      const senderDisplayName = user?.fullName || user?.name || selectedReg?.attendeeName || 'Bạn bè';
+
+      // 1. Call backend to update holder_email in DB and send dynamic QR email directly
+      await ticketService.transferTicket(currentTicket.ticketCode, {
+        recipientEmail: targetEmail,
+        recipientName: targetName,
+        senderName: senderDisplayName,
+        eventTitle: selectedReg?.eventTitle || 'Sự kiện',
+        venue: selectedReg?.eventVenue || selectedReg?.venue || '',
+        startDate: selectedReg?.eventStartDate || selectedReg?.startDate || '',
+        seatNumber: currentTicket?.seatNumber || ''
+      });
+
+      // 2. Persist in localStorage for instant caching
+      const key = `ticket_assignments_${selectedReg.id}`;
+      const stored = JSON.parse(localStorage.getItem(key) || '[]');
+      const existingIdx = stored.findIndex(i => i.ticketIndex === transferTicketIndex);
+      const newEntry = {
+        ticketIndex: transferTicketIndex,
+        isSelf: false,
+        isAssigned: true,
+        email: targetEmail,
+        name: targetName
+      };
+      if (existingIdx >= 0) {
+        stored[existingIdx] = newEntry;
+      } else {
+        stored.push(newEntry);
+      }
+      localStorage.setItem(key, JSON.stringify(stored));
+
+      // 3. Update state
+      setAssignmentsMap(prev => ({ ...prev, [transferTicketIndex]: newEntry }));
+
+      setSelectedReg(prev => {
+        if (!prev || !Array.isArray(prev.tickets)) return prev;
+        const updatedTickets = prev.tickets.map((t, idx) =>
+          idx === transferTicketIndex ? { ...t, holderEmail: targetEmail, holderName: targetName } : t
+        );
+        return { ...prev, tickets: updatedTickets };
+      });
+
+      toast.success(`Đã chuyển vé và gửi email kèm mã QR động tới ${targetEmail}!`);
+      setIsTransferModalOpen(false);
+    } catch (err) {
+      console.error('Lỗi chuyển vé:', err);
+      const msg = err.response?.data?.message || err.message || 'Không thể chuyển vé. Vui lòng thử lại.';
+      setTransferError(msg);
+    } finally {
+      setTransferLoading(false);
+    }
   };
 
   const handleCopyMagicLink = (ticket, companion, idx) => {
@@ -825,7 +913,7 @@ const AttendeeTicketsPage = () => {
                   })()
                 ) : (
                   /* List View: All tickets stacked cleanly and comfortably */
-                  <div className="flex flex-col gap-3 overflow-y-auto pr-1 flex-1">
+                  <div className="flex flex-col gap-3 flex-1">
                     {activeReg.tickets.map((t, idx) => {
                       const companion = assignmentsMap[idx];
                       const isAssigned = Boolean(companion && companion.email);
@@ -1122,17 +1210,26 @@ const AttendeeTicketsPage = () => {
             <div className="flex gap-2">
               <button
                 type="button"
+                disabled={transferLoading}
                 onClick={() => setIsTransferModalOpen(false)}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
               >
                 Hủy
               </button>
               <button
                 type="button"
+                disabled={transferLoading}
                 onClick={handleConfirmTransfer}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-200 cursor-pointer"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-200 cursor-pointer disabled:opacity-60 flex items-center justify-center gap-1.5"
               >
-                Xác nhận chuyển
+                {transferLoading ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Đang gửi email...</span>
+                  </>
+                ) : (
+                  <span>Xác nhận chuyển</span>
+                )}
               </button>
             </div>
           </div>
