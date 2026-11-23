@@ -228,17 +228,16 @@ const UserManagementPage = () => {
 
   // Statistics calculations
   const stats = useMemo(() => {
-    const total = users.length;
-    const admins = users.filter(u => u.role === 'ADMIN').length;
-    const organizers = users.filter(u => u.role === 'ORGANIZER').length;
-    const vendors = users.filter(u => u.role === 'VENDOR').length;
-    const attendees = users.filter(u => u.role === 'ATTENDEE').length;
-    const verified = users.filter(u => u.isVerified || u.verified).length;
-    const locked = users.filter(u => u.status === 'LOCKED').length;
+    const nonAdminUsers = users.filter(u => u.role !== 'ADMIN');
+    const total = nonAdminUsers.length;
+    const organizers = nonAdminUsers.filter(u => u.role === 'ORGANIZER').length;
+    const vendors = nonAdminUsers.filter(u => u.role === 'VENDOR').length;
+    const attendees = nonAdminUsers.filter(u => u.role === 'ATTENDEE').length;
+    const verified = nonAdminUsers.filter(u => u.isVerified || u.verified).length;
+    const locked = nonAdminUsers.filter(u => u.status === 'LOCKED').length;
 
     return {
       total,
-      admins,
       organizers,
       vendors,
       attendees,
@@ -250,6 +249,7 @@ const UserManagementPage = () => {
   // Filter & Search Logic
   const filteredUsers = useMemo(() => {
     return users
+      .filter(user => user.role !== 'ADMIN')
       .filter(user => {
         const query = searchTerm.toLowerCase().trim();
         const matchesSearch =
@@ -657,17 +657,6 @@ const UserManagementPage = () => {
 
           <div className="flex items-center gap-3 self-start md:self-center">
             <button
-              type="button"
-              onClick={() => fetchUsers(true)}
-              disabled={refreshing || loading}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-700 text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-60 shadow-2xs"
-              title="Làm mới danh sách người dùng"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing || loading ? 'animate-spin text-indigo-600' : 'text-slate-500'}`} />
-              <span>Làm mới</span>
-            </button>
-
-            <button
               onClick={handleExportCSV}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white text-xs font-bold shadow-md shadow-indigo-600/25 transition active:scale-95 cursor-pointer"
             >
@@ -875,7 +864,6 @@ const UserManagementPage = () => {
           <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-50 border border-slate-200 rounded-2xl w-full lg:w-auto">
             {[
               { id: 'ALL', label: 'Tất cả' },
-              { id: 'ADMIN', label: 'Admin' },
               { id: 'ORGANIZER', label: 'Nhà tổ chức' },
               { id: 'VENDOR', label: 'Đối tác' },
               { id: 'ATTENDEE', label: 'Khách tham gia' },
@@ -923,20 +911,6 @@ const UserManagementPage = () => {
               <option value="oldest">Cũ nhất</option>
               <option value="name">Tên A-Z</option>
             </select>
-
-            {(searchTerm || selectedRole !== 'ALL' || selectedStatus !== 'ALL') && (
-              <button
-                onClick={() => {
-                  setSearchTerm('');
-                  setSelectedRole('ALL');
-                  setSelectedStatus('ALL');
-                  setCurrentPage(1);
-                }}
-                className="text-xs font-bold text-indigo-600 hover:text-indigo-800 whitespace-nowrap px-2 py-1.5"
-              >
-                Đặt lại
-              </button>
-            )}
           </div>
         </div>
       </div>

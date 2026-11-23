@@ -48,9 +48,9 @@ const StatCard = ({
       </div>
 
       {/* Bottom row: Value + Trend / Badge (if any) */}
-      <div className="mt-4 flex items-baseline justify-between gap-2">
-        <div>
-          <h3 className={`text-2xl sm:text-3xl font-extrabold ${valueColor || 'text-slate-900 dark:text-white'} tracking-tight`}>
+      <div className="mt-4 flex items-baseline justify-between gap-3">
+        <div className="shrink-0">
+          <h3 className={`text-xl sm:text-2xl font-extrabold ${valueColor || 'text-slate-900 dark:text-white'} tracking-tight whitespace-nowrap`}>
             {value}
           </h3>
           {subtext && <p className="mt-0.5 text-xs font-medium text-slate-400">{subtext}</p>}
@@ -59,16 +59,16 @@ const StatCard = ({
         {showBadge ? (
           badge
         ) : showTrend ? (
-          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold shrink-0 border ${
+          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold shrink-0 border ${
             trend === 'down' ? 'bg-rose-50 text-rose-700 border-rose-200/70 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/50' :
             trend === 'warning' ? 'bg-amber-50 text-amber-700 border-amber-200/70 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/50' :
             trend === 'neutral' ? 'bg-slate-50 text-slate-700 border-slate-200/70 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' :
             'bg-emerald-50 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50'
           }`}>
-            {trend === 'down' ? <ArrowDownRight className="h-3.5 w-3.5" /> :
-             trend === 'warning' ? <AlertCircle className="h-3.5 w-3.5" /> :
+            {trend === 'down' ? <ArrowDownRight className="h-3 w-3" /> :
+             trend === 'warning' ? <AlertCircle className="h-3 w-3" /> :
              trend === 'neutral' ? null :
-             <ArrowUpRight className="h-3.5 w-3.5" />}
+             <ArrowUpRight className="h-3 w-3" />}
             {trendValue}
           </span>
         ) : showRating ? (
