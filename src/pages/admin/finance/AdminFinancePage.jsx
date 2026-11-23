@@ -31,6 +31,8 @@ import {
 import { financeService } from '@/services/organizer/financeService';
 import WithdrawalDetailModal from '@/components/modals/WithdrawalDetailModal';
 import StatCard from '@/components/ui/StatCard';
+import BookingRefundsTab from './components/BookingRefundsTab';
+import BookingShortfallsSection from './components/BookingShortfallsSection';
 
 const formatCurrency = (val) => {
   if (val === undefined || val === null) return '0 đ';
@@ -59,9 +61,11 @@ const ESCROW_STATUSES = {
   REFUNDED: { label: 'Đã hoàn tiền', className: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
 };
 const isRefundEscrow = (status) => status === 'REFUND_PENDING' || status === 'REFUNDED';
+const getPayeeTypeLabel = (payeeType) => (payeeType === 'VENDOR' ? 'Nhà cung cấp' : 'Nhà tổ chức');
+const getPurposeLabel = (purpose) => (purpose === 'SERVICE_BOOKING' ? 'Đơn dịch vụ' : 'Vé sự kiện');
 
 const AdminFinancePage = () => {
-  const [activeTab, setActiveTab] = useState('payouts'); // 'payouts' | 'refunds' | 'transactions' | 'escrow'
+  const [activeTab, setActiveTab] = useState('payouts'); // 'payouts' | 'refunds' | 'booking-refunds' | 'escrow' | 'transactions'
   const [loading, setLoading] = useState(true);
 
   // Overview metrics
@@ -110,6 +114,13 @@ const AdminFinancePage = () => {
   const [detailError, setDetailError] = useState('');
   const [selectedEscrowHold, setSelectedEscrowHold] = useState(null);
   const [escrowReasonInput, setEscrowReasonInput] = useState('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
+  const [bookingRefunds, setBookingRefunds] = useState([]);
+  const [bookingRefundFilter, setBookingRefundFilter] = useState('REFUND_PENDING');
+  const [bookingRefundsLoading, setBookingRefundsLoading] = useState(false);
+  const [bookingRefundsError, setBookingRefundsError] = useState('');
+  const [shortfalls, setShortfalls] = useState([]);
+  const [shortfallsLoading, setShortfallsLoading] = useState(false);
+  const [shortfallsError, setShortfallsError] = useState('');
   const [toast, setToast] = useState({ message: '', type: 'success', visible: false });
 
   const showToast = (message, type = 'success') => {
@@ -145,6 +156,46 @@ const AdminFinancePage = () => {
   useEffect(() => {
     fetchAllData();
   }, [fetchAllData]);
+
+  const fetchBookingRefunds = useCallback(async () => {
+    try {
+      setBookingRefundsLoading(true);
+      setBookingRefundsError('');
+      const res = await financeService.getBookingRefunds(bookingRefundFilter);
+      setBookingRefunds(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      setBookingRefunds([]);
+      setBookingRefundsError(
+        err.apiError?.message || err.response?.data?.message || 'Không thể tải danh sách khoản booking chờ hoàn.'
+      );
+    } finally {
+      setBookingRefundsLoading(false);
+    }
+  }, [bookingRefundFilter]);
+
+  const fetchShortfalls = useCallback(async () => {
+    try {
+      setShortfallsLoading(true);
+      setShortfallsError('');
+      const res = await financeService.getBookingShortfalls('OPEN');
+      setShortfalls(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      setShortfalls([]);
+      setShortfallsError(
+        err.apiError?.message || err.response?.data?.message || 'Không thể tải danh sách phần còn thiếu chưa thanh toán.'
+      );
+    } finally {
+      setShortfallsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchBookingRefunds();
+  }, [fetchBookingRefunds]);
+
+  useEffect(() => {
+    fetchShortfalls();
+  }, [fetchShortfalls]);
 
   useEffect(() => {
     if (!detailEvent) return undefined;
@@ -262,27 +313,10 @@ const AdminFinancePage = () => {
     }
   };
 
-  const handleProofUploadedFromModal = async (withdrawalId) => {
+  const handleProofUploadedFromModal = async () => {
     await fetchAllData();
     setViewingPayout(prev => (prev ? { ...prev, hasProof: true } : prev));
     showToast('Đã tải chứng từ thành công.');
-  };
-
-  const handleUploadCompletedProof = async (withdrawalId, event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || !validProof(file)) return;
-    try {
-      setActionLoading(true);
-      await financeService.uploadWithdrawalProof(withdrawalId, file);
-      showToast('Đã tải chứng từ thành công.');
-      await fetchAllData();
-    } catch (err) {
-      showToast(err.apiError?.message || 'Không thể tải chứng từ lên. Vui lòng thử lại.', 'error');
-      await fetchAllData();
-    } finally {
-      setActionLoading(false);
-    }
   };
 
   const handleCompletePayout = async () => {
@@ -425,6 +459,33 @@ const AdminFinancePage = () => {
       showToast(err.response?.data?.message || 'Không thể giải phóng Escrow này hoặc đã được giải phóng trước đó', 'error');
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleConfirmBookingRefund = async (holdId, note) => {
+    try {
+      await financeService.confirmBookingRefund(holdId, note);
+      showToast('Đã xác nhận hoàn tiền đặt cọc booking thành công!');
+      await Promise.all([fetchBookingRefunds(), fetchAllData()]);
+    } catch (err) {
+      showToast(
+        err.apiError?.message || err.response?.data?.message || 'Không thể xác nhận hoàn tiền đặt cọc.',
+        'error'
+      );
+      throw err;
+    }
+  };
+
+  const handleSettleBooking = async (bookingId) => {
+    try {
+      await financeService.settleBooking(bookingId);
+      showToast(`Đã quyết toán đơn dịch vụ ${bookingId} thành công!`);
+      await Promise.all([fetchShortfalls(), fetchAllData()]);
+    } catch (err) {
+      showToast(
+        err.apiError?.message || err.response?.data?.message || 'Không thể quyết toán đơn dịch vụ.',
+        'error'
+      );
     }
   };
 
@@ -571,6 +632,19 @@ const AdminFinancePage = () => {
           </button>
 
           <button
+            onClick={() => setActiveTab('booking-refunds')}
+            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+              activeTab === 'booking-refunds' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            <AlertCircle className="w-4 h-4" />
+            Khoản booking chờ hoàn ({bookingRefunds.length})
+            {activeTab === 'booking-refunds' && (
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+            )}
+          </button>
+
+          <button
             onClick={() => setActiveTab('escrow')}
             className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
               activeTab === 'escrow' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
@@ -643,18 +717,19 @@ const AdminFinancePage = () => {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[12%]">Mã yêu cầu</th>
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[14%]">Thời gian</th>
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[25%]">Tài khoản nhận</th>
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[15%]">Số tiền rút</th>
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[14%]">Trạng thái</th>
-                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[20%]">Thao tác</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[11%]">Mã yêu cầu</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[11%]">Đối tượng</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[13%]">Thời gian</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase w-[22%]">Tài khoản nhận</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[13%]">Số tiền rút</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[12%]">Trạng thái</th>
+                    <th className="py-3 px-4 font-bold text-slate-400 uppercase text-center w-[18%]">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredWithdrawals.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400 italic">
+                      <td colSpan={7} className="py-12 text-center text-slate-400 italic">
                         Không có yêu cầu rút tiền nào phù hợp.
                       </td>
                     </tr>
@@ -673,6 +748,17 @@ const AdminFinancePage = () => {
                           >
                             #{String(w.id).substring(0, 8).toUpperCase()}
                           </button>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                              w.payeeType === 'VENDOR'
+                                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                                : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300'
+                            }`}
+                          >
+                            {getPayeeTypeLabel(w.payeeType)}
+                          </span>
                         </td>
                         <td className="py-3.5 px-4 text-slate-500 font-medium">
                           {formatDate(w.requestedAt)}
@@ -1010,7 +1096,10 @@ const AdminFinancePage = () => {
                             {ESCROW_STATUSES[h.status]?.label || h.status}
                           </span>
                           {h.status === 'HELD' && !h.releaseEligible && h.releaseBlockedReason && (
-                            <span className="block text-[10px] text-slate-400 font-medium mt-1 truncate" title={h.releaseBlockedReason}>
+                            <span
+                              className="block text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 px-2 py-0.5 rounded font-medium mt-1 leading-snug whitespace-normal"
+                              title={h.releaseBlockedReason}
+                            >
                               {h.releaseBlockedReason}
                             </span>
                           )}
@@ -1098,18 +1187,54 @@ const AdminFinancePage = () => {
                   <table className="w-full text-left text-xs table-fixed">
                     <thead className="bg-slate-50/75 dark:bg-slate-800/50 text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800 uppercase text-[11px]">
                       <tr>
-                        <th className="py-2.5 px-3 w-[20%]">Mã ký quỹ</th>
-                        <th className="py-2.5 px-3 w-[20%]">Mã đăng ký</th>
-                        <th className="py-2.5 px-3 text-right w-[15%]">Số tiền</th>
-                        <th className="py-2.5 px-3 text-right w-[15%]">Phí sàn</th>
-                        <th className="py-2.5 px-3 text-right w-[15%]">Thực nhận</th>
-                        <th className="py-2.5 px-3 text-center w-[15%]">Ngày tạm giữ</th>
+                        <th className="py-2.5 px-3 w-[16%]">Mã ký quỹ</th>
+                        <th className="py-2.5 px-3 w-[16%]">Mục đích / Booking</th>
+                        <th className="py-2.5 px-3 w-[13%]">Đối tượng</th>
+                        <th className="py-2.5 px-3 w-[15%]">Mã đăng ký</th>
+                        <th className="py-2.5 px-3 text-right w-[10%]">Số tiền</th>
+                        <th className="py-2.5 px-3 text-right w-[10%]">Phí sàn</th>
+                        <th className="py-2.5 px-3 text-right w-[10%]">Thực nhận</th>
+                        <th className="py-2.5 px-3 text-center w-[10%]">Ngày tạm giữ</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {detailHolds.map(h => (
                         <tr key={h.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
-                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300 text-xs truncate" title={h.id}>{h.id}</td>
+                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300 text-xs truncate" title={h.id}>
+                            {h.id}
+                            {h.releaseBlockedReason && (
+                              <span className="block text-[10px] font-sans text-amber-700 dark:text-amber-300 mt-0.5 whitespace-normal">
+                                {h.releaseBlockedReason}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                h.purpose === 'SERVICE_BOOKING'
+                                  ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300'
+                                  : 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                              }`}
+                            >
+                              {getPurposeLabel(h.purpose)}
+                            </span>
+                            {h.bookingId && (
+                              <span className="block font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" title={h.bookingId}>
+                                {h.bookingId}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                h.payeeType === 'VENDOR'
+                                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                                  : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300'
+                              }`}
+                            >
+                              {getPayeeTypeLabel(h.payeeType)}
+                            </span>
+                          </td>
                           <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300 text-xs truncate" title={h.registrationId}>{h.registrationId}</td>
                           <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-white text-xs">{formatCurrency(h.amount)}</td>
                           <td className="py-2.5 px-3 text-right font-bold text-amber-600 dark:text-amber-400 text-xs">{isRefundEscrow(h.status) ? '—' : formatCurrency(h.feeAmount)}</td>
@@ -1257,7 +1382,33 @@ const AdminFinancePage = () => {
           </div>
         )}
 
+        {/* TAB: BOOKING REFUNDS */}
+        {activeTab === 'booking-refunds' && (
+          <BookingRefundsTab
+            rows={bookingRefunds}
+            loading={bookingRefundsLoading}
+            error={bookingRefundsError}
+            statusFilter={bookingRefundFilter}
+            onStatusFilterChange={setBookingRefundFilter}
+            onRetry={fetchBookingRefunds}
+            onConfirmRefund={handleConfirmBookingRefund}
+            formatCurrency={formatCurrency}
+            formatDate={formatDate}
+          />
+        )}
+
       </div>
+
+      {/* SECTION: OUTSTANDING BOOKING SHORTFALLS */}
+      <BookingShortfallsSection
+        rows={shortfalls}
+        loading={shortfallsLoading}
+        error={shortfallsError}
+        onRetry={fetchShortfalls}
+        onSettleBooking={handleSettleBooking}
+        formatCurrency={formatCurrency}
+        formatDate={formatDate}
+      />
 
             {typeof document !== 'undefined' && createPortal(
         <>

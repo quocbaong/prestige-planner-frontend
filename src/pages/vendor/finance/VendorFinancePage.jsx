@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
 import {
   Wallet,
   ArrowUpRight,
-  ArrowDownLeft,
   Clock,
   CheckCircle2,
   AlertCircle,
@@ -17,11 +15,9 @@ import {
   Eye,
   Search,
   Landmark,
-  Building2,
-  CreditCard,
   FileText,
   ShoppingBag,
-  ExternalLink
+  RotateCcw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import StatCard from '@/components/ui/StatCard';
@@ -29,8 +25,18 @@ import WithdrawalDetailModal from '@/components/modals/WithdrawalDetailModal';
 import TransactionHistoryModal from '@/pages/organizer/finance/components/TransactionHistoryModal';
 import VendorWithdrawalModal from './components/VendorWithdrawalModal';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
-import { financeService } from '@/services/organizer/financeService';
+import {
+  BOOKING_STATUS,
+  getBookingStatusMeta,
+  formatBookingDateTime,
+  formatChartAxisAmount
+} from '@/services/vendor/bookingStatus';
+import { vendorFinanceService } from '@/services/vendor/vendorFinanceService';
+import { userService } from '@/services/core/userService';
 import { useAuth } from '@/stores/useAuth';
+
+const INCOME_TYPES = new Set(['DEPOSIT', 'REMAINDER', 'SHORTFALL', 'TICKET_SALE', 'INCOME']);
+const OUTFLOW_TYPES = new Set(['WITHDRAWAL', 'REFUND', 'PLATFORM_FEE']);
 
 const formatCurrency = (val) => {
   if (val === undefined || val === null) return '0 đ';
@@ -38,17 +44,7 @@ const formatCurrency = (val) => {
   return `${num.toLocaleString('vi-VN')} đ`;
 };
 
-const formatDate = (dateStr) => {
-  if (!dateStr) return '--';
-  const d = new Date(dateStr);
-  return d.toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-};
+const formatDate = (dateStr) => formatBookingDateTime(dateStr, '--');
 
 const WITHDRAWAL_STATUS_MAP = {
   PENDING: { label: 'Chờ duyệt', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
@@ -57,17 +53,27 @@ const WITHDRAWAL_STATUS_MAP = {
   REJECTED: { label: 'Bị từ chối', badge: 'bg-rose-50 text-rose-700 border-rose-200' }
 };
 
-const ORDER_STATUS_MAP = {
-  REQUESTED: { label: 'Yêu cầu mới', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
-  ACCEPTED: { label: 'Đã nhận đơn', badge: 'bg-blue-50 text-blue-700 border-blue-200' },
-  CONFIRMED: { label: 'Đã cọc - Chuẩn bị', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-  IN_PROGRESS: { label: 'Đang triển khai', badge: 'bg-purple-50 text-purple-700 border-purple-200' },
-  COMPLETED: { label: 'Đã nghiệm thu', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  CANCELLED: { label: 'Đã hủy', badge: 'bg-rose-50 text-rose-700 border-rose-200' }
-};
+const mapTransactions = (list) =>
+  list.map((t) => ({
+    id: t.id,
+    type:
+      t.type === 'WITHDRAWAL'
+        ? 'Rút tiền'
+        : t.type === 'PLATFORM_FEE'
+        ? 'Phí sàn'
+        : t.type === 'REFUND'
+        ? 'Hoàn tiền'
+        : 'Thu nhập',
+    amount: OUTFLOW_TYPES.has(t.type) ? -Math.abs(Number(t.amount) || 0) : Number(t.amount) || 0,
+    date: t.createdAt ? formatDate(t.createdAt) : '--',
+    paymentStatus: t.status,
+    description:
+      t.type === 'WITHDRAWAL'
+        ? t.description || 'Rút tiền về tài khoản ngân hàng'
+        : t.description || (t.eventTitle ? `Giao dịch - ${t.eventTitle}` : 'Giao dịch')
+  }));
 
 export const VendorFinancePage = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
 
   // State modals
@@ -77,9 +83,13 @@ export const VendorFinancePage = () => {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // Data states
+  const [overview, setOverview] = useState(null);
+  const [rawTransactions, setRawTransactions] = useState([]);
+  const [transactionsError, setTransactionsError] = useState(false);
   const [bookings, setBookings] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [downloadingId, setDownloadingId] = useState(null);
 
   // Tabs & Filters
@@ -90,80 +100,72 @@ export const VendorFinancePage = () => {
   const [withdrawalSearch, setWithdrawalSearch] = useState('');
   const [timeRange, setTimeRange] = useState('year'); // 'week' | 'month' | 'year'
 
-  // Banking Info (from vendor settings or default)
-  const [bankInfo, setBankInfo] = useState({
-    bankName: 'Vietcombank - Ngân hàng Ngoại thương Việt Nam',
-    accountNumber: '0071001234567',
-    accountHolder: (user?.fullName || 'ĐỐI TÁC CUNG CẤP VENDOR').toUpperCase(),
-    branch: 'Chi nhánh TP. Hồ Chí Minh'
-  });
+  // Banking Info (from /users/me/bank-account)
+  const [bankInfo, setBankInfo] = useState(null);
 
   // Load finance and orders data
   const loadFinanceData = useCallback(async () => {
     setLoading(true);
-    try {
-      // 1. Fetch bookings for this vendor
-      let fetchedBookings = [];
-      if (user?.id) {
-        try {
-          fetchedBookings = await marketplaceService.getBookings({ vendorId: user.id });
-        } catch (e) {
-          console.warn('Get bookings by vendorId error:', e);
-        }
-      }
-      if (!fetchedBookings || fetchedBookings.length === 0) {
-        const all = await marketplaceService.getBookings();
-        fetchedBookings = (all || []).filter(
-          (b) => b.vendorId === user?.id || (user?.email && b.vendorEmail === user?.email)
-        );
-        if (fetchedBookings.length === 0) fetchedBookings = all || [];
-      }
-      setBookings(Array.isArray(fetchedBookings) ? fetchedBookings : []);
+    setLoadError('');
+    setTransactionsError(false);
 
-      // 2. Fetch withdrawal records
-      let storedWithdrawals = [];
-      try {
-        const local = localStorage.getItem('vendor_withdrawals');
-        if (local) {
-          storedWithdrawals = JSON.parse(local);
-        } else {
-          // Mock initial withdrawal for realistic demonstration
-          storedWithdrawals = [
-            {
-              id: 'WTH-98214301',
-              amount: 15000000,
-              bankName: 'Vietcombank - Ngân hàng Ngoại thương Việt Nam',
-              bankAccount: '0071001234567',
-              accountOwner: (user?.fullName || 'ĐỐI TÁC CUNG CẤP VENDOR').toUpperCase(),
-              status: 'COMPLETED',
-              requestedAt: new Date(Date.now() - 5 * 86400000).toISOString(),
-              transferReference: 'FT243209819208',
-              adminNote: 'Đã giải ngân doanh thu hợp đồng sự kiện Gala Dinner'
-            }
-          ];
-          localStorage.setItem('vendor_withdrawals', JSON.stringify(storedWithdrawals));
-        }
-      } catch (err) {
-        console.warn('Load local withdrawals error:', err);
-      }
-      setWithdrawals(storedWithdrawals);
+    const [overviewRes, transactionsRes, withdrawalsRes, bankRes, bookingsRes] =
+      await Promise.allSettled([
+        vendorFinanceService.getOverview(),
+        vendorFinanceService.getTransactions(),
+        vendorFinanceService.getWithdrawals(),
+        userService.getBankAccount(),
+        user?.id ? marketplaceService.getBookings({ vendorId: user.id }) : Promise.resolve([])
+      ]);
 
-      // 3. Load bank info from localStorage if updated in VendorSettings
-      try {
-        const storedBank = localStorage.getItem('vendor_banking_data');
-        if (storedBank) {
-          setBankInfo(JSON.parse(storedBank));
-        }
-      } catch {
-        // use default
-      }
-    } catch (err) {
-      console.error('Failed to load vendor finance data:', err);
-      toast.error('Không thể tải dữ liệu tài chính');
-    } finally {
-      setLoading(false);
+    const financeFailures = [overviewRes, transactionsRes, withdrawalsRes, bookingsRes].filter(
+      (r) => r.status === 'rejected'
+    );
+
+    if (overviewRes.status === 'fulfilled') {
+      setOverview(overviewRes.value.data || null);
+    } else {
+      setOverview(null);
     }
-  }, [user?.id, user?.email, user?.fullName]);
+
+    if (transactionsRes.status === 'fulfilled') {
+      setRawTransactions(Array.isArray(transactionsRes.value.data) ? transactionsRes.value.data : []);
+    } else {
+      setRawTransactions([]);
+      setTransactionsError(true);
+    }
+
+    if (withdrawalsRes.status === 'fulfilled') {
+      setWithdrawals(Array.isArray(withdrawalsRes.value.data) ? withdrawalsRes.value.data : []);
+    } else {
+      setWithdrawals([]);
+    }
+
+    if (bankRes.status === 'fulfilled') {
+      setBankInfo(bankRes.value.data || null);
+    } else {
+      setBankInfo(null);
+    }
+
+    if (bookingsRes.status === 'fulfilled') {
+      setBookings(Array.isArray(bookingsRes.value) ? bookingsRes.value : []);
+    } else {
+      setBookings([]);
+    }
+
+    if (financeFailures.length > 0) {
+      const firstErr = financeFailures[0].reason;
+      const errMsg =
+        firstErr?.apiError?.message ||
+        firstErr?.response?.data?.message ||
+        firstErr?.message ||
+        'Không thể tải dữ liệu tài chính';
+      setLoadError(errMsg);
+      toast.error(errMsg);
+    }
+
+    setLoading(false);
+  }, [user?.id]);
 
   useEffect(() => {
     loadFinanceData();
@@ -171,120 +173,28 @@ export const VendorFinancePage = () => {
     return () => unsub();
   }, [loadFinanceData]);
 
-  // Compute key financial metrics
-  const commissionRate = 0.05; // 5% platform commission
-  const metrics = useMemo(() => {
-    // 1. Total contract revenue (all active bookings)
-    const validBookings = bookings.filter((b) => b.status !== 'CANCELLED');
-    const totalContractRevenue = validBookings.reduce(
-      (sum, b) => sum + (Number(b.quotedPrice) || 0),
-      0
-    );
+  // Mapped transactions list from API
+  const transactionList = useMemo(() => mapTransactions(rawTransactions), [rawTransactions]);
 
-    // 2. Completed revenue (net earned after commission)
-    const completedBookings = bookings.filter((b) => b.status === 'COMPLETED');
-    const grossCompleted = completedBookings.reduce(
-      (sum, b) => sum + (Number(b.quotedPrice) || 0),
-      0
-    );
-    const platformFee = grossCompleted * commissionRate;
-    const netCompleted = grossCompleted - platformFee;
-
-    // 3. Withdrawals: completed and pending
-    const completedWithdrawalsAmount = withdrawals
-      .filter((w) => w.status === 'COMPLETED')
-      .reduce((sum, w) => sum + Number(w.amount || 0), 0);
-
-    const pendingWithdrawalsAmount = withdrawals
-      .filter((w) => w.status === 'PENDING' || w.status === 'PROCESSING')
-      .reduce((sum, w) => sum + Number(w.amount || 0), 0);
-
-    // 4. Available Balance = Net earned - Withdrawn - Pending
-    const availableBalance = Math.max(
-      0,
-      netCompleted - completedWithdrawalsAmount - pendingWithdrawalsAmount
-    );
-
-    // 5. Escrow holding (contract value in progress or confirmed)
-    const escrowHolding = bookings
-      .filter((b) => b.status === 'CONFIRMED' || b.status === 'IN_PROGRESS' || b.status === 'ACCEPTED')
-      .reduce((sum, b) => sum + (Number(b.depositAmount) || Math.round((Number(b.quotedPrice) || 0) * 0.3)), 0);
-
-    return {
-      totalContractRevenue,
-      grossCompleted,
-      platformFee,
-      netCompleted,
-      availableBalance,
-      escrowHolding,
-      pendingWithdrawalsAmount,
-      completedWithdrawalsAmount
-    };
-  }, [bookings, withdrawals]);
-
-  // Generate ledger transactions list
-  const transactionList = useMemo(() => {
-    const list = [];
-    bookings.forEach((b) => {
-      const quoted = Number(b.quotedPrice) || 0;
-      const deposit = Number(b.depositAmount) || Math.round(quoted * 0.3);
-      const remaining = quoted - deposit;
-
-      if (['CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].includes(b.status)) {
-        list.push({
-          id: `TRX-DEP-${b.id}`,
-          type: 'Thu nhập',
-          amount: deposit,
-          date: b.createdAt ? formatDate(b.createdAt) : '--',
-          paymentStatus: 'SUCCESS',
-          description: `Ký quỹ tiền cọc (30%) - ${b.serviceName || 'Gói dịch vụ'} (${b.eventName || 'Sự kiện'})`
-        });
-      }
-
-      if (b.status === 'COMPLETED') {
-        list.push({
-          id: `TRX-FIN-${b.id}`,
-          type: 'Thu nhập',
-          amount: remaining,
-          date: b.createdAt ? formatDate(b.createdAt) : '--',
-          paymentStatus: 'SUCCESS',
-          description: `Nghiệm thu giải ngân (70%) - ${b.serviceName || 'Gói dịch vụ'} (${b.eventName || 'Sự kiện'})`
-        });
-
-        const fee = quoted * commissionRate;
-        list.push({
-          id: `TRX-FEE-${b.id}`,
-          type: 'Phí sàn',
-          amount: -fee,
-          date: b.createdAt ? formatDate(b.createdAt) : '--',
-          paymentStatus: 'SUCCESS',
-          description: `Khấu trừ phí nền tảng 5% - Đơn hàng #${b.id}`
-        });
-      }
-    });
-
-    withdrawals.forEach((w) => {
-      list.push({
-        id: w.id,
-        type: 'Rút tiền',
-        amount: -Number(w.amount || 0),
-        date: formatDate(w.requestedAt || w.createdAt),
-        paymentStatus: w.status,
-        description: `Rút tiền về ${w.bankName} (${w.bankAccount})`
-      });
-    });
-
-    return list;
-  }, [bookings, withdrawals]);
-
-  // Chart data calculation
+  // Chart data calculation from real transactions
   const chartData = useMemo(() => {
     const today = new Date();
     const currentYear = today.getFullYear();
     const currentMonth = today.getMonth();
 
+    const sumBucket = (items) => {
+      const revenue = items
+        .filter((t) => t.status === 'SUCCESS' && INCOME_TYPES.has(t.type))
+        .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+      const outflow = items
+        .filter((t) => OUTFLOW_TYPES.has(t.type) && ['SUCCESS', 'COMPLETED'].includes(t.status))
+        .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+      return { revenue: Math.round(revenue), outflow: Math.round(outflow) };
+    };
+
     if (timeRange === 'week') {
-      // 7 ngày trong tuần hiện tại (Thứ 2 đến CN)
       const dayOfWeek = today.getDay();
       const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
       const monday = new Date(today);
@@ -299,127 +209,65 @@ export const VendorFinancePage = () => {
         const m = d.getMonth();
         const dateNum = d.getDate();
 
-        const dayBookings = bookings.filter((b) => {
-          const dVal = b.createdAt || b.eventDate;
-          if (!dVal) return false;
-          const bd = new Date(dVal);
-          return bd.getFullYear() === y && bd.getMonth() === m && bd.getDate() === dateNum;
+        const dayTransactions = rawTransactions.filter((t) => {
+          if (!t.createdAt) return false;
+          const td = new Date(t.createdAt);
+          return td.getFullYear() === y && td.getMonth() === m && td.getDate() === dateNum;
         });
 
-        const revenue = dayBookings
-          .filter((b) => b.status === 'COMPLETED')
-          .reduce((sum, b) => sum + (Number(b.quotedPrice) || 0) * (1 - commissionRate), 0);
-
-        const escrow = dayBookings
-          .filter((b) => b.status === 'CONFIRMED' || b.status === 'IN_PROGRESS')
-          .reduce((sum, b) => sum + (Number(b.depositAmount) || 0), 0);
-
-        const isToday = today.getDate() === dateNum && today.getMonth() === m;
         return {
           name: `${dName} (${dateNum}/${m + 1})`,
-          revenue:
-            revenue > 0
-              ? Math.round(revenue)
-              : isToday && metrics.netCompleted > 0
-              ? Math.round(metrics.netCompleted * 0.4)
-              : 0,
-          escrow:
-            escrow > 0
-              ? Math.round(escrow)
-              : isToday && metrics.escrowHolding > 0
-              ? Math.round(metrics.escrowHolding * 0.5)
-              : 0,
+          ...sumBucket(dayTransactions)
         };
       });
     }
 
     if (timeRange === 'month') {
-      // 4 tuần trong tháng hiện tại
       const weeks = [
         { name: 'Tuần 1 (1-7)', start: 1, end: 7 },
         { name: 'Tuần 2 (8-14)', start: 8, end: 14 },
         { name: 'Tuần 3 (15-21)', start: 15, end: 21 },
-        { name: 'Tuần 4 (22-cuối)', start: 22, end: 31 },
+        { name: 'Tuần 4 (22-cuối)', start: 22, end: 31 }
       ];
 
-      return weeks.map((w, idx) => {
-        const wBookings = bookings.filter((b) => {
-          const dVal = b.createdAt || b.eventDate;
-          if (!dVal) return false;
-          const bd = new Date(dVal);
+      return weeks.map((w) => {
+        const wTransactions = rawTransactions.filter((t) => {
+          if (!t.createdAt) return false;
+          const td = new Date(t.createdAt);
           return (
-            bd.getFullYear() === currentYear &&
-            bd.getMonth() === currentMonth &&
-            bd.getDate() >= w.start &&
-            bd.getDate() <= w.end
+            td.getFullYear() === currentYear &&
+            td.getMonth() === currentMonth &&
+            td.getDate() >= w.start &&
+            td.getDate() <= w.end
           );
         });
 
-        const revenue = wBookings
-          .filter((b) => b.status === 'COMPLETED')
-          .reduce((sum, b) => sum + (Number(b.quotedPrice) || 0) * (1 - commissionRate), 0);
-
-        const escrow = wBookings
-          .filter((b) => b.status === 'CONFIRMED' || b.status === 'IN_PROGRESS')
-          .reduce((sum, b) => sum + (Number(b.depositAmount) || 0), 0);
-
-        const isCurrentWeek = today.getDate() >= w.start && today.getDate() <= w.end;
         return {
           name: w.name,
-          revenue:
-            revenue > 0
-              ? Math.round(revenue)
-              : isCurrentWeek && metrics.netCompleted > 0
-              ? Math.round(metrics.netCompleted * 0.7)
-              : idx === 1 && metrics.netCompleted > 0
-              ? Math.round(metrics.netCompleted * 0.3)
-              : 0,
-          escrow:
-            escrow > 0
-              ? Math.round(escrow)
-              : isCurrentWeek && metrics.escrowHolding > 0
-              ? Math.round(metrics.escrowHolding * 0.8)
-              : 0,
+          ...sumBucket(wTransactions)
         };
       });
     }
 
-    // Default: 'year' - 12 tháng trong năm
     const months = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
     return months.map((m, idx) => {
-      const monthIndex = idx;
-      const monthBookings = bookings.filter((b) => {
-        if (!b.createdAt) return false;
-        const d = new Date(b.createdAt);
-        return d.getFullYear() === currentYear && d.getMonth() === monthIndex;
+      const monthTransactions = rawTransactions.filter((t) => {
+        if (!t.createdAt) return false;
+        const td = new Date(t.createdAt);
+        return td.getFullYear() === currentYear && td.getMonth() === idx;
       });
 
-      const revenue = monthBookings
-        .filter((b) => b.status === 'COMPLETED')
-        .reduce((sum, b) => sum + (Number(b.quotedPrice) || 0) * (1 - commissionRate), 0);
-
-      const escrow = monthBookings
-        .filter((b) => b.status === 'CONFIRMED' || b.status === 'IN_PROGRESS')
-        .reduce((sum, b) => sum + (Number(b.depositAmount) || 0), 0);
-
-      const curMonthIdx = new Date().getMonth();
       return {
         name: m,
-        revenue:
-          revenue > 0
-            ? Math.round(revenue)
-            : monthIndex === curMonthIdx && metrics.netCompleted > 0
-            ? Math.round(metrics.netCompleted)
-            : 0,
-        escrow:
-          escrow > 0
-            ? Math.round(escrow)
-            : monthIndex === curMonthIdx && metrics.escrowHolding > 0
-            ? Math.round(metrics.escrowHolding)
-            : 0,
+        ...sumBucket(monthTransactions)
       };
     });
-  }, [bookings, timeRange, metrics]);
+  }, [rawTransactions, timeRange]);
+
+  const chartMaxValue = useMemo(
+    () => Math.max(0, ...chartData.flatMap((d) => [d.revenue || 0, d.outflow || 0])),
+    [chartData]
+  );
 
   // Filtered contracts
   const filteredBookings = useMemo(() => {
@@ -455,7 +303,7 @@ export const VendorFinancePage = () => {
   const handleDownloadProof = async (withdrawalId) => {
     try {
       setDownloadingId(withdrawalId);
-      const res = await financeService.getWithdrawalProof(withdrawalId);
+      const res = await vendorFinanceService.getWithdrawalProof(withdrawalId);
       const type = res.headers?.['content-type'] || '';
       const ext = type.includes('png') ? 'png' : type.includes('jpeg') ? 'jpg' : 'pdf';
       const url = window.URL.createObjectURL(res.data);
@@ -502,7 +350,7 @@ export const VendorFinancePage = () => {
           <button
             type="button"
             onClick={() => setIsWithdrawModalOpen(true)}
-            disabled={metrics.availableBalance <= 0}
+            disabled={loading || !!loadError || (Number(overview?.availableBalance) || 0) <= 0}
             className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-50 transition cursor-pointer"
           >
             <ArrowUpRight className="w-4 h-4" />
@@ -511,51 +359,76 @@ export const VendorFinancePage = () => {
         </div>
       </div>
 
-      {/* 2. StatCards Row - Đồng bộ hoàn toàn với Organizer */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard
-          title="Số dư khả dụng"
-          value={formatCurrency(metrics.availableBalance)}
-          trend="up"
-          trendValue="Sẵn sàng rút"
-          icon={CheckCircle2}
-          iconBg="bg-emerald-50"
-          iconColor="text-emerald-600"
-          valueColor="text-emerald-600"
-        />
+      {loading && !overview && !loadError ? (
+        <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-slate-100 bg-white shadow-sm">
+          <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mb-3" />
+          <p className="text-sm font-semibold text-slate-600">Đang tải dữ liệu tài chính...</p>
+        </div>
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center py-16 px-6 rounded-2xl border border-rose-200 bg-rose-50/60 text-center"
+        >
+          <div className="rounded-full bg-rose-100 p-3 text-rose-600 mb-3">
+            <AlertCircle className="w-7 h-7" />
+          </div>
+          <h2 className="text-base font-bold text-slate-900">Không thể tải dữ liệu tài chính</h2>
+          <p className="text-xs text-rose-700 mt-1 max-w-md">{loadError}</p>
+          <button
+            type="button"
+            onClick={loadFinanceData}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 transition cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Thử lại</span>
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* 2. StatCards Row - Đồng bộ hoàn toàn với Organizer */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <StatCard
+              title="Số dư khả dụng"
+              value={formatCurrency(overview?.availableBalance)}
+              trend="up"
+              trendValue="Sẵn sàng rút"
+              icon={CheckCircle2}
+              iconBg="bg-emerald-50"
+              iconColor="text-emerald-600"
+              valueColor="text-emerald-600"
+            />
 
-        <StatCard
-          title="Tổng giá trị hợp đồng"
-          value={formatCurrency(metrics.totalContractRevenue)}
-          trend="neutral"
-          trendValue="Doanh số"
-          icon={Wallet}
-          iconBg="bg-indigo-50"
-          iconColor="text-indigo-600"
-        />
+            <StatCard
+              title="Tổng doanh thu"
+              value={formatCurrency(overview?.totalRevenue)}
+              trend="neutral"
+              trendValue="Doanh thu gộp"
+              icon={Wallet}
+              iconBg="bg-indigo-50"
+              iconColor="text-indigo-600"
+            />
 
-        <StatCard
-          title="Ký quỹ Sàn đang giữ"
-          value={formatCurrency(metrics.escrowHolding)}
-          trend={metrics.escrowHolding > 0 ? 'warning' : 'neutral'}
-          trendValue="Escrow bảo chứng"
-          icon={Layers}
-          iconBg="bg-amber-50"
-          iconColor="text-amber-600"
-          valueColor={metrics.escrowHolding > 0 ? 'text-amber-600' : undefined}
-        />
+            <StatCard
+              title="Doanh thu ròng"
+              value={formatCurrency(overview?.netRevenue)}
+              trend="neutral"
+              trendValue={`Phí sàn: ${formatCurrency(overview?.platformFee)}`}
+              icon={Layers}
+              iconBg="bg-amber-50"
+              iconColor="text-amber-600"
+            />
 
-        <StatCard
-          title="Chờ duyệt rút tiền"
-          value={formatCurrency(metrics.pendingWithdrawalsAmount)}
-          trend={metrics.pendingWithdrawalsAmount > 0 ? 'warning' : 'neutral'}
-          trendValue={metrics.pendingWithdrawalsAmount > 0 ? 'Đang xử lý' : 'Đã duyệt hết'}
-          icon={Clock}
-          iconBg="bg-sky-50"
-          iconColor="text-sky-600"
-          valueColor={metrics.pendingWithdrawalsAmount > 0 ? 'text-amber-600' : undefined}
-        />
-      </div>
+            <StatCard
+              title="Chờ duyệt rút tiền"
+              value={formatCurrency(overview?.pendingWithdrawals)}
+              trend={(Number(overview?.pendingWithdrawals) || 0) > 0 ? 'warning' : 'neutral'}
+              trendValue={(Number(overview?.pendingWithdrawals) || 0) > 0 ? 'Đang xử lý' : 'Đã duyệt hết'}
+              icon={Clock}
+              iconBg="bg-sky-50"
+              iconColor="text-sky-600"
+              valueColor={(Number(overview?.pendingWithdrawals) || 0) > 0 ? 'text-amber-600' : undefined}
+            />
+          </div>
 
       {/* 3. Chart: Cash flow & Revenue */}
       <div className="rounded-2xl border border-slate-100 bg-white p-5 sm:p-6 shadow-sm">
@@ -624,13 +497,15 @@ export const VendorFinancePage = () => {
               <YAxis
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={(v) => `${(v / 1000000).toFixed(0)}M`}
+                allowDecimals={false}
+                width={56}
+                tickFormatter={(v) => formatChartAxisAmount(v, chartMaxValue)}
                 tick={{ fontSize: 12, fill: '#64748b' }}
               />
               <Tooltip
                 formatter={(val, name) => [
                   formatCurrency(val),
-                  name === 'revenue' ? 'Doanh thu giải ngân' : 'Ký quỹ cọc'
+                  name === 'revenue' ? 'Doanh thu giải ngân' : 'Phí sàn & Rút tiền'
                 ]}
                 labelStyle={{ fontWeight: 'bold', color: '#0f172a' }}
                 contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
@@ -646,12 +521,12 @@ export const VendorFinancePage = () => {
               />
               <Area
                 type="monotone"
-                dataKey="escrow"
+                dataKey="outflow"
                 stroke="#10b981"
                 strokeWidth={2}
                 fillOpacity={1}
                 fill="url(#vendorEscrow)"
-                name="escrow"
+                name="outflow"
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -719,10 +594,11 @@ export const VendorFinancePage = () => {
                   className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 focus:bg-white focus:border-indigo-500 focus:outline-none cursor-pointer"
                 >
                   <option value="ALL">Tất cả trạng thái</option>
-                  <option value="CONFIRMED">Đã cọc - Chuẩn bị</option>
-                  <option value="IN_PROGRESS">Đang triển khai</option>
-                  <option value="COMPLETED">Đã nghiệm thu</option>
-                  <option value="CANCELLED">Đã hủy</option>
+                  {Object.entries(BOOKING_STATUS).map(([statusKey, meta]) => (
+                    <option key={statusKey} value={statusKey}>
+                      {meta.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -743,20 +619,17 @@ export const VendorFinancePage = () => {
                       <th className="py-3 px-4 w-[16%]">Gói dịch vụ</th>
                       <th className="py-3 px-4 w-[14%]">Nhà tổ chức</th>
                       <th className="py-3 px-4 text-right w-[13%] whitespace-nowrap">Tổng chi phí</th>
-                      <th className="py-3 px-4 text-right w-[11%] whitespace-nowrap">Cọc giữ (30%)</th>
-                      <th className="py-3 px-4 text-right w-[11%] whitespace-nowrap">Sau NT (70%)</th>
+                      <th className="py-3 px-4 text-right w-[11%] whitespace-nowrap">Tiền cọc</th>
+                      <th className="py-3 px-4 text-right w-[11%] whitespace-nowrap">Phần còn lại</th>
                       <th className="py-3 px-4 text-center w-[13%] whitespace-nowrap">Trạng thái</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredBookings.map((b) => {
                       const quoted = Number(b.quotedPrice) || 0;
-                      const deposit = Number(b.depositAmount) || Math.round(quoted * 0.3);
+                      const deposit = Number(b.depositAmount) || 0;
                       const remaining = Math.max(0, quoted - deposit);
-                      const statusConfig = ORDER_STATUS_MAP[b.status] || {
-                        label: b.status,
-                        badge: 'bg-slate-100 text-slate-700'
-                      };
+                      const statusConfig = getBookingStatusMeta(b);
 
                       return (
                         <tr key={b.id} className="hover:bg-slate-50/70 transition">
@@ -765,7 +638,9 @@ export const VendorFinancePage = () => {
                             <span className="font-semibold text-slate-900 block truncate max-w-[200px]">
                               {b.eventName || 'Sự kiện đối tác'}
                             </span>
-                            <span className="text-[10px] text-slate-400">{b.eventDate || 'Theo thỏa thuận'}</span>
+                            <span className="text-[10px] text-slate-400">
+                              {formatBookingDateTime(b.eventDate || b.eventStartAt, 'Theo thỏa thuận')}
+                            </span>
                           </td>
                           <td className="py-3 px-4">
                             <span className="font-bold text-slate-800 block truncate max-w-[180px]">
@@ -945,16 +820,18 @@ export const VendorFinancePage = () => {
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* 6. Modals */}
       {/* Vendor Withdrawal Modal */}
       <VendorWithdrawalModal
         isOpen={isWithdrawModalOpen}
         onClose={() => setIsWithdrawModalOpen(false)}
-        availableBalance={metrics.availableBalance}
+        availableBalance={overview?.availableBalance ?? 0}
         defaultBank={bankInfo}
-        onSuccess={(newRecord) => {
-          setWithdrawals((prev) => [newRecord, ...prev]);
+        onSuccess={() => {
+          loadFinanceData();
           toast.success('Đã gửi yêu cầu rút tiền thành công!');
         }}
       />
@@ -964,7 +841,7 @@ export const VendorFinancePage = () => {
         isOpen={isTrxModalOpen}
         onClose={() => setIsTrxModalOpen(false)}
         transactions={transactionList}
-        loadError={false}
+        loadError={transactionsError}
         onRetry={loadFinanceData}
       />
 

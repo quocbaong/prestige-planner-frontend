@@ -220,10 +220,69 @@ export const marketplaceService = {
     return response.data || [];
   },
 
+  // Get single booking by ID
+  getBooking: async (id) => {
+    const response = await api.get(`/marketplace/bookings/${id}`);
+    return response.data;
+  },
+
   // Update booking status (ACCEPTED, CONFIRMED, CANCELLED)
   updateBookingStatus: async (bookingId, status) => {
     const response = await api.patch(`/marketplace/bookings/${bookingId}/status`, { status });
     notifyBookingUpdate();
+    return response.data;
+  },
+
+  // Organizer: Initiate PayOS deposit payment for booking
+  payDeposit: async (id) => {
+    const response = await api.post(`/marketplace/bookings/${id}/deposit-payment`);
+    notifyBookingUpdate();
+    return response.data;
+  },
+
+  // Organizer: Initiate PayOS shortfall payment for booking
+  payShortfall: async (id) => {
+    const response = await api.post(`/marketplace/bookings/${id}/shortfall-payment`);
+    notifyBookingUpdate();
+    return response.data;
+  },
+
+  // Organizer: Accept completed work
+  acceptWork: async (id) => {
+    const response = await api.post(`/marketplace/bookings/${id}/accept-work`);
+    notifyBookingUpdate();
+    return response.data;
+  },
+
+  // Organizer: Dispute completed work with reason
+  disputeBooking: async (id, reason) => {
+    const response = await api.post(`/marketplace/bookings/${id}/dispute`, { reason });
+    notifyBookingUpdate();
+    return response.data;
+  },
+
+  // Admin: List disputed or resolved bookings
+  getAdminDisputes: async (status = 'DISPUTED') => {
+    const response = await api.get('/marketplace/admin/disputes', { params: { status } });
+    return response.data || [];
+  },
+
+  // Admin: Resolve a disputed booking (outcome: PAY_VENDOR | REFUND_ORGANIZER)
+  resolveDispute: async (bookingId, { outcome, note }) => {
+    const response = await api.post(`/marketplace/admin/disputes/${bookingId}/resolve`, { outcome, note });
+    notifyBookingUpdate();
+    return response.data;
+  },
+
+  // Admin: Get marketplace settings
+  getMarketplaceSettings: async () => {
+    const response = await api.get('/marketplace/admin/settings');
+    return response.data;
+  },
+
+  // Admin: Update marketplace settings (e.g. { 'marketplace.acceptanceWindowHours': '72' })
+  saveMarketplaceSettings: async (data) => {
+    const response = await api.put('/marketplace/admin/settings', data);
     return response.data;
   },
 
