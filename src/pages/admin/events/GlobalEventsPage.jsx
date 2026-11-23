@@ -374,10 +374,6 @@ const GlobalEventsPage = () => {
       <section className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 p-6 text-white shadow-xl sm:p-8">
         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-blue-200 backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-blue-400" />
-              <span>Hệ thống Quản trị Sự kiện &bull; Trung tâm Điều phối</span>
-            </div>
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl">
               Quản lý Sự kiện Toàn cầu
             </h1>
