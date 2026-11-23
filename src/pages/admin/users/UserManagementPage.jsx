@@ -836,6 +836,7 @@ const UserManagementPage = () => {
           onPageChange={(nextPage) => setRevocationPage(Math.max(0, nextPage))}
           onRetry={() => fetchRoleRevocations(false)}
           onSelectRequest={handleSelectRoleRevocation}
+          onApprove={handleApproveRoleRevocation}
           onOpenReject={handleOpenRejectRoleRevocation}
           approvingId={approvingRevocationId}
         />

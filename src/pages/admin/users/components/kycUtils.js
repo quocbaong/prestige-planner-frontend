@@ -49,14 +49,14 @@ export const ENTITY_TYPE_LABELS = {
 };
 
 export const TARGET_ROLE_LABELS = {
-  ORGANIZER: 'Nhà tổ chức (ORGANIZER)',
-  VENDOR: 'Đối tác dịch vụ (VENDOR)',
+  ORGANIZER: 'Nhà tổ chức',
+  VENDOR: 'Đối tác dịch vụ',
 };
 
 export const ROLE_LABELS = {
   ...TARGET_ROLE_LABELS,
-  ATTENDEE: 'Khách tham dự (ATTENDEE)',
-  ADMIN: 'Quản trị viên (ADMIN)',
+  ATTENDEE: 'Khách tham dự',
+  ADMIN: 'Quản trị viên',
 };
 
 export function extractConflictBlockers(error) {

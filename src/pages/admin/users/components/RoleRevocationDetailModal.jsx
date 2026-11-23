@@ -120,7 +120,20 @@ const RoleRevocationDetailModal = ({
                 <InfoBox label="Cập nhật lần cuối" value={formatDateTime(request.updatedAt)} />
               </div>
 
-              <InfoBox label="Lý do từ bỏ vai trò" value={request.reason} />
+              {/* Reason for Revocation Box */}
+              <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-1.5">
+                <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  <span className="uppercase tracking-wider text-[11px]">Lý do từ bỏ vai trò của người dùng</span>
+                </div>
+                <div className="p-3 bg-white rounded-xl border border-amber-100 text-xs text-slate-800 font-medium leading-relaxed">
+                  {request.reason ? (
+                    <p className="italic">"{request.reason}"</p>
+                  ) : (
+                    <p className="text-slate-400 italic">Người dùng không cung cấp lý do cụ thể.</p>
+                  )}
+                </div>
+              </div>
 
               {/* Live Obligations Checklist */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">

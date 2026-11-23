@@ -2,6 +2,7 @@ import React from 'react';
 import {
   UserMinus,
   Eye,
+  CheckCircle2,
   XCircle,
   AlertTriangle,
   RefreshCw,
@@ -38,6 +39,7 @@ const RoleRevocationSection = ({
   onPageChange,
   onRetry,
   onSelectRequest,
+  onApprove,
   onOpenReject,
   approvingId,
 }) => {
@@ -113,16 +115,15 @@ const RoleRevocationSection = ({
           </div>
         ) : (
           <>
-            <div className="w-full overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[780px]">
+            <div className="w-full">
+              <table className="w-full text-left border-collapse table-fixed">
                 <thead>
                   <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-3.5 px-4">Người yêu cầu</th>
-                    <th className="py-3.5 px-3">Vai trò hiện tại</th>
-                    <th className="py-3.5 px-3">Lý do từ bỏ</th>
-                    <th className="py-3.5 px-3">Ngày gửi</th>
-                    <th className="py-3.5 px-3 text-center">Trạng thái</th>
-                    <th className="py-3.5 px-4 text-center">Thao tác</th>
+                    <th className="w-[32%] py-3.5 px-4">Người yêu cầu</th>
+                    <th className="w-[24%] py-3.5 px-3">Vai trò hiện tại</th>
+                    <th className="w-[16%] py-3.5 px-3">Ngày gửi</th>
+                    <th className="w-[12%] py-3.5 px-2 text-center">Trạng thái</th>
+                    <th className="w-[16%] py-3.5 px-3 text-center">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
@@ -130,28 +131,31 @@ const RoleRevocationSection = ({
                     Array.from({ length: 4 }).map((_, idx) => (
                       <tr key={idx} className="animate-pulse">
                         <td className="py-3.5 px-4">
-                          <div className="w-44 h-3.5 bg-slate-200 rounded" />
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-xl bg-slate-200" />
+                            <div className="space-y-1.5 flex-1">
+                              <div className="w-36 h-3.5 bg-slate-200 rounded" />
+                              <div className="w-24 h-3 bg-slate-100 rounded" />
+                            </div>
+                          </div>
                         </td>
                         <td className="py-3.5 px-3">
                           <div className="w-28 h-5 bg-slate-200 rounded-md" />
                         </td>
                         <td className="py-3.5 px-3">
-                          <div className="w-48 h-4 bg-slate-100 rounded" />
-                        </td>
-                        <td className="py-3.5 px-3">
                           <div className="w-24 h-4 bg-slate-100 rounded" />
                         </td>
-                        <td className="py-3.5 px-3 text-center">
-                          <div className="w-20 h-5 bg-slate-200 rounded-md mx-auto" />
+                        <td className="py-3.5 px-2 text-center">
+                          <div className="w-16 h-5 bg-slate-200 rounded-md mx-auto" />
                         </td>
-                        <td className="py-3.5 px-4 text-center">
+                        <td className="py-3.5 px-3 text-center">
                           <div className="w-20 h-7 bg-slate-200 rounded-lg mx-auto" />
                         </td>
                       </tr>
                     ))
                   ) : requests.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-16 text-center text-slate-400">
+                      <td colSpan={5} className="py-16 text-center text-slate-400">
                         <UserMinus className="w-12 h-12 mx-auto text-slate-300 mb-3" />
                         <p className="font-bold text-slate-600">
                           Không có yêu cầu từ bỏ vai trò nào
@@ -171,61 +175,82 @@ const RoleRevocationSection = ({
                           key={req.id}
                           className="hover:bg-slate-50/80 transition-colors"
                         >
-                          <td className="py-3.5 px-4">
-                            <div className="font-bold text-slate-900">
-                              {req.userEmail || 'Không rõ email'}
+                          <td className="py-3.5 px-4 min-w-0">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs uppercase shrink-0 border border-indigo-100">
+                                {req.userEmail?.[0] || 'U'}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 truncate" title={req.userEmail}>
+                                  {req.userEmail || 'Không rõ email'}
+                                </div>
+                                <div className="text-[11px] text-slate-400 mt-0.5">
+                                  Yêu cầu hạ quyền tài khoản
+                                </div>
+                              </div>
                             </div>
                           </td>
 
-                          <td className="py-3.5 px-3">
-                            <div className="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                          <td className="py-3.5 px-3 min-w-0">
+                            <div className="inline-flex items-center gap-1.5 font-bold text-slate-800 truncate max-w-full">
                               <ShieldAlert className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                              <span>
+                              <span className="truncate">
                                 {ROLE_LABELS[req.currentRole] || req.currentRole}
                               </span>
                             </div>
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              Chuyển về Khách tham dự
+                            </div>
                           </td>
 
-                          <td className="py-3.5 px-3 max-w-xs">
-                            <p className="text-slate-700 line-clamp-2 break-words">
-                              {req.reason || 'Không có lý do'}
-                            </p>
-                          </td>
-
-                          <td className="py-3.5 px-3 text-slate-600">
-                            <div className="inline-flex items-center gap-1 text-[11px]">
-                              <Clock className="w-3 h-3 text-slate-400" />
+                          <td className="py-3.5 px-3 min-w-0 text-slate-600">
+                            <div className="inline-flex items-center gap-1.5 text-[11px] whitespace-nowrap">
+                              <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                               <span>{formatDateTime(req.createdAt)}</span>
                             </div>
                           </td>
 
-                          <td className="py-3.5 px-3 text-center">
+                          <td className="py-3.5 px-2 text-center min-w-0">
                             {renderStatusBadge(req.status)}
                           </td>
 
-                          <td className="py-3.5 px-4 text-center">
+                          <td className="py-3.5 px-3 text-center min-w-0">
                             <div className="flex items-center justify-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => onSelectRequest(req)}
-                                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-bold text-[11px] transition inline-flex items-center gap-1 cursor-pointer"
-                                title="Xem chi tiết và kiểm tra nghĩa vụ"
+                                className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 transition flex items-center justify-center cursor-pointer shrink-0"
+                                title={`Xem chi tiết hồ sơ & nghĩa vụ${req.reason ? ` • Lý do: "${req.reason}"` : ''}`}
                               >
                                 <Eye className="w-3.5 h-3.5" />
-                                <span>Chi tiết</span>
                               </button>
 
                               {isPending && !isApproving && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenReject(req)}
-                                  disabled={approvingId === req.id}
-                                  className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                                  title="Từ chối yêu cầu"
-                                >
-                                  <XCircle className="w-3.5 h-3.5" />
-                                  <span>Từ chối</span>
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => onApprove(req)}
+                                    disabled={approvingId === req.id}
+                                    className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0 shadow-sm"
+                                    title="Duyệt yêu cầu từ bỏ vai trò"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>
+                                      {approvingId === req.id ? '...' : 'Duyệt'}
+                                    </span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenReject(req)}
+                                    disabled={approvingId === req.id}
+                                    className="h-7 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
+                                    title="Từ chối yêu cầu"
+                                  >
+                                    <XCircle className="w-3.5 h-3.5" />
+                                    <span>Từ chối</span>
+                                  </button>
+                                </>
                               )}
                             </div>
                           </td>

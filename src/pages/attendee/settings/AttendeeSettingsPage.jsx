@@ -1131,17 +1131,6 @@ const AttendeeSettingsPage = () => {
                         <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                           Dành cho cá nhân, doanh nghiệp, công ty tổ chức hội nghị, hòa nhạc, workshop, phát hành vé và điều phối sự kiện.
                         </p>
-                        <div className="mt-3 space-y-1.5 pt-3 border-t border-slate-100 text-[11px] text-slate-600 font-medium">
-                          <div className="flex items-center gap-1.5 text-indigo-700 font-semibold">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Tạo & phát hành sự kiện trực tiếp / online
-                          </div>
-                          <div className="flex items-center gap-1.5 text-indigo-700 font-semibold">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Thiết kế sơ đồ chỗ ngồi & bán vé trực tuyến
-                          </div>
-                          <div className="flex items-center gap-1.5 text-indigo-700 font-semibold">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Báo cáo doanh thu & quản lý check-in QR
-                          </div>
-                        </div>
                       </div>
 
                       {/* Card B: VENDOR */}
@@ -1165,17 +1154,6 @@ const AttendeeSettingsPage = () => {
                         <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                           Dành cho đơn vị cung ứng âm thanh, ánh sáng, màn hình LED, MC, quay phim chụp ảnh, sân khấu, ẩm thực sự kiện.
                         </p>
-                        <div className="mt-3 space-y-1.5 pt-3 border-t border-slate-100 text-[11px] text-slate-600 font-medium">
-                          <div className="flex items-center gap-1.5 text-purple-700 font-semibold">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Đăng bán gói dịch vụ lên Chợ Marketplace
-                          </div>
-                          <div className="flex items-center gap-1.5 text-purple-700 font-semibold">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Nhận yêu cầu đặt cọc từ các nhà tổ chức
-                          </div>
-                          <div className="flex items-center gap-1.5 text-purple-700 font-semibold">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Quản lý lịch cung ứng & doanh thu dịch vụ
-                          </div>
-                        </div>
                       </div>
                     </div>
                   </div>
@@ -1213,9 +1191,6 @@ const AttendeeSettingsPage = () => {
                         <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
                           Công ty TNHH, CP, tập đoàn có pháp nhân độc lập & MST doanh nghiệp.
                         </p>
-                        <span className="mt-2.5 inline-block text-[10px] font-bold text-indigo-700 bg-indigo-100/70 px-2 py-0.5 rounded-md">
-                          Bắt buộc TK Doanh nghiệp
-                        </span>
                       </div>
 
                       {/* Option B: HOUSEHOLD */}
@@ -1241,9 +1216,6 @@ const AttendeeSettingsPage = () => {
                         <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
                           Cửa hàng, tiệm âm thanh, studio dịch vụ gia đình có đăng ký kinh doanh.
                         </p>
-                        <span className="mt-2.5 inline-block text-[10px] font-bold text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-md">
-                          TK Hộ KD hoặc Chủ hộ
-                        </span>
                       </div>
 
                       {/* Option C: INDIVIDUAL */}
@@ -1269,9 +1241,6 @@ const AttendeeSettingsPage = () => {
                         <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
                           Diễn giả, thợ ảnh, MC, nghệ sĩ tự do, CLB sinh viên tổ chức sự kiện.
                         </p>
-                        <span className="mt-2.5 inline-block text-[10px] font-bold text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-md">
-                          TK Cá nhân chính chủ
-                        </span>
                       </div>
                     </div>
                   </div>
