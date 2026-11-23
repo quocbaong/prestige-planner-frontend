@@ -7,15 +7,12 @@ import {
   CheckCircle2,
   ChevronRight,
   ArrowLeft,
-  Building2,
-  User,
-  CreditCard,
   Info,
-  Clock,
   Loader2,
   ShieldCheck
 } from 'lucide-react';
-import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { vendorFinanceService } from '@/services/vendor/vendorFinanceService';
+import { userService } from '@/services/core/userService';
 
 const formatCurrency = (value) => {
   if (value === undefined || value === null) return '0 đ';
@@ -44,18 +41,39 @@ export const VendorWithdrawalModal = ({
       setStep(1);
       setAmount('');
       setError('');
+      setWithdrawalResult(null);
       return;
     }
 
-    if (defaultBank) {
-      setBankName(defaultBank.bankName || 'Vietcombank - Ngân hàng Ngoại thương Việt Nam');
-      setBankAccount(defaultBank.accountNumber || defaultBank.bankAccount || '0071001234567');
-      setBankOwner((defaultBank.accountHolder || defaultBank.bankOwner || '').toUpperCase());
-    } else {
-      setBankName('Vietcombank - Ngân hàng Ngoại thương Việt Nam');
-      setBankAccount('0071001234567');
-      setBankOwner('ĐỐI TÁC CUNG CẤP VENDOR');
+    let cancelled = false;
+
+    const applyBankData = (bank) => {
+      setBankName(bank?.bankName || '');
+      setBankAccount(bank?.bankAccount || bank?.accountNumber || '');
+      setBankOwner((bank?.bankOwner || bank?.accountOwner || bank?.accountHolder || '').toUpperCase());
+    };
+
+    if (defaultBank && (defaultBank.bankName || defaultBank.bankAccount || defaultBank.accountNumber)) {
+      applyBankData(defaultBank);
+      return undefined;
     }
+
+    userService
+      .getBankAccount()
+      .then((res) => {
+        if (!cancelled) {
+          applyBankData(res.data || {});
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          applyBankData(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, defaultBank]);
 
   if (!isOpen) return null;
@@ -95,32 +113,27 @@ export const VendorWithdrawalModal = ({
     setError('');
 
     try {
-      // Giả lập hoặc gọi request rút tiền
-      const withdrawalId = 'WTH-' + Date.now().toString().slice(-8);
-      const newRecord = {
-        id: withdrawalId,
+      const payload = {
         amount: numAmount,
-        bankName,
-        bankAccount,
-        accountOwner: bankOwner.toUpperCase(),
-        status: 'PENDING',
-        requestedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-        transferReference: null
+        bankName: bankName.trim(),
+        bankAccount: bankAccount.trim(),
+        accountOwner: bankOwner.trim().toUpperCase()
       };
+      const res = await vendorFinanceService.createWithdrawal(payload);
+      const created = res.data;
 
-      // Lưu trữ persistent danh sách rút tiền vendor
-      const stored = JSON.parse(localStorage.getItem('vendor_withdrawals') || '[]');
-      stored.unshift(newRecord);
-      localStorage.setItem('vendor_withdrawals', JSON.stringify(stored));
-
-      setWithdrawalResult(newRecord);
+      setWithdrawalResult(created);
       setStep(3);
       if (onSuccess) {
-        onSuccess(newRecord);
+        onSuccess(created);
       }
     } catch (err) {
-      setError(err?.message || 'Không thể tạo yêu cầu rút tiền. Vui lòng thử lại.');
+      const msg =
+        err?.apiError?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Không thể tạo yêu cầu rút tiền. Vui lòng thử lại.';
+      setError(msg);
     } finally {
       setLoading(false);
     }
