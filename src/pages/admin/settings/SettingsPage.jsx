@@ -24,6 +24,7 @@ import {
   User
 } from 'lucide-react';
 import { settingsService } from '@/services/core/settingsService';
+import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { useAuth } from '@/stores/useAuth';
 
 const navItems = [
@@ -73,6 +74,7 @@ const SettingsPage = () => {
   // Form states matching DTO
   const [currency, setCurrency] = useState('VNĐ - Việt Nam Đồng');
   const [commissionRate, setCommissionRate] = useState('15');
+  const [acceptanceWindowHours, setAcceptanceWindowHours] = useState('');
   const [subscriptionPlan, setSubscriptionPlan] = useState('NÂNG CAO');
   const [stripeActive, setStripeActive] = useState(true);
   const [sendGridActive, setSendGridActive] = useState(false);
@@ -87,12 +89,10 @@ const SettingsPage = () => {
   const [showStripeModal, setShowStripeModal] = useState(false);
   const [stripePub, setStripePub] = useState('');
   const [stripeSec, setStripeSec] = useState('');
-  const [connectingStripe, setConnectingStripe] = useState(false);
 
   const [showSendGridModal, setShowSendGridModal] = useState(false);
   const [sgApiKey, setSgApiKey] = useState('');
   const [sgEmail, setSgEmail] = useState('');
-  const [connectingSg, setConnectingSg] = useState(false);
 
   const [backupProgress, setBackupProgress] = useState(null);
 
@@ -116,12 +116,20 @@ const SettingsPage = () => {
   const fetchSettings = useCallback(async () => {
     try {
       setLoading(true);
-      const [eventResponse, paymentResponse, securityResponse, brandingResponse, notificationResponse] = await Promise.all([
+      const [
+        eventResponse,
+        paymentResponse,
+        securityResponse,
+        brandingResponse,
+        notificationResponse,
+        marketplaceSettings,
+      ] = await Promise.all([
         settingsService.getEvent(),
         settingsService.getPayment(),
         settingsService.getSecurity(),
         settingsService.getBranding(),
         settingsService.getNotification(),
+        marketplaceService.getMarketplaceSettings(),
       ]);
       const data = paymentResponse.data || {};
       const read = (key, fallback) => data[key] ?? fallback;
@@ -130,6 +138,7 @@ const SettingsPage = () => {
       setCommissionRate((current) => read('finance.commissionRate', current));
       setSubscriptionPlan((current) => read('finance.subscriptionPlan', current));
       setStripeActive((current) => read('api.stripeActive', String(current)) === 'true');
+      setAcceptanceWindowHours(marketplaceSettings?.['marketplace.acceptanceWindowHours'] ?? '');
 
       const security = securityResponse.data || {};
       setTwoFactorEnabled((current) => (security['security.twoFactorEnabled'] ?? String(current)) === 'true');
@@ -187,6 +196,13 @@ const SettingsPage = () => {
           setSaving(false);
           return;
         }
+        const trimmedWindow = String(acceptanceWindowHours).trim();
+        const windowHours = Number(trimmedWindow);
+        if (!/^\d+$/.test(trimmedWindow) || !Number.isInteger(windowHours) || windowHours < 1 || windowHours > 720) {
+          showToast('Thời hạn nghiệm thu phải là số nguyên từ 1 đến 720 giờ!', 'error');
+          setSaving(false);
+          return;
+        }
         const saved = await settingsService.savePayment({
           'finance.currency': currency,
           'finance.commissionRate': String(commissionRate),
@@ -198,6 +214,13 @@ const SettingsPage = () => {
         setCommissionRate(savedData['finance.commissionRate'] ?? commissionRate);
         setSubscriptionPlan(savedData['finance.subscriptionPlan'] ?? subscriptionPlan);
         setStripeActive((savedData['api.stripeActive'] ?? String(stripeActive)) === 'true');
+
+        const savedMarketplace = await marketplaceService.saveMarketplaceSettings({
+          'marketplace.acceptanceWindowHours': String(windowHours),
+        });
+        setAcceptanceWindowHours(
+          savedMarketplace?.['marketplace.acceptanceWindowHours'] ?? String(windowHours)
+        );
       } else if (activeTab === 'api') {
         await settingsService.saveNotification({
           'api.sendGridActive': String(sendGridActive),
@@ -223,8 +246,12 @@ const SettingsPage = () => {
       }
       applyThemeToDOM(primaryColor, fontFamily);
       showToast('Đã lưu và áp dụng cấu hình hệ thống thành công!', 'success');
-    } catch {
-      showToast('Lưu cấu hình hệ thống thất bại!', 'error');
+    } catch (err) {
+      const apiMessage =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        (typeof err?.response?.data === 'string' ? err.response.data : null);
+      showToast(apiMessage || 'Lưu cấu hình hệ thống thất bại!', 'error');
     } finally {
       setSaving(false);
     }
@@ -345,8 +372,8 @@ const SettingsPage = () => {
             </div>
             <div className="flex gap-3 pt-2">
               <button onClick={() => setShowStripeModal(false)} className="flex-1 py-2.5 rounded-xl font-bold text-slate-500 hover:bg-slate-100 text-xs">Đóng</button>
-              <button onClick={handleConnectStripe} disabled={connectingStripe} className="flex-1 py-2.5 bg-primary text-white rounded-xl font-bold text-xs hover:bg-primary-hover flex items-center justify-center gap-2">
-                {connectingStripe ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Lưu & Kích hoạt'}
+              <button onClick={handleConnectStripe} className="flex-1 py-2.5 bg-primary text-white rounded-xl font-bold text-xs hover:bg-primary-hover flex items-center justify-center gap-2">
+                Lưu & Kích hoạt
               </button>
             </div>
           </div>
@@ -381,8 +408,8 @@ const SettingsPage = () => {
             </div>
             <div className="flex gap-3 pt-2">
               <button onClick={() => setShowSendGridModal(false)} className="flex-1 py-2.5 rounded-xl font-bold text-slate-500 hover:bg-slate-100 text-xs">Đóng</button>
-              <button onClick={handleConnectSendGrid} disabled={connectingSg} className="flex-1 py-2.5 bg-primary text-white rounded-xl font-bold text-xs hover:bg-primary-hover flex items-center justify-center gap-2">
-                {connectingSg ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Kích hoạt SMTP'}
+              <button onClick={handleConnectSendGrid} className="flex-1 py-2.5 bg-primary text-white rounded-xl font-bold text-xs hover:bg-primary-hover flex items-center justify-center gap-2">
+                Kích hoạt SMTP
               </button>
             </div>
           </div>
@@ -667,6 +694,33 @@ const SettingsPage = () => {
                         %
                       </span>
                     </div>
+                  </div>
+
+                  <div className="w-64">
+                    <label
+                      htmlFor="acceptanceWindowHours"
+                      className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5 whitespace-nowrap"
+                    >
+                      Thời hạn nghiệm thu (giờ)
+                    </label>
+                    <div className="relative w-40">
+                      <input
+                        id="acceptanceWindowHours"
+                        type="number"
+                        min="1"
+                        max="720"
+                        step="1"
+                        value={acceptanceWindowHours}
+                        onChange={(e) => setAcceptanceWindowHours(e.target.value)}
+                        className="w-full rounded-[8px] border border-slate-200 bg-white px-3.5 pr-11 py-2 text-sm font-semibold font-mono text-slate-800 focus:border-primary focus:ring-2 focus:ring-primary/10 focus:outline-none transition shadow-2xs hover:border-slate-300"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">
+                        giờ
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-500">
+                      Thay đổi không áp dụng cho các đơn đã có hạn nghiệm thu
+                    </p>
                   </div>
                 </div>
 
