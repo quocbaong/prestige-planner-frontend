@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   BriefcaseBusiness,
@@ -36,8 +35,22 @@ import {
   SERVICE_CATEGORIES,
   SERVICE_STATUSES
 } from '@/services/vendor/marketplaceService';
+import BookingDisputesSection from './components/BookingDisputesSection';
+
+const notifyAdminServicesError = (err) => {
+  console.error('Failed to load admin services from backend:', err);
+  const status = err?.response?.status || err?.status || err?.apiError?.status;
+  if (status === 403) {
+    toast.error('Tài khoản hiện tại không có quyền Quản trị viên (403 Forbidden). Vui lòng đăng nhập lại tài khoản Admin.');
+  } else if (status === 401) {
+    toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại tài khoản Admin.');
+  } else {
+    toast.error(err?.response?.data?.message || err?.apiError?.message || 'Không thể kết nối đến dịch vụ quản trị chợ.');
+  }
+};
 
 const AdminServicesPage = () => {
+  const [activeTab, setActiveTab] = useState('services');
   const [services, setServices] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
@@ -56,35 +69,38 @@ const AdminServicesPage = () => {
     adminNote: '',
   });
 
-  const [isLoading, setIsLoading] = useState(false);
-
   // Load and subscribe to real-time service changes
   const refreshServices = useCallback(async () => {
     try {
-      setIsLoading(true);
       const list = await marketplaceService.getAdminServices({ status: 'ALL' });
       setServices(Array.isArray(list) ? list : []);
     } catch (err) {
-      console.error('Failed to load admin services from backend:', err);
-      const status = err?.response?.status || err?.status || err?.apiError?.status;
-      if (status === 403) {
-        toast.error('Tài khoản hiện tại không có quyền Quản trị viên (403 Forbidden). Vui lòng đăng nhập lại tài khoản Admin.');
-      } else if (status === 401) {
-        toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại tài khoản Admin.');
-      } else {
-        toast.error(err?.response?.data?.message || err?.apiError?.message || 'Không thể kết nối đến dịch vụ quản trị chợ.');
-      }
-    } finally {
-      setIsLoading(false);
+      notifyAdminServicesError(err);
     }
   }, []);
 
   useEffect(() => {
-    refreshServices();
+    let active = true;
+    marketplaceService
+      .getAdminServices({ status: 'ALL' })
+      .then((list) => {
+        if (active) {
+          setServices(Array.isArray(list) ? list : []);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          notifyAdminServicesError(err);
+        }
+      });
+
     const unsubscribe = marketplaceService.subscribe(() => {
       refreshServices();
     });
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [refreshServices]);
 
   // Statistics
@@ -261,6 +277,36 @@ const AdminServicesPage = () => {
         <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
       </section>
 
+      {/* Section Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('services')}
+          className={`px-4 py-2.5 rounded-xl text-sm font-bold transition ${
+            activeTab === 'services'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          Quản lý gói dịch vụ
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('disputes')}
+          className={`px-4 py-2.5 rounded-xl text-sm font-bold transition ${
+            activeTab === 'disputes'
+              ? 'bg-rose-600 text-white shadow-sm'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          Khiếu nại đơn dịch vụ
+        </button>
+      </div>
+
+      {activeTab === 'disputes' ? (
+        <BookingDisputesSection />
+      ) : (
+        <>
       {/* 2. KPI StatCards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -916,6 +962,8 @@ const AdminServicesPage = () => {
             </form>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );
