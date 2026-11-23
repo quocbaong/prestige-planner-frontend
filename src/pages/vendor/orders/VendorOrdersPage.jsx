@@ -9,83 +9,63 @@ import {
   Calendar,
   Clock,
   MapPin,
-  User,
   Phone,
   MessageSquare,
   Eye,
-  CheckCircle2,
-  XCircle,
   AlertTriangle,
   ArrowUpDown,
-  ChevronRight,
   ShieldCheck,
-  FileText,
   DollarSign,
   Layers,
-  Sparkles,
-  Send,
   X,
-  CreditCard,
-  Building,
   Check,
   Loader2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
+import {
+  BOOKING_STATUS,
+  getBookingStatusMeta,
+  acceptanceRemaining,
+  canCancel
+} from '@/services/vendor/bookingStatus';
 import { useAuth } from '@/stores/useAuth';
 
-// Danh sách trạng thái đơn hàng dịch vụ trên Sàn
-const ORDER_STATUSES = {
-  ALL: { label: 'Tất cả đơn', badge: '' },
-  PENDING: {
-    label: 'Chờ xác nhận',
-    badge: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
-    step: 1
-  },
-  CONFIRMED: {
-    label: 'Đã cọc - Chuẩn bị',
-    badge: 'bg-blue-50 text-blue-700 border-blue-200',
-    dot: 'bg-blue-500',
-    step: 2
-  },
-  IN_PROGRESS: {
-    label: 'Đang triển khai',
-    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    dot: 'bg-indigo-500',
-    step: 3
-  },
-  COMPLETED: {
-    label: 'Đã hoàn thành',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
-    step: 4
-  },
-  CANCELLED: {
-    label: 'Đã hủy',
-    badge: 'bg-rose-50 text-rose-700 border-rose-200',
-    dot: 'bg-rose-500',
-    step: 0
+const VENDOR_STATUS_TABS = [
+  ['ALL', { label: 'Tất cả đơn' }],
+  ...Object.entries(BOOKING_STATUS).map(([key, val]) => [
+    key,
+    key === 'COMPLETED' ? { ...val, label: 'Chờ nhà tổ chức nghiệm thu' } : val
+  ])
+];
+
+const getVendorStatusMeta = (orderOrStatus) => {
+  const meta = getBookingStatusMeta(orderOrStatus);
+  const status = typeof orderOrStatus === 'string' ? orderOrStatus : orderOrStatus?.status;
+  if (status === 'COMPLETED') {
+    return { ...meta, label: 'Chờ nhà tổ chức nghiệm thu' };
+  }
+  return meta;
+};
+
+const formatDateTime = (value) => {
+  if (!value) return '';
+  try {
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return String(value);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  } catch {
+    return String(value);
   }
 };
 
+const extractApiError = (err, fallback) =>
+  err?.response?.data?.message || err?.response?.data?.error || err?.message || fallback;
+
 const mapBookingToOrder = (b, servicesMap = {}) => {
   const svc = servicesMap[b.serviceId] || {};
-
-  // Status mapping
-  let mappedStatus = 'PENDING';
-  const rawStatus = (b.status || 'REQUESTED').toUpperCase();
-  if (rawStatus === 'REQUESTED' || rawStatus === 'PENDING') {
-    mappedStatus = 'PENDING';
-  } else if (rawStatus === 'ACCEPTED' || rawStatus === 'CONFIRMED') {
-    mappedStatus = 'CONFIRMED';
-  } else if (rawStatus === 'IN_PROGRESS') {
-    mappedStatus = 'IN_PROGRESS';
-  } else if (rawStatus === 'COMPLETED') {
-    mappedStatus = 'COMPLETED';
-  } else if (rawStatus === 'CANCELLED') {
-    mappedStatus = 'CANCELLED';
-  }
+  const status = (b.status || 'REQUESTED').toUpperCase();
 
   // Parse event date and time
   let datePart = b.eventDate || 'Theo thỏa thuận';
@@ -106,8 +86,7 @@ const mapBookingToOrder = (b, servicesMap = {}) => {
       const d = new Date(b.createdAt);
       if (!isNaN(d.getTime())) {
         rawCreatedAt = d.getTime();
-        const pad = (n) => String(n).padStart(2, '0');
-        createdStr = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        createdStr = formatDateTime(d);
       } else {
         createdStr = String(b.createdAt);
       }
@@ -120,18 +99,30 @@ const mapBookingToOrder = (b, servicesMap = {}) => {
   const depositPaid = Number(b.depositAmount) || Math.round(quotedPrice * 0.3);
   const remainingAmount = Math.max(0, quotedPrice - depositPaid);
 
-  let paymentStatus = 'Đã ký quỹ cọc qua Sàn';
-  if (mappedStatus === 'PENDING') {
-    const rate = quotedPrice > 0 ? Math.round((depositPaid / quotedPrice) * 100) : 30;
-    paymentStatus = `Đã ký quỹ cọc ${rate}% qua Sàn`;
-  } else if (mappedStatus === 'CONFIRMED') {
-    paymentStatus = 'Đã xác nhận & đang chuẩn bị vật tư';
-  } else if (mappedStatus === 'IN_PROGRESS') {
-    paymentStatus = 'Đang triển khai dịch vụ';
-  } else if (mappedStatus === 'COMPLETED') {
-    paymentStatus = 'Đã hoàn tất thanh toán & nghiệm thu';
-  } else if (mappedStatus === 'CANCELLED') {
-    paymentStatus = 'Đơn đã hủy theo chính sách Sàn';
+  let paymentStatus = 'Chưa thanh toán cọc';
+  if (status === 'REQUESTED') {
+    paymentStatus = 'Chờ nhà cung cấp tiếp nhận (chưa đặt cọc)';
+  } else if (status === 'ACCEPTED') {
+    paymentStatus = 'Đã tiếp nhận – chờ nhà tổ chức đặt cọc';
+  } else if (status === 'CONFIRMED') {
+    paymentStatus = 'Đã đặt cọc qua Sàn – sẵn sàng triển khai';
+  } else if (status === 'IN_PROGRESS') {
+    paymentStatus = 'Đã đặt cọc – đang triển khai dịch vụ';
+  } else if (status === 'COMPLETED') {
+    paymentStatus = 'Sự kiện đã kết thúc – chờ nhà tổ chức nghiệm thu';
+  } else if (status === 'WORK_ACCEPTED') {
+    paymentStatus = b.settledAt
+      ? 'Đã nghiệm thu & quyết toán'
+      : 'Đã nghiệm thu – đang chờ quyết toán';
+  } else if (status === 'DISPUTED') {
+    paymentStatus = 'Đang khiếu nại – chờ Ban Quản Trị xử lý';
+  } else if (status === 'REFUNDED') {
+    paymentStatus = 'Đã hoàn tiền cọc cho nhà tổ chức';
+  } else if (status === 'CANCELLED') {
+    paymentStatus =
+      b.cancelledBy === 'SYSTEM'
+        ? 'Đơn hết hạn do chưa đặt cọc'
+        : 'Đơn đã hủy theo chính sách Sàn';
   }
 
   const fallbackImage =
@@ -145,6 +136,8 @@ const mapBookingToOrder = (b, servicesMap = {}) => {
     eventType: 'Sự kiện & Hội thảo',
     eventDate: datePart,
     eventTime: timePart,
+    eventStartAt: b.eventStartAt || null,
+    eventEndAt: b.eventEndAt || null,
     location: b.eventLocation || 'Địa điểm theo thỏa thuận',
     organizer: {
       id: b.organizerId,
@@ -164,9 +157,17 @@ const mapBookingToOrder = (b, servicesMap = {}) => {
       priceUnit: svc.priceUnit || 'gói trọn gói'
     },
     depositPaid,
+    depositPaidAt: b.depositPaidAt || null,
     remainingAmount,
     totalAmount: quotedPrice,
-    status: mappedStatus,
+    status,
+    autoAccepted: Boolean(b.autoAccepted),
+    cancelledBy: b.cancelledBy || null,
+    acceptanceDeadline: b.acceptanceDeadline || null,
+    settledAt: b.settledAt || null,
+    disputeReason: b.disputeReason || null,
+    disputeResolution: b.disputeResolution || null,
+    disputeResolutionNote: b.disputeResolutionNote || null,
     paymentStatus,
     setupDeadline: 'Bàn giao trước giờ G 2 tiếng',
     note: b.notes || ''
@@ -185,7 +186,6 @@ const VendorOrdersPage = () => {
 
   // Modals
   const [selectedDetailOrder, setSelectedDetailOrder] = useState(null);
-  const [confirmingOrder, setConfirmingOrder] = useState(null);
 
   // Load real orders from backend
   const loadOrders = useCallback(async () => {
@@ -232,7 +232,7 @@ const VendorOrdersPage = () => {
       setOrders(mapped);
     } catch (err) {
       console.error('Failed to load vendor orders:', err);
-      toast.error('Không thể tải danh sách đơn đặt');
+      toast.error(extractApiError(err, 'Không thể tải danh sách đơn đặt'));
     } finally {
       setIsLoading(false);
     }
@@ -281,11 +281,11 @@ const VendorOrdersPage = () => {
   // Thống kê nhanh
   const stats = useMemo(() => {
     const total = orders.length;
-    const pending = orders.filter((o) => o.status === 'PENDING').length;
+    const pending = orders.filter((o) => o.status === 'REQUESTED' || o.status === 'ACCEPTED').length;
     const active = orders.filter((o) => o.status === 'CONFIRMED' || o.status === 'IN_PROGRESS').length;
-    const completed = orders.filter((o) => o.status === 'COMPLETED').length;
+    const completed = orders.filter((o) => o.status === 'WORK_ACCEPTED' || Boolean(o.settledAt)).length;
     const totalRevenue = orders
-      .filter((o) => o.status !== 'CANCELLED')
+      .filter((o) => o.status !== 'CANCELLED' && o.status !== 'REFUNDED')
       .reduce((acc, curr) => acc + curr.totalAmount, 0);
     return { total, pending, active, completed, totalRevenue };
   }, [orders]);
@@ -294,23 +294,22 @@ const VendorOrdersPage = () => {
   const handleConfirmOrder = async (orderId) => {
     try {
       await marketplaceService.updateBookingStatus(orderId, 'ACCEPTED');
-      toast.success(`Đã tiếp nhận và chốt lịch phục vụ cho đơn hàng: ${orderId}`);
-      setConfirmingOrder(null);
+      toast.success(`Đã tiếp nhận đơn hàng ${orderId}, chờ Nhà tổ chức đặt cọc`);
       if (selectedDetailOrder?.id === orderId) {
-        setSelectedDetailOrder((prev) => (prev ? { ...prev, status: 'CONFIRMED' } : null));
+        setSelectedDetailOrder((prev) => (prev ? { ...prev, status: 'ACCEPTED' } : null));
       }
       await loadOrders();
     } catch (err) {
       console.error('Lỗi khi tiếp nhận đơn:', err);
-      toast.error(err?.response?.data?.message || 'Có lỗi khi tiếp nhận đơn hàng');
+      toast.error(extractApiError(err, 'Có lỗi khi tiếp nhận đơn hàng'));
     }
   };
 
-  // Cập nhật trạng thái đơn (chuyển sang In Progress hoặc Completed)
+  // Cập nhật trạng thái đơn (chuyển sang IN_PROGRESS)
   const handleUpdateStatus = async (orderId, newStatus) => {
     try {
       await marketplaceService.updateBookingStatus(orderId, newStatus);
-      const statusLabel = ORDER_STATUSES[newStatus]?.label || newStatus;
+      const statusLabel = getVendorStatusMeta(newStatus).label;
       toast.success(`Đã cập nhật trạng thái đơn ${orderId} sang "${statusLabel}"`);
       if (selectedDetailOrder?.id === orderId) {
         setSelectedDetailOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
@@ -318,13 +317,17 @@ const VendorOrdersPage = () => {
       await loadOrders();
     } catch (err) {
       console.error('Lỗi khi cập nhật trạng thái đơn:', err);
-      toast.error(err?.response?.data?.message || 'Có lỗi khi cập nhật trạng thái đơn');
+      toast.error(extractApiError(err, 'Có lỗi khi cập nhật trạng thái đơn'));
     }
   };
 
   // Từ chối / Hủy đơn
-  const handleCancelOrder = async (orderId) => {
-    if (window.confirm('Bạn có chắc chắn muốn hủy đơn đặt này theo điều khoản hợp đồng Sàn?')) {
+  const handleCancelOrder = async (order) => {
+    const orderId = typeof order === 'string' ? order : order?.id;
+    if (!orderId) return;
+    const confirmMessage =
+      'Bạn có chắc chắn muốn hủy đơn đặt này? Sau khi đã đặt cọc, tiền cọc sẽ được hoàn lại cho Nhà tổ chức theo chính sách Sàn.';
+    if (window.confirm(confirmMessage)) {
       try {
         await marketplaceService.updateBookingStatus(orderId, 'CANCELLED');
         toast.success(`Đã cập nhật đơn ${orderId} sang trạng thái Hủy.`);
@@ -334,7 +337,7 @@ const VendorOrdersPage = () => {
         await loadOrders();
       } catch (err) {
         console.error('Lỗi khi hủy đơn:', err);
-        toast.error(err?.response?.data?.message || 'Có lỗi khi hủy đơn');
+        toast.error(extractApiError(err, 'Có lỗi khi hủy đơn'));
       }
     }
   };
@@ -412,7 +415,7 @@ const VendorOrdersPage = () => {
       {/* 2. Thanh Tabs trạng thái đơn hàng */}
       <section className="space-y-3">
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {Object.entries(ORDER_STATUSES).map(([key, item]) => {
+          {VENDOR_STATUS_TABS.map(([key, item]) => {
             const isSelected = selectedStatus === key;
             const count =
               key === 'ALL'
@@ -512,10 +515,12 @@ const VendorOrdersPage = () => {
       ) : (
         <section className="space-y-4">
         {filteredOrders.map((order) => {
-          const statusInfo = ORDER_STATUSES[order.status] || ORDER_STATUSES.PENDING;
-          const isPending = order.status === 'PENDING';
-          const isInProgress = order.status === 'IN_PROGRESS';
+          const statusInfo = getVendorStatusMeta(order);
+          const isRequested = order.status === 'REQUESTED';
           const isConfirmed = order.status === 'CONFIRMED';
+          const isCompletedAwaiting = order.status === 'COMPLETED';
+          const remaining = isCompletedAwaiting ? acceptanceRemaining(order.acceptanceDeadline) : null;
+          const showCancel = canCancel(order);
 
           return (
             <div
@@ -608,14 +613,42 @@ const VendorOrdersPage = () => {
                 </div>
               </div>
 
-              {/* Thanh hành động (Action Buttons) */}
+                  {/* Thanh hành động (Action Buttons) */}
+              {isCompletedAwaiting && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-xs font-semibold text-orange-800">
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 shrink-0 text-orange-600" />
+                    <span>
+                      Chờ nhà tổ chức nghiệm thu
+                      {remaining && !remaining.expired
+                        ? ` • Còn ${remaining.hours}h ${remaining.minutes}m`
+                        : ' • Đã hết hạn nghiệm thu (đang chờ tự động nghiệm thu)'}
+                    </span>
+                  </div>
+                  {order.acceptanceDeadline && (
+                    <span className="text-[11px] text-orange-700">
+                      Hạn nghiệm thu: {formatDateTime(order.acceptanceDeadline)}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {order.status === 'DISPUTED' && order.disputeReason && (
+                <div className="mt-4 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                  <span>
+                    <strong>Lý do khiếu nại:</strong> {order.disputeReason}
+                  </span>
+                </div>
+              )}
+
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                 <div className="flex items-center gap-2 text-xs text-slate-500">
                   <ShieldCheck className="h-4 w-4 text-indigo-500" />
                   <span>{order.paymentStatus}</span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => setSelectedDetailOrder(order)}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
@@ -632,8 +665,17 @@ const VendorOrdersPage = () => {
                     Chat
                   </button>
 
+                  {showCancel && (
+                    <button
+                      onClick={() => handleCancelOrder(order)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition"
+                    >
+                      Hủy đơn
+                    </button>
+                  )}
+
                   {/* Nút hành động tương ứng với từng trạng thái */}
-                  {isPending && (
+                  {isRequested && (
                     <button
                       onClick={() => handleConfirmOrder(order.id)}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition"
@@ -649,16 +691,6 @@ const VendorOrdersPage = () => {
                       className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700 transition"
                     >
                       Bắt đầu triển khai
-                    </button>
-                  )}
-
-                  {isInProgress && (
-                    <button
-                      onClick={() => handleUpdateStatus(order.id, 'COMPLETED')}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Hoàn thành & Nghiệm thu
                     </button>
                   )}
                 </div>
@@ -713,10 +745,10 @@ const VendorOrdersPage = () => {
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                      ORDER_STATUSES[selectedDetailOrder.status]?.badge
+                      getVendorStatusMeta(selectedDetailOrder).badge
                     }`}
                   >
-                    {ORDER_STATUSES[selectedDetailOrder.status]?.label}
+                    {getVendorStatusMeta(selectedDetailOrder).label}
                   </span>
                 </div>
                 <h2 className="text-xl font-black text-slate-900 sm:text-2xl">
@@ -853,6 +885,40 @@ const VendorOrdersPage = () => {
                 </div>
               </div>
 
+              {selectedDetailOrder.status === 'COMPLETED' && (() => {
+                const detailRemaining = acceptanceRemaining(selectedDetailOrder.acceptanceDeadline);
+                return (
+                  <div className="rounded-2xl border border-orange-200 bg-orange-50 p-4 text-xs text-orange-800 space-y-1">
+                    <div className="flex items-center gap-2 font-bold">
+                      <Clock className="h-4 w-4 shrink-0 text-orange-600" />
+                      <span>
+                        Chờ nhà tổ chức nghiệm thu
+                        {!detailRemaining.expired
+                          ? ` • Còn ${detailRemaining.hours}h ${detailRemaining.minutes}m`
+                          : ' • Đã hết hạn nghiệm thu (đang chờ tự động nghiệm thu)'}
+                      </span>
+                    </div>
+                    {selectedDetailOrder.acceptanceDeadline && (
+                      <p className="text-orange-700">
+                        Hạn nghiệm thu: {formatDateTime(selectedDetailOrder.acceptanceDeadline)}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {selectedDetailOrder.status === 'DISPUTED' && selectedDetailOrder.disputeReason && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 space-y-1">
+                  <div className="flex items-center gap-2 font-bold">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                    <span>Đang khiếu nại – chờ Ban Quản Trị xử lý</span>
+                  </div>
+                  <p>
+                    <strong>Lý do khiếu nại:</strong> {selectedDetailOrder.disputeReason}
+                  </p>
+                </div>
+              )}
+
               {/* Yêu cầu đặc biệt từ khách */}
               {selectedDetailOrder.note && (
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-xs">
@@ -862,12 +928,12 @@ const VendorOrdersPage = () => {
               )}
             </div>
 
-            {/* Footer Cố định */}
+              {/* Footer Cố định */}
             <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/90 px-6 py-4 sm:px-8 shrink-0">
-              {selectedDetailOrder.status !== 'CANCELLED' && selectedDetailOrder.status !== 'COMPLETED' ? (
+              {canCancel(selectedDetailOrder) ? (
                 <button
                   type="button"
-                  onClick={() => handleCancelOrder(selectedDetailOrder.id)}
+                  onClick={() => handleCancelOrder(selectedDetailOrder)}
                   className="text-xs font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
                 >
                   Hủy đơn đặt này
@@ -885,7 +951,7 @@ const VendorOrdersPage = () => {
                   Đóng
                 </button>
 
-                {selectedDetailOrder.status === 'PENDING' && (
+                {selectedDetailOrder.status === 'REQUESTED' && (
                   <button
                     type="button"
                     onClick={() => handleConfirmOrder(selectedDetailOrder.id)}
@@ -902,16 +968,6 @@ const VendorOrdersPage = () => {
                     className="rounded-2xl bg-indigo-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700 transition cursor-pointer"
                   >
                     Bắt đầu triển khai
-                  </button>
-                )}
-
-                {selectedDetailOrder.status === 'IN_PROGRESS' && (
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateStatus(selectedDetailOrder.id, 'COMPLETED')}
-                    className="rounded-2xl bg-emerald-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition cursor-pointer"
-                  >
-                    Hoàn thành & Nghiệm thu
                   </button>
                 )}
               </div>
