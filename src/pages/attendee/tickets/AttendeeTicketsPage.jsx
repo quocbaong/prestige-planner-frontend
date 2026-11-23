@@ -70,6 +70,22 @@ const formatTime = (dateStr) => {
   });
 };
 
+const formatDateTime = (dateStr) => {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return '';
+  const time = date.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+  const datePart = date.toLocaleDateString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+  return `${time} - ${datePart}`;
+};
+
 const formatPrice = (price) => {
   if (price === undefined || price === null || price === 0) return 'Miễn phí';
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -668,8 +684,8 @@ const AttendeeTicketsPage = () => {
                           </span>
                         </div>
                       </div>
-                      <span className="text-[11px] text-slate-700 font-black">
-                        {formatDate(dateStr).split(',')[1]}
+                      <span className="text-[11px] text-slate-700 font-black shrink-0">
+                        {formatDateTime(dateStr)}
                       </span>
                     </div>
                     <h4 className="font-black text-slate-900 text-[14px] line-clamp-2 leading-snug group-hover:text-indigo-600 transition-colors">
