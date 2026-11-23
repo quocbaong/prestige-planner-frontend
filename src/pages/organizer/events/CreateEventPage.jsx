@@ -335,24 +335,23 @@ const CreateEventPage = () => {
 
       const venueValue = isOnline ? `Trực tuyến (${platformLabel})` : form.venue;
       const addressValue = isOnline
-        ? (form.meetingUrl?.trim() || `Trực tuyến qua ${platformLabel} (Link phòng họp sẽ được cập nhật sau)`)
+        ? 'Phòng chờ trực tuyến Prestige Planner (Bảo mật link tham dự)'
         : form.address;
       const cityValue = isOnline ? 'Online' : form.city;
 
       const tags = isOnline ? ['ONLINE', 'VIRTUAL', form.onlinePlatform] : ['OFFLINE', 'IN_PERSON'];
 
-      let fullDescription = form.description;
-      if (isOnline) {
-        const onlineDetails = [];
-        onlineDetails.push(`\n\n📌 THÔNG TIN THAM DỰ TRỰC TUYẾN:`);
-        onlineDetails.push(`- Hình thức: Trực tuyến (Online Webinar)`);
-        onlineDetails.push(`- Nền tảng: ${platformLabel}`);
-        onlineDetails.push(`- Link tham gia: ${form.meetingUrl?.trim() || 'Ban tổ chức sẽ cập nhật link phòng họp trước giờ diễn ra sự kiện'}`);
-        if (form.meetingId?.trim()) onlineDetails.push(`- ID phòng họp: ${form.meetingId.trim()}`);
-        if (form.meetingPassword?.trim()) onlineDetails.push(`- Mật khẩu (Passcode): ${form.meetingPassword.trim()}`);
-        if (form.accessInstructions?.trim()) onlineDetails.push(`- Hướng dẫn truy cập: ${form.accessInstructions.trim()}`);
-        fullDescription += onlineDetails.join('\n');
-      }
+      // BẢO MẬT GATED VIRTUAL VENUE: Không nối link Zoom/passcode vào description public!
+      const fullDescription = form.description;
+
+      const onlineConfig = isOnline ? {
+        platform: form.onlinePlatform || 'ZOOM',
+        meetingUrl: form.meetingUrl?.trim() || '',
+        meetingId: form.meetingId?.trim() || '',
+        passcode: form.meetingPassword?.trim() || '',
+        accessInstructions: form.accessInstructions?.trim() || '',
+        opensMinutesBefore: 30
+      } : null;
 
       const payload = {
         title: form.title,
@@ -371,6 +370,7 @@ const CreateEventPage = () => {
         // Múi giờ của máy organizer; backend tự quy về "UTC" nếu trống (EventRepositoryCustomImpl.timezone).
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         tags: tags,
+        onlineConfig: onlineConfig
       };
 
       const res = await eventService.createEvent(payload);
@@ -1327,7 +1327,7 @@ const CreateEventPage = () => {
                             </span>
                             <p className="font-bold text-slate-900 truncate">
                               {form.eventFormat === 'ONLINE'
-                                ? `${(ONLINE_PLATFORMS.find(p => p.value === form.onlinePlatform) || ONLINE_PLATFORMS[0]).label} • ${form.meetingUrl?.trim() || 'Link sẽ được bổ sung sau'}`
+                                ? `${(ONLINE_PLATFORMS.find(p => p.value === form.onlinePlatform) || ONLINE_PLATFORMS[0]).label} • ${form.meetingUrl?.trim() ? 'Phòng họp đã cấu hình (bảo mật)' : 'Chưa cấu hình link'}`
                                 : (form.venue ? `${form.venue}, ${form.city}` : 'Chưa có')}
                             </p>
                           </div>

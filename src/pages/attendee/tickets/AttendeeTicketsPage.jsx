@@ -131,6 +131,21 @@ const getTicketStatusBadge = (status) => {
   }
 };
 
+const getEffectiveBuyerEmail = (user, reg) => {
+  return (
+    user?.email ||
+    reg?.attendeeEmail ||
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem('user') || '{}')?.email || '';
+      } catch {
+        return '';
+      }
+    })() ||
+    ''
+  ).toLowerCase().trim();
+};
+
 const renderTicketQrDisplay = (
   ticket,
   isSingle = true,
@@ -177,7 +192,8 @@ const renderTicketQrDisplay = (
     assignedCompanion &&
     companionEmail &&
     assignedCompanion.isAssigned !== false &&
-    (!normalizedBuyerEmail || companionEmail !== normalizedBuyerEmail)
+    normalizedBuyerEmail &&
+    companionEmail !== normalizedBuyerEmail
   );
 
   if (isTransferredToOther) {
@@ -334,12 +350,26 @@ const AttendeeTicketsPage = () => {
       const stored = JSON.parse(localStorage.getItem(key) || '[]');
       const map = {};
 
-      const currentBuyerEmail = (user?.email || selectedReg?.attendeeEmail || '').toLowerCase().trim();
+      const currentBuyerEmail = getEffectiveBuyerEmail(user, selectedReg);
+
+      // Clean up any stale self-assignments stored in localStorage from earlier bugs
+      if (currentBuyerEmail && Array.isArray(stored)) {
+        const cleaned = stored.filter(item => {
+          const itemEmail = (item?.email || '').toLowerCase().trim();
+          return itemEmail && itemEmail !== currentBuyerEmail;
+        });
+        if (cleaned.length !== stored.length) {
+          localStorage.setItem(key, JSON.stringify(cleaned));
+        }
+      }
 
       stored.forEach(item => {
         const itemEmail = (item?.email || '').toLowerCase().trim();
         // Ignore any assignment if it belongs to the buyer themselves!
-        if (item.ticketIndex !== undefined && item.isAssigned && itemEmail && itemEmail !== currentBuyerEmail) {
+        if (item.ticketIndex !== undefined && item.isAssigned && itemEmail) {
+          if (currentBuyerEmail && itemEmail === currentBuyerEmail) {
+            return;
+          }
           map[item.ticketIndex] = item;
         }
       });
@@ -348,7 +378,7 @@ const AttendeeTicketsPage = () => {
         selectedReg.tickets.forEach((t, idx) => {
           const tEmail = (t.holderEmail || '').toLowerCase().trim();
           // Only mark as companion assignment if holderEmail is present AND is NOT the buyer's own email!
-          if (tEmail && tEmail !== currentBuyerEmail) {
+          if (tEmail && currentBuyerEmail && tEmail !== currentBuyerEmail) {
             map[idx] = {
               ticketIndex: idx,
               isSelf: false,
@@ -421,7 +451,7 @@ const AttendeeTicketsPage = () => {
       return;
     }
 
-    const currentBuyerEmail = (user?.email || selectedReg?.attendeeEmail || '').toLowerCase().trim();
+    const currentBuyerEmail = getEffectiveBuyerEmail(user, selectedReg);
     if (transferEmail.trim().toLowerCase() === currentBuyerEmail) {
       setTransferError('Đây là email tài khoản của bạn (chủ sở hữu vé). Bạn không cần chuyển vé cho chính mình.');
       return;
@@ -889,7 +919,7 @@ const AttendeeTicketsPage = () => {
                           () => handleCopyMagicLink(currentTicket, assignmentsMap[activeTicketIndex], activeTicketIndex),
                           copiedIndex === activeTicketIndex,
                           activeTicketIndex,
-                          user?.email || activeReg?.attendeeEmail || ''
+                          getEffectiveBuyerEmail(user, activeReg)
                         )}
 
                         {/* Ticket Details */}
@@ -953,7 +983,7 @@ const AttendeeTicketsPage = () => {
                   <div className="flex flex-col gap-3 flex-1">
                     {activeReg.tickets.map((t, idx) => {
                       const companion = assignmentsMap[idx];
-                      const currentBuyerEmail = (user?.email || activeReg?.attendeeEmail || '').toLowerCase().trim();
+                      const currentBuyerEmail = getEffectiveBuyerEmail(user, activeReg);
                       const isAssigned = Boolean(companion && companion.email && companion.email.toLowerCase().trim() !== currentBuyerEmail);
 
                       return (
