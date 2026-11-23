@@ -23,7 +23,8 @@ import {
   X,
   RefreshCw,
   FileCheck2,
-  UserMinus
+  UserMinus,
+  Briefcase
 } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
 import { userService } from '@/services/core/userService';
@@ -230,6 +231,7 @@ const UserManagementPage = () => {
     const total = users.length;
     const admins = users.filter(u => u.role === 'ADMIN').length;
     const organizers = users.filter(u => u.role === 'ORGANIZER').length;
+    const vendors = users.filter(u => u.role === 'VENDOR').length;
     const attendees = users.filter(u => u.role === 'ATTENDEE').length;
     const verified = users.filter(u => u.isVerified || u.verified).length;
     const locked = users.filter(u => u.status === 'LOCKED').length;
@@ -238,6 +240,7 @@ const UserManagementPage = () => {
       total,
       admins,
       organizers,
+      vendors,
       attendees,
       verified,
       locked
@@ -687,14 +690,14 @@ const UserManagementPage = () => {
           iconColor="text-indigo-600"
         />
         <StatCard
-          title="Quản trị viên (Admin)"
-          value={stats.admins.toLocaleString()}
+          title="Đối tác dịch vụ (Vendor)"
+          value={stats.vendors.toLocaleString()}
           badge={
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-purple-100/80 text-purple-700 border border-purple-200/60">
-              <Shield className="w-3 h-3 text-purple-600" /> Root
+              <Briefcase className="w-3 h-3 text-purple-600" /> Dịch vụ
             </span>
           }
-          icon={Shield}
+          icon={Briefcase}
           iconBg="bg-purple-50"
           iconColor="text-purple-600"
         />

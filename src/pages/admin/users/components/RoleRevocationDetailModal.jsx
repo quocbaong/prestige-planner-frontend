@@ -149,14 +149,14 @@ const RoleRevocationDetailModal = ({
                     type="button"
                     onClick={() => onRefreshObligations(request.id)}
                     disabled={obligationsLoading}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold transition cursor-pointer disabled:opacity-60"
+                    title="Làm mới kiểm tra nghĩa vụ"
+                    className="w-7 h-7 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-800 transition flex items-center justify-center cursor-pointer disabled:opacity-60 shrink-0"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${
                         obligationsLoading ? 'animate-spin text-indigo-600' : 'text-slate-500'
                       }`}
                     />
-                    <span>{obligationsLoading ? 'Đang kiểm tra...' : 'Làm mới'}</span>
                   </button>
                 </div>
 
