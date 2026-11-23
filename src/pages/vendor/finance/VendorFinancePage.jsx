@@ -25,7 +25,12 @@ import WithdrawalDetailModal from '@/components/modals/WithdrawalDetailModal';
 import TransactionHistoryModal from '@/pages/organizer/finance/components/TransactionHistoryModal';
 import VendorWithdrawalModal from './components/VendorWithdrawalModal';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
-import { BOOKING_STATUS, getBookingStatusMeta } from '@/services/vendor/bookingStatus';
+import {
+  BOOKING_STATUS,
+  getBookingStatusMeta,
+  formatBookingDateTime,
+  formatChartAxisAmount
+} from '@/services/vendor/bookingStatus';
 import { vendorFinanceService } from '@/services/vendor/vendorFinanceService';
 import { userService } from '@/services/core/userService';
 import { useAuth } from '@/stores/useAuth';
@@ -39,17 +44,7 @@ const formatCurrency = (val) => {
   return `${num.toLocaleString('vi-VN')} đ`;
 };
 
-const formatDate = (dateStr) => {
-  if (!dateStr) return '--';
-  const d = new Date(dateStr);
-  return d.toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-};
+const formatDate = (dateStr) => formatBookingDateTime(dateStr, '--');
 
 const WITHDRAWAL_STATUS_MAP = {
   PENDING: { label: 'Chờ duyệt', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
@@ -268,6 +263,11 @@ export const VendorFinancePage = () => {
       };
     });
   }, [rawTransactions, timeRange]);
+
+  const chartMaxValue = useMemo(
+    () => Math.max(0, ...chartData.flatMap((d) => [d.revenue || 0, d.outflow || 0])),
+    [chartData]
+  );
 
   // Filtered contracts
   const filteredBookings = useMemo(() => {
@@ -497,7 +497,9 @@ export const VendorFinancePage = () => {
               <YAxis
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={(v) => `${(v / 1000000).toFixed(0)}M`}
+                allowDecimals={false}
+                width={56}
+                tickFormatter={(v) => formatChartAxisAmount(v, chartMaxValue)}
                 tick={{ fontSize: 12, fill: '#64748b' }}
               />
               <Tooltip
@@ -636,7 +638,9 @@ export const VendorFinancePage = () => {
                             <span className="font-semibold text-slate-900 block truncate max-w-[200px]">
                               {b.eventName || 'Sự kiện đối tác'}
                             </span>
-                            <span className="text-[10px] text-slate-400">{b.eventDate || 'Theo thỏa thuận'}</span>
+                            <span className="text-[10px] text-slate-400">
+                              {formatBookingDateTime(b.eventDate || b.eventStartAt, 'Theo thỏa thuận')}
+                            </span>
                           </td>
                           <td className="py-3 px-4">
                             <span className="font-bold text-slate-800 block truncate max-w-[180px]">

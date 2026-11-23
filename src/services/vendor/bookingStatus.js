@@ -128,3 +128,118 @@ export function hasOpenShortfall(booking) {
   if (!booking) return false;
   return Number(booking.shortfallAmount) > 0 && !booking.shortfallPaidAt;
 }
+
+const DEPOSIT_PAID_STATUSES = new Set([
+  'CONFIRMED',
+  'IN_PROGRESS',
+  'COMPLETED',
+  'WORK_ACCEPTED',
+  'DISPUTED',
+  'REFUNDED',
+]);
+
+/**
+ * True only when the booking deposit has actually been paid.
+ */
+export function isDepositPaid(booking) {
+  if (!booking) return false;
+  if (booking.depositPaidAt) return true;
+  const status = typeof booking.status === 'string' ? booking.status.toUpperCase() : '';
+  return DEPOSIT_PAID_STATUSES.has(status);
+}
+
+const VN_DATETIME_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+/**
+ * Format an ISO timestamp in Vietnam time (UTC+7) as "HH:mm DD/MM/YYYY".
+ * Non-date strings (e.g. "Theo thỏa thuận") are preserved as-is.
+ */
+export function formatBookingDateTime(value, fallback = '') {
+  if (!value) return fallback;
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) {
+    return String(value);
+  }
+  const parts = VN_DATETIME_FORMATTER.formatToParts(d);
+  const pick = (type) => parts.find((p) => p.type === type)?.value || '00';
+  return `${pick('hour')}:${pick('minute')} ${pick('day')}/${pick('month')}/${pick('year')}`;
+}
+
+function formatCompactDecimal(num) {
+  return Number(num.toFixed(2)).toString();
+}
+
+/**
+ * Format a chart y-axis currency tick using a unit chosen by magnitude (đ / k / M)
+ * so small amounts never collapse to repeated "0M" labels.
+ */
+export function formatChartAxisAmount(value, maxValue = value) {
+  const num = Number(value) || 0;
+  const scale = Math.max(Math.abs(Number(maxValue) || 0), Math.abs(num));
+
+  if (scale < 1000) {
+    return `${Math.round(num).toLocaleString('vi-VN')} đ`;
+  }
+  if (num === 0) {
+    return '0';
+  }
+  if (scale < 1_000_000) {
+    return `${formatCompactDecimal(num / 1000)}k`;
+  }
+  return `${formatCompactDecimal(num / 1_000_000)}M`;
+}
+
+/**
+ * Normalize booking payment kind query param to 'deposit' | 'shortfall'.
+ */
+export function normalizeBookingPaymentKind(kind) {
+  return String(kind || '').toLowerCase() === 'shortfall' ? 'shortfall' : 'deposit';
+}
+
+/**
+ * Build the in-app organizer booking checkout route.
+ */
+export function buildBookingCheckoutPath(bookingId, kind = 'deposit') {
+  const normalizedKind = normalizeBookingPaymentKind(kind);
+  return `/organizer/services/bookings/${encodeURIComponent(String(bookingId || ''))}/pay?kind=${normalizedKind}`;
+}
+
+/**
+ * True when the booking has completed payment for the requested kind ('deposit' | 'shortfall').
+ */
+export function isBookingPaymentCompleted(booking, kind = 'deposit') {
+  if (!booking) return false;
+  if (normalizeBookingPaymentKind(kind) === 'shortfall') {
+    return Boolean(booking.shortfallPaidAt);
+  }
+  return Boolean(booking.depositPaidAt);
+}
+
+/**
+ * Compute remaining countdown seconds from an epoch-seconds `expiredAt` value.
+ */
+export function computeRemainingSeconds(expiredAtEpochSec, nowMs = Date.now(), fallbackSeconds = 30 * 60) {
+  const parsed = Number(expiredAtEpochSec);
+  if (Number.isFinite(parsed) && parsed > 0) {
+    return Math.max(0, Math.floor(parsed - nowMs / 1000));
+  }
+  return Math.max(0, Math.floor(Number(fallbackSeconds) || 0));
+}
+
+/**
+ * Format remaining seconds as MM:SS.
+ */
+export function formatCountdown(totalSeconds) {
+  const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}

@@ -78,7 +78,10 @@ const OrganizerBookingCard = ({
           </div>
           <div className="flex items-center gap-1.5">
             <Clock className="h-4 w-4 text-indigo-600 shrink-0" />
-            <span><strong>Ngày diễn ra:</strong> {booking.eventDate}</span>
+            <span>
+              <strong>Ngày diễn ra:</strong>{' '}
+              {formatBookingTime(booking.eventDate || booking.eventStartAt) || 'Theo thỏa thuận'}
+            </span>
           </div>
           <div className="flex items-center gap-1.5">
             <Building2 className="h-4 w-4 text-indigo-600 shrink-0" />
@@ -160,10 +163,12 @@ const OrganizerBookingCard = ({
               <span>
                 Trích từ doanh thu vé: <strong>{formatVND(booking.amountFromTickets || 0)}</strong>
               </span>
-              <span>
-                Phần còn thiếu: <strong>{formatVND(booking.shortfallAmount || 0)}</strong>
-                {Number(booking.shortfallAmount) > 0 && booking.shortfallPaidAt ? ' (Đã thanh toán)' : ''}
-              </span>
+              {!openShortfall && (
+                <span>
+                  Phần còn thiếu: <strong>{formatVND(booking.shortfallAmount || 0)}</strong>
+                  {Number(booking.shortfallAmount) > 0 && booking.shortfallPaidAt ? ' (Đã thanh toán)' : ''}
+                </span>
+              )}
             </div>
           </div>
         )}

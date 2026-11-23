@@ -27,7 +27,9 @@ import {
   BOOKING_STATUS,
   getBookingStatusMeta,
   acceptanceRemaining,
-  canCancel
+  canCancel,
+  isDepositPaid,
+  formatBookingDateTime
 } from '@/services/vendor/bookingStatus';
 import { useAuth } from '@/stores/useAuth';
 
@@ -48,18 +50,6 @@ const getVendorStatusMeta = (orderOrStatus) => {
   return meta;
 };
 
-const formatDateTime = (value) => {
-  if (!value) return '';
-  try {
-    const d = new Date(value);
-    if (isNaN(d.getTime())) return String(value);
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  } catch {
-    return String(value);
-  }
-};
-
 const extractApiError = (err, fallback) =>
   err?.response?.data?.message || err?.response?.data?.error || err?.message || fallback;
 
@@ -68,13 +58,20 @@ const mapBookingToOrder = (b, servicesMap = {}) => {
   const status = (b.status || 'REQUESTED').toUpperCase();
 
   // Parse event date and time
-  let datePart = b.eventDate || 'Theo thỏa thuận';
-  let timePart = 'Trong ngày';
-  if (b.eventDate && b.eventDate.includes('(')) {
-    const match = b.eventDate.match(/^(.*?)\s*\((.*?)\)$/);
-    if (match) {
-      datePart = match[1].trim();
-      timePart = match[2].trim();
+  const rawEventDate = b.eventDate || b.eventStartAt;
+  let datePart = 'Theo thỏa thuận';
+  let timePart = '';
+  if (rawEventDate) {
+    if (typeof rawEventDate === 'string' && rawEventDate.includes('(')) {
+      const match = rawEventDate.match(/^(.*?)\s*\((.*?)\)$/);
+      if (match) {
+        datePart = match[1].trim();
+        timePart = match[2].trim();
+      } else {
+        datePart = rawEventDate;
+      }
+    } else {
+      datePart = formatBookingDateTime(rawEventDate, 'Theo thỏa thuận');
     }
   }
 
@@ -82,22 +79,19 @@ const mapBookingToOrder = (b, servicesMap = {}) => {
   let createdStr = 'Vừa tạo';
   let rawCreatedAt = 0;
   if (b.createdAt) {
-    try {
-      const d = new Date(b.createdAt);
-      if (!isNaN(d.getTime())) {
-        rawCreatedAt = d.getTime();
-        createdStr = formatDateTime(d);
-      } else {
-        createdStr = String(b.createdAt);
-      }
-    } catch {
+    const d = new Date(b.createdAt);
+    if (!Number.isNaN(d.getTime())) {
+      rawCreatedAt = d.getTime();
+      createdStr = formatBookingDateTime(d, 'Vừa tạo');
+    } else {
       createdStr = String(b.createdAt);
     }
   }
 
   const quotedPrice = Number(b.quotedPrice) || svc.price || 0;
-  const depositPaid = Number(b.depositAmount) || Math.round(quotedPrice * 0.3);
-  const remainingAmount = Math.max(0, quotedPrice - depositPaid);
+  const depositAmount = Number(b.depositAmount) || 0;
+  const depositPaid = isDepositPaid(b);
+  const remainingAmount = Math.max(0, quotedPrice - depositAmount);
 
   let paymentStatus = 'Chưa thanh toán cọc';
   if (status === 'REQUESTED') {
@@ -156,7 +150,8 @@ const mapBookingToOrder = (b, servicesMap = {}) => {
       price: quotedPrice,
       priceUnit: svc.priceUnit || 'gói trọn gói'
     },
-    depositPaid,
+    depositAmount,
+    isDepositPaid: depositPaid,
     depositPaidAt: b.depositPaidAt || null,
     remainingAmount,
     totalAmount: quotedPrice,
@@ -568,7 +563,7 @@ const VendorOrdersPage = () => {
                     <div className="flex items-center gap-4 text-xs text-slate-500 pt-1">
                       <span className="inline-flex items-center gap-1 text-indigo-600 font-semibold">
                         <Calendar className="h-3.5 w-3.5" />
-                        {order.eventDate} ({order.eventTime})
+                        {order.eventDate}{order.eventTime ? ` (${order.eventTime})` : ''}
                       </span>
                     </div>
                   </div>
@@ -603,9 +598,15 @@ const VendorOrdersPage = () => {
                     </p>
                   </div>
                   <div className="pt-2 border-t border-slate-200/60 text-[11px]">
-                    <span className="text-emerald-600 font-bold block">
-                      Đã cọc: {order.depositPaid.toLocaleString('vi-VN')} đ
-                    </span>
+                    {order.isDepositPaid ? (
+                      <span className="text-emerald-600 font-bold block">
+                        Đã cọc: {order.depositAmount.toLocaleString('vi-VN')} đ
+                      </span>
+                    ) : (
+                      <span className="text-amber-600 font-bold block">
+                        Cọc cần đóng: {order.depositAmount.toLocaleString('vi-VN')} đ
+                      </span>
+                    )}
                     <span className="text-slate-400">
                       Còn lại: {order.remainingAmount.toLocaleString('vi-VN')} đ
                     </span>
@@ -627,7 +628,7 @@ const VendorOrdersPage = () => {
                   </div>
                   {order.acceptanceDeadline && (
                     <span className="text-[11px] text-orange-700">
-                      Hạn nghiệm thu: {formatDateTime(order.acceptanceDeadline)}
+                      Hạn nghiệm thu: {formatBookingDateTime(order.acceptanceDeadline)}
                     </span>
                   )}
                 </div>
@@ -818,7 +819,7 @@ const VendorOrdersPage = () => {
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-1 text-xs">
                   <span className="text-slate-400 block font-medium">Thời gian diễn ra</span>
                   <p className="font-bold text-slate-800 text-sm">
-                    {selectedDetailOrder.eventDate} ({selectedDetailOrder.eventTime})
+                    {selectedDetailOrder.eventDate}{selectedDetailOrder.eventTime ? ` (${selectedDetailOrder.eventTime})` : ''}
                   </p>
                   <p className="text-[11px] text-amber-600 font-semibold pt-1">
                     Hạn chót bàn giao: {selectedDetailOrder.setupDeadline}
@@ -870,12 +871,21 @@ const VendorOrdersPage = () => {
                       {(selectedDetailOrder.totalAmount || 0).toLocaleString('vi-VN')} đ
                     </strong>
                   </div>
-                  <div className="flex justify-between text-emerald-600">
-                    <span>Đã đặt cọc (Bảo chứng qua Sàn):</span>
-                    <strong className="font-bold">
-                      {(selectedDetailOrder.depositPaid || 0).toLocaleString('vi-VN')} đ
-                    </strong>
-                  </div>
+                  {selectedDetailOrder.isDepositPaid ? (
+                    <div className="flex justify-between text-emerald-600">
+                      <span>Đã đặt cọc (Bảo chứng qua Sàn):</span>
+                      <strong className="font-bold">
+                        {(selectedDetailOrder.depositAmount || 0).toLocaleString('vi-VN')} đ
+                      </strong>
+                    </div>
+                  ) : (
+                    <div className="flex justify-between text-amber-600">
+                      <span>Cọc cần đóng (chưa thanh toán):</span>
+                      <strong className="font-bold">
+                        {(selectedDetailOrder.depositAmount || 0).toLocaleString('vi-VN')} đ
+                      </strong>
+                    </div>
+                  )}
                   <div className="flex justify-between text-slate-600 border-t border-slate-200 pt-2 font-bold text-sm">
                     <span>Số tiền còn lại giải ngân sau nghiệm thu:</span>
                     <span className="text-primary font-bold">
@@ -900,7 +910,7 @@ const VendorOrdersPage = () => {
                     </div>
                     {selectedDetailOrder.acceptanceDeadline && (
                       <p className="text-orange-700">
-                        Hạn nghiệm thu: {formatDateTime(selectedDetailOrder.acceptanceDeadline)}
+                        Hạn nghiệm thu: {formatBookingDateTime(selectedDetailOrder.acceptanceDeadline)}
                       </p>
                     )}
                   </div>

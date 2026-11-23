@@ -16,6 +16,7 @@ import {
   Plus
 } from 'lucide-react';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
+import { getBookingStatusMeta, formatBookingDateTime } from '@/services/vendor/bookingStatus';
 import { useAuth } from '@/stores/useAuth';
 
 const quickActions = [
@@ -32,7 +33,6 @@ const VendorDashboardPage = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   const loadDashboardData = useCallback(async () => {
-    setIsLoading(true);
     try {
       // 1. Fetch vendor bookings
       let fetchedBookings = [];
@@ -80,11 +80,16 @@ const VendorDashboardPage = () => {
     };
   }, [loadDashboardData]);
 
+  // Revenue is earned only once the organizer accepts the work; requested, unpaid, expired or
+  // disputed bookings are not revenue. Matches the vendor finance page's total revenue.
+  const acceptedBookings = useMemo(
+    () => bookings.filter((b) => b.status === 'WORK_ACCEPTED'),
+    [bookings]
+  );
+
   // Compute metrics from real data
   const metrics = useMemo(() => {
-    const totalRev = bookings
-      .filter((b) => b.status !== 'CANCELLED')
-      .reduce((sum, b) => sum + (Number(b.quotedPrice) || 0), 0);
+    const totalRev = acceptedBookings.reduce((sum, b) => sum + (Number(b.quotedPrice) || 0), 0);
 
     const totalOrders = bookings.length;
 
@@ -105,7 +110,7 @@ const VendorDashboardPage = () => {
       {
         label: 'Doanh thu dịch vụ',
         value: formattedRev,
-        change: totalRev > 0 ? '+100%' : '0%',
+        change: `${acceptedBookings.length} đơn đã nghiệm thu`,
         icon: TrendingUp,
         tone: 'bg-indigo-100 text-indigo-600'
       },
@@ -131,32 +136,19 @@ const VendorDashboardPage = () => {
         tone: 'bg-amber-100 text-amber-600'
       }
     ];
-  }, [bookings, services]);
+  }, [bookings, services, acceptedBookings]);
 
   // Mapped recent orders
   const recentOrders = useMemo(() => {
     return bookings.slice(0, 5).map((b) => {
-      let statusLabel = 'Chờ xác nhận';
-      let statusClass = 'bg-amber-100 text-amber-700';
-
-      const s = (b.status || 'REQUESTED').toUpperCase();
-      if (s === 'CONFIRMED' || s === 'ACCEPTED') {
-        statusLabel = 'Đã chốt lịch';
-        statusClass = 'bg-blue-100 text-blue-700';
-      } else if (s === 'IN_PROGRESS') {
-        statusLabel = 'Đang triển khai';
-        statusClass = 'bg-indigo-100 text-indigo-700';
-      } else if (s === 'COMPLETED') {
-        statusLabel = 'Đã hoàn tất';
-        statusClass = 'bg-emerald-100 text-emerald-700';
-      } else if (s === 'CANCELLED') {
-        statusLabel = 'Đã hủy';
-        statusClass = 'bg-rose-100 text-rose-700';
-      }
-
+      const statusMeta = getBookingStatusMeta(b);
+      const rawDate = b.eventDate || b.eventStartAt;
       let dateStr = 'Trong ngày';
-      if (b.eventDate) {
-        dateStr = b.eventDate.includes('(') ? b.eventDate.split('(')[0].trim() : b.eventDate;
+      if (rawDate) {
+        dateStr =
+          typeof rawDate === 'string' && rawDate.includes('(')
+            ? rawDate.split('(')[0].trim()
+            : formatBookingDateTime(rawDate, 'Trong ngày');
       }
 
       const price = Number(b.quotedPrice) || 0;
@@ -169,8 +161,8 @@ const VendorDashboardPage = () => {
         item: b.serviceName || 'Gói dịch vụ',
         date: dateStr,
         amount: formattedPrice,
-        status: statusLabel,
-        statusClass
+        status: statusMeta.label,
+        statusClass: `${statusMeta.badge} border`
       };
     });
   }, [bookings]);
@@ -201,9 +193,8 @@ const VendorDashboardPage = () => {
       return !isNaN(d.getTime()) ? d : null;
     };
 
-    bookings.forEach((b) => {
-      if (b.status === 'CANCELLED') return;
-      const d = parseDate(b.createdAt) || parseDate(b.created_at);
+    acceptedBookings.forEach((b) => {
+      const d = parseDate(b.settledAt) || parseDate(b.createdAt) || parseDate(b.created_at);
       if (d) {
         const y = d.getFullYear();
         const m = d.getMonth() + 1;
@@ -235,7 +226,18 @@ const VendorDashboardPage = () => {
         formatted
       };
     });
-  }, [bookings]);
+  }, [acceptedBookings]);
+
+  // Until the first load returns, every count would read 0 ("Gói dịch vụ của bạn (0)"), which looks
+  // like real data. Later refreshes keep the numbers on screen instead of flashing the loader.
+  if (isLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-slate-100 bg-white shadow-sm">
+        <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mb-3" />
+        <p className="text-sm font-semibold text-slate-600">Đang tải bảng điều khiển...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 pb-12">
@@ -359,7 +361,7 @@ const VendorDashboardPage = () => {
 
             <div className="mt-4 flex flex-wrap items-center justify-between text-xs text-slate-500 font-medium">
               <span>
-                Tổng đơn: <strong className="text-slate-800">{bookings.filter((b) => b.status !== 'CANCELLED').length} đơn thành công</strong>
+                Tổng đơn: <strong className="text-slate-800">{acceptedBookings.length} đơn đã nghiệm thu</strong>
               </span>
               <span>
                 Tháng này ({chartData.find((m) => m.isCurrent)?.label}): <strong className="text-indigo-600 font-bold">{chartData.find((m) => m.isCurrent)?.formatted || '0 đ'}</strong>
