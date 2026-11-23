@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { Users, DollarSign, Calendar, Plus } from 'lucide-react';
+import { Users, DollarSign, Calendar, CalendarCheck, Plus } from 'lucide-react';
 import { dashboardService } from '@/services/admin/dashboardService';
 import { eventService } from '@/services/events/eventService';
+import { scheduleService } from '@/services/organizer/scheduleService';
+import { financeService } from '@/services/organizer/financeService';
 import { useAuth } from '@/stores/useAuth';
 import StatCard from '@/components/ui/StatCard';
 
@@ -57,9 +59,10 @@ const OrganizerDashboardPage = () => {
   const [selectedYear, setSelectedYear] = useState(() => String(new Date().getFullYear()));
   const [dateRange, setDateRange] = useState(getDefaultDateRange);
 
-  const [overview, setOverview] = useState({ totalAttendees: 0, totalRevenue: 0, upcomingEvents: 0 });
+  const [overview, setOverview] = useState({ totalAttendees: 0, totalRevenue: 0, upcomingEvents: 0, totalEvents: 0 });
   const [revenueData, setRevenueData] = useState([]);
   const [recentEvents, setRecentEvents] = useState([]);
+  const [upcomingTasks, setUpcomingTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
 
@@ -69,10 +72,11 @@ const OrganizerDashboardPage = () => {
         setLoading(true);
         const apiPeriod = period === 'week' ? 'day' : period;
 
-        const [revenueRes, eventsRes, eventRevenueRes] = await Promise.all([
+        const [revenueRes, eventsRes, eventRevenueRes, financeOverviewRes] = await Promise.all([
           dashboardService.getRevenue(apiPeriod),
           eventService.getEvents(),
-          dashboardService.getRevenue('event')
+          dashboardService.getRevenue('event'),
+          financeService.getOverview().catch(() => ({ data: {} }))
         ]);
 
         let revenueList = Array.isArray(revenueRes?.data) ? revenueRes.data : (revenueRes?.data?.data || []);
@@ -138,10 +142,16 @@ const OrganizerDashboardPage = () => {
         }
 
         const rawEvents = Array.isArray(eventsRes?.data) ? eventsRes.data : (eventsRes?.data?.data || []);
+        const eventAttendeesSum = rawEvents.reduce((sum, e) => sum + Number(e.currentAttendees || 0), 0);
+        const realTotalRevenue = financeOverviewRes?.data?.totalRevenue != null && Number(financeOverviewRes.data.totalRevenue) > 0
+          ? Number(financeOverviewRes.data.totalRevenue)
+          : calculatedRevenue;
+
         setOverview({
-          totalAttendees: calculatedAttendees,
-          totalRevenue: calculatedRevenue,
-          upcomingEvents: rawEvents.filter(event => ['DRAFT', 'PUBLISHED', 'ON_SALE'].includes(event.status)).length
+          totalAttendees: eventAttendeesSum > 0 ? eventAttendeesSum : calculatedAttendees,
+          totalRevenue: realTotalRevenue,
+          upcomingEvents: rawEvents.filter(event => ['DRAFT', 'PUBLISHED', 'ON_SALE'].includes(event.status)).length,
+          totalEvents: rawEvents.length
         });
 
         const colors = ['from-indigo-500 to-indigo-600', 'from-blue-500 to-indigo-500', 'from-indigo-400 to-indigo-500', 'from-indigo-600 to-indigo-700', 'from-indigo-700 to-indigo-800'];
@@ -168,18 +178,38 @@ const OrganizerDashboardPage = () => {
 
         const sortedEvents = rawEvents
           .slice()
-          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-          .slice(0, 3)
+          .sort((a, b) => new Date(b.createdAt || b.startDate) - new Date(a.createdAt || a.startDate))
+          .slice(0, 5)
           .map(e => ({
              name: e.title,
              type: e.category || 'Sự kiện',
              date: e.startDate ? new Date(e.startDate).toLocaleDateString('vi-VN') : '--',
              status: e.status === 'PUBLISHED' || e.status === 'ON_SALE' ? 'Đang bán vé' : e.status === 'DRAFT' ? 'Sắp diễn ra' : 'Hoàn thành',
-             statusColor: e.status === 'PUBLISHED' || e.status === 'ON_SALE' ? 'green' : e.status === 'DRAFT' ? 'amber' : 'slate',
-             income: eventRevenues[e.id] ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(eventRevenues[e.id]) : '0 ₫',
-             img: e.bannerUrl || 'https://images.unsplash.com/photo-1540575861501-7ad05823c9f5?auto=format&fit=crop&q=80&w=200'
+             statusColor: e.status === 'PUBLISHED' || e.status === 'ON_SALE' ? 'emerald' : e.status === 'DRAFT' ? 'amber' : 'slate',
+             income: (e.revenue || eventRevenues[e.id]) ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(e.revenue || eventRevenues[e.id]) : '0 ₫',
+             img: e.bannerUrl || e.thumbnailUrl || 'https://images.unsplash.com/photo-1540575861501-7ad05823c9f5?auto=format&fit=crop&q=80&w=200'
           }));
         setRecentEvents(sortedEvents);
+
+        // Fetch real schedule tasks for the active event
+        let tasksList = [];
+        const activeEvent = rawEvents.find(e => ['PUBLISHED', 'ON_SALE', 'ONGOING', 'DRAFT'].includes(e.status)) || rawEvents[0];
+        if (activeEvent?.id) {
+          try {
+            const schedRes = await scheduleService.getSchedules(activeEvent.id);
+            const schedList = Array.isArray(schedRes?.data) ? schedRes.data : [];
+            tasksList = schedList.slice(0, 5).map((s, idx) => ({
+              time: s.startTime ? `${s.startTime}${s.endTime ? ' - ' + s.endTime : ''}` : '--:--',
+              title: s.title || 'Mốc hoạt động',
+              subtitle: activeEvent.title,
+              color: idx % 3 === 0 ? 'indigo' : idx % 3 === 1 ? 'purple' : 'orange',
+              dotColor: idx % 3 === 0 ? 'bg-indigo-500' : idx % 3 === 1 ? 'bg-purple-500' : 'bg-orange-500'
+            }));
+          } catch (err) {
+            console.warn("Could not load schedules for dashboard:", err);
+          }
+        }
+        setUpcomingTasks(tasksList);
       } catch (error) {
         console.error("Failed to fetch dashboard data:", error);
       } finally {
@@ -215,13 +245,11 @@ const OrganizerDashboardPage = () => {
         </div>
       </div>
 
-      {/* 3 Metric Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+      {/* 4 Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
         <StatCard
           title="Tổng người tham dự"
           value={loading ? '...' : overview.totalAttendees.toLocaleString('vi-VN')}
-          trend="neutral"
-          trendValue={period === 'week' ? 'Trong tuần chọn' : `Năm ${selectedYear}`}
           icon={Users}
           iconBg="bg-indigo-50"
           iconColor="text-indigo-600"
@@ -230,17 +258,22 @@ const OrganizerDashboardPage = () => {
           title="Doanh thu tổng"
           value={loading ? '...' : `${Number(overview.totalRevenue || 0).toLocaleString('vi-VN')} đ`}
           trend="up"
-          trendValue={period === 'week' ? 'Trong tuần chọn' : `Năm ${selectedYear}`}
           icon={DollarSign}
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
           valueColor="text-emerald-600"
         />
         <StatCard
+          title="Tổng số sự kiện"
+          value={loading ? '...' : overview.totalEvents.toString()}
+          icon={CalendarCheck}
+          iconBg="bg-sky-50"
+          iconColor="text-sky-600"
+        />
+        <StatCard
           title="Sự kiện sắp tới"
           value={loading ? '...' : overview.upcomingEvents.toString()}
           trend={overview.upcomingEvents > 0 ? "warning" : "neutral"}
-          trendValue="Chưa diễn ra"
           icon={Calendar}
           iconBg="bg-amber-50"
           iconColor="text-amber-600"
@@ -365,7 +398,7 @@ const OrganizerDashboardPage = () => {
           <div className="bg-white p-6 rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-slate-100/80">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-black font-headline text-slate-900 tracking-tight">Sự kiện gần đây</h3>
-              <button className="text-indigo-600 text-sm font-black hover:text-indigo-800 transition-colors bg-indigo-50 px-5 py-2 rounded-xl">Xem tất cả</button>
+              <Link to="/organizer/events" className="text-indigo-600 text-sm font-black hover:text-indigo-800 transition-colors bg-indigo-50 px-5 py-2 rounded-xl">Xem tất cả</Link>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
@@ -378,26 +411,34 @@ const OrganizerDashboardPage = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
-                  {recentEvents.map((event, i) => (
-                    <tr key={i} className="hover:bg-slate-50/50 transition-all duration-300 group">
-                      <td className="py-6">
-                        <div className="flex items-center gap-4">
-                          <div className="w-12 h-12 rounded-2xl overflow-hidden bg-slate-100 border border-slate-100 shadow-sm transition-transform group-hover:scale-105 duration-500">
-                            <img alt={event.name} className="w-full h-full object-cover" src={event.img} />
-                          </div>
-                          <div>
-                            <p className="text-sm font-black text-slate-900 tracking-tight">{event.name}</p>
-                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">{event.type}</p>
-                          </div>
-                        </div>
+                  {recentEvents.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-12 text-center text-slate-400 text-sm font-medium">
+                        Chưa có sự kiện nào gần đây.
                       </td>
-                      <td className="py-6 text-xs text-slate-500 font-bold">{event.date}</td>
-                      <td className="py-6">
-                        <span className={`px-4 py-1.5 bg-${event.statusColor}-50 text-${event.statusColor}-600 text-[9px] font-black rounded-full uppercase tracking-widest shadow-sm`}>{event.status}</span>
-                      </td>
-                      <td className="py-6 text-sm font-black text-slate-900 text-right tabular-nums">{event.income}</td>
                     </tr>
-                  ))}
+                  ) : (
+                    recentEvents.map((event, i) => (
+                      <tr key={i} className="hover:bg-slate-50/50 transition-all duration-300 group">
+                        <td className="py-6">
+                          <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 rounded-2xl overflow-hidden bg-slate-100 border border-slate-100 shadow-sm transition-transform group-hover:scale-105 duration-500">
+                              <img alt={event.name} className="w-full h-full object-cover" src={event.img} />
+                            </div>
+                            <div>
+                              <p className="text-sm font-black text-slate-900 tracking-tight">{event.name}</p>
+                              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">{event.type}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-6 text-xs text-slate-500 font-bold">{event.date}</td>
+                        <td className="py-6">
+                          <span className={`px-4 py-1.5 bg-${event.statusColor}-50 text-${event.statusColor}-600 text-[9px] font-black rounded-full uppercase tracking-widest shadow-sm`}>{event.status}</span>
+                        </td>
+                        <td className="py-6 text-sm font-black text-slate-900 text-right tabular-nums">{event.income}</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -410,11 +451,15 @@ const OrganizerDashboardPage = () => {
             <h3 className="text-lg font-black font-headline text-slate-900 mb-5 relative z-10 tracking-tight">Thao tác nhanh</h3>
             <div className="space-y-3 relative z-10">
               {[
-                { icon: 'confirmation_number', label: 'Kiểm tra mã vé', color: 'indigo' },
-                { icon: 'person_add', label: 'Thêm khách mời', color: 'purple' },
-                { icon: 'mail', label: 'Gửi thông báo loạt', color: 'blue' },
+                { icon: 'confirmation_number', label: 'Quản lý vé & Sự kiện', color: 'indigo', link: '/organizer/events' },
+                { icon: 'person_add', label: 'Danh sách khách mời', color: 'purple', link: '/organizer/attendees' },
+                { icon: 'timeline', label: 'Lịch trình sự kiện', color: 'blue', link: '/organizer/schedule/timeline' },
               ].map((action, i) => (
-                <button key={i} className="w-full flex items-center justify-between p-3.5 bg-slate-50/50 hover:bg-white hover:shadow-xl hover:shadow-slate-200/50 border border-transparent hover:border-slate-100 rounded-[1.5rem] transition-all duration-500 group">
+                <Link
+                  key={i}
+                  to={action.link}
+                  className="w-full flex items-center justify-between p-3.5 bg-slate-50/50 hover:bg-white hover:shadow-xl hover:shadow-slate-200/50 border border-transparent hover:border-slate-100 rounded-[1.5rem] transition-all duration-500 group"
+                >
                   <div className="flex items-center gap-3">
                     <div className={`p-2 bg-${action.color}-50 rounded-xl group-hover:bg-${action.color}-100 transition-colors duration-300`}>
                       <span className={`material-symbols-outlined text-${action.color}-600 text-base`}>{action.icon}</span>
@@ -422,41 +467,58 @@ const OrganizerDashboardPage = () => {
                     <span className="text-xs font-black text-slate-800 tracking-tight">{action.label}</span>
                   </div>
                   <span className="material-symbols-outlined text-slate-300 text-base group-hover:translate-x-1 transition-transform duration-300">chevron_right</span>
-                </button>
+                </Link>
               ))}
             </div>
           </div>
 
           <div className="bg-white p-6 rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-slate-100/80">
-            <h3 className="text-xl font-black font-headline text-slate-900 mb-6 tracking-tight">Việc cần làm</h3>
-            <div className="relative space-y-1">
-              {/* Refined Timeline Line */}
-              <div className="absolute left-[7px] top-2 bottom-2 w-[2px] bg-gradient-to-b from-indigo-500 via-purple-500 to-slate-100 rounded-full"></div>
-
-              {[
-                { time: '09:00 AM', title: 'Họp nhà cung cấp & đối tác', subtitle: recentEvents[0]?.title || 'Sự kiện sắp tới', color: 'indigo', dotColor: 'bg-indigo-500' },
-                { time: '02:30 PM', title: 'Duyệt Backdrop & Kỹ thuật', subtitle: recentEvents[1]?.title || recentEvents[0]?.title || 'Hậu cần sự kiện', color: 'purple', dotColor: 'bg-purple-500' },
-                { time: '04:00 PM', title: 'Gửi email cho khách mời', subtitle: null, color: 'orange', dotColor: 'bg-orange-500' },
-              ].map((task, i) => (
-                <div key={i} className="relative pl-10 py-3 rounded-2xl transition-all duration-300 hover:bg-slate-50/80 group cursor-pointer">
-                  {/* Glowing Dot */}
-                  <div className={`absolute left-0 top-[18px] w-[16px] h-[16px] rounded-full border-4 border-white shadow-lg z-10 transition-all duration-500 group-hover:scale-125 ${task.dotColor} ${task.color === 'indigo' ? 'shadow-indigo-200' : task.color === 'purple' ? 'shadow-purple-200' : 'shadow-orange-200'}`}>
-                    <div className={`absolute inset-0 rounded-full animate-ping opacity-20 ${task.dotColor}`}></div>
-                  </div>
-
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">{task.time}</span>
-                      <div className="h-[1px] w-4 bg-slate-100"></div>
-                    </div>
-                    <h4 className="text-sm font-black text-slate-800 leading-tight group-hover:text-indigo-600 transition-colors">{task.title}</h4>
-                    {task.subtitle && (
-                      <p className="text-xs text-slate-400 font-bold mt-1 opacity-70 group-hover:opacity-100 transition-opacity italic">{task.subtitle}</p>
-                    )}
-                  </div>
-                </div>
-              ))}
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-black font-headline text-slate-900 tracking-tight">Việc cần làm</h3>
+              <Link to="/organizer/schedule/timeline" className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition">
+                Xem lịch trình
+              </Link>
             </div>
+            {upcomingTasks.length > 0 ? (
+              <div className="relative space-y-1">
+                {/* Refined Timeline Line */}
+                <div className="absolute left-[7px] top-2 bottom-2 w-[2px] bg-gradient-to-b from-indigo-500 via-purple-500 to-slate-100 rounded-full"></div>
+
+                {upcomingTasks.map((task, i) => (
+                  <div key={i} className="relative pl-10 py-3 rounded-2xl transition-all duration-300 hover:bg-slate-50/80 group cursor-pointer">
+                    {/* Glowing Dot */}
+                    <div className={`absolute left-0 top-[18px] w-[16px] h-[16px] rounded-full border-4 border-white shadow-lg z-10 transition-all duration-500 group-hover:scale-125 ${task.dotColor} ${task.color === 'indigo' ? 'shadow-indigo-200' : task.color === 'purple' ? 'shadow-purple-200' : 'shadow-orange-200'}`}>
+                      <div className={`absolute inset-0 rounded-full animate-ping opacity-20 ${task.dotColor}`}></div>
+                    </div>
+
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">{task.time}</span>
+                        <div className="h-[1px] w-4 bg-slate-100"></div>
+                      </div>
+                      <h4 className="text-sm font-black text-slate-800 leading-tight group-hover:text-indigo-600 transition-colors">{task.title}</h4>
+                      {task.subtitle && (
+                        <p className="text-xs text-slate-400 font-bold mt-1 opacity-70 group-hover:opacity-100 transition-opacity italic">{task.subtitle}</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-8 text-center text-slate-400">
+                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-2 text-slate-400">
+                  <span className="material-symbols-outlined text-lg">event_available</span>
+                </div>
+                <p className="text-xs font-semibold text-slate-500">Chưa có mốc lịch trình nào cần xử lý</p>
+                <Link
+                  to="/organizer/schedule/timeline"
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-1.5 rounded-xl transition"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Thêm lịch trình sự kiện
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>

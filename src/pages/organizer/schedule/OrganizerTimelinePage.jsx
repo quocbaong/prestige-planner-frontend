@@ -179,9 +179,9 @@ const OrganizerTimelinePage = () => {
     };
   }, [events, selectedEventId]);
 
-  // Merge real schedules with sample fallback if empty
+  // Real schedules from backend (no mock/sample fallback)
   const isRealData = schedules.length > 0;
-  const displaySchedules = isRealData ? schedules : DEFAULT_STAGES;
+  const displaySchedules = schedules;
 
   // Attendees & check-in metrics
   const currentCount = activeEvent.currentAttendees || 0;

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { Calendar, Users, DollarSign, Plus } from 'lucide-react';
+import { Calendar, CalendarCheck, Users, DollarSign, Plus } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
 import { eventService } from '@/services/events/eventService';
 import { ticketTypeService } from '@/services/organizer/ticketTypeService';
@@ -1653,12 +1653,18 @@ const OrganizerEventsPage = () => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+        <StatCard
+          title="Tổng số sự kiện"
+          value={events.length.toString()}
+          icon={CalendarCheck}
+          iconBg="bg-sky-50"
+          iconColor="text-sky-600"
+        />
         <StatCard
           title="Sự kiện đang chạy"
           value={events.filter(e => e.status === 'Live' || e.status === 'Ongoing').length.toString()}
           trend="up"
-          trendValue="Đang diễn ra"
           icon={Calendar}
           iconBg="bg-indigo-50"
           iconColor="text-indigo-600"
@@ -1666,8 +1672,6 @@ const OrganizerEventsPage = () => {
         <StatCard
           title="Tổng khách mời"
           value={events.reduce((sum, e) => sum + (e.currentAttendees || 0), 0).toLocaleString('vi-VN')}
-          trend="neutral"
-          trendValue="Đã đăng ký"
           icon={Users}
           iconBg="bg-purple-50"
           iconColor="text-purple-600"
@@ -1676,7 +1680,6 @@ const OrganizerEventsPage = () => {
           title="Doanh thu dự kiến"
           value={`${events.reduce((sum, e) => sum + (e.rawRevenue || 0), 0).toLocaleString('vi-VN')} đ`}
           trend="up"
-          trendValue="Tạm tính"
           icon={DollarSign}
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
