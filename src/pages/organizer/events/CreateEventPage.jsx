@@ -23,7 +23,6 @@ import {
   Plus,
   Clock,
   Trash2,
-  Sparkles,
   User,
   ListOrdered,
   Video,
@@ -438,12 +437,6 @@ const CreateEventPage = () => {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                Khởi tạo sự kiện
-              </span>
-            </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-headline">
               Tạo sự kiện mới
             </h1>
@@ -1032,8 +1025,8 @@ const CreateEventPage = () => {
                           onClick={handleLoadSampleSchedules}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition shadow-2xs cursor-pointer shrink-0 active:scale-95"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                          <span>Áp dụng mẫu có sẵn</span>
+                          <Plus className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>Dùng lịch mẫu gợi ý</span>
                         </button>
                       </div>
 
@@ -1416,8 +1409,7 @@ const CreateEventPage = () => {
               {/* Right: Live Preview Sidebar (4 Columns, sticky) */}
               <div className="lg:col-span-5 xl:col-span-4 hidden lg:block sticky top-6 space-y-4">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
-                  <span className="flex items-center gap-1.5 text-slate-700">
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                  <span className="text-slate-700">
                     Xem trước thẻ sự kiện
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-100">
@@ -1529,20 +1521,6 @@ const CreateEventPage = () => {
                       <span className="text-indigo-600 font-bold">Bước {step}/4</span>
                     </div>
                   </div>
-                </div>
-
-                {/* Helpful Tip */}
-                <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 text-xs text-indigo-950 space-y-1">
-                  <div className="flex items-center gap-1.5 font-bold text-indigo-700">
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Mẹo cho Nhà tổ chức</span>
-                  </div>
-                  <p className="text-[11px] text-indigo-900/80 leading-relaxed">
-                    {step === 1 && 'Đặt tên ngắn gọn, rõ ràng và mô tả chi tiết quyền lợi sẽ giúp tăng 40% tỷ lệ người xem đăng ký vé.'}
-                    {step === 2 && 'Nên đặt thời gian kết thúc cách thời gian bắt đầu ít nhất 1 giờ để đảm bảo sự kiện diễn ra trọn vẹn.'}
-                    {step === 3 && 'Lịch trình rõ ràng giúp người tham gia sắp xếp thời gian hợp lý và tạo sự chuyên nghiệp cho sự kiện.'}
-                    {step === 4 && 'Ảnh đại diện sắc nét tỉ lệ 16:9 sẽ hiển thị thu hút nhất trên trang khám phá của nền tảng.'}
-                  </p>
                 </div>
               </div>
             </div>

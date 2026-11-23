@@ -54,6 +54,49 @@ const formatTime = (dateStr) => {
   });
 };
 
+const formatEventScheduleDisplay = (startStr, endStr) => {
+  if (!startStr) return 'Thời gian đang cập nhật';
+  const start = new Date(startStr);
+  if (isNaN(start.getTime())) return 'Thời gian đang cập nhật';
+
+  const startDay = start.toLocaleDateString('vi-VN', {
+    weekday: 'long',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+  const startTime = start.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
+  if (!endStr) {
+    return startTime ? `${startDay} • ${startTime}` : startDay;
+  }
+
+  const end = new Date(endStr);
+  if (isNaN(end.getTime())) {
+    return startTime ? `${startDay} • ${startTime}` : startDay;
+  }
+
+  const endDay = end.toLocaleDateString('vi-VN', {
+    weekday: 'long',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+  const endTime = end.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
+  if (start.toDateString() === end.toDateString()) {
+    return `${startDay} • ${startTime} - ${endTime}`;
+  } else {
+    return `${startTime} ${startDay} - ${endTime} ${endDay}`;
+  }
+};
+
 const OrderSummaryPage = () => {
   const { registrationId } = useParams();
   const navigate = useNavigate();
@@ -73,6 +116,7 @@ const OrderSummaryPage = () => {
   const [validationErrors, setValidationErrors] = useState({});
 
   const [isOnline, setIsOnline] = useState(Boolean(location.state?.isOnline));
+  const [event, setEvent] = useState(location.state?.eventData || null);
 
   useEffect(() => {
     if (!registrationId) {
@@ -97,16 +141,18 @@ const OrderSummaryPage = () => {
         setBuyerPhone(user?.phone || data.userPhone || '');
 
         let eventData = data.event || location.state?.eventData || {};
-        if (!eventData?.id && data.eventId) {
+        if ((!eventData?.id || !eventData?.startDate) && data.eventId) {
           try {
             const evRes = await eventService.getPublicEventDetail(data.eventId);
             if (evRes?.data) {
-              eventData = evRes.data.data || evRes.data || eventData;
+              const fetched = evRes.data.data || evRes.data;
+              eventData = { ...eventData, ...fetched };
             }
           } catch (e) {
             console.warn('Could not fetch public event detail:', e);
           }
         }
+        setEvent(eventData);
 
         const isOnlineEvent = Boolean(
           location.state?.isOnline !== undefined
@@ -241,7 +287,8 @@ const OrderSummaryPage = () => {
         isOnline: isOnline,
         buyerEmail: buyerEmail,
         buyerName: buyerName,
-        buyerPhone: buyerPhone
+        buyerPhone: buyerPhone,
+        eventData: event || registration?.event || location.state?.eventData
       }
     });
   };
@@ -277,7 +324,14 @@ const OrderSummaryPage = () => {
     );
   }
 
-  const event = registration.event || location.state?.eventData || {};
+  const effectiveEvent = event || registration.event || location.state?.eventData || {};
+  const eventTitle = effectiveEvent.title || registration.eventTitle || 'Sự kiện Prestige Planner';
+  const eventCover = effectiveEvent.coverImageUrl || effectiveEvent.bannerUrl || effectiveEvent.thumbnailUrl || registration.eventBannerUrl;
+  const eventVenue = effectiveEvent.venue || registration.eventVenue || '';
+  const eventAddress = effectiveEvent.address || '';
+  const eventCity = effectiveEvent.city || '';
+  const startDateTime = effectiveEvent.startDate || effectiveEvent.startTime || registration.eventStartDate;
+  const endDateTime = effectiveEvent.endDate || effectiveEvent.endTime || registration.eventEndDate;
 
   const quantity = registration.quantity || (Array.isArray(registration.tickets) ? registration.tickets.length : 1);
   const ticketTypeName = registration.ticketTypeName || (registration.tickets && registration.tickets[0]?.ticketTypeName) || 'Vé tham dự sự kiện';
@@ -365,10 +419,10 @@ const OrderSummaryPage = () => {
             {/* 1. Event Overview Card */}
             <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm hover:shadow-md transition">
               <div className="flex flex-col sm:flex-row gap-5">
-                {event.coverImageUrl ? (
+                {eventCover ? (
                   <img
-                    src={event.coverImageUrl}
-                    alt={event.title}
+                    src={eventCover}
+                    alt={eventTitle}
                     className="w-full sm:w-40 h-32 object-cover rounded-2xl border border-slate-100 shrink-0"
                   />
                 ) : (
@@ -388,24 +442,29 @@ const OrderSummaryPage = () => {
                   </div>
 
                   <h2 className="text-xl font-black text-slate-900 tracking-tight mb-3 line-clamp-2">
-                    {event.title || 'Sự kiện Prestige Planner'}
+                    {eventTitle}
                   </h2>
 
                   <div className="space-y-1.5 text-xs text-slate-600 font-medium">
                     <div className="flex items-center gap-2">
                       <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                      <span>{formatDate(event.startTime)} • {formatTime(event.startTime)} - {formatTime(event.endTime)}</span>
+                      <span>{formatEventScheduleDisplay(startDateTime, endDateTime)}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       {isOnline ? (
                         <>
                           <Video className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                          <span>{event.venue || 'Tham gia trực tuyến qua link phòng họp'}</span>
+                          <span>{eventVenue || 'Tham gia trực tuyến qua link phòng họp'}</span>
                         </>
                       ) : (
                         <>
                           <MapPin className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                          <span className="truncate">{event.venue} — {event.address}, {event.city}</span>
+                          <span className="truncate">
+                            {[
+                              eventVenue,
+                              [eventAddress, eventCity].filter(Boolean).join(', ')
+                            ].filter(Boolean).join(' — ') || 'Địa điểm đang cập nhật'}
+                          </span>
                         </>
                       )}
                     </div>

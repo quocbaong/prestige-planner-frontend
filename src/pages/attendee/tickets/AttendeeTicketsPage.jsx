@@ -153,8 +153,21 @@ const renderTicketQrDisplay = (
 
   // SINGLE OWNERSHIP: If ticket has been assigned to a companion, HIDE THE QR on Buyer screen!
   if (assignedCompanion && assignedCompanion.email) {
+    if (!isSingle) {
+      return (
+        <div className="w-18 h-18 sm:w-20 sm:h-20 bg-indigo-50 border border-indigo-200/80 rounded-2xl flex flex-col items-center justify-center p-2 text-center shrink-0 shadow-2xs">
+          <div className="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-1">
+            <Send className="w-3.5 h-3.5" />
+          </div>
+          <span className="text-[9px] font-black text-indigo-700 leading-tight uppercase tracking-wider">
+            Đã chuyển
+          </span>
+        </div>
+      );
+    }
+
     return (
-      <div className={`flex flex-col items-center justify-center bg-indigo-50/60 border border-indigo-200 rounded-3xl p-5 text-center shrink-0 ${isSingle ? 'w-full max-w-[280px]' : 'w-full'}`}>
+      <div className="flex flex-col items-center justify-center bg-indigo-50/60 border border-indigo-200 rounded-3xl p-5 text-center shrink-0 w-full max-w-[280px]">
         <div className="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-2 shadow-2xs">
           <Send className="w-5 h-5" />
         </div>
@@ -813,53 +826,89 @@ const AttendeeTicketsPage = () => {
                 ) : (
                   /* List View: All tickets stacked cleanly and comfortably */
                   <div className="flex flex-col gap-3 overflow-y-auto pr-1 flex-1">
-                    {activeReg.tickets.map((t, idx) => (
-                      <div
-                        key={t.id || idx}
-                        className="flex items-center justify-between gap-4 p-3.5 sm:p-4 bg-slate-50/90 border border-slate-200/80 rounded-2xl shrink-0 shadow-2xs hover:border-indigo-300 transition"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          {renderTicketQrDisplay(
-                            t,
-                            false,
-                            assignmentsMap[idx],
-                            () => handleRevoke(idx),
-                            () => handleOpenTransferModal(idx),
-                            () => handleCopyMagicLink(t, assignmentsMap[idx], idx),
-                            copiedIndex === idx,
-                            idx
-                          )}
+                    {activeReg.tickets.map((t, idx) => {
+                      const companion = assignmentsMap[idx];
+                      const isAssigned = Boolean(companion && companion.email);
 
-                          <div className="text-left space-y-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                                Vé #{idx + 1}
-                              </span>
-                              {getTicketStatusBadge(t.status)}
-                            </div>
-                            <p className="text-base sm:text-lg font-black text-indigo-700 tracking-tight font-mono">
-                              #{t.ticketCode}
-                            </p>
-                            <span className="inline-block px-2.5 py-0.5 bg-indigo-100/80 text-indigo-800 text-[10px] font-black rounded-lg uppercase tracking-wider">
-                              {t.ticketTypeName}
-                            </span>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveTicketIndex(idx);
-                            setTicketViewMode('single');
-                          }}
-                          className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-indigo-600 font-bold text-xs shrink-0 transition shadow-2xs cursor-pointer flex items-center gap-1"
-                          title="Xem riêng mã QR của vé này"
+                      return (
+                        <div
+                          key={t.id || idx}
+                          className="flex items-center justify-between gap-3 p-3.5 bg-slate-50/90 border border-slate-200/80 rounded-2xl shrink-0 shadow-2xs hover:border-indigo-300 transition"
                         >
-                          <span>Xem vé</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
+                          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                            {renderTicketQrDisplay(
+                              t,
+                              false,
+                              companion,
+                              () => handleRevoke(idx),
+                              () => handleOpenTransferModal(idx),
+                              () => handleCopyMagicLink(t, companion, idx),
+                              copiedIndex === idx,
+                              idx
+                            )}
+
+                            <div className="text-left space-y-1 min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                                  Vé #{idx + 1}
+                                </span>
+                                {getTicketStatusBadge(t.status)}
+                                {isAssigned && (
+                                  <span
+                                    className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold truncate max-w-[130px] sm:max-w-[170px]"
+                                    title={`Đã gửi: ${companion.email}`}
+                                  >
+                                    Đã gửi: {companion.email}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-base sm:text-lg font-black text-indigo-700 tracking-tight font-mono truncate">
+                                #{t.ticketCode}
+                              </p>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="inline-block px-2.5 py-0.5 bg-indigo-100/80 text-indigo-800 text-[10px] font-black rounded-lg uppercase tracking-wider">
+                                  {t.ticketTypeName}
+                                </span>
+                                {isAssigned && (
+                                  <div className="flex items-center gap-1.5 text-[11px]">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRevoke(idx)}
+                                      className="text-rose-600 hover:text-rose-700 font-bold hover:underline cursor-pointer"
+                                      title="Thu hồi mã QR về máy bạn"
+                                    >
+                                      Thu hồi
+                                    </button>
+                                    <span className="text-slate-300">•</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyMagicLink(t, companion, idx)}
+                                      className="text-indigo-600 hover:text-indigo-700 font-bold hover:underline cursor-pointer"
+                                      title="Sao chép link nhận vé"
+                                    >
+                                      {copiedIndex === idx ? 'Đã chép link' : 'Copy link'}
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTicketIndex(idx);
+                              setTicketViewMode('single');
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-indigo-600 font-bold text-xs shrink-0 transition shadow-2xs cursor-pointer flex items-center gap-1 ml-1"
+                            title="Xem riêng mã QR của vé này"
+                          >
+                            <span>Xem vé</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )
               )}
