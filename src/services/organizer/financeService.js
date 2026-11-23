@@ -45,6 +45,14 @@ export const financeService = {
   getEscrowHolds: (status = 'HELD') => api.get(`/admin/finance/escrow/holds?status=${status}`),
   getEscrowEvents: (status, page) => api.get('/admin/finance/escrow/events', { params: { status, page, size: 20 } }),
   getEscrowEventHolds: (eventId, status, page) => api.get(`/admin/finance/escrow/events/${eventId || 'unidentified'}/holds`, { params: { status, page, size: 20 } }),
+  getBookingRefunds: (status = 'REFUND_PENDING') =>
+    api.get('/admin/finance/booking-refunds', { params: { status } }),
+  confirmBookingRefund: (holdId, note) =>
+    api.post(`/admin/finance/booking-refunds/${holdId}/confirm`, { note }),
+  getBookingShortfalls: (status = 'OPEN') =>
+    api.get('/admin/finance/booking-shortfalls', { params: { status } }),
+  settleBooking: (bookingId) =>
+    api.post(`/admin/finance/bookings/${bookingId}/settle`),
   exportAdmin: () => api.get('/admin/finance/export', { responseType: 'blob' }),
 
   // Admin Payment Settings
