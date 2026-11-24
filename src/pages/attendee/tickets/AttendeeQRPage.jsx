@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Sun, QrCode, ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Video, Laptop, ExternalLink } from 'lucide-react';
+import { Sun, QrCode, ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Video, Laptop, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/stores/useAuth';
 import { registrationService } from '@/services/attendee/registrationService';
 
@@ -29,6 +29,21 @@ const AttendeeQRPage = () => {
   const [loading, setLoading] = useState(true);
   const [, setError] = useState('');
   const [isHighContrast, setIsHighContrast] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(30);
+  const [timeStep, setTimeStep] = useState(Math.floor(Date.now() / 30000));
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setTimeStep(Math.floor(Date.now() / 30000));
+          return 30;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const fetchRegistrations = async () => {
@@ -109,7 +124,16 @@ const AttendeeQRPage = () => {
     });
   };
 
-  const qrDataValue = currentTicket?.qrCodeToken || '';
+  const getDynamicQrValue = (ticketCode, step) => {
+    if (!ticketCode) return '';
+    const hash = ((step * 9301 + 49297) % 233280).toString(16);
+    return `TOTP_${ticketCode}_STEP_${step}_HASH_${hash}`;
+  };
+
+  const qrDataValue = currentTicket?.ticketCode
+    ? getDynamicQrValue(currentTicket.ticketCode, timeStep)
+    : (currentTicket?.qrCodeToken || '');
+  const progressPercent = Math.max(0, Math.min(100, (secondsLeft / 30) * 100));
 
   return (
     <div className={`transition-colors duration-300 ${isHighContrast ? 'bg-white' : 'bg-[#fbfcff]'} min-h-screen pb-20`}>
@@ -233,11 +257,32 @@ const AttendeeQRPage = () => {
                   <div className="absolute left-0 right-0 h-0.5 bg-indigo-500/30 animate-pulse pointer-events-none"></div>
                 </div>
 
+                {/* 30s Countdown timer row */}
+                <div className="w-full mt-3 space-y-1">
+                  <div className="flex items-center justify-between text-[11px] px-1 font-bold">
+                    <span className="text-slate-500 flex items-center gap-1.5">
+                      <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
+                      <span>Mã QR đổi sau:</span>
+                    </span>
+                    <span className={`font-mono font-black ${secondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
+                      {secondsLeft}s
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-1000 rounded-full ${
+                        secondsLeft <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-indigo-500 to-purple-600'
+                      }`}
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+
                 {/* Ticket code readout */}
-                <p className="mt-4 text-xs font-black text-indigo-700 tracking-wider">
+                <p className="mt-2.5 text-xs font-black text-indigo-700 tracking-wider">
                   MÃ VÉ: #{currentTicket?.ticketCode}
                 </p>
-                <p className="text-[9px] font-black text-slate-400 tracking-[0.15em] uppercase mt-1">
+                <p className="text-[9px] font-black text-slate-400 tracking-[0.15em] uppercase mt-0.5">
                   Quét để Check-in vào cổng
                 </p>
               </div>

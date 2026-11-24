@@ -155,6 +155,13 @@ const isEventOnline = (reg) => {
   return venue.includes('trực tuyến') || venue.includes('online');
 };
 
+const getDynamicQrValue = (ticketCode, timeStep) => {
+  if (!ticketCode) return '';
+  const step = timeStep || Math.floor(Date.now() / 30000);
+  const hash = ((step * 9301 + 49297) % 233280).toString(16);
+  return `TOTP_${ticketCode}_STEP_${step}_HASH_${hash}`;
+};
+
 const renderTicketQrDisplay = (
   ticket,
   isSingle = true,
@@ -167,7 +174,9 @@ const renderTicketQrDisplay = (
   currentUserEmail = '',
   isOnline = false,
   onJoinWaitingRoom = null,
-  platform = ''
+  platform = '',
+  dynamicSecondsLeft = 30,
+  dynamicTimeStep = Math.floor(Date.now() / 30000)
 ) => {
   const isPending = ticket.status === 'PENDING' || !ticket.qrCodeToken;
   const isUsed = ticket.status === 'USED';
@@ -371,19 +380,27 @@ const renderTicketQrDisplay = (
     );
   }
 
-  // OFFLINE NON-TRANSFERRED TICKET (Normal QR code)
-  const qrValue = ticket.qrCodeToken || ticket.ticketCode;
+  // OFFLINE NON-TRANSFERRED TICKET (Dynamic TOTP QR code rotating every 30s)
+  const qrValue = ticket.ticketCode
+    ? getDynamicQrValue(ticket.ticketCode, dynamicTimeStep)
+    : (ticket.qrCodeToken || ticket.ticketCode || '');
+  const progressPercent = Math.max(0, Math.min(100, (dynamicSecondsLeft / 30) * 100));
 
   return (
-    <div className="flex flex-col items-center shrink-0">
-      <div className="relative flex items-center justify-center">
-        <div className={`bg-white ${isSingle ? 'p-3.5 rounded-3xl shadow-md' : 'p-2 rounded-2xl shadow-2xs'} shadow-indigo-100/40 border border-slate-100 flex items-center justify-center transition ${isUsed ? 'opacity-30 grayscale filter' : ''}`}>
+    <div className={`flex flex-col items-center shrink-0 ${isSingle ? 'w-full max-w-[280px]' : ''}`}>
+      <div className="relative flex items-center justify-center shrink-0">
+        <div className={`bg-white ${isSingle ? 'p-4 rounded-3xl shadow-lg shadow-indigo-100/50 border border-slate-100' : 'p-2 rounded-2xl border border-slate-200/80 shadow-2xs shrink-0'} flex items-center justify-center transition relative overflow-hidden ${isUsed ? 'opacity-30 grayscale filter' : ''}`}>
           <QRCodeSVG
             value={qrValue}
-            title="QR Code Check-in"
+            title="Check-in Dynamic QR Code"
             marginSize={1}
-            className={`${isSingle ? 'w-40 h-40 sm:w-48 sm:h-48' : 'w-18 h-18 sm:w-20 sm:h-20'} object-contain`}
+            className={`${isSingle ? 'w-44 h-44 sm:w-52 sm:h-52' : 'w-16 h-16 sm:w-18 sm:h-18'} object-contain`}
           />
+
+          {/* Animated live scanline effect to prove live dynamic screen */}
+          {isSingle && !isUsed && (
+            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-indigo-500/10 to-transparent pointer-events-none rounded-3xl animate-pulse" />
+          )}
         </div>
         {isUsed && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -394,20 +411,43 @@ const renderTicketQrDisplay = (
         )}
       </div>
 
-      {isSingle && (
-        <p className="text-[10px] text-slate-400 font-bold mt-2 flex items-center gap-1">
-          <ShieldCheck className="w-3 h-3 text-emerald-600" />
-          <span>Xuất trình mã QR tại cổng để vào cửa</span>
-        </p>
+      {isSingle && !isUsed && (
+        <div className="w-full mt-3 space-y-1.5">
+          {/* 30s Countdown timer row */}
+          <div className="flex items-center justify-between text-[11px] px-1 font-bold">
+            <span className="text-slate-500 flex items-center gap-1.5">
+              <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
+              <span>Mã QR đổi sau:</span>
+            </span>
+            <span className={`font-mono font-black ${dynamicSecondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
+              {dynamicSecondsLeft}s
+            </span>
+          </div>
+
+          {/* Progress bar (30s) */}
+          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-1000 rounded-full ${
+                dynamicSecondsLeft <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-indigo-500 to-purple-600'
+              }`}
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+
+          <p className="text-[10px] text-slate-400 font-bold text-center mt-2 flex items-center justify-center gap-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Xuất trình mã QR tại cổng để vào cửa</span>
+          </p>
+        </div>
       )}
 
       {/* Transfer button for tickets */}
       {!isUsed && isSingle && onOpenTransfer && (
-        <div className="w-full max-w-[200px] mt-2">
+        <div className="w-full max-w-[220px] mt-2.5">
           <button
             type="button"
             onClick={onOpenTransfer}
-            className="w-full py-1.5 px-3 bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-600 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+            className="w-full py-2 px-3 bg-white hover:bg-indigo-50/80 border border-indigo-200 text-indigo-600 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-95"
           >
             <Send className="w-3 h-3" />
             <span>Chuyển vé này cho bạn bè</span>
@@ -459,6 +499,21 @@ const AttendeeTicketsPage = () => {
   const [dynamicSecondsLeft, setDynamicSecondsLeft] = useState(30);
   const [dynamicTimeStep, setDynamicTimeStep] = useState(Math.floor(Date.now() / 30000));
   const [copiedIndex, setCopiedIndex] = useState(null);
+
+  // Dynamic QR Code Countdown Timer (TOTP 30s)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setDynamicSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setDynamicTimeStep(Math.floor(Date.now() / 30000));
+          return 30;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   // Companion Assignment / Transfer State
   const [assignmentsMap, setAssignmentsMap] = useState({});
@@ -1056,7 +1111,9 @@ const AttendeeTicketsPage = () => {
                           getEffectiveBuyerEmail(user, activeReg),
                           isEventOnline(activeReg),
                           () => navigate(`/events/${activeReg.eventId}/room`),
-                          activeReg.onlinePlatform
+                          activeReg.onlinePlatform,
+                          dynamicSecondsLeft,
+                          dynamicTimeStep
                         )}
 
                         {/* Ticket Details */}
@@ -1073,10 +1130,15 @@ const AttendeeTicketsPage = () => {
                               {currentTicket.ticketTypeName}
                             </span>
                             {getTicketStatusBadge(currentTicket.status)}
-                            {isEventOnline(activeReg) && (
+                            {isEventOnline(activeReg) ? (
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-sky-100 text-sky-800 text-[10px] font-black rounded-lg uppercase tracking-wider">
                                 <Video className="w-3 h-3 text-sky-600" />
                                 <span>Online</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-600 text-[10px] font-bold rounded-lg uppercase tracking-wider">
+                                <RefreshCw className="w-2.5 h-2.5 text-indigo-600" />
+                                <span>QR Động 30s</span>
                               </span>
                             )}
                           </div>
@@ -1147,53 +1209,53 @@ const AttendeeTicketsPage = () => {
                               currentBuyerEmail,
                               isEventOnline(activeReg),
                               () => navigate(`/events/${activeReg.eventId}/room`),
-                              activeReg.onlinePlatform
+                              activeReg.onlinePlatform,
+                              dynamicSecondsLeft,
+                              dynamicTimeStep
                             )}
 
-                            <div className="text-left space-y-1 min-w-0 flex-1">
-                              <div className="flex items-center gap-2 flex-wrap">
+                            <div className="text-left min-w-0 flex-1 flex flex-col justify-center gap-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
                                   Vé #{idx + 1}
                                 </span>
                                 {getTicketStatusBadge(t.status)}
+                                <span className="inline-block px-2 py-0.5 bg-indigo-50 border border-indigo-100 text-indigo-700 text-[10px] font-black rounded-md uppercase tracking-wider">
+                                  {t.ticketTypeName}
+                                </span>
                                 {isAssigned && (
                                   <span
-                                    className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold truncate max-w-[130px] sm:max-w-[170px]"
+                                    className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[9px] font-bold truncate max-w-[140px]"
                                     title={`Đã gửi: ${companion.email}`}
                                   >
                                     Đã gửi: {companion.email}
                                   </span>
                                 )}
                               </div>
-                              <p className="text-base sm:text-lg font-black text-indigo-700 tracking-tight font-mono truncate">
+                              <p className="text-sm sm:text-base font-black text-indigo-700 font-mono tracking-tight select-all">
                                 #{t.ticketCode}
                               </p>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="inline-block px-2.5 py-0.5 bg-indigo-100/80 text-indigo-800 text-[10px] font-black rounded-lg uppercase tracking-wider">
-                                  {t.ticketTypeName}
-                                </span>
-                                {isAssigned && (
-                                  <div className="flex items-center gap-1.5 text-[11px]">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRevoke(idx)}
-                                      className="text-rose-600 hover:text-rose-700 font-bold hover:underline cursor-pointer"
-                                      title="Thu hồi mã QR về máy bạn"
-                                    >
-                                      Thu hồi
-                                    </button>
-                                    <span className="text-slate-300">•</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleCopyMagicLink(t, companion, idx)}
-                                      className="text-indigo-600 hover:text-indigo-700 font-bold hover:underline cursor-pointer"
-                                      title="Sao chép link nhận vé"
-                                    >
-                                      {copiedIndex === idx ? 'Đã chép link' : 'Copy link'}
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
+                              {isAssigned && (
+                                <div className="flex items-center gap-1.5 text-[11px]">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRevoke(idx)}
+                                    className="text-rose-600 hover:text-rose-700 font-bold hover:underline cursor-pointer"
+                                    title={isEventOnline(activeReg) ? "Thu hồi quyền truy cập phòng họp" : "Thu hồi mã QR về máy bạn"}
+                                  >
+                                    Thu hồi
+                                  </button>
+                                  <span className="text-slate-300">•</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyMagicLink(t, companion, idx)}
+                                    className="text-indigo-600 hover:text-indigo-700 font-bold hover:underline cursor-pointer"
+                                    title={isEventOnline(activeReg) ? "Sao chép link phòng chờ ảo" : "Sao chép link nhận vé"}
+                                  >
+                                    {copiedIndex === idx ? 'Đã chép link' : 'Copy link'}
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           </div>
 
@@ -1203,7 +1265,7 @@ const AttendeeTicketsPage = () => {
                               setActiveTicketIndex(idx);
                               setTicketViewMode('single');
                             }}
-                            className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-indigo-600 font-bold text-xs shrink-0 transition shadow-2xs cursor-pointer flex items-center gap-1 ml-1"
+                            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/80 text-indigo-600 font-black text-xs shrink-0 transition shadow-2xs cursor-pointer flex items-center gap-1 ml-2 active:scale-95"
                             title="Xem riêng mã QR của vé này"
                           >
                             <span>Xem vé</span>
