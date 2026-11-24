@@ -204,24 +204,24 @@ const AttendeeQRPage = () => {
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 Sự kiện Trực tuyến
               </span>
-              <h3 className="text-base font-black text-white mb-1.5">
-                Không cần quét mã tại cổng
+              <h3 className="text-base font-black text-white mb-1">
+                Phòng chờ trực tuyến
               </h3>
-              <p className="text-xs text-slate-300 leading-relaxed font-medium mb-6">
-                Sự kiện này được tổ chức trực tuyến. Bạn có thể nhấn nút dưới để vào thẳng phòng chờ ảo bảo mật.
+              <p className="text-xs text-slate-300 leading-relaxed font-medium mb-4">
+                Sự kiện tổ chức trực tuyến. Nhấn nút để vào phòng chờ bảo mật.
               </p>
 
               <button
                 type="button"
                 onClick={() => navigate(`/events/${activeReg.eventId}/room`)}
-                className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-500 via-indigo-600 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded-2xl text-xs font-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/50 cursor-pointer active:scale-95"
+                className="w-full py-3 px-4 bg-gradient-to-r from-indigo-500 via-indigo-600 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded-2xl text-xs font-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/50 cursor-pointer active:scale-95"
               >
                 <Video className="w-4 h-4" />
                 <span>VÀO PHÒNG CHỜ SỰ KIỆN →</span>
               </button>
 
-              <p className="mt-4 text-xs font-black text-indigo-300 tracking-wider font-mono">
-                MÃ VÉ: #{currentTicket?.ticketCode}
+              <p className="mt-3.5 text-sm font-black text-indigo-300 tracking-wider font-mono select-all">
+                #{currentTicket?.ticketCode}
               </p>
             </div>
 
@@ -258,9 +258,9 @@ const AttendeeQRPage = () => {
               <div className="absolute -bottom-4 -right-4 w-10 h-10 border-b-4 border-r-4 border-indigo-600 rounded-br-2xl"></div>
 
               {/* QR Card Frame */}
-              <div className="w-[320px] h-[320px] bg-white rounded-[36px] shadow-[0_15px_40px_rgba(0,0,0,0.04)] border border-slate-200/80 flex flex-col items-center justify-center p-8 transition-transform duration-300 hover:scale-[1.01] relative overflow-hidden">
+              <div className="w-[320px] min-h-[340px] bg-white rounded-[36px] shadow-[0_15px_40px_rgba(0,0,0,0.04)] border border-slate-200/80 flex flex-col items-center justify-center p-6 sm:p-7 transition-transform duration-300 hover:scale-[1.01] relative overflow-hidden">
                 {/* QR Image */}
-                <div className="w-48 h-48 relative flex items-center justify-center">
+                <div className="w-44 h-44 sm:w-48 sm:h-48 relative flex items-center justify-center">
                   <QRCodeSVG
                     value={qrDataValue}
                     title="Check-in QR Code"
@@ -294,12 +294,17 @@ const AttendeeQRPage = () => {
                 </div>
 
                 {/* Ticket code readout */}
-                <p className="mt-2.5 text-xs font-black text-indigo-700 tracking-wider">
-                  MÃ VÉ: #{currentTicket?.ticketCode}
+                <p className="mt-2 text-sm font-black text-indigo-700 tracking-tight font-mono select-all">
+                  #{currentTicket?.ticketCode}
                 </p>
-                <p className="text-[9px] font-black text-slate-400 tracking-[0.15em] uppercase mt-0.5">
-                  Quét để Check-in vào cổng
-                </p>
+                <div className="flex items-center justify-center gap-1.5 mt-1">
+                  <span className="px-2 py-0.5 bg-indigo-50 border border-indigo-100 text-indigo-700 text-[10px] font-black rounded-md uppercase tracking-wider">
+                    {currentTicket?.ticketTypeName || 'Vé'}
+                  </span>
+                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-md uppercase tracking-wider">
+                    Hợp lệ
+                  </span>
+                </div>
               </div>
             </div>
 

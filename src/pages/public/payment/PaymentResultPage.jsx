@@ -18,6 +18,7 @@ import {
   Lock
 } from 'lucide-react';
 import { registrationService } from '@/services/attendee/registrationService';
+import { syncOnlineTicketAssignments, isEventOnline } from '@/services/attendee/ticketService';
 import { useAuth } from '@/stores/useAuth';
 
 const formatPrice = (val) => {
@@ -97,6 +98,7 @@ const PaymentResultPage = () => {
                 );
 
               if (allReady) {
+                await syncOnlineTicketAssignments(found, user);
                 setPageState('success');
                 sessionStorage.removeItem('pendingRegistrationId');
                 return;
