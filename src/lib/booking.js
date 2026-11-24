@@ -21,3 +21,42 @@ export function bookingReturnPath(from) {
   if (/^\/attendee\/tickets(?:[?#].*)?$/.test(from)) return from;
   return null;
 }
+
+export function resolvePayosReturn(searchParams, options = {}) {
+  const {
+    idParam = 'registrationId',
+    fallbackId = null,
+    buildTargetPath = (id) => `/checkout/${encodeURIComponent(id)}`,
+    fallbackPath = '/attendee/tickets',
+  } = options;
+
+  const params =
+    searchParams instanceof URLSearchParams
+      ? searchParams
+      : new URLSearchParams(typeof searchParams === 'string' ? searchParams : '');
+
+  const urlId = (params.get(idParam) || '').trim();
+  const storedId = typeof fallbackId === 'string' ? fallbackId.trim() : '';
+  const id = urlId || storedId;
+
+  if (!id) {
+    return {
+      targetPath: fallbackPath,
+      payosReturn: null,
+      found: false,
+    };
+  }
+
+  const statuses = params.getAll('status').map((s) => s.trim().toLowerCase());
+  const cancelParam = (params.get('cancel') || '').trim().toLowerCase();
+  const isCancel =
+    cancelParam === 'true' ||
+    cancelParam === '1' ||
+    statuses.some((s) => s === 'cancel' || s === 'cancelled');
+
+  return {
+    targetPath: buildTargetPath(id),
+    payosReturn: isCancel ? 'cancel' : 'success',
+    found: true,
+  };
+}

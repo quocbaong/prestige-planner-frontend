@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   Building2,
   Calendar,
@@ -24,10 +25,13 @@ import {
   formatCountdown,
   getBookingStatusMeta,
   isBookingPaymentCompleted,
+  isDepositPaid,
   normalizeBookingPaymentKind,
 } from '@/services/vendor/bookingStatus';
 
 const POLL_INTERVAL_MS = 4000;
+const CONFIRM_POLL_INTERVAL_MS = 3000;
+const PAYOS_CONFIRM_TIMEOUT_MS = 30000;
 const SUCCESS_REDIRECT_MS = 2500;
 const SERVICES_BOOKINGS_PATH = '/organizer/services?tab=my_bookings';
 
@@ -36,13 +40,35 @@ const formatCurrency = (val) => {
   return `${new Intl.NumberFormat('vi-VN').format(Number(val) || 0)} VND`;
 };
 
+const resolveBookingKind = (explicitKind, bookingData) => {
+  if (explicitKind && explicitKind.trim()) {
+    return normalizeBookingPaymentKind(explicitKind);
+  }
+  if (
+    bookingData &&
+    (Number(bookingData.shortfallAmount) > 0 || Boolean(bookingData.shortfallPaidAt))
+  ) {
+    return 'shortfall';
+  }
+  return 'deposit';
+};
+
+const isBookingKindPaid = (bookingData, paymentKind) => {
+  if (!bookingData) return false;
+  if (normalizeBookingPaymentKind(paymentKind) === 'shortfall') {
+    return Boolean(bookingData.shortfallPaidAt);
+  }
+  return isBookingPaymentCompleted(bookingData, 'deposit') || isDepositPaid(bookingData);
+};
+
 const BookingCheckoutPage = () => {
   const { bookingId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const kind = normalizeBookingPaymentKind(searchParams.get('kind'));
-  const isShortfall = kind === 'shortfall';
+  const explicitKindParam = searchParams.get('kind');
+  const payosReturn = location.state?.payosReturn;
 
   const [booking, setBooking] = useState(null);
   const [paymentAuth, setPaymentAuth] = useState(null);
@@ -51,9 +77,13 @@ const BookingCheckoutPage = () => {
   const [error, setError] = useState('');
   const [conflictInfo, setConflictInfo] = useState(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [willAutoRedirect, setWillAutoRedirect] = useState(false);
+  const [isConfirmingReturn, setIsConfirmingReturn] = useState(false);
+  const [unconfirmedAfterReturn, setUnconfirmedAfterReturn] = useState(false);
   const [timeLeft, setTimeLeft] = useState(30 * 60);
 
   const pollTimerRef = useRef(null);
+  const confirmTimerRef = useRef(null);
   const redirectTimerRef = useRef(null);
   const isUnmountedRef = useRef(false);
   const pollGenRef = useRef(0);
@@ -61,6 +91,7 @@ const BookingCheckoutPage = () => {
   const stopPolling = useCallback(() => {
     pollGenRef.current += 1;
     clearTimeout(pollTimerRef.current);
+    clearTimeout(confirmTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -73,32 +104,36 @@ const BookingCheckoutPage = () => {
   }, [stopPolling]);
 
   const handlePaymentSuccess = useCallback(
-    (latestBooking, showToast = true) => {
+    (latestBooking, resolvedKind, showToast = true, autoRedirect = true) => {
       stopPolling();
       if (latestBooking) {
         setBooking(latestBooking);
       }
       setConflictInfo(null);
+      setIsConfirmingReturn(false);
       setIsSuccess(true);
+      setWillAutoRedirect(autoRedirect);
       if (showToast) {
         toast.success(
-          isShortfall
+          resolvedKind === 'shortfall'
             ? 'Thanh toán phần còn thiếu thành công!'
             : 'Thanh toán tiền cọc thành công!'
         );
       }
       clearTimeout(redirectTimerRef.current);
-      redirectTimerRef.current = setTimeout(() => {
-        if (!isUnmountedRef.current) {
-          navigate(SERVICES_BOOKINGS_PATH, { replace: true });
-        }
-      }, SUCCESS_REDIRECT_MS);
+      if (autoRedirect) {
+        redirectTimerRef.current = setTimeout(() => {
+          if (!isUnmountedRef.current) {
+            navigate(SERVICES_BOOKINGS_PATH, { replace: true });
+          }
+        }, SUCCESS_REDIRECT_MS);
+      }
     },
-    [isShortfall, navigate, stopPolling]
+    [navigate, stopPolling]
   );
 
   const startPolling = useCallback(
-    (targetId) => {
+    (targetId, initialKind, intervalMs = POLL_INTERVAL_MS, autoRedirectOnSuccess = true) => {
       stopPolling();
       const gen = pollGenRef.current;
 
@@ -110,12 +145,14 @@ const BookingCheckoutPage = () => {
 
           if (latest) {
             setBooking(latest);
-            if (isBookingPaymentCompleted(latest, kind)) {
-              handlePaymentSuccess(latest, true);
+            const effectiveKind = resolveBookingKind(explicitKindParam, latest) || initialKind;
+            if (isBookingKindPaid(latest, effectiveKind)) {
+              handlePaymentSuccess(latest, effectiveKind, true, autoRedirectOnSuccess);
               return;
             }
-            if (!isShortfall && latest.status === 'CANCELLED') {
+            if (effectiveKind !== 'shortfall' && latest.status === 'CANCELLED') {
               stopPolling();
+              setIsConfirmingReturn(false);
               setConflictInfo({
                 message: 'Đơn thuê dịch vụ này đã bị hủy và không thể thanh toán.',
               });
@@ -127,21 +164,24 @@ const BookingCheckoutPage = () => {
         }
 
         if (!isUnmountedRef.current && gen === pollGenRef.current) {
-          pollTimerRef.current = setTimeout(check, POLL_INTERVAL_MS);
+          pollTimerRef.current = setTimeout(check, intervalMs);
         }
       };
 
-      pollTimerRef.current = setTimeout(check, POLL_INTERVAL_MS);
+      pollTimerRef.current = setTimeout(check, intervalMs);
+      return gen;
     },
-    [handlePaymentSuccess, isShortfall, kind, stopPolling]
+    [explicitKindParam, handlePaymentSuccess, stopPolling]
   );
 
   const requestPaymentSession = useCallback(
-    async (targetId, currentBooking) => {
+    async (targetId, currentBooking, resolvedKind) => {
+      const effectiveKind = resolvedKind || resolveBookingKind(explicitKindParam, currentBooking);
       try {
-        const payData = isShortfall
-          ? await marketplaceService.payShortfall(targetId)
-          : await marketplaceService.payDeposit(targetId);
+        const payData =
+          effectiveKind === 'shortfall'
+            ? await marketplaceService.payShortfall(targetId)
+            : await marketplaceService.payDeposit(targetId);
 
         if (isUnmountedRef.current) return;
 
@@ -151,7 +191,7 @@ const BookingCheckoutPage = () => {
         setTimeLeft(remaining);
 
         if (remaining > 0) {
-          startPolling(targetId);
+          startPolling(targetId, effectiveKind);
         }
       } catch (err) {
         if (isUnmountedRef.current) return;
@@ -167,8 +207,9 @@ const BookingCheckoutPage = () => {
           if (isUnmountedRef.current) return;
           if (latest) {
             setBooking(latest);
-            if (isBookingPaymentCompleted(latest, kind)) {
-              handlePaymentSuccess(latest, false);
+            const refreshedKind = resolveBookingKind(explicitKindParam, latest);
+            if (isBookingKindPaid(latest, refreshedKind)) {
+              handlePaymentSuccess(latest, refreshedKind, false, false);
               return;
             }
           }
@@ -189,7 +230,7 @@ const BookingCheckoutPage = () => {
         );
       }
     },
-    [handlePaymentSuccess, isShortfall, kind, startPolling, stopPolling]
+    [explicitKindParam, handlePaymentSuccess, startPolling, stopPolling]
   );
 
   // Initial load
@@ -198,10 +239,15 @@ const BookingCheckoutPage = () => {
 
     let cancelled = false;
     const init = async () => {
+      stopPolling();
+      clearTimeout(redirectTimerRef.current);
       setLoading(true);
       setError('');
       setConflictInfo(null);
       setIsSuccess(false);
+      setWillAutoRedirect(false);
+      setIsConfirmingReturn(false);
+      setUnconfirmedAfterReturn(false);
 
       let fetchedBooking = null;
       try {
@@ -225,13 +271,43 @@ const BookingCheckoutPage = () => {
         return;
       }
 
-      if (isBookingPaymentCompleted(fetchedBooking, kind)) {
-        handlePaymentSuccess(fetchedBooking, false);
+      const resolvedKind = resolveBookingKind(explicitKindParam, fetchedBooking);
+
+      if (isBookingKindPaid(fetchedBooking, resolvedKind)) {
+        handlePaymentSuccess(fetchedBooking, resolvedKind, false, false);
         setLoading(false);
         return;
       }
 
-      await requestPaymentSession(bookingId, fetchedBooking);
+      if (resolvedKind !== 'shortfall' && fetchedBooking.status === 'CANCELLED') {
+        setConflictInfo({
+          message: 'Đơn thuê dịch vụ này đã bị hủy và không thể thanh toán.',
+        });
+        setLoading(false);
+        return;
+      }
+
+      if (payosReturn === 'success') {
+        setIsConfirmingReturn(true);
+        setLoading(false);
+        const pollGen = startPolling(
+          bookingId,
+          resolvedKind,
+          CONFIRM_POLL_INTERVAL_MS,
+          false
+        );
+
+        clearTimeout(confirmTimerRef.current);
+        confirmTimerRef.current = setTimeout(async () => {
+          if (cancelled || isUnmountedRef.current || pollGen !== pollGenRef.current) return;
+          setIsConfirmingReturn(false);
+          setUnconfirmedAfterReturn(true);
+          await requestPaymentSession(bookingId, fetchedBooking, resolvedKind);
+        }, PAYOS_CONFIRM_TIMEOUT_MS);
+        return;
+      }
+
+      await requestPaymentSession(bookingId, fetchedBooking, resolvedKind);
       if (!cancelled && !isUnmountedRef.current) {
         setLoading(false);
       }
@@ -240,12 +316,23 @@ const BookingCheckoutPage = () => {
     init();
     return () => {
       cancelled = true;
+      stopPolling();
     };
-  }, [bookingId, kind, handlePaymentSuccess, requestPaymentSession]);
+  }, [
+    bookingId,
+    explicitKindParam,
+    payosReturn,
+    handlePaymentSuccess,
+    requestPaymentSession,
+    startPolling,
+    stopPolling,
+  ]);
 
   // Countdown tick
   useEffect(() => {
-    if (isSuccess || conflictInfo || error || loading || timeLeft <= 0) return undefined;
+    if (isSuccess || conflictInfo || isConfirmingReturn || error || loading || timeLeft <= 0) {
+      return undefined;
+    }
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -257,13 +344,16 @@ const BookingCheckoutPage = () => {
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [isSuccess, conflictInfo, error, loading, timeLeft, stopPolling]);
+  }, [isSuccess, conflictInfo, isConfirmingReturn, error, loading, timeLeft, stopPolling]);
+
+  const kind = resolveBookingKind(explicitKindParam, booking);
+  const isShortfall = kind === 'shortfall';
 
   const handleRefreshPayment = async () => {
     if (!bookingId || refreshing) return;
     setRefreshing(true);
     setError('');
-    await requestPaymentSession(bookingId, booking);
+    await requestPaymentSession(bookingId, booking, kind);
     if (!isUnmountedRef.current) {
       setRefreshing(false);
     }
@@ -354,7 +444,7 @@ const BookingCheckoutPage = () => {
             </div>
           </div>
 
-          {!isSuccess && !conflictInfo && (
+          {!isSuccess && !conflictInfo && !isConfirmingReturn && (
             <div
               className={`flex items-center gap-2.5 px-4 py-2 rounded-2xl border transition ${
                 isUrgentTimer
@@ -390,7 +480,8 @@ const BookingCheckoutPage = () => {
                 {isShortfall ? 'Đã thanh toán phần còn thiếu!' : 'Đã thanh toán tiền cọc!'}
               </h2>
               <p className="text-slate-500 text-sm max-w-md mx-auto leading-relaxed">
-                Giao dịch cho đơn thuê dịch vụ <strong className="font-mono text-slate-800">{booking?.id || bookingId}</strong> đã được xác nhận. Đang chuyển về danh sách gói đã thuê...
+                Giao dịch cho đơn thuê dịch vụ <strong className="font-mono text-slate-800">{booking?.id || bookingId}</strong> đã được xác nhận.
+                {willAutoRedirect ? ' Đang chuyển về danh sách gói đã thuê...' : ''}
               </p>
             </div>
 
@@ -465,7 +556,54 @@ const BookingCheckoutPage = () => {
               Quay lại Gói đã thuê
             </Link>
           </div>
+        ) : isConfirmingReturn ? (
+          <div className="max-w-md mx-auto bg-white rounded-[32px] p-8 sm:p-10 shadow-xl shadow-slate-200/70 border border-slate-200/80 text-center space-y-6">
+            <div className="relative w-20 h-20 mx-auto">
+              <div className="absolute inset-0 rounded-full border-4 border-indigo-100" />
+              <div className="absolute inset-0 rounded-full border-4 border-indigo-600 border-t-transparent animate-spin" />
+              <div className="absolute inset-0 flex items-center justify-center text-indigo-600">
+                <ShieldCheck className="w-8 h-8" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-2xl font-black text-slate-900">Đang xác nhận thanh toán</h2>
+              <p className="text-slate-500 text-sm leading-relaxed">
+                Hệ thống đang kiểm tra kết quả thanh toán từ cổng PayOS. Vui lòng giữ trang này trong giây lát...
+              </p>
+            </div>
+            <Link
+              to={SERVICES_BOOKINGS_PATH}
+              className="w-full py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-2xl block transition"
+            >
+              Quay lại Gói đã thuê
+            </Link>
+          </div>
         ) : (
+          <div className="space-y-6">
+            {payosReturn === 'cancel' && (
+              <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-extrabold">Bạn đã huỷ thanh toán trên PayOS</p>
+                  <p className="text-amber-800/90 mt-0.5">
+                    Giao dịch chưa được thực hiện. Bạn có thể thanh toán lại bằng mã QR bên dưới hoặc quay lại danh sách gói đã thuê.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {payosReturn !== 'cancel' && unconfirmedAfterReturn && (
+              <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+                <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-extrabold">Thanh toán chưa được xác nhận</p>
+                  <p className="text-amber-800/90 mt-0.5">
+                    Hệ thống chưa nhận được xác nhận từ PayOS. Nếu bạn chưa hoàn tất chuyển khoản, bạn có thể thanh toán lại bằng mã QR bên dưới.
+                  </p>
+                </div>
+              </div>
+            )}
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* LEFT COLUMN: BOOKING SUMMARY CARD */}
             <div className="lg:col-span-4 space-y-6">
@@ -594,6 +732,7 @@ const BookingCheckoutPage = () => {
                 </div>
               )}
             </div>
+          </div>
           </div>
         )}
       </div>
