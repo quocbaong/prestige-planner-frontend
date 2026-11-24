@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { motion as Motion } from 'framer-motion';
 import {
   CheckCircle2,
   Check,
   Clock,
   AlertCircle,
+  AlertTriangle,
   ShieldCheck,
   Ticket,
   ArrowLeft,
@@ -23,9 +24,11 @@ import {
 } from 'lucide-react';
 import VietQrPaymentPanel from '@/components/payment/VietQrPaymentPanel';
 import { registrationService } from '@/services/attendee/registrationService';
-import { ticketService, syncOnlineTicketAssignments, isEventOnline } from '@/services/attendee/ticketService';
+import { syncOnlineTicketAssignments, isEventOnline } from '@/services/attendee/ticketService';
 import { useAuth } from '@/stores/useAuth';
 import { eventPath } from '@/lib/eventPath';
+
+const PAYOS_CONFIRM_TIMEOUT_MS = 30000;
 
 const formatCurrency = (val) => {
   if (val === undefined || val === null) return '0 VND';
@@ -69,9 +72,11 @@ const ticketsReady = (reg) => {
 const CheckoutPage = () => {
   const { registrationId: paramRegId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, loading: authLoading } = useAuth();
 
   const registrationId = paramRegId || sessionStorage.getItem('pendingRegistrationId');
+  const payosReturn = location.state?.payosReturn;
 
   const [registration, setRegistration] = useState(null);
   const [paymentAuth, setPaymentAuth] = useState(null);
@@ -82,26 +87,82 @@ const CheckoutPage = () => {
   const [isRefunded, setIsRefunded] = useState(false);
   const [isReview, setIsReview] = useState(false);
   const [reviewMessage, setReviewMessage] = useState('');
+  const [isConfirmingReturn, setIsConfirmingReturn] = useState(false);
+  const [unconfirmedAfterReturn, setUnconfirmedAfterReturn] = useState(false);
 
   // Timer countdown: 30 minutes from creation
   const [timeLeft, setTimeLeft] = useState(30 * 60);
 
   const pollTimerRef = useRef(null);
+  const confirmTimerRef = useRef(null);
   const isUnmountedRef = useRef(false);
   const pollGenRef = useRef(0);
+  const userRef = useRef(user);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  const stopPolling = useCallback(() => {
+    pollGenRef.current += 1;
+    clearTimeout(pollTimerRef.current);
+    clearTimeout(confirmTimerRef.current);
+  }, []);
 
   useEffect(() => {
     isUnmountedRef.current = false;
     return () => {
       isUnmountedRef.current = true;
-      pollGenRef.current += 1;
-      clearTimeout(pollTimerRef.current);
+      stopPolling();
     };
-  }, []);
+  }, [stopPolling]);
+
+  const loadPaymentLink = useCallback(async (targetId, foundReg) => {
+    const payRes = await registrationService.createPaymentLink(targetId);
+    const authData = payRes.data || {};
+    if (isUnmountedRef.current) return 'unmounted';
+
+    setPaymentAuth(authData);
+
+    if (authData.status === 'NEEDS_REVIEW' || authData.status === 'AMOUNT_MISMATCH') {
+      setReviewMessage(
+        authData.message ||
+          'Giao dịch đang được bộ phận tài chính đối soát do cần kiểm tra thêm. Vui lòng liên hệ hỗ trợ kèm mã đơn.'
+      );
+      setIsReview(true);
+      setIsConfirmingReturn(false);
+      stopPolling();
+      return 'terminal';
+    }
+
+    if (
+      authData.status === 'CANCELLED' ||
+      authData.status === 'EXPIRED' ||
+      authData.status === 'FAILED'
+    ) {
+      setIsCancelled(true);
+      setIsConfirmingReturn(false);
+      stopPolling();
+      return 'terminal';
+    }
+
+    if (authData.expiredAt) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const remaining = Math.max(0, authData.expiredAt - nowSec);
+      setTimeLeft(remaining);
+    } else if (foundReg?.createdAt) {
+      const createdTime = new Date(foundReg.createdAt).getTime();
+      const elapsedSeconds = Math.floor((Date.now() - createdTime) / 1000);
+      const remaining = Math.max(0, 30 * 60 - elapsedSeconds);
+      setTimeLeft(remaining);
+    }
+
+    return 'pending';
+  }, [stopPolling]);
 
   // Polling loop to detect when Webhook or PayOS inspection confirms payment
   const startPolling = useCallback(
-    async (targetId) => {
+    async (targetId, { inspectImmediately = false } = {}) => {
       clearTimeout(pollTimerRef.current);
       const gen = ++pollGenRef.current;
       let tick = 0;
@@ -113,7 +174,8 @@ const CheckoutPage = () => {
         tick += 1;
         try {
           // Periodically inspect PayOS link status so payment settles immediately even if webhook is delayed/unreachable
-          if (tick >= 2 && tick % 2 === 0) {
+          const shouldInspect = inspectImmediately ? tick === 1 || tick % 2 === 0 : tick >= 2 && tick % 2 === 0;
+          if (shouldInspect) {
             try {
               const payRes = await registrationService.createPaymentLink(targetId);
               const payStatus = payRes?.data?.status;
@@ -123,6 +185,8 @@ const CheckoutPage = () => {
                     'Giao dịch đang chờ đối soát thủ công do số tiền chuyển không khớp.'
                 );
                 setIsReview(true);
+                setIsConfirmingReturn(false);
+                stopPolling();
                 sessionStorage.removeItem('pendingRegistrationId');
                 return;
               }
@@ -139,55 +203,48 @@ const CheckoutPage = () => {
 
             if (found.status === 'CONFIRMED') {
               if (ticketsReady(found)) {
-                await syncOnlineTicketAssignments(found, user);
+                await syncOnlineTicketAssignments(found, userRef.current);
+                setIsConfirmingReturn(false);
                 setIsSuccess(true);
+                stopPolling();
                 sessionStorage.removeItem('pendingRegistrationId');
                 return;
               }
             }
 
             if (found.status === 'CANCELLED') {
+              setIsConfirmingReturn(false);
               setIsCancelled(true);
+              stopPolling();
               sessionStorage.removeItem('pendingRegistrationId');
               return;
             }
 
             if (found.status === 'REFUNDED') {
+              setIsConfirmingReturn(false);
               setIsRefunded(true);
+              stopPolling();
               sessionStorage.removeItem('pendingRegistrationId');
               return;
             }
           }
 
           // Retry polling every 2.5 seconds
-          if (
-            !isUnmountedRef.current &&
-            gen === pollGenRef.current &&
-            !isSuccess &&
-            !isCancelled &&
-            !isRefunded &&
-            !isReview
-          ) {
+          if (!isUnmountedRef.current && gen === pollGenRef.current) {
             pollTimerRef.current = setTimeout(check, 2500);
           }
         } catch (err) {
           console.error('Polling checkout error:', err);
-          if (
-            !isUnmountedRef.current &&
-            gen === pollGenRef.current &&
-            !isSuccess &&
-            !isCancelled &&
-            !isRefunded &&
-            !isReview
-          ) {
+          if (!isUnmountedRef.current && gen === pollGenRef.current) {
             pollTimerRef.current = setTimeout(check, 4000);
           }
         }
       };
 
       check();
+      return gen;
     },
-    [isSuccess, isCancelled, isRefunded, isReview]
+    [stopPolling]
   );
 
   // Initial load
@@ -204,14 +261,23 @@ const CheckoutPage = () => {
       return;
     }
 
+    let cancelled = false;
     const initCheckout = async () => {
       try {
+        stopPolling();
         setLoading(true);
         setError('');
+        setIsSuccess(false);
+        setIsCancelled(false);
+        setIsRefunded(false);
+        setIsReview(false);
+        setIsConfirmingReturn(false);
+        setUnconfirmedAfterReturn(false);
 
         // 1. Fetch registration detail
         const myRegsRes = await registrationService.getMyRegistrationDetail(registrationId);
         const found = myRegsRes.data;
+        if (cancelled || isUnmountedRef.current) return;
 
         if (!found) {
           setError('Không tìm thấy thông tin đơn đăng ký.');
@@ -224,12 +290,14 @@ const CheckoutPage = () => {
         // Check if already confirmed
         if (found.status === 'CONFIRMED') {
           if (ticketsReady(found)) {
+            await syncOnlineTicketAssignments(found, userRef.current);
+            sessionStorage.removeItem('pendingRegistrationId');
             setIsSuccess(true);
             setLoading(false);
             return;
           }
 
-          setRegistration(found);
+          setIsConfirmingReturn(true);
           startPolling(registrationId);
           setLoading(false);
           return;
@@ -247,56 +315,60 @@ const CheckoutPage = () => {
           return;
         }
 
+        // Arrived from PayOS with success while order is still PENDING:
+        // show "Đang xác nhận thanh toán" and poll up to ~30s before falling back to VietQR.
+        if (payosReturn === 'success') {
+          setIsConfirmingReturn(true);
+          setLoading(false);
+          const pollGen = await startPolling(registrationId, { inspectImmediately: true });
+
+          clearTimeout(confirmTimerRef.current);
+          confirmTimerRef.current = setTimeout(async () => {
+            if (cancelled || isUnmountedRef.current || pollGen !== pollGenRef.current) return;
+            try {
+              const linkState = await loadPaymentLink(registrationId, found);
+              if (cancelled || isUnmountedRef.current || pollGen !== pollGenRef.current) return;
+              if (linkState === 'pending') {
+                setIsConfirmingReturn(false);
+                setUnconfirmedAfterReturn(true);
+              }
+            } catch (err) {
+              console.error('Failed to load payment link after confirmation timeout:', err);
+              if (!cancelled && !isUnmountedRef.current && pollGen === pollGenRef.current) {
+                setIsConfirmingReturn(false);
+                setUnconfirmedAfterReturn(true);
+              }
+            }
+          }, PAYOS_CONFIRM_TIMEOUT_MS);
+          return;
+        }
+
         // 2. Fetch payment authorization details (PayOS QR, account info)
-        const payRes = await registrationService.createPaymentLink(registrationId);
-        const authData = payRes.data || {};
-        setPaymentAuth(authData);
-
-        // Handle edge-case authData statuses
-        if (authData.status === 'NEEDS_REVIEW' || authData.status === 'AMOUNT_MISMATCH') {
-          setReviewMessage(
-            authData.message ||
-              'Giao dịch đang được bộ phận tài chính đối soát do cần kiểm tra thêm. Vui lòng liên hệ hỗ trợ kèm mã đơn.'
-          );
-          setIsReview(true);
-          setLoading(false);
+        const linkState = await loadPaymentLink(registrationId, found);
+        if (cancelled || isUnmountedRef.current || linkState !== 'pending') {
           return;
-        }
-
-        if (
-          authData.status === 'CANCELLED' ||
-          authData.status === 'EXPIRED' ||
-          authData.status === 'FAILED'
-        ) {
-          setIsCancelled(true);
-          setLoading(false);
-          return;
-        }
-
-        // Calculate countdown timer using expiredAt (epoch seconds) if present
-        if (authData.expiredAt) {
-          const nowSec = Math.floor(Date.now() / 1000);
-          const remaining = Math.max(0, authData.expiredAt - nowSec);
-          setTimeLeft(remaining);
-        } else if (found.createdAt) {
-          const createdTime = new Date(found.createdAt).getTime();
-          const elapsedSeconds = Math.floor((Date.now() - createdTime) / 1000);
-          const remaining = Math.max(0, 30 * 60 - elapsedSeconds);
-          setTimeLeft(remaining);
         }
 
         // 3. Start background polling
         startPolling(registrationId);
       } catch (err) {
         console.error('Failed to init checkout:', err);
-        setError(err.response?.data?.message || 'Không thể tải thông tin thanh toán.');
+        if (!cancelled && !isUnmountedRef.current) {
+          setError(err.response?.data?.message || 'Không thể tải thông tin thanh toán.');
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled && !isUnmountedRef.current) {
+          setLoading(false);
+        }
       }
     };
 
     initCheckout();
-  }, [user, authLoading, registrationId, navigate, startPolling]);
+    return () => {
+      cancelled = true;
+      stopPolling();
+    };
+  }, [user, authLoading, registrationId, payosReturn, navigate, loadPaymentLink, startPolling, stopPolling]);
 
   // Refresh payment link
   const handleRefreshPaymentLink = async () => {
@@ -347,7 +419,7 @@ const CheckoutPage = () => {
 
   // Timer countdown interval
   useEffect(() => {
-    if (isSuccess || isCancelled || isRefunded || isReview || timeLeft <= 0) return;
+    if (isSuccess || isCancelled || isRefunded || isReview || isConfirmingReturn || timeLeft <= 0) return;
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -358,7 +430,7 @@ const CheckoutPage = () => {
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [isSuccess, isCancelled, isRefunded, isReview, timeLeft]);
+  }, [isSuccess, isCancelled, isRefunded, isReview, isConfirmingReturn, timeLeft]);
 
   // Cancel registration
   const handleCancel = async () => {
@@ -530,7 +602,7 @@ const CheckoutPage = () => {
           </div>
 
           {/* Right: Countdown Timer */}
-          {!isSuccess && !isCancelled && !isRefunded && !isReview && (
+          {!isSuccess && !isCancelled && !isRefunded && !isReview && !isConfirmingReturn && (
             <div
               className={`flex items-center gap-2.5 px-4 py-2 rounded-2xl border transition ${
                 isUrgentTimer
@@ -829,8 +901,60 @@ const CheckoutPage = () => {
               </Link>
             </div>
           </Motion.div>
+        ) : isConfirmingReturn ? (
+          /* CONFIRMING PAYOS RETURN VIEW */
+          <Motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="max-w-md mx-auto bg-white rounded-[32px] p-8 sm:p-10 shadow-xl shadow-slate-200/70 border border-slate-200/80 text-center space-y-6"
+          >
+            <div className="relative w-20 h-20 mx-auto">
+              <div className="absolute inset-0 rounded-full border-4 border-indigo-100" />
+              <div className="absolute inset-0 rounded-full border-4 border-indigo-600 border-t-transparent animate-spin" />
+              <div className="absolute inset-0 flex items-center justify-center text-indigo-600">
+                <ShieldCheck className="w-8 h-8" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-2xl font-black text-slate-900">Đang xác nhận thanh toán</h2>
+              <p className="text-slate-500 text-sm leading-relaxed">
+                Hệ thống đang đối soát kết quả thanh toán từ cổng PayOS. Vui lòng giữ trang này trong giây lát...
+              </p>
+            </div>
+            <Link
+              to="/attendee/tickets"
+              className="w-full py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-2xl block transition"
+            >
+              Về danh sách vé của tôi
+            </Link>
+          </Motion.div>
         ) : (
           /* 2-COLUMN PREMIUM LIGHT CHECKOUT LAYOUT */
+          <div className="space-y-6">
+            {payosReturn === 'cancel' && (
+              <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-extrabold">Bạn đã huỷ thanh toán trên PayOS</p>
+                  <p className="text-amber-800/90 mt-0.5">
+                    Đơn hàng của bạn vẫn đang được giữ chỗ. Bạn có thể thanh toán lại bên dưới hoặc hủy đơn hàng.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {payosReturn !== 'cancel' && unconfirmedAfterReturn && (
+              <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+                <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-extrabold">Thanh toán chưa được xác nhận</p>
+                  <p className="text-amber-800/90 mt-0.5">
+                    Hệ thống chưa nhận được xác nhận từ PayOS. Nếu bạn chưa hoàn tất chuyển khoản, bạn có thể thanh toán lại bằng mã QR bên dưới.
+                  </p>
+                </div>
+              </div>
+            )}
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* LEFT COLUMN: EVENT & ORDER RECEIPT CARD (4 COLS) */}
             <div className="lg:col-span-4 space-y-6">
@@ -1009,6 +1133,7 @@ const CheckoutPage = () => {
                 onRefresh={handleRefreshPaymentLink}
               />
             </div>
+          </div>
           </div>
         )}
       </main>
