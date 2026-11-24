@@ -1,10 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { eventService } from '@/services/events/eventService';
 import { registrationService } from '@/services/attendee/registrationService';
 import { invitationService } from '@/services/organizer/invitationService';
+import { dashboardService } from '@/services/admin/dashboardService';
+import { chatSocket } from '@/services/core/chatSocket';
+import { useAuth } from '@/stores/useAuth';
+import {
+  buildAttendeeRows,
+  applyCheckedInEvent,
+  sumTicketMetrics,
+} from '@/lib/checkin/attendeeRows';
 const STATUS_CONFIG = {
+  'Đã Check-in': { bg: 'bg-emerald-50', text: 'text-emerald-700', icon: 'check_circle' },
+  'Chưa Check-in': { bg: 'bg-amber-50', text: 'text-amber-700', icon: 'schedule' },
+  'Vắng mặt': { bg: 'bg-slate-50', text: 'text-slate-600', icon: 'cancel' },
+  'Đã huỷ': { bg: 'bg-rose-50', text: 'text-rose-700', icon: 'cancel' },
   'Đã chấp nhận': { bg: 'bg-emerald-50', text: 'text-emerald-700', icon: 'check_circle' },
   'Đang chờ': { bg: 'bg-orange-50', text: 'text-orange-700', icon: 'schedule' },
   'Từ chối': { bg: 'bg-rose-50', text: 'text-rose-700', icon: 'cancel' },
@@ -461,22 +473,28 @@ const getPaginationRange = (currentPage, totalPages) => {
 const OrganizerEventAttendeesPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [search, setSearch] = useState('');
+  const [activeFilter, setActiveFilter] = useState('Tất cả');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
   const [event, setEvent] = useState({ id, name: 'Đang tải...', date: '--', location: '--', status: 'Unknown' });
   const [allAttendees, setAllAttendees] = useState([]);
+  const [invitations, setInvitations] = useState([]);
+  const [ticketMetrics, setTicketMetrics] = useState(() => sumTicketMetrics([]));
   const [, setLoading] = useState(true);
 
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
       try {
-        const [eventRes, regRes, invRes] = await Promise.all([
+        const [eventRes, regRes, invRes, ticketReportRes, ticketMetricsRes] = await Promise.all([
           eventService.getEvent(id),
           registrationService.getRegistrations(id),
-          invitationService.getInvitations(id).catch(() => ({ data: [] }))
+          invitationService.getInvitations(id).catch(() => ({ data: [] })),
+          dashboardService.getTicketReport(id).catch(() => ({ data: { tickets: [] } })),
+          dashboardService.getTicketMetrics(id).catch(() => ({ data: null }))
         ]);
 
         const ev = eventRes.data;
@@ -496,33 +514,13 @@ const OrganizerEventAttendeesPage = () => {
           maxAttendees: ev.maxAttendees || 500
         });
 
-        // Map registrations
-        const mappedRegs = regRes.data.map(r => {
-          let uiStatus = 'Đang chờ';
-          let color = 'orange';
-          if (r.status === 'CONFIRMED') {
-            uiStatus = 'Đã chấp nhận';
-            color = 'emerald';
-          } else if (r.status === 'CANCELLED') {
-            uiStatus = 'Từ chối';
-            color = 'rose';
-          }
+        const mappedTicketRows = buildAttendeeRows(
+          regRes.data || [],
+          ticketReportRes?.data?.tickets || [],
+          { event: ev }
+        );
 
-          return {
-            id: r.id,
-            name: r.attendeeName || 'Khách mời ẩn danh',
-            email: r.attendeeEmail || '--',
-            company: '--',
-            role: 'Người tham dự',
-            method: 'Đăng ký',
-            date: r.createdAt ? new Date(r.createdAt).toLocaleString('vi-VN') : '--',
-            status: uiStatus,
-            statusColor: color,
-            initials: (r.attendeeName || '??').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
-          };
-        });
-
-        // Map invitations
+        // Map invitations (kept apart from ticket holders and excluded from check-in stats)
         const mappedInvs = (invRes.data || []).map(inv => {
           let uiStatus = 'Đang chờ';
           let color = 'orange';
@@ -548,27 +546,9 @@ const OrganizerEventAttendeesPage = () => {
           };
         });
 
-        let currentEvAttendees = [...mappedRegs, ...mappedInvs];
-        const expectedCount = ev.currentAttendees || 0;
-        if (currentEvAttendees.length < expectedCount) {
-          const diff = expectedCount - currentEvAttendees.length;
-          for (let i = 0; i < diff; i++) {
-            const simId = `sim-${ev.id}-${i}`;
-            currentEvAttendees.push({
-              id: simId,
-              name: `Khách tham dự #${i + 101}`,
-              email: `khachhang${i + 101}@gmail.com`,
-              company: '--',
-              role: 'Người tham dự',
-              method: 'Đăng ký',
-              date: ev.startDate ? new Date(ev.startDate).toLocaleString('vi-VN') : '--',
-              status: 'Đã chấp nhận',
-              statusColor: 'emerald',
-              initials: 'KT'
-            });
-          }
-        }
-        setAllAttendees(currentEvAttendees);
+        setAllAttendees(mappedTicketRows);
+        setInvitations(mappedInvs);
+        setTicketMetrics(ticketMetricsRes?.data || sumTicketMetrics([]));
       } catch (error) {
         console.error("Lỗi khi tải dữ liệu khách mời:", error);
       } finally {
@@ -577,6 +557,37 @@ const OrganizerEventAttendeesPage = () => {
     };
     loadData();
   }, [id]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const release = chatSocket.acquire(user.id);
+    const unsub = chatSocket.on('event:attendee-checked-in', (payload) => {
+      if (!payload?.ticketId) return;
+      if (payload.eventId && String(payload.eventId) !== String(id)) return;
+      setAllAttendees(prev => applyCheckedInEvent(prev, payload));
+      setTicketMetrics(prev => {
+        const sold = Number(prev?.soldTickets) || 0;
+        const checkedIn = (Number(prev?.checkedInTickets) || 0) + 1;
+        const active = Math.max(0, (Number(prev?.activeTickets) || 0) - 1);
+        const rate = sold > 0 ? Math.round((checkedIn * 10000) / sold) / 100 : 0;
+        return {
+          ...prev,
+          checkedInTickets: checkedIn,
+          activeTickets: active,
+          checkinRate: rate,
+        };
+      });
+      dashboardService.getTicketMetrics(id)
+        .then(res => {
+          if (res?.data) setTicketMetrics(res.data);
+        })
+        .catch(() => {});
+    });
+    return () => {
+      unsub();
+      release();
+    };
+  }, [user?.id, id]);
 
   const [activeTab, setActiveTab] = useState('Danh sách khách mời');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -631,7 +642,7 @@ const OrganizerEventAttendeesPage = () => {
         initials: (newAttendee.name || newAttendee.email).split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || '??'
       };
 
-      setAllAttendees(prev => [attendee, ...prev]);
+      setInvitations(prev => [attendee, ...prev]);
       setIsAddModalOpen(false);
       setNewAttendee({ name: '', email: '', company: '', role: '', method: 'Email' });
       showToast(`Đã gửi thư mời thành công đến ${attendee.email}!`);
@@ -642,19 +653,38 @@ const OrganizerEventAttendeesPage = () => {
     }
   };
 
-  const filtered = allAttendees.filter(a =>
-    a.name.toLowerCase().includes(search.toLowerCase()) ||
-    a.email.toLowerCase().includes(search.toLowerCase())
+  const ticketTypeFilters = useMemo(
+    () => [...new Set(allAttendees.map(a => a.ticketType).filter(Boolean))],
+    [allAttendees]
   );
+
+  const filters = ['Tất cả', ...ticketTypeFilters, 'Đã Check-in', 'Chưa Check-in', 'Vắng mặt'];
+
+  const filtered = allAttendees.filter(a => {
+    const q = search.toLowerCase();
+    const matchesSearch =
+      a.name.toLowerCase().includes(q) ||
+      a.email.toLowerCase().includes(q) ||
+      (a.ticketCode || '').toLowerCase().includes(q) ||
+      (a.buyerName || '').toLowerCase().includes(q) ||
+      (a.buyerEmail || '').toLowerCase().includes(q);
+    const matchesFilter =
+      activeFilter === 'Tất cả' ||
+      (activeFilter === 'Đã Check-in' && a.status === 'Đã Check-in') ||
+      (activeFilter === 'Chưa Check-in' && a.status === 'Chưa Check-in') ||
+      (activeFilter === 'Vắng mặt' && a.status === 'Vắng mặt') ||
+      a.ticketType === activeFilter;
+    return matchesSearch && matchesFilter;
+  });
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
   const paginated = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const stats = [
-    { label: 'Tổng lời mời', value: allAttendees.length, icon: 'mail', color: 'indigo' },
-    { label: 'Đã chấp nhận', value: allAttendees.filter(a => a.status === 'Đã chấp nhận').length, icon: 'check_circle', color: 'emerald' },
-    { label: 'Đang chờ', value: allAttendees.filter(a => a.status === 'Đang chờ').length, icon: 'schedule', color: 'orange' },
-    { label: 'Từ chối', value: allAttendees.filter(a => a.status === 'Từ chối').length, icon: 'cancel', color: 'rose' },
+    { label: 'Tổng vé đã bán', value: Number(ticketMetrics?.soldTickets || 0).toLocaleString(), sub: 'Vé', icon: 'confirmation_number', color: 'indigo' },
+    { label: 'Đã Check-in', value: Number(ticketMetrics?.checkedInTickets || 0).toLocaleString(), sub: `${Math.round(Number(ticketMetrics?.checkinRate || 0))}%`, icon: 'how_to_reg', color: 'emerald' },
+    { label: 'Chưa Check-in', value: Number(ticketMetrics?.activeTickets || 0).toLocaleString(), sub: 'Vé', icon: 'schedule', color: 'orange' },
+    { label: 'Vé đã huỷ', value: Number(ticketMetrics?.cancelledTickets || 0).toLocaleString(), sub: 'Vé', icon: 'cancel', color: 'rose' },
   ];
 
   const handleExport = async () => {
@@ -1004,7 +1034,7 @@ const OrganizerEventAttendeesPage = () => {
             </div>
             <div className="mt-4 flex items-baseline justify-between gap-2">
               <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">{card.value}</h3>
-              <span className="text-xs font-medium text-slate-400">Khách</span>
+              <span className="text-xs font-medium text-slate-400">{card.sub}</span>
             </div>
           </Motion.div>
         ))}
@@ -1073,17 +1103,36 @@ const OrganizerEventAttendeesPage = () => {
                 </button>
               </div>
             </div>
+            {/* Filter Pills */}
+            <div className="px-7 py-3 flex gap-2 overflow-x-auto border-b border-slate-100 bg-slate-50/40">
+              {filters.map(filter => (
+                <button
+                  key={filter}
+                  onClick={() => {
+                    setActiveFilter(filter);
+                    setCurrentPage(1);
+                  }}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                    activeFilter === filter
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {filter}
+                </button>
+              ))}
+            </div>
           </>
         )}
 
         {/* ── Mẫu email mời Tab Content ── */}
         {activeTab === 'Mẫu email mời' && (
-          <EmailTemplateTab event={event} allAttendees={allAttendees} showToast={showToast} />
+          <EmailTemplateTab event={event} allAttendees={invitations} showToast={showToast} />
         )}
 
         {/* ── Lịch sử gửi Tab Content ── */}
         {activeTab === 'Lịch sử gửi' && (
-          <SendHistoryTab allAttendees={allAttendees} />
+          <SendHistoryTab allAttendees={invitations} />
         )}
 
         {/* ── Cài đặt sự kiện Tab Content ── */}
@@ -1098,10 +1147,10 @@ const OrganizerEventAttendeesPage = () => {
               <table className="w-full text-left border-collapse table-fixed">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    <th className="w-[28%] px-4 py-3.5 text-left whitespace-nowrap">Khách mời</th>
-                    <th className="w-[22%] px-3 py-3.5 text-left whitespace-nowrap">Công ty / Vai trò</th>
-                    <th className="w-[14%] px-3 py-3.5 text-center whitespace-nowrap">Phương thức</th>
-                    <th className="w-[12%] px-3 py-3.5 text-center whitespace-nowrap">Ngày gửi</th>
+                    <th className="w-[30%] px-4 py-3.5 text-left whitespace-nowrap">Khách mời</th>
+                    <th className="w-[18%] px-3 py-3.5 text-left whitespace-nowrap">Loại vé</th>
+                    <th className="w-[14%] px-3 py-3.5 text-center whitespace-nowrap">Mã vé</th>
+                    <th className="w-[14%] px-3 py-3.5 text-center whitespace-nowrap">Thời gian</th>
                     <th className="w-[14%] px-3 py-3.5 text-center whitespace-nowrap">Trạng thái</th>
                     <th className="w-[10%] px-3 py-3.5 text-center whitespace-nowrap">Thao tác</th>
                   </tr>
@@ -1110,7 +1159,7 @@ const OrganizerEventAttendeesPage = () => {
                   {paginated.length > 0 ? (
                     <>
                       {paginated.map(att => {
-                        const sc = STATUS_CONFIG[att.status] || STATUS_CONFIG['Đang chờ'];
+                        const sc = STATUS_CONFIG[att.status] || STATUS_CONFIG['Chưa Check-in'];
                         return (
                           <tr key={att.id} className="hover:bg-slate-50/60 transition-all group">
                             <td className="px-4 py-3.5 whitespace-nowrap">
@@ -1121,23 +1170,24 @@ const OrganizerEventAttendeesPage = () => {
                                 <div className="min-w-0 flex-1">
                                   <p className="text-xs sm:text-sm font-bold text-slate-900 truncate" title={att.name}>{att.name}</p>
                                   <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5" title={att.email}>{att.email}</p>
+                                  {att.buyerName && att.buyerName !== att.name && (
+                                    <p className="text-[10px] text-slate-400 truncate" title={`Người mua: ${att.buyerName} (${att.buyerEmail})`}>
+                                      Mua bởi: {att.buyerName}
+                                    </p>
+                                  )}
                                 </div>
                               </div>
                             </td>
                             <td className="px-3 py-3.5 whitespace-nowrap">
-                              <p className="text-xs sm:text-sm font-semibold text-slate-700 truncate" title={att.company}>{att.company}</p>
-                              <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5" title={att.role}>{att.role}</p>
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border bg-indigo-50 text-indigo-700 border-indigo-200/70">
+                                {att.ticketType}
+                              </span>
                             </td>
                             <td className="px-3 py-3.5 text-center whitespace-nowrap">
-                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 border border-slate-200/70 rounded-md">
-                                <span className="material-symbols-outlined text-slate-400 text-xs">
-                                  {att.method === 'Email' ? 'alternate_email' : att.method === 'SMS' ? 'sms' : 'link'}
-                                </span>
-                                <span className="text-[11px] font-bold text-slate-600">{att.method}</span>
-                              </div>
+                              <span className="text-xs font-mono font-semibold text-slate-600">{att.ticketCode || '--'}</span>
                             </td>
                             <td className="px-3 py-3.5 text-center whitespace-nowrap">
-                              <span className="text-xs text-slate-600 font-semibold tabular-nums">{att.date}</span>
+                              <span className="text-xs text-slate-600 font-semibold tabular-nums">{att.time || '--:--'}</span>
                             </td>
                             <td className="px-3 py-3.5 text-center whitespace-nowrap">
                               <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 ${sc.bg} ${sc.text} text-[11px] font-bold rounded-md border border-slate-200/70 whitespace-nowrap`}>
@@ -1289,6 +1339,55 @@ const OrganizerEventAttendeesPage = () => {
           </>
         )}
       </div>
+
+      {/* ── Invitations Section (kept apart from ticket holders and excluded from check-in stats) ── */}
+      {invitations.length > 0 && (
+        <div className="bg-white rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-slate-100/80 overflow-hidden">
+          <div className="px-7 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/40">
+            <div>
+              <h2 className="text-base font-black text-slate-900">Danh sách thư mời</h2>
+              <p className="text-xs text-slate-400 font-bold mt-0.5 uppercase tracking-wider">Không tính vào thống kê check-in vé</p>
+            </div>
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+              {invitations.length} thư mời
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <th className="px-6 py-3.5 text-left">Người nhận</th>
+                  <th className="px-4 py-3.5 text-center">Ngày gửi</th>
+                  <th className="px-4 py-3.5 text-center">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {invitations.map(inv => {
+                  const sc = STATUS_CONFIG[inv.status] || STATUS_CONFIG['Đang chờ'];
+                  return (
+                    <tr key={inv.id} className="hover:bg-slate-50/60 transition-all">
+                      <td className="px-6 py-3.5">
+                        <p className="text-xs sm:text-sm font-bold text-slate-900">{inv.name}</p>
+                        <p className="text-[11px] text-slate-400 font-medium">{inv.email}</p>
+                      </td>
+                      <td className="px-4 py-3.5 text-center text-xs font-semibold text-slate-600 tabular-nums">
+                        {inv.date}
+                      </td>
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 ${sc.bg} ${sc.text} text-[11px] font-bold rounded-md border border-slate-200/70`}>
+                          <span className="material-symbols-outlined text-xs" style={{ fontVariationSettings: "'FILL' 1" }}>{sc.icon}</span>
+                          <span>{inv.status}</span>
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       <AnimatePresence>
         {isDetailModalOpen && selectedAttendee && (
           <div className="fixed inset-0 z-[150] flex items-center justify-center p-4">

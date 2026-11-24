@@ -1,8 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { eventService } from '@/services/events/eventService';
 import { registrationService } from '@/services/attendee/registrationService';
 import { invitationService } from '@/services/organizer/invitationService';
+import { dashboardService } from '@/services/admin/dashboardService';
+import { chatSocket } from '@/services/core/chatSocket';
+import { useAuth } from '@/stores/useAuth';
+import {
+  buildAttendeeRows,
+  applyCheckedInEvent,
+  sumTicketMetrics,
+  metricsForEvent,
+  eventCanHaveAttendees,
+  withRateLimitRetry,
+} from '@/lib/checkin/attendeeRows';
 
 const getPaginationRange = (currentPage, totalPages) => {
   const delta = 1;
@@ -32,83 +43,66 @@ const getPaginationRange = (currentPage, totalPages) => {
 };
 
 const OrganizerAttendeesPage = () => {
+  const { user } = useAuth();
   const [attendees, setAttendees] = useState([]);
+  const [invitations, setInvitations] = useState([]);
+  const [metricsByEventId, setMetricsByEventId] = useState({});
   const [eventsList, setEventsList] = useState(['Tất cả sự kiện']);
   const [allEventsData, setAllEventsData] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Titles of events whose attendee data could not be loaded; shown instead of silently listing nobody.
+  const [failedEvents, setFailedEvents] = useState([]);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetchAttendees = async () => {
       setLoading(true);
       try {
         const eventsRes = await eventService.getEvents();
-        const events = eventsRes.data;
+        const events = eventsRes.data || [];
         setAllEventsData(events);
         const eventsNames = ['Tất cả sự kiện', ...events.map(e => e.title)];
         setEventsList(eventsNames);
 
-        const registrationPromises = events.map(e => registrationService.getRegistrations(e.id).catch(() => ({data: []})));
-        const invitationPromises = events.map(e => invitationService.getInvitations(e.id).catch(() => ({data: []})));
-
-        const [registrationsRes, invitationsRes] = await Promise.all([
-          Promise.all(registrationPromises),
-          Promise.all(invitationPromises)
-        ]);
+        // Three calls per event (the ticket report already carries the metrics), none for drafts. The
+        // gateway allows 120 requests a minute, so a 429 is retried once; anything still failing is
+        // reported to the organizer rather than shown as an event with no attendees.
+        const loadable = events.filter(eventCanHaveAttendees);
+        const failed = new Set();
+        const load = (ev, request) => withRateLimitRetry(request).catch(() => {
+          failed.add(ev.title);
+          return null;
+        });
+        const perEvent = await Promise.all(loadable.map(ev => Promise.all([
+          load(ev, () => registrationService.getRegistrations(ev.id)),
+          load(ev, () => invitationService.getInvitations(ev.id)),
+          load(ev, () => dashboardService.getTicketReport(ev.id)),
+        ])));
 
         let allAttendees = [];
+        let allInvitations = [];
+        const nextMetricsByEventId = {};
         const now = new Date();
 
-        events.forEach((ev, index) => {
-          const regData = registrationsRes[index]?.data || [];
-          const invData = invitationsRes[index]?.data || [];
-          const expectedCount = ev.currentAttendees || 0;
+        loadable.forEach((ev, index) => {
+          const [registrationsRes, invitationsRes, ticketReportRes] = perEvent[index];
+          const regData = registrationsRes?.data || [];
+          const invData = invitationsRes?.data || [];
+          const ticketRows = ticketReportRes?.data?.tickets || [];
+          const metricsData = metricsForEvent(ev, ticketReportRes?.data?.metrics || null);
 
-          // Check if event has started / ended vs upcoming in the future
-          const eventStartDate = ev.startDate ? new Date(ev.startDate) : null;
-          const eventEndDate = ev.endDate ? new Date(ev.endDate) : (eventStartDate ? new Date(eventStartDate.getTime() + 4 * 3600000) : null);
-          const isFutureEvent = eventStartDate ? (eventStartDate > now) : false;
-          const isEventEnded = eventEndDate ? (eventEndDate < now) : false;
+          if (metricsData) {
+            nextMetricsByEventId[ev.id] = metricsData;
+          }
 
-          const mappedRegs = regData.map(r => {
-            let status = 'Chưa Check-in';
-            if (isFutureEvent) {
-              // Sự kiện chưa diễn ra -> Chắc chắn vé chưa thể Check-in
-              status = r.status === 'PENDING' ? 'Đang chờ' : 'Chưa Check-in';
-            } else if (r.status === 'CHECKED_IN') {
-              status = 'Đã Check-in';
-            } else if (r.status === 'CONFIRMED') {
-              status = isEventEnded ? 'Vắng mặt' : 'Chưa Check-in';
-            } else if (r.status === 'PENDING') {
-              status = 'Đang chờ';
-            } else {
-              status = 'Vắng mặt';
-            }
-
-            return {
-              id: `reg-${r.id || Math.random()}`,
-              realId: r.id,
-              eventId: ev.id,
-              name: r.attendeeName || 'Khách mời ẩn danh',
-              email: r.attendeeEmail || '',
-              event: ev.title,
-              ticketType: r.totalAmount > 0 ? 'VIP' : 'Thường',
-              status,
-              time: (status === 'Đã Check-in' && r.updatedAt) ? new Date(r.updatedAt).toLocaleString('vi-VN', {hour: '2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}) : '--:--',
-              avatar: null,
-              type: 'registration'
-            };
-          });
+          const mappedTickets = buildAttendeeRows(regData, ticketRows, { event: ev, now });
 
           const mappedInvs = invData.map(inv => {
             let status = 'Đang chờ';
-            if (isFutureEvent) {
-              status = inv.status === 'ACCEPTED' ? 'Chưa Check-in' : inv.status === 'DECLINED' ? 'Vắng mặt' : 'Đang chờ';
-            } else if (inv.status === 'ACCEPTED') {
-              status = isEventEnded ? 'Vắng mặt' : 'Chưa Check-in';
+            if (inv.status === 'ACCEPTED') {
+              status = 'Đã chấp nhận';
             } else if (inv.status === 'DECLINED') {
-              status = 'Vắng mặt';
-            } else {
-              status = 'Đang chờ';
+              status = 'Từ chối';
             }
 
             return {
@@ -118,54 +112,21 @@ const OrganizerAttendeesPage = () => {
               name: inv.email ? inv.email.split('@')[0] : 'Khách mời',
               email: inv.email || '',
               event: ev.title,
-              ticketType: 'Thường',
               status,
-              time: '--:--',
+              time: inv.createdAt ? new Date(inv.createdAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '--:--',
               avatar: null,
               type: 'invitation'
             };
           });
 
-          let currentEvAttendees = [...mappedRegs, ...mappedInvs];
-
-          if (currentEvAttendees.length < expectedCount) {
-            const diff = expectedCount - currentEvAttendees.length;
-            for (let i = 0; i < diff; i++) {
-              const simId = `sim-${ev.id}-${i}`;
-              const isVip = i % 4 === 0;
-
-              let simStatus = 'Chưa Check-in';
-              if (isFutureEvent) {
-                // Sự kiện ngày đó chưa diễn ra -> vé luôn là "Chưa Check-in"
-                simStatus = 'Chưa Check-in';
-              } else if (isEventEnded) {
-                // Sự kiện đã kết thúc trong quá khứ -> mô phỏng có người tham dự, có người vắng mặt
-                simStatus = (i % 7 === 0) ? 'Vắng mặt' : 'Đã Check-in';
-              } else {
-                // Sự kiện đang diễn ra hôm nay -> một phần đã check-in
-                simStatus = (i % 2 === 0) ? 'Đã Check-in' : 'Chưa Check-in';
-              }
-
-              currentEvAttendees.push({
-                id: simId,
-                realId: simId,
-                eventId: ev.id,
-                name: `Khách tham dự #${i + 101}`,
-                email: `khachhang${i + 101}@gmail.com`,
-                event: ev.title,
-                ticketType: isVip ? 'VIP' : 'Thường',
-                status: simStatus,
-                time: simStatus === 'Đã Check-in' && ev.startDate ? new Date(ev.startDate).toLocaleString('vi-VN', {hour: '2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}) : '--:--',
-                avatar: null,
-                type: 'simulation'
-              });
-            }
-          }
-
-          allAttendees = [...allAttendees, ...currentEvAttendees];
+          allAttendees = [...allAttendees, ...mappedTickets];
+          allInvitations = [...allInvitations, ...mappedInvs];
         });
 
         setAttendees(allAttendees);
+        setInvitations(allInvitations);
+        setMetricsByEventId(nextMetricsByEventId);
+        setFailedEvents([...failed]);
         if (events.length > 0) {
           setNewAttendee(prev => ({ ...prev, event: events[0].title }));
         }
@@ -176,7 +137,46 @@ const OrganizerAttendeesPage = () => {
       }
     };
     fetchAttendees();
-  }, []);
+  }, [reloadKey]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const release = chatSocket.acquire(user.id);
+    const unsub = chatSocket.on('event:attendee-checked-in', (payload) => {
+      if (!payload?.ticketId) return;
+      setAttendees(prev => applyCheckedInEvent(prev, payload));
+      if (payload.eventId) {
+        setMetricsByEventId(prev => {
+          const current = prev[payload.eventId];
+          if (!current) return prev;
+          const sold = Number(current.soldTickets) || 0;
+          const checkedIn = (Number(current.checkedInTickets) || 0) + 1;
+          const active = Math.max(0, (Number(current.activeTickets) || 0) - 1);
+          const rate = sold > 0 ? Math.round((checkedIn * 10000) / sold) / 100 : 0;
+          return {
+            ...prev,
+            [payload.eventId]: {
+              ...current,
+              checkedInTickets: checkedIn,
+              activeTickets: active,
+              checkinRate: rate,
+            }
+          };
+        });
+        dashboardService.getTicketMetrics(payload.eventId)
+          .then(res => {
+            if (res?.data) {
+              setMetricsByEventId(prev => ({ ...prev, [payload.eventId]: res.data }));
+            }
+          })
+          .catch(() => {});
+      }
+    });
+    return () => {
+      unsub();
+      release();
+    };
+  }, [user?.id]);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('Tất cả');
@@ -211,41 +211,56 @@ const OrganizerAttendeesPage = () => {
     setTimeout(() => setToast(prev => ({ ...prev, visible: false })), 3000);
   };
 
-  const totalCount = attendees.length;
-  const vipCount = attendees.filter(a => a.ticketType === 'VIP').length;
-  const checkedInCount = attendees.filter(a => a.status === 'Đã Check-in').length;
-  const unusedCount = attendees.filter(a => a.status !== 'Đã Check-in').length;
+  const shownEvents = useMemo(() => {
+    if (selectedEvent === 'Tất cả sự kiện') return allEventsData;
+    return allEventsData.filter(ev => ev.title === selectedEvent);
+  }, [allEventsData, selectedEvent]);
+
+  const summedMetrics = useMemo(
+    () => sumTicketMetrics(shownEvents.map(ev => metricsByEventId[ev.id]).filter(Boolean)),
+    [shownEvents, metricsByEventId]
+  );
 
   const stats = [
-    { label: 'Tổng khách mời', value: totalCount.toLocaleString(), change: '+12%', icon: 'group', color: 'indigo', bg: 'bg-indigo-50', text: 'text-indigo-600' },
-    { label: 'Khách mời VIP', value: vipCount.toLocaleString(), change: 'Ổn định', icon: 'star', color: 'amber', bg: 'bg-amber-50', text: 'text-amber-600' },
-    { label: 'Đã Check-in', value: checkedInCount.toLocaleString(), change: totalCount > 0 ? `${Math.round((checkedInCount / totalCount) * 100)}%` : '0%', icon: 'how_to_reg', color: 'emerald', bg: 'bg-emerald-50', text: 'text-emerald-600' },
-    { label: 'Chưa Check-in', value: unusedCount.toLocaleString(), change: totalCount > 0 ? `${Math.round((unusedCount / totalCount) * 100)}%` : '0%', icon: 'confirmation_number', color: 'amber', bg: 'bg-amber-50', text: 'text-amber-600' },
+    { label: 'Tổng vé đã bán', value: summedMetrics.soldTickets.toLocaleString(), change: null, icon: 'confirmation_number', color: 'indigo', bg: 'bg-indigo-50', text: 'text-indigo-600' },
+    { label: 'Đã Check-in', value: summedMetrics.checkedInTickets.toLocaleString(), change: `${Math.round(summedMetrics.checkinRate)}%`, icon: 'how_to_reg', color: 'emerald', bg: 'bg-emerald-50', text: 'text-emerald-600' },
+    { label: 'Chưa Check-in', value: summedMetrics.activeTickets.toLocaleString(), change: summedMetrics.soldTickets > 0 ? `${Math.round((summedMetrics.activeTickets / summedMetrics.soldTickets) * 100)}%` : '0%', icon: 'schedule', color: 'amber', bg: 'bg-amber-50', text: 'text-amber-600' },
+    { label: 'Vé đã huỷ', value: summedMetrics.cancelledTickets.toLocaleString(), change: null, icon: 'cancel', color: 'slate', bg: 'bg-slate-50', text: 'text-slate-600' },
   ];
 
-  const filters = ['Tất cả', 'VIP', 'Thường', 'Đã Check-in', 'Chưa Check-in', 'Vắng mặt'];
+  const ticketTypeFilters = useMemo(
+    () => [...new Set(attendees.map(a => a.ticketType).filter(Boolean))],
+    [attendees]
+  );
+
+  const filters = ['Tất cả', ...ticketTypeFilters, 'Đã Check-in', 'Chưa Check-in', 'Vắng mặt'];
 
   // Status Config
   const STATUS_CONFIG = {
     'Đã Check-in': { color: 'emerald', icon: 'check_circle', bg: 'bg-emerald-50', text: 'text-emerald-600' },
     'Chưa Check-in': { color: 'amber', icon: 'schedule', bg: 'bg-amber-50', text: 'text-amber-600' },
     'Vắng mặt': { color: 'slate', icon: 'cancel', bg: 'bg-slate-50', text: 'text-slate-500' },
+    'Đã huỷ': { color: 'rose', icon: 'cancel', bg: 'bg-rose-50', text: 'text-rose-600' },
     'Đang chờ': { color: 'blue', icon: 'hourglass_empty', bg: 'bg-blue-50', text: 'text-blue-600' }
   };
 
   // Filtering Logic
   const filteredAttendees = attendees
     .filter(attendee => {
-      const matchesSearch = attendee.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           attendee.email.toLowerCase().includes(searchTerm.toLowerCase());
+      const q = searchTerm.toLowerCase();
+      const matchesSearch =
+        attendee.name.toLowerCase().includes(q) ||
+        attendee.email.toLowerCase().includes(q) ||
+        (attendee.ticketCode || '').toLowerCase().includes(q) ||
+        (attendee.buyerName || '').toLowerCase().includes(q) ||
+        (attendee.buyerEmail || '').toLowerCase().includes(q);
 
       const matchesCategory =
         activeFilter === 'Tất cả' ||
-        (activeFilter === 'VIP' && attendee.ticketType === 'VIP') ||
-        (activeFilter === 'Thường' && attendee.ticketType === 'Thường') ||
         (activeFilter === 'Đã Check-in' && attendee.status === 'Đã Check-in') ||
-        (activeFilter === 'Chưa Check-in' && (attendee.status === 'Chưa Check-in' || attendee.status === 'Đang chờ')) ||
-        (activeFilter === 'Vắng mặt' && attendee.status === 'Vắng mặt');
+        (activeFilter === 'Chưa Check-in' && attendee.status === 'Chưa Check-in') ||
+        (activeFilter === 'Vắng mặt' && attendee.status === 'Vắng mặt') ||
+        attendee.ticketType === activeFilter;
 
       const matchesEvent = selectedEvent === 'Tất cả sự kiện' || attendee.event === selectedEvent;
 
@@ -256,6 +271,17 @@ const OrganizerAttendeesPage = () => {
       if (sortBy === 'oldest') return a.id < b.id ? -1 : 1;
       return 0;
     });
+
+  const filteredInvitations = useMemo(() => {
+    const q = searchTerm.toLowerCase();
+    return invitations.filter(inv => {
+      const matchesSearch =
+        inv.name.toLowerCase().includes(q) ||
+        inv.email.toLowerCase().includes(q);
+      const matchesEvent = selectedEvent === 'Tất cả sự kiện' || inv.event === selectedEvent;
+      return matchesSearch && matchesEvent;
+    });
+  }, [invitations, searchTerm, selectedEvent]);
 
   const realTotalPages = Math.ceil(filteredAttendees.length / itemsPerPage);
   const paginatedAttendees = filteredAttendees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -313,14 +339,13 @@ const OrganizerAttendeesPage = () => {
         name: newAttendee.name || newAttendee.email.split('@')[0],
         email: newAttendee.email,
         event: selectedEvObj.title,
-        ticketType: newAttendee.ticketType || 'Thường',
         status: 'Đang chờ',
         time: new Date().toLocaleString('vi-VN', {hour: '2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}),
         avatar: null,
         type: 'invitation'
       };
 
-      setAttendees(prev => [attendeeToAdd, ...prev]);
+      setInvitations(prev => [attendeeToAdd, ...prev]);
       setNewAttendee({ name: '', email: '', event: allEventsData[0]?.title || '', ticketType: 'Thường' });
       setShowAddModal(false);
       setCurrentPage(1);
@@ -373,6 +398,21 @@ const OrganizerAttendeesPage = () => {
           </button>
         </div>
       </div>
+
+      {failedEvents.length > 0 && !loading && (
+        <div role="alert" className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
+          <span>
+            Chưa tải được dữ liệu khách mời của {failedEvents.length} sự kiện ({failedEvents.join(', ')}), nên danh sách và số liệu bên dưới đang thiếu.
+          </span>
+          <button
+            type="button"
+            onClick={() => setReloadKey(k => k + 1)}
+            className="shrink-0 rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white hover:bg-amber-700"
+          >
+            Tải lại
+          </button>
+        </div>
+      )}
 
       {/* Dashboard Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
@@ -550,13 +590,18 @@ const OrganizerAttendeesPage = () => {
                           <img alt={attendee.name} className="w-full h-full object-cover" src={attendee.avatar} />
                         ) : (
                           <span className="text-xs font-bold text-indigo-700">
-                            {attendee.name.replace(/^Khách\s+tham\s+dự\s+#?/, '').slice(0, 2) || attendee.name.charAt(0)}
+                            {attendee.initials || attendee.name.slice(0, 2).toUpperCase()}
                           </span>
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="font-bold text-slate-900 text-xs sm:text-sm truncate" title={attendee.name}>{attendee.name}</p>
                         <p className="text-[11px] text-slate-400 font-medium truncate" title={attendee.email}>{attendee.email}</p>
+                        {attendee.buyerName && attendee.buyerName !== attendee.name && (
+                          <p className="text-[10px] text-slate-400 truncate" title={`Người mua: ${attendee.buyerName} (${attendee.buyerEmail})`}>
+                            Mua bởi: {attendee.buyerName}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </td>
@@ -564,8 +609,7 @@ const OrganizerAttendeesPage = () => {
                     <p className="text-xs sm:text-sm font-semibold text-slate-700 truncate" title={attendee.event}>{attendee.event}</p>
                   </td>
                   <td className="px-3 py-3.5 whitespace-nowrap text-center">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap
-                      ${attendee.ticketType === 'VIP' ? 'bg-amber-50 text-amber-700 border-amber-200/70' : 'bg-slate-50 text-slate-700 border-slate-200/70'}`}>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap bg-indigo-50 text-indigo-700 border-indigo-200/70">
                       {attendee.ticketType}
                     </span>
                   </td>
@@ -669,6 +713,52 @@ const OrganizerAttendeesPage = () => {
           </div>
         </div>
       </div>
+
+      {/* Invitations Section (kept apart from ticket holders and excluded from ticket check-in stats) */}
+      {filteredInvitations.length > 0 && (
+        <div className="mt-8 bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden border border-slate-100">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+            <div>
+              <h2 className="text-base font-black text-slate-900">Thư mời sự kiện</h2>
+              <p className="text-xs text-slate-500 font-medium">Danh sách thư mời đã gửi (không tính vào thống kê check-in vé)</p>
+            </div>
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+              {filteredInvitations.length} thư mời
+            </span>
+          </div>
+          <div className="w-full overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <th className="px-4 py-3 text-left">Người nhận</th>
+                  <th className="px-3 py-3 text-left">Sự kiện</th>
+                  <th className="px-3 py-3 text-center">Trạng thái</th>
+                  <th className="px-3 py-3 text-center">Thời gian gửi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredInvitations.map((inv) => (
+                  <tr key={inv.id} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-slate-900 text-xs sm:text-sm">{inv.name}</p>
+                      <p className="text-[11px] text-slate-400 font-medium">{inv.email}</p>
+                    </td>
+                    <td className="px-3 py-3 text-xs sm:text-sm font-semibold text-slate-700">{inv.event}</td>
+                    <td className="px-3 py-3 text-center">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border bg-slate-50 text-slate-600 border-slate-200/70">
+                        {inv.status}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-center text-xs font-semibold text-slate-600 tabular-nums">
+                      {inv.time || '--:--'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Add Attendee Modal */}
       <AnimatePresence>
