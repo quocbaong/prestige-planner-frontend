@@ -81,7 +81,7 @@ export function mapGuestQrError(err) {
   if (code === 'TICKET_LINK_REVOKED' || status === 410) {
     return {
       kind: 'REVOKED',
-      message: err?.apiError?.message || err?.response?.data?.message || REVOKED_LINK_MESSAGE,
+      message: REVOKED_LINK_MESSAGE,
     };
   }
 

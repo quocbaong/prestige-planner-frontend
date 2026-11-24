@@ -4,6 +4,7 @@ import {
   mapGuestQrResponse,
   mapGuestQrError,
   MISSING_LINK_MESSAGE,
+  REVOKED_LINK_MESSAGE,
   NETWORK_ERROR_MESSAGE,
 } from './guestQr.js';
 
@@ -68,11 +69,14 @@ test('mapGuestQrError maps 410 revoked, 400 invalid, and network errors', () => 
     response: { status: 410, data: { code: 'TICKET_LINK_REVOKED' } },
   });
   assert.equal(revoked.kind, 'REVOKED');
+  assert.equal(revoked.message, REVOKED_LINK_MESSAGE);
 
   const revokedNormalized = mapGuestQrError({
     apiError: { status: 410, code: 'TICKET_LINK_REVOKED', message: 'Ticket link revoked' },
   });
   assert.equal(revokedNormalized.kind, 'REVOKED');
+  assert.equal(revokedNormalized.message, REVOKED_LINK_MESSAGE);
+  assert.ok(!revokedNormalized.message.includes('Ticket link revoked'));
 
   const invalid = mapGuestQrError({
     response: { status: 400, data: { code: 'TICKET_LINK_INVALID' } },
