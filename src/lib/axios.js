@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { normalizeApiError } from './errorMessages';
 
 const configuredGatewayUrl = import.meta.env.VITE_API_URL?.trim();
 if (!configuredGatewayUrl) {
@@ -91,15 +92,7 @@ const getCorrelationId = (response) => (
 );
 
 const normalizeError = (error) => {
-  const responseData = error.response?.data;
-  const normalized = {
-    status: error.response?.status || error.status || 0,
-    code: responseData?.code || responseData?.errorCode || error.code || 'REQUEST_FAILED',
-    message: responseData?.message || responseData?.error || error.message || 'Request failed',
-    correlationId: getCorrelationId(error.response) || error.correlationId || null,
-    details: responseData?.details || responseData,
-  };
-  normalized.error = normalized.message;
+  const normalized = normalizeApiError(error, getCorrelationId(error.response));
   error.correlationId = normalized.correlationId;
   error.apiError = normalized;
   if (error.response) error.response.data = normalized;
