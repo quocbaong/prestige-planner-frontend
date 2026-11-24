@@ -244,39 +244,38 @@ const renderTicketQrDisplay = (
 
     if (isOnline) {
       return (
-        <div className="flex flex-col items-center justify-center bg-gradient-to-b from-sky-50/80 via-white to-indigo-50/50 border border-sky-200 rounded-3xl p-5 text-center shrink-0 w-full max-w-[290px] shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center mb-2 shadow-sm shadow-sky-200">
+        <div className="flex flex-col items-center justify-center bg-sky-50/60 border border-sky-200 rounded-3xl p-5 text-center shrink-0 w-full max-w-[280px]">
+          <div className="w-11 h-11 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center mb-2 shadow-2xs">
             <Video className="w-5 h-5" />
           </div>
-          <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[9px] font-black uppercase tracking-wider mb-1.5 border border-sky-200/60">
-            <Sparkles className="w-2.5 h-2.5 text-sky-600" />
-            <span>Vé trực tuyến đã chuyển giao</span>
-          </div>
-          <p className="text-xs font-black text-slate-800 leading-tight">
-            Đã chuyển quyền tham dự cho:
+          <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[9px] font-black uppercase tracking-wider mb-1.5">
+            Vé trực tuyến đã chuyển giao
+          </span>
+          <p className="text-xs font-black text-slate-900 leading-tight">
+            Đã gửi cho:
           </p>
-          <p className="text-[11px] font-black text-indigo-700 truncate max-w-[190px] my-1 bg-white/90 px-2 py-0.5 rounded-lg border border-indigo-100/80 shadow-2xs">
+          <p className="text-[11px] font-bold text-indigo-700 truncate max-w-[190px] mb-1">
             {assignedCompanion.email}
           </p>
-          <p className="text-[9px] text-slate-500 leading-relaxed mb-3.5 px-1 font-medium">
-            Quyền vào phòng họp trực tuyến đã được cấp cho tài khoản này. Người nhận chỉ cần đăng nhập bằng email trên để vào phòng chờ sự kiện.
+          <p className="text-[9px] text-slate-400 leading-relaxed mb-3">
+            Người nhận đăng nhập để vào phòng chờ sự kiện.
           </p>
 
-          <div className="flex items-center gap-2 w-full">
+          <div className="flex items-center gap-1.5 w-full">
             <button
               type="button"
               onClick={onRevoke}
               className="flex-1 py-1.5 px-2 bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95"
-              title="Rút lại quyền vào phòng họp về tài khoản chính"
+              title="Thu hồi quyền tham dự về tài khoản của bạn"
             >
               <Undo2 className="w-3 h-3" />
-              <span>Thu hồi quyền</span>
+              <span>Thu hồi</span>
             </button>
             <button
               type="button"
               onClick={onCopyMagicLink}
-              className="flex-1 py-1.5 px-2 bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95"
-              title="Sao chép liên kết phòng chờ gửi bạn qua tin nhắn"
+              className="flex-1 py-1.5 px-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95"
+              title="Sao chép link phòng chờ ảo gửi bạn qua tin nhắn"
             >
               {isCopied ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
               <span>{isCopied ? 'Đã chép' : 'Copy link'}</span>
