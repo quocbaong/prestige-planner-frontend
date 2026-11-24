@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/stores/AuthContext';
 import { registrationService } from '@/services/attendee/registrationService';
-import { ticketService } from '@/services/attendee/ticketService';
+import { ticketService, syncOnlineTicketAssignments } from '@/services/attendee/ticketService';
 import { TOPIC_LABELS } from '@/services/core/chatService';
 import { eventPath } from '@/lib/eventPath';
 
@@ -563,6 +563,11 @@ const AttendeeTicketsPage = () => {
       }
 
       setAssignmentsMap(map);
+
+      // Auto sync online tickets to backend if any are pending
+      if (isEventOnline(selectedReg)) {
+        syncOnlineTicketAssignments(selectedReg, user).catch(() => {});
+      }
     }
   }, [selectedReg?.id, selectedReg?.tickets, user?.email, selectedReg?.attendeeEmail]);
 
@@ -643,7 +648,8 @@ const AttendeeTicketsPage = () => {
       const targetName = transferName.trim();
       const senderDisplayName = user?.fullName || user?.name || selectedReg?.attendeeName || 'Bạn bè';
 
-      // 1. Call backend to update holder_email in DB and send dynamic QR email directly
+      // 1. Call backend to update holder_email in DB and send email directly
+      const isOnline = isEventOnline(selectedReg);
       await ticketService.transferTicket(currentTicket.ticketCode, {
         recipientEmail: targetEmail,
         recipientName: targetName,
@@ -651,7 +657,9 @@ const AttendeeTicketsPage = () => {
         eventTitle: selectedReg?.eventTitle || 'Sự kiện',
         venue: selectedReg?.eventVenue || selectedReg?.venue || '',
         startDate: selectedReg?.eventStartDate || selectedReg?.startDate || '',
-        seatNumber: currentTicket?.seatNumber || ''
+        seatNumber: currentTicket?.seatNumber || '',
+        isOnline: isOnline,
+        eventId: selectedReg?.eventId || selectedReg?.event?.id || ''
       });
 
       // 2. Persist in localStorage for instant caching

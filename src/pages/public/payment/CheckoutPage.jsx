@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import VietQrPaymentPanel from '@/components/payment/VietQrPaymentPanel';
 import { registrationService } from '@/services/attendee/registrationService';
+import { ticketService, syncOnlineTicketAssignments, isEventOnline } from '@/services/attendee/ticketService';
 import { useAuth } from '@/stores/useAuth';
 import { eventPath } from '@/lib/eventPath';
 
@@ -138,6 +139,7 @@ const CheckoutPage = () => {
 
             if (found.status === 'CONFIRMED') {
               if (ticketsReady(found)) {
+                await syncOnlineTicketAssignments(found, user);
                 setIsSuccess(true);
                 sessionStorage.removeItem('pendingRegistrationId');
                 return;
@@ -687,7 +689,9 @@ const CheckoutPage = () => {
                 <div className="pt-3.5 border-t border-slate-200/70 flex items-center gap-2.5 text-[13px] text-slate-500">
                   <Info className="w-4 h-4 text-indigo-600 shrink-0" />
                   <p className="leading-snug">
-                    Thông tin vé điện tử và mã QR đã được gửi về email của bạn. Bạn có thể xuất trình mã QR trên điện thoại hoặc bản in khi tham gia sự kiện.
+                    {isEventOnline(registration)
+                      ? 'Thông tin vé và link phòng chờ trực tuyến đã được gửi về email của bạn và từng người tham dự/bạn bè theo danh sách đã nhập.'
+                      : 'Thông tin vé điện tử và mã QR đã được gửi về email của bạn. Bạn có thể xuất trình mã QR trên điện thoại hoặc bản in khi tham gia sự kiện.'}
                   </p>
                 </div>
               </div>
@@ -701,14 +705,21 @@ const CheckoutPage = () => {
               >
                 Xem thông tin vé
               </Link>
-              {registration?.eventId && (
+              {isEventOnline(registration) && registration?.eventId ? (
+                <Link
+                  to={`/events/${registration.eventId}/room`}
+                  className="flex-1 py-3.5 bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white font-black text-sm rounded-2xl transition shadow-lg shadow-indigo-200 flex items-center justify-center text-center gap-2"
+                >
+                  Vào phòng chờ sự kiện →
+                </Link>
+              ) : registration?.eventId ? (
                 <Link
                   to={eventPath({ id: registration.eventId, slug: registration.eventSlug })}
                   className="flex-1 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-2xl transition text-center flex items-center justify-center"
                 >
                   Quay lại trang sự kiện
                 </Link>
-              )}
+              ) : null}
             </div>
           </Motion.div>
         ) : isCancelled ? (
