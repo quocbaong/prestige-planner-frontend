@@ -691,7 +691,6 @@ const AttendeeTicketsPage = () => {
         return { ...prev, tickets: updatedTickets };
       });
 
-      const isOnline = isEventOnline(selectedReg);
       if (isOnline) {
         toast.success(`Đã chuyển quyền tham dự và gửi link phòng chờ trực tuyến tới ${targetEmail}!`);
       } else {
