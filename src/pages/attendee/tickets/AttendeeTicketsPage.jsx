@@ -151,8 +151,19 @@ const getEffectiveBuyerEmail = (user, reg) => {
 const isEventOnline = (reg) => {
   if (!reg) return false;
   if (reg.isOnline === true) return true;
+  if (reg.onlinePlatform) return true;
   const venue = (reg.eventVenue || reg.venue || '').toLowerCase();
-  return venue.includes('trực tuyến') || venue.includes('online');
+  const title = (reg.eventTitle || '').toLowerCase();
+  return (
+    venue.includes('trực tuyến') ||
+    venue.includes('online') ||
+    venue.includes('zoom') ||
+    venue.includes('teams') ||
+    venue.includes('meet') ||
+    title.includes('trực tuyến') ||
+    title.includes('online') ||
+    title.includes('webinar')
+  );
 };
 
 const getDynamicQrValue = (ticketCode, timeStep) => {

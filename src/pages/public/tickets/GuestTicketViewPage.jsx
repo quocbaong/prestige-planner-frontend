@@ -32,7 +32,13 @@ const GuestTicketViewPage = () => {
   const eventId = searchParams.get('eventId') || searchParams.get('id') || '';
   const isOnline = searchParams.get('online') === 'true' ||
     venue.toLowerCase().includes('trực tuyến') ||
-    venue.toLowerCase().includes('online');
+    venue.toLowerCase().includes('online') ||
+    venue.toLowerCase().includes('zoom') ||
+    venue.toLowerCase().includes('teams') ||
+    venue.toLowerCase().includes('meet') ||
+    eventTitle.toLowerCase().includes('trực tuyến') ||
+    eventTitle.toLowerCase().includes('online') ||
+    eventTitle.toLowerCase().includes('webinar');
 
   // Dynamic QR Code countdown timer state (30 seconds window - TOTP standard)
   const [secondsLeft, setSecondsLeft] = useState(30);

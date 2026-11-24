@@ -179,7 +179,22 @@ const AttendeeQRPage = () => {
         </div>
 
         {/* Outer QR Code container / Online Virtual Venue */}
-        {Boolean(activeReg.isOnline || (activeReg.eventVenue || '').toLowerCase().includes('trực tuyến') || (activeReg.eventVenue || '').toLowerCase().includes('online')) ? (
+        {Boolean(
+          activeReg.isOnline ||
+          activeReg.onlinePlatform ||
+          (activeReg.eventVenue && (
+            activeReg.eventVenue.toLowerCase().includes('trực tuyến') ||
+            activeReg.eventVenue.toLowerCase().includes('online') ||
+            activeReg.eventVenue.toLowerCase().includes('zoom') ||
+            activeReg.eventVenue.toLowerCase().includes('teams') ||
+            activeReg.eventVenue.toLowerCase().includes('meet')
+          )) ||
+          (activeReg.eventTitle && (
+            activeReg.eventTitle.toLowerCase().includes('trực tuyến') ||
+            activeReg.eventTitle.toLowerCase().includes('online') ||
+            activeReg.eventTitle.toLowerCase().includes('webinar')
+          ))
+        ) ? (
           <div className="flex flex-col items-center justify-center mb-8">
             <div className="w-[320px] bg-gradient-to-b from-indigo-950 via-slate-900 to-indigo-950 text-white rounded-[36px] shadow-xl border border-indigo-800/60 p-7 flex flex-col items-center text-center relative overflow-hidden mb-6">
               <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-600 to-sky-500 flex items-center justify-center text-white mb-3 shadow-lg shadow-indigo-500/40">
