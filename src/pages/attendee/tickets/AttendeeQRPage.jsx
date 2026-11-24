@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Sun, QrCode, ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { Sun, QrCode, ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Video, Laptop, ExternalLink } from 'lucide-react';
 import { useAuth } from '@/stores/useAuth';
 import { registrationService } from '@/services/attendee/registrationService';
 
@@ -154,63 +154,119 @@ const AttendeeQRPage = () => {
           </select>
         </div>
 
-        {/* Outer QR Code container */}
-        <div className="flex flex-col items-center justify-center mb-8">
-          <div className="relative group mb-6">
-            {/* Decorative Corner Scanning Corners */}
-            <div className="absolute -top-4 -left-4 w-10 h-10 border-t-4 border-l-4 border-indigo-600 rounded-tl-2xl"></div>
-            <div className="absolute -top-4 -right-4 w-10 h-10 border-t-4 border-r-4 border-indigo-600 rounded-tr-2xl"></div>
-            <div className="absolute -bottom-4 -left-4 w-10 h-10 border-b-4 border-l-4 border-indigo-600 rounded-bl-2xl"></div>
-            <div className="absolute -bottom-4 -right-4 w-10 h-10 border-b-4 border-r-4 border-indigo-600 rounded-br-2xl"></div>
-
-            {/* QR Card Frame */}
-            <div className="w-[320px] h-[320px] bg-white rounded-[36px] shadow-[0_15px_40px_rgba(0,0,0,0.04)] border border-slate-200/80 flex flex-col items-center justify-center p-8 transition-transform duration-300 hover:scale-[1.01] relative overflow-hidden">
-              {/* QR Image */}
-              <div className="w-48 h-48 relative flex items-center justify-center">
-                <QRCodeSVG
-                  value={qrDataValue}
-                  title="Check-in QR Code"
-                  marginSize={4}
-                  className="w-full h-full object-contain"
-                />
-
-                {/* Dynamic scan line overlay */}
-                <div className="absolute left-0 right-0 h-0.5 bg-indigo-500/30 animate-pulse pointer-events-none"></div>
+        {/* Outer QR Code container / Online Virtual Venue */}
+        {Boolean(activeReg.isOnline || (activeReg.eventVenue || '').toLowerCase().includes('trực tuyến') || (activeReg.eventVenue || '').toLowerCase().includes('online')) ? (
+          <div className="flex flex-col items-center justify-center mb-8">
+            <div className="w-[320px] bg-gradient-to-b from-indigo-950 via-slate-900 to-indigo-950 text-white rounded-[36px] shadow-xl border border-indigo-800/60 p-7 flex flex-col items-center text-center relative overflow-hidden mb-6">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-600 to-sky-500 flex items-center justify-center text-white mb-3 shadow-lg shadow-indigo-500/40">
+                <Laptop className="w-8 h-8" />
               </div>
+              <span className="px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 text-[10px] font-black uppercase tracking-wider mb-2 border border-sky-400/30 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                Sự kiện Trực tuyến
+              </span>
+              <h3 className="text-base font-black text-white mb-1.5">
+                Không cần quét mã tại cổng
+              </h3>
+              <p className="text-xs text-slate-300 leading-relaxed font-medium mb-6">
+                Sự kiện này được tổ chức trực tuyến. Bạn có thể nhấn nút dưới để vào thẳng phòng chờ ảo bảo mật.
+              </p>
 
-              {/* Ticket code readout */}
-              <p className="mt-4 text-xs font-black text-indigo-700 tracking-wider">
+              <button
+                type="button"
+                onClick={() => navigate(`/events/${activeReg.eventId}/room`)}
+                className="w-full py-3.5 px-4 bg-gradient-to-r from-indigo-500 via-indigo-600 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded-2xl text-xs font-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/50 cursor-pointer active:scale-95"
+              >
+                <Video className="w-4 h-4" />
+                <span>VÀO PHÒNG CHỜ SỰ KIỆN →</span>
+              </button>
+
+              <p className="mt-4 text-xs font-black text-indigo-300 tracking-wider font-mono">
                 MÃ VÉ: #{currentTicket?.ticketCode}
               </p>
-              <p className="text-[9px] font-black text-slate-400 tracking-[0.15em] uppercase mt-1">
-                Quét để Check-in vào cổng
-              </p>
             </div>
-          </div>
 
-          {/* Ticket switcher (if multiple tickets in this registration) */}
-          {ticketsList.length > 1 && (
-            <div className="flex items-center gap-3 bg-white border border-slate-200 shadow-sm p-1.5 rounded-xl mb-4">
-              <button
-                onClick={() => setActiveTicketIdx(prev => Math.max(0, prev - 1))}
-                disabled={activeTicketIdx === 0}
-                className="p-1.5 hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:hover:bg-transparent rounded-lg transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="text-xs font-black text-slate-800">
-                Vé {activeTicketIdx + 1} / {ticketsList.length}
-              </span>
-              <button
-                onClick={() => setActiveTicketIdx(prev => Math.min(ticketsList.length - 1, prev + 1))}
-                disabled={activeTicketIdx === ticketsList.length - 1}
-                className="p-1.5 hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:hover:bg-transparent rounded-lg transition-colors"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+            {/* Ticket switcher */}
+            {ticketsList.length > 1 && (
+              <div className="flex items-center gap-3 bg-white border border-slate-200 shadow-sm p-1.5 rounded-xl mb-4">
+                <button
+                  onClick={() => setActiveTicketIdx(prev => Math.max(0, prev - 1))}
+                  disabled={activeTicketIdx === 0}
+                  className="p-1.5 hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:hover:bg-transparent rounded-lg transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="text-xs font-black text-slate-800">
+                  Vé {activeTicketIdx + 1} / {ticketsList.length}
+                </span>
+                <button
+                  onClick={() => setActiveTicketIdx(prev => Math.min(ticketsList.length - 1, prev + 1))}
+                  disabled={activeTicketIdx === ticketsList.length - 1}
+                  className="p-1.5 hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:hover:bg-transparent rounded-lg transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center mb-8">
+            <div className="relative group mb-6">
+              {/* Decorative Corner Scanning Corners */}
+              <div className="absolute -top-4 -left-4 w-10 h-10 border-t-4 border-l-4 border-indigo-600 rounded-tl-2xl"></div>
+              <div className="absolute -top-4 -right-4 w-10 h-10 border-t-4 border-r-4 border-indigo-600 rounded-tr-2xl"></div>
+              <div className="absolute -bottom-4 -left-4 w-10 h-10 border-b-4 border-l-4 border-indigo-600 rounded-bl-2xl"></div>
+              <div className="absolute -bottom-4 -right-4 w-10 h-10 border-b-4 border-r-4 border-indigo-600 rounded-br-2xl"></div>
+
+              {/* QR Card Frame */}
+              <div className="w-[320px] h-[320px] bg-white rounded-[36px] shadow-[0_15px_40px_rgba(0,0,0,0.04)] border border-slate-200/80 flex flex-col items-center justify-center p-8 transition-transform duration-300 hover:scale-[1.01] relative overflow-hidden">
+                {/* QR Image */}
+                <div className="w-48 h-48 relative flex items-center justify-center">
+                  <QRCodeSVG
+                    value={qrDataValue}
+                    title="Check-in QR Code"
+                    marginSize={4}
+                    className="w-full h-full object-contain"
+                  />
+
+                  {/* Dynamic scan line overlay */}
+                  <div className="absolute left-0 right-0 h-0.5 bg-indigo-500/30 animate-pulse pointer-events-none"></div>
+                </div>
+
+                {/* Ticket code readout */}
+                <p className="mt-4 text-xs font-black text-indigo-700 tracking-wider">
+                  MÃ VÉ: #{currentTicket?.ticketCode}
+                </p>
+                <p className="text-[9px] font-black text-slate-400 tracking-[0.15em] uppercase mt-1">
+                  Quét để Check-in vào cổng
+                </p>
+              </div>
             </div>
-          )}
-        </div>
+
+            {/* Ticket switcher (if multiple tickets in this registration) */}
+            {ticketsList.length > 1 && (
+              <div className="flex items-center gap-3 bg-white border border-slate-200 shadow-sm p-1.5 rounded-xl mb-4">
+                <button
+                  onClick={() => setActiveTicketIdx(prev => Math.max(0, prev - 1))}
+                  disabled={activeTicketIdx === 0}
+                  className="p-1.5 hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:hover:bg-transparent rounded-lg transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="text-xs font-black text-slate-800">
+                  Vé {activeTicketIdx + 1} / {ticketsList.length}
+                </span>
+                <button
+                  onClick={() => setActiveTicketIdx(prev => Math.min(ticketsList.length - 1, prev + 1))}
+                  disabled={activeTicketIdx === ticketsList.length - 1}
+                  className="p-1.5 hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:hover:bg-transparent rounded-lg transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* High contrast toggle for scanner help */}
         <div className="flex justify-center mb-8">

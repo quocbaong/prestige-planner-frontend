@@ -29,7 +29,10 @@ const GuestTicketViewPage = () => {
   const seatNumber = searchParams.get('seat') || '';
   const eventTitle = searchParams.get('event') || 'Sự kiện Prestige Planner';
   const venue = searchParams.get('venue') || 'Trung tâm Hội nghị Quốc gia';
-  const isOnline = searchParams.get('online') === 'true';
+  const eventId = searchParams.get('eventId') || searchParams.get('id') || '';
+  const isOnline = searchParams.get('online') === 'true' ||
+    venue.toLowerCase().includes('trực tuyến') ||
+    venue.toLowerCase().includes('online');
 
   // Dynamic QR Code countdown timer state (30 seconds window - TOTP standard)
   const [secondsLeft, setSecondsLeft] = useState(30);
@@ -208,55 +211,88 @@ const GuestTicketViewPage = () => {
                 <span className="text-indigo-700 truncate max-w-[200px]">{assignedEmail}</span>
               </div>
 
-              {/* Dynamic QR Display with Active Watermark */}
-              <div className="relative p-4 bg-slate-50 rounded-3xl border-2 border-indigo-100 shadow-inner flex flex-col items-center">
-                <div className="relative bg-white p-3 rounded-2xl shadow-sm border border-slate-100">
-                  <QRCodeSVG
-                    key={qrKey}
-                    value={dynamicQrValue}
-                    size={200}
-                    level="H"
-                    marginSize={1}
-                    className="rounded-lg transition-transform duration-300"
-                  />
-
-                  {/* Animated scanline effect to prove live screen, not screenshot */}
-                  <div className="absolute inset-0 bg-gradient-to-b from-transparent via-indigo-500/10 to-transparent pointer-events-none rounded-2xl animate-pulse"></div>
-                </div>
-
-                {/* Countdown Progress Bar (30s) */}
-                <div className="w-full mt-4 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-bold">
-                    <span className="text-slate-500 flex items-center gap-1">
-                      <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
-                      Làm mới sau:
-                    </span>
-                    <span className={`font-mono font-black ${secondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
-                      {secondsLeft}s
-                    </span>
+              {isOnline ? (
+                <div className="w-full flex flex-col items-center py-4 px-2 text-center">
+                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center mb-3 shadow-md shadow-sky-200">
+                    <Video className="w-8 h-8" />
                   </div>
+                  <span className="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-[10px] font-black uppercase tracking-wider mb-2 border border-sky-200/60">
+                    Vé Tham Gia Trực Tuyến
+                  </span>
+                  <h3 className="text-lg font-black text-slate-900 tracking-tight mb-1">
+                    Phòng chờ sự kiện ảo
+                  </h3>
+                  <p className="text-xs text-slate-500 max-w-xs leading-relaxed mb-6 font-medium">
+                    Bạn đã được trao quyền tham gia sự kiện trực tuyến này. Cổng phòng họp sẽ mở trước giờ bắt đầu 30 phút.
+                  </p>
 
-                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-1000 rounded-full ${
-                        secondsLeft <= 5 ? 'bg-rose-500' : 'bg-indigo-600'
-                      }`}
-                      style={{ width: `${progressPercent}%` }}
-                    ></div>
+                  <Link
+                    to={eventId ? `/events/${eventId}/room?email=${encodeURIComponent(assignedEmail)}` : `/login?email=${encodeURIComponent(assignedEmail)}`}
+                    className="w-full py-3.5 px-6 bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white font-black text-xs rounded-2xl shadow-lg shadow-indigo-200 transition active:scale-95 flex items-center justify-center gap-2"
+                  >
+                    <Video className="w-4 h-4" />
+                    <span>VÀO PHÒNG CHỜ SỰ KIỆN →</span>
+                  </Link>
+
+                  <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-center w-full">
+                    <p className="text-[11px] font-bold">
+                      🔒 Bảo mật: Hệ thống kiểm soát 1 phiên xem duy nhất theo tài khoản email được ủy quyền.
+                    </p>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <>
+                  {/* Dynamic QR Display with Active Watermark */}
+                  <div className="relative p-4 bg-slate-50 rounded-3xl border-2 border-indigo-100 shadow-inner flex flex-col items-center">
+                    <div className="relative bg-white p-3 rounded-2xl shadow-sm border border-slate-100">
+                      <QRCodeSVG
+                        key={qrKey}
+                        value={dynamicQrValue}
+                        size={200}
+                        level="H"
+                        marginSize={1}
+                        className="rounded-lg transition-transform duration-300"
+                      />
 
-              {/* Anti-Screenshot Security Notice */}
-              <div className="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-center w-full">
-                <p className="text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1 text-amber-700">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                  Không dùng ảnh chụp màn hình
-                </p>
-                <p className="text-[10px] text-amber-800/80 font-medium mt-0.5">
-                  Mã QR xoay vòng liên tục theo chuẩn TOTP. Ảnh chụp tĩnh sẽ bị máy quét từ chối tại cổng.
-                </p>
-              </div>
+                      {/* Animated scanline effect to prove live screen, not screenshot */}
+                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-indigo-500/10 to-transparent pointer-events-none rounded-2xl animate-pulse"></div>
+                    </div>
+
+                    {/* Countdown Progress Bar (30s) */}
+                    <div className="w-full mt-4 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-bold">
+                        <span className="text-slate-500 flex items-center gap-1">
+                          <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
+                          Làm mới sau:
+                        </span>
+                        <span className={`font-mono font-black ${secondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
+                          {secondsLeft}s
+                        </span>
+                      </div>
+
+                      <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-1000 rounded-full ${
+                            secondsLeft <= 5 ? 'bg-rose-500' : 'bg-indigo-600'
+                          }`}
+                          style={{ width: `${progressPercent}%` }}
+                        ></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Anti-Screenshot Security Notice */}
+                  <div className="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-center w-full">
+                    <p className="text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1 text-amber-700">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                      Không dùng ảnh chụp màn hình
+                    </p>
+                    <p className="text-[10px] text-amber-800/80 font-medium mt-0.5">
+                      Mã QR xoay vòng liên tục theo chuẩn TOTP. Ảnh chụp tĩnh sẽ bị máy quét từ chối tại cổng.
+                    </p>
+                  </div>
+                </>
+              )}
 
               {/* Seat Info Badge */}
               {seatNumber && (
@@ -277,7 +313,7 @@ const GuestTicketViewPage = () => {
 
           {/* Footer Info */}
           <div className="p-4 bg-slate-900 text-center text-[11px] text-slate-400">
-            <p className="font-semibold">Mở trực tiếp trên trình duyệt điện thoại để soát vé</p>
+            <p className="font-semibold">{isOnline ? 'Nhấn nút phía trên để tham gia phòng họp ảo' : 'Mở trực tiếp trên trình duyệt điện thoại để soát vé'}</p>
             <p className="text-slate-600 text-[10px] mt-0.5">Hệ sinh thái Quản lý Sự kiện Prestige Planner</p>
           </div>
         </div>

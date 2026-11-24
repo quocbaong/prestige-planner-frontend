@@ -30,7 +30,9 @@ import {
   User,
   Sparkles,
   Lock,
-  X
+  X,
+  Video,
+  Laptop
 } from 'lucide-react';
 import { useAuth } from '@/stores/AuthContext';
 import { registrationService } from '@/services/attendee/registrationService';
@@ -146,6 +148,13 @@ const getEffectiveBuyerEmail = (user, reg) => {
   ).toLowerCase().trim();
 };
 
+const isEventOnline = (reg) => {
+  if (!reg) return false;
+  if (reg.isOnline === true) return true;
+  const venue = (reg.eventVenue || reg.venue || '').toLowerCase();
+  return venue.includes('trực tuyến') || venue.includes('online');
+};
+
 const renderTicketQrDisplay = (
   ticket,
   isSingle = true,
@@ -155,7 +164,10 @@ const renderTicketQrDisplay = (
   onCopyMagicLink = null,
   isCopied = false,
   ticketIndex = 0,
-  currentUserEmail = ''
+  currentUserEmail = '',
+  isOnline = false,
+  onJoinWaitingRoom = null,
+  platform = ''
 ) => {
   const isPending = ticket.status === 'PENDING' || !ticket.qrCodeToken;
   const isUsed = ticket.status === 'USED';
@@ -180,12 +192,12 @@ const renderTicketQrDisplay = (
         <span className="text-[11px] font-black text-amber-800 leading-tight">
           Vé đang được phát
         </span>
-        <span className="text-[9px] text-amber-600/80 mt-1">Hệ thống đang tạo mã QR...</span>
+        <span className="text-[9px] text-amber-600/80 mt-1">Hệ thống đang chuẩn bị vé...</span>
       </div>
     );
   }
 
-  // SINGLE OWNERSHIP: Only hide QR if ticket has been assigned to a DIFFERENT companion (not the buyer!)
+  // SINGLE OWNERSHIP: Only hide QR/Ticket if assigned to a DIFFERENT companion
   const normalizedBuyerEmail = (currentUserEmail || '').toLowerCase().trim();
   const companionEmail = (assignedCompanion?.email || '').toLowerCase().trim();
   const isTransferredToOther = Boolean(
@@ -199,17 +211,62 @@ const renderTicketQrDisplay = (
   if (isTransferredToOther) {
     if (!isSingle) {
       return (
-        <div className="w-18 h-18 sm:w-20 sm:h-20 bg-indigo-50 border border-indigo-200/80 rounded-2xl flex flex-col items-center justify-center p-2 text-center shrink-0 shadow-2xs">
-          <div className="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-1">
-            <Send className="w-3.5 h-3.5" />
+        <div className={`w-18 h-18 sm:w-20 sm:h-20 ${isOnline ? 'bg-sky-50 border-sky-200/80' : 'bg-indigo-50 border-indigo-200/80'} border rounded-2xl flex flex-col items-center justify-center p-2 text-center shrink-0 shadow-2xs`}>
+          <div className={`w-7 h-7 rounded-xl ${isOnline ? 'bg-sky-100 text-sky-600' : 'bg-indigo-100 text-indigo-600'} flex items-center justify-center mb-1`}>
+            {isOnline ? <Video className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
           </div>
-          <span className="text-[9px] font-black text-indigo-700 leading-tight uppercase tracking-wider">
-            Đã chuyển
+          <span className={`text-[9px] font-black ${isOnline ? 'text-sky-700' : 'text-indigo-700'} leading-tight uppercase tracking-wider`}>
+            {isOnline ? 'Đã gửi vé' : 'Đã chuyển'}
           </span>
         </div>
       );
     }
 
+    if (isOnline) {
+      return (
+        <div className="flex flex-col items-center justify-center bg-gradient-to-b from-sky-50/80 via-white to-indigo-50/50 border border-sky-200 rounded-3xl p-5 text-center shrink-0 w-full max-w-[290px] shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center mb-2 shadow-sm shadow-sky-200">
+            <Video className="w-5 h-5" />
+          </div>
+          <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[9px] font-black uppercase tracking-wider mb-1.5 border border-sky-200/60">
+            <Sparkles className="w-2.5 h-2.5 text-sky-600" />
+            <span>Vé trực tuyến đã chuyển giao</span>
+          </div>
+          <p className="text-xs font-black text-slate-800 leading-tight">
+            Đã chuyển quyền tham dự cho:
+          </p>
+          <p className="text-[11px] font-black text-indigo-700 truncate max-w-[190px] my-1 bg-white/90 px-2 py-0.5 rounded-lg border border-indigo-100/80 shadow-2xs">
+            {assignedCompanion.email}
+          </p>
+          <p className="text-[9px] text-slate-500 leading-relaxed mb-3.5 px-1 font-medium">
+            Quyền vào phòng họp trực tuyến đã được cấp cho tài khoản này. Người nhận chỉ cần đăng nhập bằng email trên để vào phòng chờ sự kiện.
+          </p>
+
+          <div className="flex items-center gap-2 w-full">
+            <button
+              type="button"
+              onClick={onRevoke}
+              className="flex-1 py-1.5 px-2 bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95"
+              title="Rút lại quyền vào phòng họp về tài khoản chính"
+            >
+              <Undo2 className="w-3 h-3" />
+              <span>Thu hồi quyền</span>
+            </button>
+            <button
+              type="button"
+              onClick={onCopyMagicLink}
+              className="flex-1 py-1.5 px-2 bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95"
+              title="Sao chép liên kết phòng chờ gửi bạn qua tin nhắn"
+            >
+              {isCopied ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
+              <span>{isCopied ? 'Đã chép' : 'Copy link'}</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // OFFLINE transferred ticket
     return (
       <div className="flex flex-col items-center justify-center bg-indigo-50/60 border border-indigo-200 rounded-3xl p-5 text-center shrink-0 w-full max-w-[280px]">
         <div className="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-2 shadow-2xs">
@@ -252,7 +309,69 @@ const renderTicketQrDisplay = (
     );
   }
 
-  // QR Code Value for Main Account Holder / Non-transferred tickets
+  // NON-TRANSFERRED TICKET:
+  if (isOnline) {
+    if (!isSingle) {
+      return (
+        <div className="w-18 h-18 sm:w-20 sm:h-20 bg-slate-900 border border-slate-700 rounded-2xl flex flex-col items-center justify-center p-2 text-center shrink-0 shadow-sm text-white">
+          <div className="w-7 h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center mb-1 shadow-2xs">
+            <Video className="w-3.5 h-3.5" />
+          </div>
+          <span className="text-[9px] font-black text-indigo-200 leading-tight uppercase tracking-wider">
+            Trực tuyến
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex flex-col items-center justify-center shrink-0 w-full max-w-[300px] bg-gradient-to-b from-indigo-950 via-slate-900 to-indigo-950 text-white rounded-3xl p-5 border border-indigo-800/60 shadow-xl shadow-indigo-950/40 relative overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-28 h-28 bg-sky-500/20 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute -bottom-10 -left-10 w-28 h-28 bg-purple-500/20 rounded-full blur-2xl pointer-events-none" />
+
+        <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-[9px] font-black uppercase tracking-wider mb-2.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span>Sự kiện trực tuyến</span>
+        </div>
+
+        <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-indigo-600 to-sky-500 flex items-center justify-center text-white mb-2 shadow-md shadow-indigo-500/30">
+          <Laptop className="w-6 h-6" />
+        </div>
+
+        <h4 className="text-xs font-black text-white text-center mb-1">
+          Phòng chờ trực tuyến
+        </h4>
+        <p className="text-[9.5px] text-slate-300 text-center font-medium mb-3 leading-relaxed px-1">
+          Cổng phòng họp mở trước 30 phút. Bảo mật xác thực tài khoản & kiểm soát 1 phiên xem duy nhất.
+        </p>
+
+        {/* Action Button: VÀO PHÒNG CHỜ SỰ KIỆN */}
+        <button
+          type="button"
+          onClick={onJoinWaitingRoom}
+          className="w-full py-2.5 px-3.5 bg-gradient-to-r from-indigo-500 via-indigo-600 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/40 cursor-pointer active:scale-95 group"
+        >
+          <Video className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+          <span>VÀO PHÒNG CHỜ SỰ KIỆN</span>
+          <ExternalLink className="w-3 h-3 text-indigo-200" />
+        </button>
+
+        {/* Transfer button for online ticket */}
+        {!isUsed && onOpenTransfer && (
+          <button
+            type="button"
+            onClick={onOpenTransfer}
+            className="w-full mt-2 py-1.5 px-2 bg-white/10 hover:bg-white/15 border border-white/15 text-indigo-200 hover:text-white rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+          >
+            <Send className="w-3 h-3" />
+            <span>Chuyển quyền tham dự cho bạn bè</span>
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // OFFLINE NON-TRANSFERRED TICKET (Normal QR code)
   const qrValue = ticket.qrCodeToken || ticket.ticketCode;
 
   return (
@@ -274,6 +393,13 @@ const renderTicketQrDisplay = (
           </div>
         )}
       </div>
+
+      {isSingle && (
+        <p className="text-[10px] text-slate-400 font-bold mt-2 flex items-center gap-1">
+          <ShieldCheck className="w-3 h-3 text-emerald-600" />
+          <span>Xuất trình mã QR tại cổng để vào cửa</span>
+        </p>
+      )}
 
       {/* Transfer button for tickets */}
       {!isUsed && isSingle && onOpenTransfer && (
@@ -511,7 +637,12 @@ const AttendeeTicketsPage = () => {
         return { ...prev, tickets: updatedTickets };
       });
 
-      toast.success(`Đã chuyển vé và gửi email kèm mã QR động tới ${targetEmail}!`);
+      const isOnline = isEventOnline(selectedReg);
+      if (isOnline) {
+        toast.success(`Đã chuyển quyền tham dự và gửi link phòng chờ trực tuyến tới ${targetEmail}!`);
+      } else {
+        toast.success(`Đã chuyển vé và gửi email kèm mã QR động tới ${targetEmail}!`);
+      }
       setIsTransferModalOpen(false);
     } catch (err) {
       console.error('Lỗi chuyển vé:', err);
@@ -526,7 +657,10 @@ const AttendeeTicketsPage = () => {
     const code = ticket?.ticketCode || 'PP-VIP';
     const email = companion?.email || '';
     const seat = ticket?.seatNumber || '';
-    const url = `${window.location.origin}/tickets/guest-view?code=${code}&email=${encodeURIComponent(email)}&event=${encodeURIComponent(selectedReg?.eventTitle || '')}&venue=${encodeURIComponent(selectedReg?.venue || '')}&seat=${seat}`;
+    const isOnline = isEventOnline(selectedReg);
+    const url = isOnline
+      ? `${window.location.origin}/events/${selectedReg?.eventId}/room?email=${encodeURIComponent(email)}`
+      : `${window.location.origin}/tickets/guest-view?code=${code}&email=${encodeURIComponent(email)}&event=${encodeURIComponent(selectedReg?.eventTitle || '')}&venue=${encodeURIComponent(selectedReg?.venue || selectedReg?.eventVenue || '')}&seat=${seat}`;
     navigator.clipboard.writeText(url);
     setCopiedIndex(idx);
     setTimeout(() => setCopiedIndex(null), 2500);
@@ -919,7 +1053,10 @@ const AttendeeTicketsPage = () => {
                           () => handleCopyMagicLink(currentTicket, assignmentsMap[activeTicketIndex], activeTicketIndex),
                           copiedIndex === activeTicketIndex,
                           activeTicketIndex,
-                          getEffectiveBuyerEmail(user, activeReg)
+                          getEffectiveBuyerEmail(user, activeReg),
+                          isEventOnline(activeReg),
+                          () => navigate(`/events/${activeReg.eventId}/room`),
+                          activeReg.onlinePlatform
                         )}
 
                         {/* Ticket Details */}
@@ -931,11 +1068,17 @@ const AttendeeTicketsPage = () => {
                             #{currentTicket.ticketCode}
                           </p>
 
-                          <div className="flex items-center justify-center gap-2 pt-0.5">
+                          <div className="flex items-center justify-center gap-2 pt-0.5 flex-wrap">
                             <span className="inline-block px-3 py-1 bg-indigo-100/80 text-indigo-800 text-[11px] font-black rounded-xl uppercase tracking-wider">
                               {currentTicket.ticketTypeName}
                             </span>
                             {getTicketStatusBadge(currentTicket.status)}
+                            {isEventOnline(activeReg) && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-sky-100 text-sky-800 text-[10px] font-black rounded-lg uppercase tracking-wider">
+                                <Video className="w-3 h-3 text-sky-600" />
+                                <span>Online</span>
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -1001,7 +1144,10 @@ const AttendeeTicketsPage = () => {
                               () => handleCopyMagicLink(t, companion, idx),
                               copiedIndex === idx,
                               idx,
-                              currentBuyerEmail
+                              currentBuyerEmail,
+                              isEventOnline(activeReg),
+                              () => navigate(`/events/${activeReg.eventId}/room`),
+                              activeReg.onlinePlatform
                             )}
 
                             <div className="text-left space-y-1 min-w-0 flex-1">
@@ -1073,8 +1219,8 @@ const AttendeeTicketsPage = () => {
 
             {/* Ticket Footer details */}
             <div className="px-6 py-3 bg-white flex justify-between items-center text-[10px] font-bold text-slate-400 shrink-0 border-t border-slate-100">
-              <span>Hệ thống Prestige Planner</span>
-              <span>Hỗ trợ check-in 24/7</span>
+              <span>{isEventOnline(activeReg) ? 'Phòng họp ảo Prestige Planner' : 'Hệ thống Prestige Planner'}</span>
+              <span>{isEventOnline(activeReg) ? 'Bảo mật phiên trực tuyến 24/7' : 'Hỗ trợ check-in 24/7'}</span>
             </div>
           </div>
         </div>
@@ -1104,14 +1250,43 @@ const AttendeeTicketsPage = () => {
               </div>
 
               <div className="flex gap-4 pt-6 border-t border-slate-200">
-                <div className="w-11 h-11 bg-purple-50/70 border border-purple-100/60 rounded-xl flex items-center justify-center shrink-0">
-                  <MapPin className="w-5 h-5 text-purple-600" />
+                <div className={`w-11 h-11 ${isEventOnline(activeReg) ? 'bg-sky-50/70 border-sky-100/60 text-sky-600' : 'bg-purple-50/70 border-purple-100/60 text-purple-600'} border rounded-xl flex items-center justify-center shrink-0`}>
+                  {isEventOnline(activeReg) ? <Video className="w-5 h-5" /> : <MapPin className="w-5 h-5" />}
                 </div>
-                <div className="space-y-1">
-                  <p className="text-[10px] font-black text-slate-700 uppercase tracking-wider">Địa điểm tổ chức</p>
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <p className={`text-[10px] font-black ${isEventOnline(activeReg) ? 'text-sky-700' : 'text-slate-700'} uppercase tracking-wider`}>
+                      {isEventOnline(activeReg) ? 'Hình thức tham dự' : 'Địa điểm tổ chức'}
+                    </p>
+                    {isEventOnline(activeReg) && (
+                      <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[9px] font-black rounded-full uppercase">
+                        Trực tuyến
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[14.5px] font-black text-slate-900 leading-snug">
-                    {activeReg.eventVenue || 'Đang cập nhật'}
+                    {activeReg.eventVenue || (isEventOnline(activeReg) ? 'Họp trực tuyến qua Prestige Live' : 'Đang cập nhật')}
                   </p>
+                  {isEventOnline(activeReg) ? (
+                    <div className="pt-1 space-y-2">
+                      <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
+                        Tham dự trực tiếp trên trình duyệt web qua phòng chờ ảo bảo mật cao.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/events/${activeReg.eventId}/room`)}
+                        className="w-full py-2 px-3 bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white rounded-xl font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer"
+                      >
+                        <Laptop className="w-3.5 h-3.5" />
+                        <span>Vào phòng chờ sự kiện</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500 font-medium">
+                      Vui lòng có mặt tại địa điểm trước giờ bắt đầu 15-30 phút để hoàn tất thủ tục check-in.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -1222,10 +1397,12 @@ const AttendeeTicketsPage = () => {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
-                  <Send className="w-4 h-4" />
+                  {isEventOnline(activeReg) ? <Video className="w-4 h-4" /> : <Send className="w-4 h-4" />}
                 </div>
                 <h4 className="font-black text-slate-900 text-sm">
-                  Chuyển vé {transferTicketIndex !== null ? `#${transferTicketIndex + 1}` : ''} cho bạn bè
+                  {isEventOnline(activeReg)
+                    ? `Chuyển quyền tham dự Online ${transferTicketIndex !== null ? `#${transferTicketIndex + 1}` : ''}`
+                    : `Chuyển vé ${transferTicketIndex !== null ? `#${transferTicketIndex + 1}` : ''} cho bạn bè`}
                 </h4>
               </div>
               <button
@@ -1237,7 +1414,9 @@ const AttendeeTicketsPage = () => {
             </div>
 
             <p className="text-xs text-slate-500 mb-4 leading-relaxed font-medium">
-              Nhập email bạn bè để gửi vé. Mã QR trên máy của bạn sẽ được chuyển giao và hiển thị trực tiếp trên thiết bị của bạn bè qua Magic Link.
+              {isEventOnline(activeReg)
+                ? 'Nhập email bạn bè để chuyển quyền tham gia sự kiện trực tuyến. Người nhận sẽ đăng nhập vào phòng chờ ảo (/events/:id/room) bằng chính tài khoản email này.'
+                : 'Nhập email bạn bè để gửi vé. Mã QR trên máy của bạn sẽ được chuyển giao và hiển thị trực tiếp trên thiết bị của bạn bè qua Magic Link.'}
             </p>
 
             <div className="space-y-3 mb-5">
