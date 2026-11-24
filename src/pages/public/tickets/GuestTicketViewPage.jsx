@@ -226,10 +226,10 @@ const GuestTicketViewPage = () => {
                     Vé Tham Gia Trực Tuyến
                   </span>
                   <h3 className="text-lg font-black text-slate-900 tracking-tight mb-1">
-                    Phòng chờ sự kiện ảo
+                    Phòng chờ sự kiện
                   </h3>
-                  <p className="text-xs text-slate-500 max-w-xs leading-relaxed mb-6 font-medium">
-                    Bạn đã được trao quyền tham gia sự kiện trực tuyến này. Cổng phòng họp sẽ mở trước giờ bắt đầu 30 phút.
+                  <p className="text-xs text-slate-500 max-w-xs leading-relaxed mb-5 font-medium">
+                    Bạn đã được trao quyền tham gia sự kiện. Nhấn nút dưới để vào phòng chờ.
                   </p>
 
                   <Link
@@ -239,12 +239,6 @@ const GuestTicketViewPage = () => {
                     <Video className="w-4 h-4" />
                     <span>VÀO PHÒNG CHỜ SỰ KIỆN →</span>
                   </Link>
-
-                  <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-center w-full">
-                    <p className="text-[11px] font-bold">
-                      🔒 Bảo mật: Hệ thống kiểm soát 1 phiên xem duy nhất theo tài khoản email được ủy quyền.
-                    </p>
-                  </div>
                 </div>
               ) : (
                 <>
@@ -265,18 +259,18 @@ const GuestTicketViewPage = () => {
                     </div>
 
                     {/* Countdown Progress Bar (30s) */}
-                    <div className="w-full mt-4 space-y-1.5">
+                    <div className="w-full mt-3 space-y-1">
                       <div className="flex items-center justify-between text-[11px] font-bold">
                         <span className="text-slate-500 flex items-center gap-1">
                           <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
-                          Làm mới sau:
+                          Mã QR đổi sau:
                         </span>
                         <span className={`font-mono font-black ${secondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
                           {secondsLeft}s
                         </span>
                       </div>
 
-                      <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div className="w-full h-1 bg-slate-200 rounded-full overflow-hidden">
                         <div
                           className={`h-full transition-all duration-1000 rounded-full ${
                             secondsLeft <= 5 ? 'bg-rose-500' : 'bg-indigo-600'
@@ -285,17 +279,6 @@ const GuestTicketViewPage = () => {
                         ></div>
                       </div>
                     </div>
-                  </div>
-
-                  {/* Anti-Screenshot Security Notice */}
-                  <div className="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-center w-full">
-                    <p className="text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1 text-amber-700">
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                      Không dùng ảnh chụp màn hình
-                    </p>
-                    <p className="text-[10px] text-amber-800/80 font-medium mt-0.5">
-                      Mã QR xoay vòng liên tục theo chuẩn TOTP. Ảnh chụp tĩnh sẽ bị máy quét từ chối tại cổng.
-                    </p>
                   </div>
                 </>
               )}

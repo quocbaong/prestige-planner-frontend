@@ -189,11 +189,14 @@ const OrderSummaryPage = () => {
         const initialCompanions = [];
         for (let i = 0; i < quantity; i++) {
           const existing = existingAssignments.find(a => a.ticketIndex === i);
+          const defaultBuyerName = user?.fullName || user?.name || data.attendeeName || '';
+          const defaultBuyerEmail = user?.email || data.userEmail || data.attendeeEmail || '';
+
           initialCompanions.push({
             ticketIndex: i,
             seat: parsedSeats[i] || (data.tickets && data.tickets[i]?.seatNumber) || '',
-            name: existing?.name || '',
-            email: existing?.email || '',
+            name: existing?.name !== undefined && existing?.name !== '' ? existing.name : (i === 0 ? defaultBuyerName : ''),
+            email: existing?.email !== undefined && existing?.email !== '' ? existing.email : (i === 0 ? defaultBuyerEmail : ''),
             // Online: Always mandatory. Offline: Optional (defaults to false unless previously selected)
             isAssigned: isOnlineEvent ? true : (existing ? Boolean(existing.isAssigned) : false)
           });
@@ -579,13 +582,24 @@ const OrderSummaryPage = () => {
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="w-6 h-6 rounded-lg bg-slate-900 text-white font-mono text-xs font-black flex items-center justify-center">
                           #{idx + 1}
                         </span>
                         <span className="font-black text-sm text-slate-900">
                           Vé #{idx + 1} {comp.seat && `— Ghế ${comp.seat}`}
                         </span>
+                        {isOnline && (
+                          idx === 0 ? (
+                            <span className="text-[10px] text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md font-bold">
+                              Mặc định: Người mua (Có thể sửa nếu mua giùm)
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-sky-800 bg-sky-50 border border-sky-200/80 px-2 py-0.5 rounded-md font-bold">
+                              Bạn bè / Người tham dự
+                            </span>
+                          )
+                        )}
                       </div>
 
                       {/* Offline: Checkbox to send separate ticket */}
