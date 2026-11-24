@@ -1,26 +1,52 @@
 import api from '@/lib/axios';
 
-const enrichBanners = async (list) => {
-  if (!Array.isArray(list)) return list;
-  const missing = list.filter((r) => !r.eventBannerUrl && r.eventId);
-  if (missing.length === 0) return list;
+const enrichRegistrationsWithEventData = async (list) => {
+  if (!Array.isArray(list) || list.length === 0) return list;
 
   try {
     const eventsRes = await api.get('/events', { params: { size: 100 } });
     const content = eventsRes.data?.content || [];
-    const bannerMap = new Map();
+    const eventMap = new Map();
     content.forEach((e) => {
-      const img = e.bannerUrl || e.thumbnailUrl;
-      if (img) bannerMap.set(e.id, img);
+      if (e?.id) eventMap.set(e.id, e);
     });
 
     list.forEach((r) => {
-      if (!r.eventBannerUrl && r.eventId && bannerMap.has(r.eventId)) {
-        r.eventBannerUrl = bannerMap.get(r.eventId);
+      const e = eventMap.get(r.eventId);
+      if (e) {
+        if (!r.eventBannerUrl && (e.bannerUrl || e.thumbnailUrl)) {
+          r.eventBannerUrl = e.bannerUrl || e.thumbnailUrl;
+        }
+        if (r.isOnline === undefined) {
+          r.isOnline = Boolean(
+            e.isOnline ||
+            (e.venue && (e.venue.toLowerCase().includes('trực tuyến') || e.venue.toLowerCase().includes('online')))
+          );
+        }
+        if (!r.onlinePlatform && e.onlinePlatform) {
+          r.onlinePlatform = e.onlinePlatform;
+        }
+        if (!r.eventVenue && e.venue) {
+          r.eventVenue = e.venue;
+        }
+        if (!r.eventSlug && e.slug) {
+          r.eventSlug = e.slug;
+        }
+      } else {
+        const venueStr = (r.eventVenue || r.venue || '').toLowerCase();
+        if (r.isOnline === undefined) {
+          r.isOnline = venueStr.includes('trực tuyến') || venueStr.includes('online');
+        }
       }
     });
   } catch (err) {
-    console.warn('Failed to enrich eventBannerUrl for registrations:', err);
+    console.warn('Failed to enrich registrations with event data:', err);
+    list.forEach((r) => {
+      const venueStr = (r.eventVenue || r.venue || '').toLowerCase();
+      if (r.isOnline === undefined) {
+        r.isOnline = venueStr.includes('trực tuyến') || venueStr.includes('online');
+      }
+    });
   }
   return list;
 };
@@ -40,20 +66,32 @@ export const registrationService = {
   getMyRegistrations: async () => {
     const res = await api.get('/attendee/registrations');
     if (res?.data) {
-      await enrichBanners(res.data);
+      await enrichRegistrationsWithEventData(res.data);
     }
     return res;
   },
   getMyRegistrationDetail: async (registrationId) => {
     const res = await api.get(`/attendee/registrations/${registrationId}`);
-    if (res?.data && !res.data.eventBannerUrl && res.data.eventId) {
+    if (res?.data && res.data.eventId) {
       try {
         const evtRes = await api.get(`/events/${res.data.eventId}`);
-        if (evtRes.data?.bannerUrl || evtRes.data?.thumbnailUrl) {
-          res.data.eventBannerUrl = evtRes.data.bannerUrl || evtRes.data.thumbnailUrl;
+        const evt = evtRes.data;
+        if (evt) {
+          if (!res.data.eventBannerUrl && (evt.bannerUrl || evt.thumbnailUrl)) {
+            res.data.eventBannerUrl = evt.bannerUrl || evt.thumbnailUrl;
+          }
+          res.data.isOnline = Boolean(
+            evt.isOnline ||
+            (evt.venue && (evt.venue.toLowerCase().includes('trực tuyến') || evt.venue.toLowerCase().includes('online')))
+          );
+          res.data.onlinePlatform = evt.onlinePlatform;
+          if (!res.data.eventVenue && evt.venue) {
+            res.data.eventVenue = evt.venue;
+          }
         }
       } catch {
-        // ignore
+        const venueStr = (res.data.eventVenue || res.data.venue || '').toLowerCase();
+        res.data.isOnline = venueStr.includes('trực tuyến') || venueStr.includes('online');
       }
     }
     return res;

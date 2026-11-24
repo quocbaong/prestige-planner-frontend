@@ -21,7 +21,6 @@ import {
   TrendingUp,
   ArrowUpRight,
   Sparkles,
-  CalendarRange,
   Building2,
   CheckCircle2,
   XCircle,
@@ -583,11 +582,7 @@ const DashboardPage = () => {
       <section className="rounded-[32px] border border-slate-200/80 bg-gradient-to-br from-indigo-600 via-blue-600 to-sky-500 p-6 sm:p-8 text-white shadow-xl shadow-indigo-500/20">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="mb-2.5 inline-flex items-center gap-2 rounded-full bg-white/10 backdrop-blur-md px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-blue-100">
-              <CalendarRange className="h-3.5 w-3.5" />
-              Bảng điều khiển Quản trị viên
-            </p>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="text-xl sm:text-2xl lg:text-[28px] xl:text-3xl font-bold tracking-tight whitespace-nowrap">
               Chào mừng quay lại, {user?.fullName || 'Quản trị viên Hệ thống'} 👋
             </h1>
             <p className="mt-2.5 max-w-xl text-sm text-blue-100 sm:text-base leading-relaxed">

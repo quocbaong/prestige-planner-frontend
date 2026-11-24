@@ -39,26 +39,34 @@ const colorMap = {
 
 const KpiCard = ({ card, index }) => {
   const c = colorMap[card.color];
+  const hasMetric = card.trend && (card.trend.includes('%') || /^[+-]\s*\d+/.test(card.trend));
   return (
     <Motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.08 }}
       whileHover={{ y: -4, boxShadow: '0 12px 40px rgba(99,102,241,0.12)' }}
-      className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm cursor-default"
+      className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm cursor-default flex flex-col justify-between"
     >
-      <div className="flex items-center justify-between mb-5">
-        <div className="flex items-center gap-3">
-          <div className={`w-10 h-10 rounded-xl ${c.bg} ring-1 ${c.ring} flex items-center justify-center shrink-0`}>
-            <span className={`material-symbols-outlined text-[20px] ${c.icon}`}>{card.icon}</span>
-          </div>
-          <p className="text-xs font-bold text-slate-500 leading-tight uppercase tracking-wide">{card.label}</p>
+      <div className="flex items-center gap-3">
+        <div className={`p-2.5 rounded-xl ${c.bg} flex items-center justify-center shrink-0`}>
+          <span className={`material-symbols-outlined text-lg ${c.icon}`}>{card.icon}</span>
         </div>
-        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${card.up ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-50'}`}>
-          {card.trend}
-        </span>
+        <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-tight truncate">{card.label}</p>
       </div>
-      <p className="text-2xl font-black text-slate-900 tracking-tight">{card.displayValue}</p>
+
+      <div className="mt-4 flex items-baseline justify-between gap-2">
+        <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">{card.displayValue}</p>
+        {hasMetric && (
+          <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 border ${
+            card.up
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+              : 'bg-rose-50 text-rose-700 border-rose-200/70'
+          }`}>
+            {card.trend}
+          </span>
+        )}
+      </div>
     </Motion.div>
   );
 };

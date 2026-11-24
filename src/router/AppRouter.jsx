@@ -32,6 +32,7 @@ const lazyPage = (loader) => {
 const SignUpPage = lazyPage(() => import('@/pages/public/auth/SignUpPage'));
 const EventsPage = lazyPage(() => import('@/pages/public/events/EventsPage'));
 const EventDetailPage = lazyPage(() => import('@/pages/public/events/EventDetailPage'));
+const VirtualWaitingRoomPage = lazyPage(() => import('@/pages/public/events/VirtualWaitingRoomPage'));
 const InvitationAcceptPage = lazyPage(() => import('@/pages/public/invitations/InvitationAcceptPage'));
 const PaymentResultPage = lazyPage(() => import('@/pages/public/payment/PaymentResultPage'));
 const CheckoutPage = lazyPage(() => import('@/pages/public/payment/CheckoutPage'));
@@ -122,6 +123,7 @@ const AppRouter = () => {
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/events" element={<EventsPage />} />
+        <Route path="/events/:id/room" element={<VirtualWaitingRoomPage />} />
         <Route path="/events/:id/:slug?" element={<EventDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />

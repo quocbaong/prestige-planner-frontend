@@ -180,55 +180,67 @@ const OrganizerEventFinancePage = () => {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div className="bg-indigo-600 p-6 rounded-2xl shadow-lg shadow-indigo-200 dark:shadow-none flex flex-col justify-between text-white">
-          <div className="flex items-center justify-between mb-4 opacity-80">
-            <span className="font-semibold text-sm uppercase tracking-wider">Doanh thu sự kiện</span>
-            <span className="material-symbols-outlined">payments</span>
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl p-2.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+              <span className="material-symbols-outlined text-lg">payments</span>
+            </div>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Doanh thu sự kiện</p>
           </div>
-          <div className="text-3xl font-bold truncate">
-            {formatCurrency(event.revenue)}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-4">
-            <span className="font-semibold text-sm uppercase tracking-wider">Số vé đã bán</span>
-            <span className="material-symbols-outlined text-indigo-500">local_activity</span>
-          </div>
-          <div className="text-3xl font-bold text-slate-900 dark:text-white truncate">
-            {event.ticketsSold?.toLocaleString()} <span className="text-sm font-normal text-slate-500">/ {event.maxTickets?.toLocaleString()}</span>
-          </div>
-          <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 mt-3">
-            <div className="bg-indigo-500 h-1.5 rounded-full transition-all duration-1000" style={{ width: `${soldPercent}%` }}></div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+              {formatCurrency(event.revenue)}
+            </h3>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-4">
-            <span className="font-semibold text-sm uppercase tracking-wider">Lượt xem trang</span>
-            <span className="material-symbols-outlined text-emerald-500">visibility</span>
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl p-2.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+              <span className="material-symbols-outlined text-lg">local_activity</span>
+            </div>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Số vé đã bán</p>
           </div>
-          <div className="text-3xl font-bold text-slate-900 dark:text-white">
-            {loading ? '...' : (trafficMetrics.pageViews || 0).toLocaleString()}
-          </div>
-          <div className="text-emerald-500 text-sm font-medium mt-2 flex items-center gap-1">
-            <span className="material-symbols-outlined text-base">trending_up</span>
-            Tỷ lệ chuyển đổi {trafficMetrics.pageViews > 0
-              ? `${((trafficMetrics.completedCount / trafficMetrics.pageViews) * 100).toFixed(1)}%`
-              : '0%'}
+          <div className="mt-4 flex items-baseline justify-between gap-2">
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+              {event.ticketsSold?.toLocaleString()} <span className="text-xs font-normal text-slate-400">/ {event.maxTickets?.toLocaleString()}</span>
+            </h3>
+            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+              {soldPercent}%
+            </span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-4">
-            <span className="font-semibold text-sm uppercase tracking-wider">Hoàn tiền</span>
-            <span className="material-symbols-outlined text-red-500">currency_exchange</span>
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl p-2.5 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+              <span className="material-symbols-outlined text-lg">visibility</span>
+            </div>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Lượt xem trang</p>
           </div>
-          <div className="text-3xl font-bold text-slate-900 dark:text-white truncate">
-            {formatCurrency(transactions.filter(t => t.status === 'Hoàn tiền').reduce((sum, t) => sum + Math.abs(t.amount), 0))}
+          <div className="mt-4 flex items-baseline justify-between gap-2">
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+              {loading ? '...' : (trafficMetrics.pageViews || 0).toLocaleString()}
+            </h3>
+            {trafficMetrics.pageViews > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                {((trafficMetrics.completedCount / trafficMetrics.pageViews) * 100).toFixed(1)}%
+              </span>
+            )}
           </div>
-          <div className="text-slate-500 text-sm mt-2">
-            {transactions.filter(t => t.status === 'Hoàn tiền').length} vé đã hoàn
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl p-2.5 bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
+              <span className="material-symbols-outlined text-lg">currency_exchange</span>
+            </div>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Hoàn tiền</p>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+              {formatCurrency(transactions.filter(t => t.status === 'Hoàn tiền').reduce((sum, t) => sum + Math.abs(t.amount), 0))}
+            </h3>
           </div>
         </div>
       </div>

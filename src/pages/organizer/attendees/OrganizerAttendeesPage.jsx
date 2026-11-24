@@ -376,31 +376,36 @@ const OrganizerAttendeesPage = () => {
 
       {/* Dashboard Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        {stats.map((stat, index) => (
-          <Motion.div
-            key={index}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-            className="bg-surface-container-lowest p-6 rounded-lg shadow-sm border-none group hover:shadow-md transition-all duration-300"
-          >
-            <div className="flex items-center justify-between mb-4">
+        {stats.map((stat, index) => {
+          const hasMetric = stat.change && (stat.change.includes('%') || stat.change.includes('+') || stat.change.includes('-'));
+          return (
+            <Motion.div
+              key={index}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.1 }}
+              className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+            >
               <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-lg ${stat.bg} ${stat.text}`}>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: stat.icon === 'star' ? "'FILL' 1" : "'FILL' 0" }}>
+                <div className={`p-2.5 rounded-xl ${stat.bg} ${stat.text}`}>
+                  <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: stat.icon === 'star' ? "'FILL' 1" : "'FILL' 0" }}>
                     {stat.icon}
                   </span>
                 </div>
-                <p className="text-slate-600 text-md font-medium">{stat.label}</p>
+                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">{stat.label}</p>
               </div>
-              <span className={`text-xs font-bold px-2 py-1 rounded-full
-                ${stat.change.includes('+') || stat.change.includes('%') ? 'bg-green-50 text-green-600' : 'text-slate-400'}`}>
-                {stat.change}
-              </span>
-            </div>
-            <h3 className="text-2xl font-extrabold text-slate-900 mt-1">{stat.value}</h3>
-          </Motion.div>
-        ))}
+
+              <div className="mt-4 flex items-baseline justify-between gap-2">
+                <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">{stat.value}</h3>
+                {hasMetric ? (
+                  <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                    {stat.change}
+                  </span>
+                ) : null}
+              </div>
+            </Motion.div>
+          );
+        })}
       </div>
 
       {/* Search & Filters */}
