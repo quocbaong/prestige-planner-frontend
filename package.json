@@ -23,6 +23,7 @@
     "@payos/payos-checkout": "^1.0.8",
     "@react-oauth/google": "^0.13.5",
     "@tailwindcss/vite": "^4.2.1",
+    "@zxing/browser": "0.2.1",
     "axios": "^1.13.6",
     "chart.js": "^4.5.1",
     "dompurify": "^3.4.16",

@@ -17,6 +17,27 @@ const CONFLICT_MESSAGES = {
   ORDER_DEPENDENCY_UNAVAILABLE: 'Hệ thống đang bận, vui lòng thử lại.',
 };
 
+const isPlainObject = (value) => {
+  if (!value || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+};
+
+export const normalizeApiError = (error, correlationId = null) => {
+  const responseData = error?.response?.data;
+  const extraFields = isPlainObject(responseData) ? responseData : {};
+  const message = responseData?.message || responseData?.error || error?.message || 'Request failed';
+  return {
+    ...extraFields,
+    status: error?.response?.status || error?.status || 0,
+    code: responseData?.code || responseData?.errorCode || error?.code || 'REQUEST_FAILED',
+    message,
+    correlationId: correlationId || error?.correlationId || null,
+    details: responseData?.details || responseData,
+    error: message,
+  };
+};
+
 export const apiErrorMessage = (error, fallback) => {
   const code = error?.apiError?.code || error?.response?.data?.code;
   if (code && CONFLICT_MESSAGES[code]) return CONFLICT_MESSAGES[code];

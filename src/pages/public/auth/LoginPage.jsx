@@ -56,7 +56,7 @@ const LoginPage = () => {
       setError('');
       setIsSubmitting(true);
       try {
-        const loggedUser = await loginWithGoogle(token);
+        const loggedUser = await loginWithGoogle(token, undefined, rememberMe);
         toast.success('Đăng nhập bằng Google thành công!');
         handlePostLoginRedirect(loggedUser);
       } catch (err) {
@@ -84,7 +84,7 @@ const LoginPage = () => {
         setIsSubmitting(true);
         try {
           toast.loading('Đang đăng nhập bằng Google (Mock Dev Mode)...', { id: 'google-login' });
-          const loggedUser = await loginWithGoogle('mock-google:user.google@prestigeplanner.com:Nguyễn Văn Google');
+          const loggedUser = await loginWithGoogle('mock-google:user.google@prestigeplanner.com:Nguyễn Văn Google', undefined, rememberMe);
           toast.success('Đăng nhập Google (Dev) thành công!', { id: 'google-login' });
           handlePostLoginRedirect(loggedUser);
         } catch (err) {
