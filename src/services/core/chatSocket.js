@@ -184,6 +184,8 @@ const ensureSocket = (userId) => {
     'user:presence',
     'sync:required',
     'ai:status',
+    'ticket:checked-in',
+    'event:attendee-checked-in',
   ]) {
     socket.on(serverEvent, (payload) => {
       if (serverEvent === 'user:presence' && payload?.userId) {
@@ -245,7 +247,8 @@ export const chatSocket = {
   /**
    * Subscribe to a realtime event ('message:new', 'message:redacted', 'conversation:read',
    * 'conversation:updated', 'typing', 'user:presence', 'sync:required', 'ai:status',
-   * 'socket:connected', 'socket:disconnected').
+   * 'ticket:checked-in', 'event:attendee-checked-in', 'socket:connected',
+   * 'socket:disconnected').
    * Returns an unsubscribe function.
    */
   on: (event, handler) => {

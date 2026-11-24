@@ -17,7 +17,6 @@ import LandingFooter from '@/components/common/LandingFooter';
 import { bookingAvailability } from '@/lib/booking';
 import { eventPath, attendeeEventPath } from '@/lib/eventPath';
 import { apiErrorMessage } from '@/lib/errorMessages';
-import { QRCodeSVG } from 'qrcode.react';
 import SeatSelectionModal from './components/SeatSelectionModal';
 
 const categoryMap = {
@@ -1388,12 +1387,6 @@ const EventDetailPage = () => {
                         {activeRegistration.tickets && activeRegistration.tickets.map((t, idx) => (
                           <div key={t.id || idx} className="border-t border-dashed border-slate-200 pt-6 mt-6">
                             <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100 flex flex-col items-center">
-                              <QRCodeSVG
-                                value={t.qrCodeToken || t.ticketCode}
-                                title="Vé QR"
-                                marginSize={4}
-                                className="w-40 h-40 bg-white p-2 rounded-2xl shadow-sm mb-4"
-                              />
                               <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Mã vé</p>
                               <p className="text-indigo-600 font-extrabold text-lg mt-0.5">#{t.ticketCode}</p>
                               <span className="mt-3 px-3 py-1 bg-indigo-50 text-indigo-600 text-xs font-black rounded-lg uppercase">
@@ -1404,10 +1397,10 @@ const EventDetailPage = () => {
                         ))}
 
                         <button
-                          onClick={() => navigate('/attendee/tickets')}
+                          onClick={() => navigate('/attendee/tickets', { state: { selectedRegId: activeRegistration.id } })}
                           className="w-full bg-[#5c46e5] text-white py-4 rounded-2xl font-black text-base hover:bg-[#4d38da] transition mt-6"
                         >
-                          Đi đến Vé của tôi
+                          Xem QR vào cổng
                         </button>
                       </Motion.div>
                     )}

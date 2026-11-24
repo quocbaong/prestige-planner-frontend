@@ -1,9 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Sun, QrCode, ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Video, Laptop, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Sun, QrCode, ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Video, Laptop, RefreshCw, WifiOff, Send, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/stores/useAuth';
 import { registrationService } from '@/services/attendee/registrationService';
+import { ticketService, isEventOnline } from '@/services/attendee/ticketService';
+import { chatSocket } from '@/services/core/chatSocket';
+import {
+  nextRefreshDelayMs,
+  mapQrError,
+  formatCheckedIn,
+  getSecondsRemaining,
+} from '@/lib/checkin/dynamicQr';
 
 /* categoryMap is retained in the UI data contract for future ticket detail rendering. */
 const categoryMap = {
@@ -29,21 +37,55 @@ const AttendeeQRPage = () => {
   const [loading, setLoading] = useState(true);
   const [, setError] = useState('');
   const [isHighContrast, setIsHighContrast] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(30);
-  const [timeStep, setTimeStep] = useState(Math.floor(Date.now() / 30000));
+  const [isNetworkOnline, setIsNetworkOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [qrState, setQrState] = useState({
+    status: 'idle',
+    payload: '',
+    ttlSeconds: 0,
+    expiresAt: null,
+    checkedInAt: null,
+  });
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [refreshNonce, setRefreshNonce] = useState(0);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setTimeStep(Math.floor(Date.now() / 30000));
-          return 30;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
+    const handleOnline = () => setIsNetworkOnline(true);
+    const handleOffline = () => setIsNetworkOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const release = chatSocket.acquire(user.id);
+    const unsub = chatSocket.on('ticket:checked-in', (payload) => {
+      if (!payload?.ticketId) return;
+      const targetId = String(payload.ticketId);
+      const checkedInAt = payload.checkedInAt || new Date().toISOString();
+      const applyCheckedIn = (reg) => ({
+        ...reg,
+        tickets: Array.isArray(reg.tickets)
+          ? reg.tickets.map((t) =>
+              String(t.id) === targetId
+                ? { ...t, status: 'USED', checkedInAt }
+                : t
+            )
+          : reg.tickets,
+      });
+      setRegistrations((prev) => prev.map(applyCheckedIn));
+      setSelectedReg((prev) => (prev ? applyCheckedIn(prev) : prev));
+    });
+    return () => {
+      unsub();
+      release();
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     const fetchRegistrations = async () => {
@@ -78,6 +120,181 @@ const AttendeeQRPage = () => {
     };
     fetchRegistrations();
   }, [location.state]);
+
+  const activeRegForHook = selectedReg || registrations[0] || null;
+  const ticketsForHook = activeRegForHook?.tickets || [];
+  const currentTicketForHook = ticketsForHook[activeTicketIdx] || ticketsForHook[0] || null;
+  const isOnlineEventForHook = isEventOnline(activeRegForHook);
+  const currentTicketId = currentTicketForHook?.id || null;
+  const currentTicketStatus = currentTicketForHook?.status || '';
+  const currentTicketCheckedInAt = currentTicketForHook?.checkedInAt || null;
+
+  const markTicketUsedLocally = useCallback((ticketId, checkedInAt) => {
+    const targetId = String(ticketId);
+    const stamp = checkedInAt || new Date().toISOString();
+    const applyUsed = (reg) => ({
+      ...reg,
+      tickets: Array.isArray(reg.tickets)
+        ? reg.tickets.map((t) =>
+            String(t.id) === targetId ? { ...t, status: 'USED', checkedInAt: stamp } : t
+          )
+        : reg.tickets,
+    });
+    setRegistrations((prev) => prev.map(applyUsed));
+    setSelectedReg((prev) => (prev ? applyUsed(prev) : prev));
+  }, []);
+
+  useEffect(() => {
+    if (!currentTicketId || isOnlineEventForHook) {
+      setQrState({
+        status: 'idle',
+        payload: '',
+        ttlSeconds: 0,
+        expiresAt: null,
+        checkedInAt: null,
+      });
+      return undefined;
+    }
+
+    if (currentTicketStatus === 'USED') {
+      setQrState({
+        status: 'checked_in',
+        payload: '',
+        ttlSeconds: 0,
+        expiresAt: null,
+        checkedInAt: currentTicketCheckedInAt,
+      });
+      return undefined;
+    }
+
+    if (currentTicketStatus && currentTicketStatus !== 'ACTIVE') {
+      setQrState({
+        status: 'invalid',
+        payload: '',
+        ttlSeconds: 0,
+        expiresAt: null,
+        checkedInAt: null,
+      });
+      return undefined;
+    }
+
+    if (!isNetworkOnline) {
+      setQrState({
+        status: 'network_error',
+        payload: '',
+        ttlSeconds: 0,
+        expiresAt: null,
+        checkedInAt: null,
+      });
+      return undefined;
+    }
+
+    let cancelled = false;
+    let refreshTimer = null;
+
+    const fetchDynamicQr = async () => {
+      setQrState((prev) =>
+        prev.status === 'ready' && prev.payload
+          ? prev
+          : {
+              status: 'loading',
+              payload: '',
+              ttlSeconds: 0,
+              expiresAt: null,
+              checkedInAt: null,
+            }
+      );
+
+      try {
+        const res = await ticketService.getDynamicQr(currentTicketId);
+        if (cancelled) return;
+        const data = res?.data || {};
+        setQrState({
+          status: 'ready',
+          payload: data.payload || '',
+          ttlSeconds: Number(data.ttlSeconds) || 0,
+          expiresAt: data.expiresAt || null,
+          checkedInAt: null,
+        });
+        setSecondsLeft(getSecondsRemaining(data.expiresAt));
+        const delayMs = nextRefreshDelayMs(data);
+        refreshTimer = setTimeout(fetchDynamicQr, delayMs);
+      } catch (err) {
+        if (cancelled) return;
+        const mapped = mapQrError(err);
+        if (mapped.kind === 'CHECKED_IN') {
+          markTicketUsedLocally(currentTicketId, mapped.checkedInAt);
+          setQrState({
+            status: 'checked_in',
+            payload: '',
+            ttlSeconds: 0,
+            expiresAt: null,
+            checkedInAt: mapped.checkedInAt || currentTicketCheckedInAt || null,
+          });
+        } else if (mapped.kind === 'TRANSFERRED') {
+          setQrState({
+            status: 'transferred',
+            payload: '',
+            ttlSeconds: 0,
+            expiresAt: null,
+            checkedInAt: null,
+          });
+        } else if (mapped.kind === 'FORBIDDEN') {
+          setQrState({
+            status: 'forbidden',
+            payload: '',
+            ttlSeconds: 0,
+            expiresAt: null,
+            checkedInAt: null,
+          });
+        } else if (mapped.kind === 'NETWORK') {
+          setQrState({
+            status: 'network_error',
+            payload: '',
+            ttlSeconds: 0,
+            expiresAt: null,
+            checkedInAt: null,
+          });
+        } else {
+          setQrState({
+            status: 'invalid',
+            payload: '',
+            ttlSeconds: 0,
+            expiresAt: null,
+            checkedInAt: null,
+          });
+        }
+      }
+    };
+
+    fetchDynamicQr();
+
+    return () => {
+      cancelled = true;
+      if (refreshTimer) clearTimeout(refreshTimer);
+    };
+  }, [
+    currentTicketId,
+    currentTicketStatus,
+    currentTicketCheckedInAt,
+    isOnlineEventForHook,
+    isNetworkOnline,
+    refreshNonce,
+    markTicketUsedLocally,
+  ]);
+
+  useEffect(() => {
+    if (qrState.status !== 'ready' || !qrState.expiresAt) {
+      setSecondsLeft(0);
+      return undefined;
+    }
+    const update = () => {
+      setSecondsLeft(getSecondsRemaining(qrState.expiresAt));
+    };
+    update();
+    const interval = setInterval(update, 1000);
+    return () => clearInterval(interval);
+  }, [qrState.status, qrState.expiresAt]);
 
   if (loading) {
     return (
@@ -124,16 +341,8 @@ const AttendeeQRPage = () => {
     });
   };
 
-  const getDynamicQrValue = (ticketCode, step) => {
-    if (!ticketCode) return '';
-    const hash = ((step * 9301 + 49297) % 233280).toString(16);
-    return `TOTP_${ticketCode}_STEP_${step}_HASH_${hash}`;
-  };
-
-  const qrDataValue = currentTicket?.ticketCode
-    ? getDynamicQrValue(currentTicket.ticketCode, timeStep)
-    : (currentTicket?.qrCodeToken || '');
-  const progressPercent = Math.max(0, Math.min(100, (secondsLeft / 30) * 100));
+  const progressBase = Math.max(1, qrState.ttlSeconds || secondsLeft || 1);
+  const progressPercent = Math.max(0, Math.min(100, (secondsLeft / progressBase) * 100));
 
   return (
     <div className={`transition-colors duration-300 ${isHighContrast ? 'bg-white' : 'bg-[#fbfcff]'} min-h-screen pb-20`}>
@@ -179,7 +388,7 @@ const AttendeeQRPage = () => {
         </div>
 
         {/* Outer QR Code container / Online Virtual Venue */}
-        {Boolean(
+        {(
           activeReg.isOnline ||
           activeReg.onlinePlatform ||
           (activeReg.eventVenue && (
@@ -259,39 +468,102 @@ const AttendeeQRPage = () => {
 
               {/* QR Card Frame */}
               <div className="w-[320px] min-h-[340px] bg-white rounded-[36px] shadow-[0_15px_40px_rgba(0,0,0,0.04)] border border-slate-200/80 flex flex-col items-center justify-center p-6 sm:p-7 transition-transform duration-300 hover:scale-[1.01] relative overflow-hidden">
-                {/* QR Image */}
-                <div className="w-44 h-44 sm:w-48 sm:h-48 relative flex items-center justify-center">
-                  <QRCodeSVG
-                    value={qrDataValue}
-                    title="Check-in QR Code"
-                    marginSize={4}
-                    className="w-full h-full object-contain"
-                  />
-
-                  {/* Dynamic scan line overlay */}
-                  <div className="absolute left-0 right-0 h-0.5 bg-indigo-500/30 animate-pulse pointer-events-none"></div>
-                </div>
-
-                {/* 30s Countdown timer row */}
-                <div className="w-full mt-3 space-y-1">
-                  <div className="flex items-center justify-between text-[11px] px-1 font-bold">
-                    <span className="text-slate-500 flex items-center gap-1.5">
-                      <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
-                      <span>Mã QR đổi sau:</span>
+                {currentTicket?.status === 'USED' || qrState.status === 'checked_in' ? (
+                  <div className="flex flex-col items-center justify-center text-center py-6 space-y-3">
+                    <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center">
+                      <CheckCircle2 className="w-9 h-9" />
+                    </div>
+                    <span className="px-3.5 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-black tracking-wide shadow-sm">
+                      {formatCheckedIn(qrState.checkedInAt || currentTicket?.checkedInAt)}
                     </span>
-                    <span className={`font-mono font-black ${secondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
-                      {secondsLeft}s
+                    <p className="text-[11px] font-semibold text-slate-500 max-w-[220px]">
+                      Vé này đã được soát tại cổng và không còn hiệu lực quét lại.
+                    </p>
+                  </div>
+                ) : qrState.status === 'transferred' ? (
+                  <div className="flex flex-col items-center justify-center text-center py-6 space-y-2.5">
+                    <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-200 flex items-center justify-center">
+                      <Send className="w-7 h-7" />
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-black">
+                      Đã chuyển cho {currentTicket?.holderEmail || 'người nhận'}
                     </span>
+                    <p className="text-[11px] text-slate-500 max-w-[220px]">
+                      Mã QR chỉ hiển thị cho người nhận vé qua liên kết trong email.
+                    </p>
                   </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-1000 rounded-full ${
-                        secondsLeft <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-indigo-500 to-purple-600'
-                      }`}
-                      style={{ width: `${progressPercent}%` }}
-                    />
+                ) : !isNetworkOnline || qrState.status === 'network_error' ? (
+                  <div className="flex flex-col items-center justify-center text-center py-6 space-y-3">
+                    <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center">
+                      <WifiOff className="w-7 h-7" />
+                    </div>
+                    <p className="text-xs font-black text-slate-800">
+                      Cần kết nối mạng để hiển thị mã QR
+                    </p>
+                    <p className="text-[11px] text-slate-500 max-w-[220px]">
+                      Mã QR động được cấp trực tiếp từ máy chủ để chống gian lận.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setRefreshNonce((n) => n + 1)}
+                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition cursor-pointer"
+                    >
+                      Thử lại
+                    </button>
                   </div>
-                </div>
+                ) : qrState.status === 'forbidden' || qrState.status === 'invalid' ? (
+                  <div className="flex flex-col items-center justify-center text-center py-6 space-y-2.5">
+                    <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center">
+                      <AlertCircle className="w-7 h-7" />
+                    </div>
+                    <p className="text-xs font-black text-rose-700">
+                      {qrState.status === 'forbidden'
+                        ? 'Bạn không có quyền hiển thị mã QR của vé này'
+                        : 'Vé không còn hiệu lực để check-in'}
+                    </p>
+                  </div>
+                ) : qrState.status === 'ready' && qrState.payload ? (
+                  <>
+                    {/* QR Image */}
+                    <div className="w-44 h-44 sm:w-48 sm:h-48 relative flex items-center justify-center">
+                      <QRCodeSVG
+                        value={qrState.payload}
+                        title="Check-in QR Code"
+                        marginSize={4}
+                        className="w-full h-full object-contain"
+                      />
+
+                      {/* Dynamic scan line overlay */}
+                      <div className="absolute left-0 right-0 h-0.5 bg-indigo-500/30 animate-pulse pointer-events-none"></div>
+                    </div>
+
+                    {/* Dynamic countdown timer row */}
+                    <div className="w-full mt-3 space-y-1">
+                      <div className="flex items-center justify-between text-[11px] px-1 font-bold">
+                        <span className="text-slate-500 flex items-center gap-1.5">
+                          <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
+                          <span>Mã QR đổi sau:</span>
+                        </span>
+                        <span className={`font-mono font-black ${secondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
+                          {secondsLeft}s
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-1000 rounded-full ${
+                            secondsLeft <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-indigo-500 to-purple-600'
+                          }`}
+                          style={{ width: `${progressPercent}%` }}
+                        />
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-10 gap-3">
+                    <div className="w-10 h-10 border-4 border-indigo-500/20 border-t-indigo-600 rounded-full animate-spin"></div>
+                    <p className="text-[11px] font-bold text-slate-400">Đang lấy mã QR động...</p>
+                  </div>
+                )}
 
                 {/* Ticket code readout */}
                 <p className="mt-2 text-sm font-black text-indigo-700 tracking-tight font-mono select-all">
@@ -301,8 +573,18 @@ const AttendeeQRPage = () => {
                   <span className="px-2 py-0.5 bg-indigo-50 border border-indigo-100 text-indigo-700 text-[10px] font-black rounded-md uppercase tracking-wider">
                     {currentTicket?.ticketTypeName || 'Vé'}
                   </span>
-                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-md uppercase tracking-wider">
-                    Hợp lệ
+                  <span className={`px-2 py-0.5 border text-[10px] font-bold rounded-md uppercase tracking-wider ${
+                    currentTicket?.status === 'USED' || qrState.status === 'checked_in'
+                      ? 'bg-slate-100 text-slate-700 border-slate-200'
+                      : qrState.status === 'transferred'
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-100'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                  }`}>
+                    {currentTicket?.status === 'USED' || qrState.status === 'checked_in'
+                      ? 'Đã check-in'
+                      : qrState.status === 'transferred'
+                      ? 'Đã chuyển'
+                      : 'Hợp lệ'}
                   </span>
                 </div>
               </div>

@@ -22,6 +22,12 @@ export const isEventOnline = (reg) => {
 };
 
 export const ticketService = {
+  getDynamicQr: (ticketId) => api.get(`/tickets/${encodeURIComponent(ticketId)}/dynamic-qr`),
+  getGuestQr: (t) =>
+    api.get('/tickets/guest-qr', {
+      params: { t },
+      skipAuthRefresh: true,
+    }),
   transferTicket: (ticketCode, data) => api.post(`/tickets/${ticketCode}/transfer`, data),
   revokeTransfer: (ticketCode, data) => api.post(`/tickets/${ticketCode}/revoke-transfer`, data || {}),
   getGuestStatus: (ticketCode, email) =>
