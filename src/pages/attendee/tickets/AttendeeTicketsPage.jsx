@@ -397,19 +397,19 @@ const renderTicketQrDisplay = (
   const progressPercent = Math.max(0, Math.min(100, (dynamicSecondsLeft / 30) * 100));
 
   return (
-    <div className={`flex flex-col items-center shrink-0 ${isSingle ? 'w-full max-w-[280px]' : ''}`}>
+    <div className={`flex flex-col items-center shrink-0 ${isSingle ? 'w-full max-w-[250px]' : ''}`}>
       <div className="relative flex items-center justify-center shrink-0">
-        <div className={`bg-white ${isSingle ? 'p-4 rounded-3xl shadow-lg shadow-indigo-100/50 border border-slate-100' : 'p-2 rounded-2xl border border-slate-200/80 shadow-2xs shrink-0'} flex items-center justify-center transition relative overflow-hidden ${isUsed ? 'opacity-30 grayscale filter' : ''}`}>
+        <div className={`bg-white ${isSingle ? 'p-2.5 rounded-2xl shadow-md shadow-indigo-100/50 border border-slate-100' : 'p-2 rounded-2xl border border-slate-200/80 shadow-2xs shrink-0'} flex items-center justify-center transition relative overflow-hidden ${isUsed ? 'opacity-30 grayscale filter' : ''}`}>
           <QRCodeSVG
             value={qrValue}
             title="Check-in Dynamic QR Code"
             marginSize={1}
-            className={`${isSingle ? 'w-44 h-44 sm:w-52 sm:h-52' : 'w-16 h-16 sm:w-18 sm:h-18'} object-contain`}
+            className={`${isSingle ? 'w-32 h-32 sm:w-36 sm:h-36' : 'w-16 h-16 sm:w-18 sm:h-18'} object-contain`}
           />
 
           {/* Animated live scanline effect to prove live dynamic screen */}
           {isSingle && !isUsed && (
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-indigo-500/10 to-transparent pointer-events-none rounded-3xl animate-pulse" />
+            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-indigo-500/10 to-transparent pointer-events-none rounded-2xl animate-pulse" />
           )}
         </div>
         {isUsed && (
@@ -422,10 +422,10 @@ const renderTicketQrDisplay = (
       </div>
 
       {isSingle && !isUsed && (
-        <div className="w-full mt-3 space-y-1.5">
+        <div className="w-full mt-2 space-y-1">
           {/* 30s Countdown timer row */}
           <div className="flex items-center justify-between text-[11px] px-1 font-bold">
-            <span className="text-slate-500 flex items-center gap-1.5">
+            <span className="text-slate-400 flex items-center gap-1 text-[10.5px]">
               <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
               <span>Mã QR đổi sau:</span>
             </span>
@@ -435,7 +435,7 @@ const renderTicketQrDisplay = (
           </div>
 
           {/* Progress bar (30s) */}
-          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
             <div
               className={`h-full transition-all duration-1000 rounded-full ${
                 dynamicSecondsLeft <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-indigo-500 to-purple-600'
@@ -443,25 +443,6 @@ const renderTicketQrDisplay = (
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-
-          <p className="text-[10px] text-slate-400 font-bold text-center mt-2 flex items-center justify-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Xuất trình mã QR tại cổng để vào cửa</span>
-          </p>
-        </div>
-      )}
-
-      {/* Transfer button for tickets */}
-      {!isUsed && isSingle && onOpenTransfer && (
-        <div className="w-full max-w-[220px] mt-2.5">
-          <button
-            type="button"
-            onClick={onOpenTransfer}
-            className="w-full py-2 px-3 bg-white hover:bg-indigo-50/80 border border-indigo-200 text-indigo-600 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-95"
-          >
-            <Send className="w-3 h-3" />
-            <span>Chuyển vé này cho bạn bè</span>
-          </button>
         </div>
       )}
     </div>
@@ -1106,20 +1087,26 @@ const AttendeeTicketsPage = () => {
                 ticketViewMode === 'single' ? (
                   (() => {
                     const currentTicket = activeReg.tickets[activeTicketIndex] || activeReg.tickets[0];
+                    const companion = assignmentsMap[activeTicketIndex];
+                    const currentBuyerEmail = getEffectiveBuyerEmail(user, activeReg);
+                    const isAssigned = Boolean(companion && companion.email && companion.email.toLowerCase().trim() !== currentBuyerEmail);
+                    const isTicketUsed = currentTicket.status === 'USED';
+                    const isOnline = isEventOnline(activeReg);
+
                     return (
-                      <div className="flex-1 flex flex-col items-center justify-between p-6 bg-gradient-to-b from-slate-50/80 to-indigo-50/20 rounded-3xl border border-slate-200/70 shadow-sm min-h-0">
+                      <div className="w-full flex flex-col items-center p-4 sm:p-5 bg-gradient-to-b from-slate-50/80 to-indigo-50/20 rounded-3xl border border-slate-200/70 shadow-sm shrink-0 my-auto">
                         {/* QR Code container */}
                         {renderTicketQrDisplay(
                           currentTicket,
                           true,
-                          assignmentsMap[activeTicketIndex],
+                          companion,
                           () => handleRevoke(activeTicketIndex),
                           () => handleOpenTransferModal(activeTicketIndex),
-                          () => handleCopyMagicLink(currentTicket, assignmentsMap[activeTicketIndex], activeTicketIndex),
+                          () => handleCopyMagicLink(currentTicket, companion, activeTicketIndex),
                           copiedIndex === activeTicketIndex,
                           activeTicketIndex,
-                          getEffectiveBuyerEmail(user, activeReg),
-                          isEventOnline(activeReg),
+                          currentBuyerEmail,
+                          isOnline,
                           () => navigate(`/events/${activeReg.eventId}/room`),
                           activeReg.onlinePlatform,
                           dynamicSecondsLeft,
@@ -1127,11 +1114,13 @@ const AttendeeTicketsPage = () => {
                         )}
 
                         {/* Ticket Details */}
-                        <div className="text-center space-y-1.5 my-2">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">
-                            Mã vé {activeReg.tickets.length > 1 ? `(${activeTicketIndex + 1}/${activeReg.tickets.length})` : ''}
-                          </span>
-                          <p className="text-2xl font-black text-indigo-700 tracking-tight font-mono">
+                        <div className="text-center space-y-1 my-1.5">
+                          {activeReg.tickets.length > 1 && (
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
+                              Vé {activeTicketIndex + 1}/{activeReg.tickets.length}
+                            </span>
+                          )}
+                          <p className="text-xl sm:text-2xl font-black text-indigo-700 tracking-tight font-mono select-all">
                             #{currentTicket.ticketCode}
                           </p>
 
@@ -1140,19 +1129,28 @@ const AttendeeTicketsPage = () => {
                               {currentTicket.ticketTypeName}
                             </span>
                             {getTicketStatusBadge(currentTicket.status)}
-                            {isEventOnline(activeReg) ? (
+                            {isOnline && (
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-sky-100 text-sky-800 text-[10px] font-black rounded-lg uppercase tracking-wider">
                                 <Video className="w-3 h-3 text-sky-600" />
                                 <span>Online</span>
                               </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-600 text-[10px] font-bold rounded-lg uppercase tracking-wider">
-                                <RefreshCw className="w-2.5 h-2.5 text-indigo-600" />
-                                <span>QR Động 30s</span>
-                              </span>
                             )}
                           </div>
                         </div>
+
+                        {/* Transfer button for single offline ticket */}
+                        {!isTicketUsed && !isAssigned && !isOnline && (
+                          <div className="w-full max-w-[210px] mt-1 mb-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenTransferModal(activeTicketIndex)}
+                              className="w-full py-1.5 px-3 bg-white hover:bg-indigo-50/80 border border-indigo-200 text-indigo-600 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer active:scale-95"
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>Chuyển vé cho bạn bè</span>
+                            </button>
+                          </div>
+                        )}
 
                         {/* Navigation controls if multiple tickets */}
                         {activeReg.tickets.length > 1 && (
