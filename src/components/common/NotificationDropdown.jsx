@@ -16,7 +16,9 @@ import {
   ShieldCheck,
   ShieldAlert,
   X,
-  ArrowRight
+  ArrowRight,
+  Video,
+  Laptop
 } from 'lucide-react';
 
 const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) => {
@@ -123,7 +125,10 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
     }
   };
 
-  const getIcon = (type) => {
+  const getIcon = (type, notif) => {
+    if (notif?.isOnline || notif?.actionLabel === 'VÀO PHÒNG CHỜ') {
+      return <Video className="w-4 h-4 text-sky-600" />;
+    }
     switch(type) {
       case 'location': return <MapPin className="w-4 h-4 text-indigo-600" />;
       case 'reminder': return <Clock className="w-4 h-4 text-purple-600" />;
@@ -138,7 +143,10 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
     }
   };
 
-  const getBgColor = (type) => {
+  const getBgColor = (type, notif) => {
+    if (notif?.isOnline || notif?.actionLabel === 'VÀO PHÒNG CHỜ') {
+      return 'bg-sky-50';
+    }
     switch(type) {
       case 'location': return 'bg-indigo-50';
       case 'reminder': return 'bg-purple-50';
@@ -239,14 +247,21 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
                   <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
                 )}
 
-                <div className={`w-10 h-10 ${getBgColor(notif.type)} rounded-2xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110`}>
-                    {getIcon(notif.type)}
+                <div className={`w-10 h-10 ${getBgColor(notif.type, notif)} rounded-2xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110`}>
+                    {getIcon(notif.type, notif)}
                 </div>
 
                 <div className="flex-1">
-                  <div className="flex items-center justify-between mb-1">
-                    <h4 className="text-[13px] font-black text-slate-800 group-hover:text-primary transition-colors line-clamp-1">{notif.title}</h4>
-                    <span className="text-[10px] text-slate-400 font-bold">{notif.time}</span>
+                  <div className="flex items-center justify-between mb-1 gap-2">
+                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                      <h4 className="text-[13px] font-black text-slate-800 group-hover:text-primary transition-colors truncate">{notif.title}</h4>
+                      {notif.isOnline && (
+                        <span className="shrink-0 text-[9px] font-black uppercase tracking-wider text-sky-700 bg-sky-100/90 px-1.5 py-0.5 rounded">
+                          Trực tuyến
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-bold shrink-0">{notif.time}</span>
                   </div>
                   <p className="text-[11px] text-slate-500 font-medium leading-relaxed line-clamp-2">
                     {notif.description || notif.subtitle}
@@ -288,8 +303,8 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
             {/* Header: Icon + Status tag on left, Close button on right */}
             <div className="flex items-center justify-between pb-0.5">
               <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 ${getBgColor(selectedNotif.type)} rounded-xl flex items-center justify-center shrink-0 shadow-2xs`}>
-                  {getIcon(selectedNotif.type)}
+                <div className={`w-10 h-10 ${getBgColor(selectedNotif.type, selectedNotif)} rounded-xl flex items-center justify-center shrink-0 shadow-2xs`}>
+                  {getIcon(selectedNotif.type, selectedNotif)}
                 </div>
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
@@ -298,6 +313,12 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
                     }`}>
                       {selectedNotif.isNew ? 'Mới' : 'Đã xem'}
                     </span>
+                    {selectedNotif.isOnline && (
+                      <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/80 flex items-center gap-1">
+                        <Video className="w-2.5 h-2.5" />
+                        Trực tuyến
+                      </span>
+                    )}
                     <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1">
                       <Clock className="w-3 h-3" />
                       {selectedNotif.time}
@@ -346,16 +367,30 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
                       navigate('/vendor/services');
                     } else if (selectedNotif.actionLabel === 'KIỂM DUYỆT') {
                       navigate('/admin/services');
-                    } else if (selectedNotif.actionLabel === 'CHI TIẾT VÉ' || selectedNotif.actionLabel === 'VÀO PHÒNG CHỜ') {
+                    } else if (selectedNotif.actionLabel === 'VÀO PHÒNG CHỜ') {
+                      const eventId = selectedNotif.eventId || selectedNotif.data?.eventId;
+                      if (eventId) {
+                        navigate(`/events/${eventId}/room`);
+                      } else {
+                        navigate('/attendee/tickets');
+                      }
+                    } else if (selectedNotif.actionLabel === 'CHI TIẾT VÉ') {
                       navigate('/attendee/tickets');
                     } else if (selectedNotif.actionLabel === 'XEM PHẢN HỒI') {
                       navigate('/support');
                     }
                   }}
-                  className="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl shadow-md shadow-indigo-200 transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+                  className={`flex-1 py-2.5 px-4 ${
+                    selectedNotif.actionLabel === 'VÀO PHÒNG CHỜ'
+                      ? 'bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white shadow-indigo-200'
+                      : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-200'
+                  } font-black text-xs rounded-xl shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer`}
                 >
+                  {selectedNotif.actionLabel === 'VÀO PHÒNG CHỜ' ? (
+                    <Video className="w-3.5 h-3.5" />
+                  ) : null}
                   <span>
-                    {selectedNotif.actionLabel === 'CHI TIẾT VÉ' ? 'Xem vé ngay' : selectedNotif.actionLabel === 'VÀO PHÒNG CHỜ' ? 'Vào phòng chờ' : selectedNotif.actionLabel}
+                    {selectedNotif.actionLabel === 'CHI TIẾT VÉ' ? 'Xem vé ngay' : selectedNotif.actionLabel === 'VÀO PHÒNG CHỜ' ? 'Vào phòng chờ sự kiện' : selectedNotif.actionLabel}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
