@@ -812,77 +812,84 @@ const VendorServicesPage = () => {
                   );
                 })()}
 
-                {/* Thống kê đơn hàng */}
-                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-                  <span>Lượt đặt: <strong className="text-slate-800">{service.bookingsCount}</strong></span>
-                  <span>Doanh thu: <strong className="text-emerald-600">{(service.revenue || 0).toLocaleString('vi-VN')} đ</strong></span>
-                </div>
+                {/* Thống kê đơn hàng & Phản hồi Admin */}
+                <div className="mt-auto pt-3">
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                    <span>Lượt đặt: <strong className="text-slate-800">{service.bookingsCount}</strong></span>
+                    <span>Doanh thu: <strong className="text-emerald-600">{(service.revenue || 0).toLocaleString('vi-VN')} đ</strong></span>
+                  </div>
 
-                {/* Admin Feedback Notice */}
-                {service.revisionReason && (
-                  <div className="mt-3 rounded-xl bg-orange-50 border border-orange-200 p-2.5 text-xs text-orange-800 flex items-start gap-1.5">
-                    <AlertCircle className="h-4 w-4 shrink-0 text-orange-600 mt-0.5" />
-                    <span><strong>Yêu cầu từ Admin:</strong> {service.revisionReason}</span>
-                  </div>
-                )}
-                {service.rejectionReason && (
-                  <div className="mt-3 rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-800 flex items-start gap-1.5">
-                    <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
-                    <span><strong>Lý do từ chối:</strong> {service.rejectionReason}</span>
-                  </div>
-                )}
-                {service.adminNote && service.status === 'ACTIVE' && (
-                  <div className="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 p-2 text-xs text-emerald-800 flex items-center gap-1.5">
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <span className="truncate"><strong>Admin duyệt:</strong> {service.adminNote}</span>
-                  </div>
-                )}
+                  {/* Admin Feedback Notice */}
+                  {service.revisionReason && (
+                    <div className="mt-2.5 rounded-xl bg-orange-50 border border-orange-200 p-2 text-xs text-orange-800 flex items-start gap-1.5">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 text-orange-600 mt-0.5" />
+                      <span className="line-clamp-2"><strong>Yêu cầu từ Admin:</strong> {service.revisionReason}</span>
+                    </div>
+                  )}
+                  {service.rejectionReason && (
+                    <div className="mt-2.5 rounded-xl bg-rose-50 border border-rose-200 p-2 text-xs text-rose-800 flex items-start gap-1.5">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600 mt-0.5" />
+                      <span className="line-clamp-2"><strong>Lý do từ chối:</strong> {service.rejectionReason}</span>
+                    </div>
+                  )}
+                  {service.adminNote && service.status === 'ACTIVE' && (
+                    <div className="mt-2.5 rounded-xl bg-emerald-50 border border-emerald-200 p-2 text-xs text-emerald-800 flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <span className="truncate"><strong>Admin duyệt:</strong> {service.adminNote}</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="flex flex-col gap-2.5 border-t border-slate-100 bg-slate-50/70 p-4">
-                {service.status === 'DRAFT' && (
+              <div className="border-t border-slate-100 bg-slate-50/70 p-3 sm:p-3.5">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <button
                     type="button"
-                    onClick={(e) => handleSendToAdmin(service, e)}
-                    className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md shadow-indigo-600/20 transition active:scale-95"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    Gửi duyệt lên Sàn
-                  </button>
-                )}
-
-                {service.status === 'REVISION' && (
-                  <button
-                    type="button"
-                    onClick={(e) => handleSendToAdmin(service, e)}
-                    className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black shadow-md shadow-orange-600/20 transition active:scale-95"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    Gửi Admin duyệt lại
-                  </button>
-                )}
-
-                <div className="flex items-center gap-2">
-                  <button
                     onClick={() => setSelectedDetailService(service)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
+                    className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 px-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer shadow-2xs"
                   >
-                    <Eye className="h-3.5 w-3.5" />
-                    Xem chi tiết
+                    <Eye className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Xem chi tiết</span>
                   </button>
 
+                  {service.status === 'DRAFT' && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleSendToAdmin(service, e)}
+                      className="inline-flex items-center justify-center gap-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm shadow-indigo-600/20 transition active:scale-95 cursor-pointer shrink-0"
+                      title="Gửi hồ sơ lên Sàn để Admin kiểm duyệt"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Gửi duyệt</span>
+                    </button>
+                  )}
+
+                  {service.status === 'REVISION' && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleSendToAdmin(service, e)}
+                      className="inline-flex items-center justify-center gap-1 py-2 px-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-sm shadow-orange-600/20 transition active:scale-95 cursor-pointer shrink-0"
+                      title="Gửi lại hồ sơ đã bổ sung cho Admin"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Duyệt lại</span>
+                    </button>
+                  )}
+
                   <button
+                    type="button"
                     onClick={() => setEditingService({ ...service })}
-                    className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-100 hover:text-primary"
+                    className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-100 hover:text-primary cursor-pointer shadow-2xs shrink-0"
                     title="Chỉnh sửa dịch vụ"
                   >
                     <Edit3 className="h-4 w-4" />
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => handleToggleStatus(service.id)}
-                    className={`rounded-xl border p-2 transition ${
+                    className={`rounded-xl border p-2 transition cursor-pointer shadow-2xs shrink-0 ${
                       isPaused
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
                         : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-amber-600'
@@ -893,8 +900,9 @@ const VendorServicesPage = () => {
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => handleDeleteService(service.id)}
-                    className="rounded-xl border border-slate-200 bg-white p-2 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                    className="rounded-xl border border-slate-200 bg-white p-2 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 cursor-pointer shadow-2xs shrink-0"
                     title="Xóa dịch vụ"
                   >
                     <Trash2 className="h-4 w-4" />
