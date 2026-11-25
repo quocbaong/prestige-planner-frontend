@@ -1816,67 +1816,70 @@ const OrganizerServicesPage = () => {
                 </div>
 
                 {/* Ràng buộc chuẩn bị trước giờ G & Cam kết bàn giao mặt bằng */}
-                <div className="space-y-3 p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="space-y-3 p-4 rounded-[16px] bg-amber-50/60 border border-amber-200/90">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Clock className="h-4 w-4 text-amber-600 shrink-0" />
-                      <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        Ràng buộc chuẩn bị trước giờ G & Bàn giao mặt bằng
+                      <div className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-amber-100 text-amber-600 shrink-0">
+                        <Clock className="h-3.5 w-3.5" />
+                      </div>
+                      <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                        Chuẩn bị trước giờ G & Bàn giao mặt bằng
                       </span>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200/80 shrink-0">
                       Cần: {hireModalService.leadTime || '2 giờ trước sự kiện'}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    <div className="p-2.5 rounded-xl bg-white border border-amber-100">
-                      <span className="text-slate-500 block text-[11px]">Giờ sự kiện bắt đầu:</span>
-                      <strong className="text-slate-800 font-bold">
-                        {hireForm.isAllDay ? '08:00' : (hireForm.startTime || '08:00')}, {hireForm.executionDate || todayStr}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="px-3.5 py-2.5 rounded-[12px] bg-white border border-amber-200/60 shadow-2xs">
+                      <span className="text-slate-500 block text-[11px] mb-0.5">Giờ sự kiện bắt đầu</span>
+                      <strong className="text-slate-900 font-bold text-[13px]">
+                        {hireForm.isAllDay ? '08:00' : (hireForm.startTime || '08:00')}, ngày{' '}
+                        {(hireForm.executionDate || todayStr).split('-').reverse().join('/')}
                       </strong>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-white border border-amber-100">
-                      <span className="text-slate-500 block text-[11px]">Bàn giao mặt bằng / Setup từ:</span>
-                      <strong className="text-indigo-600 font-bold">
+                    <div className="px-3.5 py-2.5 rounded-[12px] bg-white border border-indigo-200/70 shadow-2xs">
+                      <span className="text-slate-500 block text-[11px] mb-0.5">Bàn giao mặt bằng / Setup từ</span>
+                      <strong className="text-indigo-600 font-bold text-[13px]">
                         {setupValidation.setupTimeDisplay || 'Đang tính toán...'}
                       </strong>
                     </div>
                   </div>
 
                   {!setupValidation.isValid && (
-                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                    <div className="p-3 rounded-[12px] bg-rose-50/95 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
                       <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
-                      <div className="space-y-1">
-                        <p className="font-bold">Không thể đặt dịch vụ do quá sát giờ:</p>
+                      <div className="space-y-0.5 leading-relaxed">
+                        <p className="font-bold text-rose-900">Không thể đặt dịch vụ do quá sát giờ:</p>
                         <p>{setupValidation.message}</p>
                       </div>
                     </div>
                   )}
 
-                  <label className={`flex items-start gap-2.5 p-3 rounded-xl border transition cursor-pointer select-none ${
+                  <label className={`flex items-start gap-3 p-3.5 rounded-[12px] border transition cursor-pointer select-none ${
                     agreeHandover
-                      ? 'bg-emerald-50/90 border-emerald-300 text-emerald-900 shadow-sm'
-                      : 'bg-white border-amber-200 text-slate-700 hover:bg-amber-50/40'
+                      ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950 shadow-2xs'
+                      : 'bg-white border-amber-200/90 text-slate-700 hover:border-amber-300 hover:bg-amber-50/30'
                   }`}>
                     <input
                       type="checkbox"
                       checked={agreeHandover}
                       onChange={(e) => setAgreeHandover(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded-[4px] border-slate-300 accent-indigo-600 cursor-pointer"
                     />
                     <span className="text-xs leading-relaxed">
-                      <strong>Cam kết bàn giao:</strong> Tôi xác nhận địa điểm tổ chức sẽ được mở cửa và bàn giao mặt bằng hoàn chỉnh từ mốc{' '}
-                      <strong className="text-indigo-600 underline">
+                      <strong className="text-slate-900">Cam kết bàn giao:</strong> Tôi xác nhận địa điểm tổ chức sẽ được mở cửa và bàn giao mặt bằng hoàn chỉnh từ mốc{' '}
+                      <strong className="text-indigo-600 underline decoration-indigo-300 underline-offset-2">
                         {setupValidation.setupTimeDisplay || 'giờ quy định'}
                       </strong>{' '}
-                      để Nhà cung cấp (<strong>{hireModalService.vendorName}</strong>) có đủ thời gian thi công, chuẩn bị kỹ thuật trước giờ G.
+                      để Nhà cung cấp (<strong className="text-slate-900">{hireModalService.vendorName}</strong>) có đủ thời gian thi công, chuẩn bị kỹ thuật trước giờ G.
                     </span>
                   </label>
                 </div>
 
                 {/* Cost breakdown summary box */}
-                <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-4 space-y-2 text-xs">
+                <div className="rounded-[14px] bg-indigo-50/70 border border-indigo-100 p-4 space-y-2 text-xs">
                   <div className="flex justify-between text-slate-700">
                     <span>Đơn giá niêm yết:</span>
                     <strong className="text-slate-900">{formatVND(hireModalService.price)}</strong>
