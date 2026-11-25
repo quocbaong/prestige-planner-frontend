@@ -392,7 +392,7 @@ const GlobalEventsPage = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {stats.pendingEvents > 0 ? (
+            {stats.pendingEvents > 0 && (
               <button
                 type="button"
                 onClick={() => {
@@ -408,24 +408,6 @@ const GlobalEventsPage = () => {
               >
                 <Clock className="h-4 w-4" />
                 <span>Xử lý {stats.pendingEvents} sự kiện chờ duyệt</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedStatus('Chờ phê duyệt');
-                  setSearchQuery('');
-                  setSelectedCategory('Tất cả hạng mục');
-                  setSelectedOrganizerRole('Tất cả cấp độ');
-                  setCurrentPage(1);
-                  const el = document.getElementById('events-table-section');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="inline-flex items-center gap-2 rounded-2xl bg-white/10 backdrop-blur-md px-5 py-3 text-sm font-semibold text-slate-200 border border-white/15 hover:bg-white/15 transition cursor-pointer"
-                title="Bấm để lọc sự kiện chờ phê duyệt"
-              >
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                <span>0 sự kiện chờ duyệt</span>
               </button>
             )}
           </div>
