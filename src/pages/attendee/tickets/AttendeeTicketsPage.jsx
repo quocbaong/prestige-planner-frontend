@@ -869,9 +869,11 @@ const AttendeeTicketsPage = () => {
         const data = response.data || [];
         setRegistrations(data);
 
-        const selectedId = location.state?.selectedRegId;
+        const searchParams = new URLSearchParams(location.search);
+        const queryRegistrationId = searchParams.get('registrationId');
+        const selectedId = location.state?.selectedRegId || queryRegistrationId;
         if (selectedId) {
-          const matched = data.find(r => r.id === selectedId);
+          const matched = data.find(r => String(r.id) === String(selectedId));
           if (matched) {
             setSelectedReg(matched);
             return;
@@ -889,7 +891,7 @@ const AttendeeTicketsPage = () => {
       }
     };
     fetchRegistrations();
-  }, [location.state]);
+  }, [location.state, location.search]);
 
   useEffect(() => {
     setActiveTicketIndex(0);

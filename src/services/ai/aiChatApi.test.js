@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import { createAiChatApi, mapAiMessage } from './aiChatApi.js';
+import { aiConversationReducer, createInitialConversationState, AI_STORE_ACTIONS } from './aiConversationStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -759,4 +760,62 @@ test('Idempotency-Key: the format the live Gateway rejected fails, every generat
   for (const bad of [null, undefined, '', 'x'.repeat(65), 'has space', 'ümlaut']) {
     assert.equal(isValidIdempotencyKey(bad), false, String(bad));
   }
+});
+
+test('mapAiMessage preserves validated payload.cards on assistant messages and redaction clears them', () => {
+  const cardsFixture = loadFixture('ai-answer-cards.example.json');
+  const rawAssistant = {
+    id: 'msg-cards-1',
+    conversation_id: 'conv-1',
+    seq: '21',
+    sender_role: 'AI_ASSISTANT',
+    body: 'Đây là thông tin vé và sự kiện của bạn.',
+    contentStatus: 'AVAILABLE',
+    payload: {
+      ...cardsFixture,
+      cards: [
+        ...cardsFixture.cards,
+        {
+          type: 'ORDER',
+          resourceId: 'bad-order',
+          title: 'Invalid Route',
+          status: 'CONFIRMED',
+          asOf: '2026-11-25T10:00:00Z',
+          routeKey: 'UNKNOWN_ROUTE',
+          routeParams: { registrationId: 'reg-bad' },
+        },
+      ],
+    },
+  };
+
+  const mapped = mapAiMessage(rawAssistant, 'user-1');
+  assert.equal(mapped.isAssistant, true);
+  assert.equal(mapped.payload.cards.length, 2);
+  assert.equal(mapped.payload.cards[0].routeKey, 'MY_TICKETS');
+  assert.equal(mapped.payload.cards[1].routeKey, 'EVENT_DETAILS');
+
+  // Redacted message clears body and payload (including cards)
+  const redacted = mapAiMessage({ ...rawAssistant, contentStatus: 'REDACTED' }, 'user-1');
+  assert.equal(redacted.contentStatus, 'REDACTED');
+  assert.strictEqual(redacted.payload, null);
+
+  // Socket message:redacted clears payload.cards in conversation store
+  const initialState = createInitialConversationState();
+  const opened = aiConversationReducer(initialState, {
+    type: AI_STORE_ACTIONS.OPEN_SUCCESS,
+    payload: {
+      conversation: { id: 'conv-1', type: 'AI_CHAT' },
+      messages: [mapped],
+      activeAiRun: null,
+      hasMore: false,
+    },
+  });
+  assert.equal(opened.messages[0].payload.cards.length, 2);
+
+  const afterSocketRedact = aiConversationReducer(opened, {
+    type: AI_STORE_ACTIONS.REDACT_MESSAGE,
+    payload: { conversationId: 'conv-1', messageId: 'msg-cards-1' },
+  });
+  assert.equal(afterSocketRedact.messages[0].contentStatus, 'REDACTED');
+  assert.strictEqual(afterSocketRedact.messages[0].payload, null);
 });
