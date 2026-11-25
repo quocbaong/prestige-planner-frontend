@@ -426,47 +426,13 @@ const VendorOrdersPage = () => {
         />
       </section>
 
-      {/* 2. Thanh Tabs trạng thái đơn hàng */}
-      <section className="space-y-3">
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {VENDOR_STATUS_TABS.map(([key, item]) => {
-            const isSelected = selectedStatus === key;
-            const count =
-              key === 'ALL'
-                ? orders.length
-                : orders.filter((o) => o.status === key).length;
-
-            return (
-              <button
-                key={key}
-                onClick={() => setSelectedStatus(key)}
-                className={`flex shrink-0 items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition-all duration-200 ${
-                  isSelected
-                    ? 'bg-primary text-white shadow-md shadow-primary/20 scale-[1.02]'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                <span>{item.label}</span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                    isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 3. Tìm kiếm & Lọc nâng cao */}
-      <section className="flex flex-col gap-3 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      {/* 2. Tìm kiếm & Lọc nâng cao */}
+      <section className="flex flex-col gap-3 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="relative flex-1">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Tìm theo mã đơn (ORD-...), tên sự kiện, tên Organizer..."
+            placeholder="Tìm theo mã đơn (SB-...), tên sự kiện, tên Organizer..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
@@ -474,13 +440,35 @@ const VendorOrdersPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Lọc trạng thái */}
+          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <Layers className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer max-w-[230px]"
+            >
+              {VENDOR_STATUS_TABS.map(([key, item]) => {
+                const count =
+                  key === 'ALL'
+                    ? orders.length
+                    : orders.filter((o) => o.status === key).length;
+                return (
+                  <option key={key} value={key}>
+                    {item.label} ({count})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
           {/* Lọc danh mục */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
-            <Filter className="h-3.5 w-3.5 text-slate-500" />
+          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <Filter className="h-3.5 w-3.5 text-slate-500 shrink-0" />
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-700 outline-none"
+              className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
             >
               <option value="ALL">Tất cả ngành hàng</option>
               {availableCategories.map((c) => (
