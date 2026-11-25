@@ -25,11 +25,11 @@ const BookingShortfallsSection = ({
   };
 
   return (
-    <section className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-      <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+    <div className="p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <AlertCircle className="w-5 h-5 text-amber-600" />
+          <h2 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-600" />
             Phần còn thiếu chưa thanh toán ({rows.length})
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -47,7 +47,7 @@ const BookingShortfallsSection = ({
         </button>
       </div>
 
-      <div className="p-6">
+      <div>
         {error ? (
           <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2.5 text-rose-700 dark:text-rose-300 font-bold">
@@ -136,7 +136,7 @@ const BookingShortfallsSection = ({
           </div>
         )}
       </div>
-    </section>
+    </div>
   );
 };
 
