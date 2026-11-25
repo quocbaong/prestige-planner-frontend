@@ -1067,19 +1067,25 @@ const OrganizerServicesPage = () => {
                         </p>
 
                         {/* Top Inclusions bullets */}
-                        {service.includedItems && service.includedItems.length > 0 && (
-                          <div className="pt-2 space-y-1">
-                            {service.includedItems.slice(0, 2).map((item, idx) => (
-                              <div
-                                key={idx}
-                                className="flex items-center gap-1.5 text-xs text-slate-600 truncate"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                                <span className="truncate">{item}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        {(() => {
+                          const validItems = (service.includedItems || []).filter(
+                            (i) => i !== 'Bàn giao đúng giờ' && i !== 'Hỗ trợ kỹ thuật trực tiếp'
+                          );
+                          if (validItems.length === 0) return null;
+                          return (
+                            <div className="pt-2 space-y-1">
+                              {validItems.slice(0, 2).map((item, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex items-center gap-1.5 text-xs text-slate-600 truncate"
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                                  <span className="truncate">{item}</span>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Pricing & Actions */}
@@ -1426,24 +1432,30 @@ const OrganizerServicesPage = () => {
               </div>
 
               {/* Inclusions */}
-              {detailService.includedItems && detailService.includedItems.length > 0 && (
-                <div className="space-y-2">
-                  <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                    Các hạng mục cam kết bàn giao ({detailService.includedItems.length})
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {detailService.includedItems.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-start gap-2 text-xs text-slate-700 bg-emerald-50/50 border border-emerald-100 p-2.5 rounded-xl"
-                      >
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>{item}</span>
-                      </div>
-                    ))}
+              {(() => {
+                const validItems = (detailService.includedItems || []).filter(
+                  (i) => i !== 'Bàn giao đúng giờ' && i !== 'Hỗ trợ kỹ thuật trực tiếp'
+                );
+                if (validItems.length === 0) return null;
+                return (
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+                      Các hạng mục cam kết bàn giao ({validItems.length})
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {validItems.map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-start gap-2 text-xs text-slate-700 bg-emerald-50/50 border border-emerald-100 p-2.5 rounded-xl"
+                        >
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                          <span>{item}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Cancellation policy */}
               <div className="space-y-2">

@@ -391,7 +391,7 @@ const VendorServicesPage = () => {
           .split('\n')
           .map((i) => i.trim())
           .filter(Boolean)
-      : ['Bàn giao đúng giờ', 'Hỗ trợ kỹ thuật trực tiếp'];
+      : [];
 
     try {
       setIsUploading(true);
@@ -764,22 +764,30 @@ const VendorServicesPage = () => {
                 </div>
 
                 {/* Hạng mục nổi bật */}
-                <div className="mt-3 flex flex-wrap gap-1">
-                  {service.includedItems.slice(0, 2).map((item, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-50/60 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
-                    >
-                      <Check className="h-3 w-3 text-indigo-500" />
-                      <span className="line-clamp-1">{item}</span>
-                    </span>
-                  ))}
-                  {service.includedItems.length > 2 && (
-                    <span className="rounded-lg bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-                      +{service.includedItems.length - 2} mục khác
-                    </span>
-                  )}
-                </div>
+                {(() => {
+                  const validItems = (service.includedItems || []).filter(
+                    (i) => i !== 'Bàn giao đúng giờ' && i !== 'Hỗ trợ kỹ thuật trực tiếp'
+                  );
+                  if (validItems.length === 0) return null;
+                  return (
+                    <div className="mt-3 flex flex-wrap gap-1">
+                      {validItems.slice(0, 2).map((item, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-50/60 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
+                        >
+                          <Check className="h-3 w-3 text-indigo-500" />
+                          <span className="line-clamp-1">{item}</span>
+                        </span>
+                      ))}
+                      {validItems.length > 2 && (
+                        <span className="rounded-lg bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                          +{validItems.length - 2} mục khác
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Thống kê đơn hàng */}
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
@@ -1509,7 +1517,9 @@ const VendorServicesPage = () => {
                     Hạng mục chi tiết trong gói
                   </h4>
                   <ul className="mt-2 space-y-2">
-                    {selectedDetailService.includedItems.map((item, idx) => (
+                    {(selectedDetailService.includedItems || [])
+                      .filter((i) => i !== 'Bàn giao đúng giờ' && i !== 'Hỗ trợ kỹ thuật trực tiếp')
+                      .map((item, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-xs text-slate-700">
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                         <span>{item}</span>

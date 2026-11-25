@@ -804,24 +804,30 @@ const AdminServicesPage = () => {
               </div>
 
               {/* Included items */}
-              {detailModalService.includedItems && detailModalService.includedItems.length > 0 && (
-                <div className="space-y-2">
-                  <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                    Các hạng mục bàn giao cam kết ({detailModalService.includedItems.length})
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {detailModalService.includedItems.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-start gap-2 text-xs text-slate-700 bg-emerald-50/40 border border-emerald-100 p-2.5 rounded-xl"
-                      >
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>{item}</span>
-                      </div>
-                    ))}
+              {(() => {
+                const validItems = (detailModalService.includedItems || []).filter(
+                  (i) => i !== 'Bàn giao đúng giờ' && i !== 'Hỗ trợ kỹ thuật trực tiếp'
+                );
+                if (validItems.length === 0) return null;
+                return (
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+                      Các hạng mục bàn giao cam kết ({validItems.length})
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {validItems.map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-start gap-2 text-xs text-slate-700 bg-emerald-50/40 border border-emerald-100 p-2.5 rounded-xl"
+                        >
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                          <span>{item}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Cancellation policy */}
               <div className="space-y-2">
