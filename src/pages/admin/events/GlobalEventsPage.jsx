@@ -354,6 +354,9 @@ const GlobalEventsPage = () => {
         isLoading: false
       });
       await fetchEvents();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('admin_events_updated'));
+      }
     } catch (error) {
       console.error('Lỗi khi thực hiện thao tác sự kiện', error);
       setActionError(error.apiError?.message || error.response?.data?.message || 'Có lỗi xảy ra khi thực hiện thao tác');

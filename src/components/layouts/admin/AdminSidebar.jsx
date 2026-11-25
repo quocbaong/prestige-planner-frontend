@@ -14,6 +14,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
+import { adminEventService } from '@/services/admin/adminEventService';
 import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
 import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
 
@@ -77,21 +78,13 @@ const Sidebar = ({ isCollapsed = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [pendingCount, setPendingCount] = useState(0);
+  const [pendingEventsCount, setPendingEventsCount] = useState(0);
   const capabilities = useAiCapabilities();
   const knowledgeEnabled =
     isAiBuildEnabled(import.meta.env) && capabilities?.states?.knowledge?.enabled === true;
 
   useEffect(() => {
-    marketplaceService
-      .getAdminStats()
-      .then((res) => {
-        if (res && typeof res.pending === 'number') {
-          setPendingCount(res.pending);
-        }
-      })
-      .catch(() => {});
-
-    const unsub = marketplaceService.subscribe(() => {
+    const fetchPendingServices = () => {
       marketplaceService
         .getAdminStats()
         .then((res) => {
@@ -100,14 +93,44 @@ const Sidebar = ({ isCollapsed = false }) => {
           }
         })
         .catch(() => {});
-    });
+    };
 
-    return () => unsub();
+    const fetchPendingEvents = () => {
+      adminEventService
+        .list()
+        .then((res) => {
+          const payload = res?.data;
+          const list = Array.isArray(payload) ? payload : payload?.events || [];
+          const count = list.filter((event) =>
+            Boolean(
+              event.isPendingApproval ||
+              event.pendingApproval ||
+              event.status === 'PENDING_APPROVAL' ||
+              event.status === 'PENDING' ||
+              event.status?.name === 'PENDING_APPROVAL' ||
+              event.status?.name === 'PENDING'
+            )
+          ).length;
+          setPendingEventsCount(count);
+        })
+        .catch(() => {});
+    };
+
+    fetchPendingServices();
+    fetchPendingEvents();
+
+    const unsub = marketplaceService.subscribe(fetchPendingServices);
+    window.addEventListener('admin_events_updated', fetchPendingEvents);
+
+    return () => {
+      unsub();
+      window.removeEventListener('admin_events_updated', fetchPendingEvents);
+    };
   }, []);
 
   const menuItems = [
     { icon: LayoutDashboard, label: 'Tổng quan', path: '/admin/dashboard' },
-    { icon: Calendar, label: 'Sự kiện', path: '/admin/events' },
+    { icon: Calendar, label: 'Sự kiện', path: '/admin/events', badge: pendingEventsCount },
     { icon: BriefcaseBusiness, label: 'Dịch vụ', path: '/admin/services', badge: pendingCount },
     { icon: Megaphone, label: 'Phát tin', path: '/admin/broadcast' },
     { icon: ShieldAlert, label: 'Kiểm duyệt Chat', path: '/admin/chat-moderation' },
