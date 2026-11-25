@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { eventService } from '@/services/events/eventService';
 import { useAuth } from '@/stores/useAuth';
+import { LEAD_TIME_PRESETS } from '@/lib/leadTimeHelper';
 import { createPortal } from 'react-dom';
 import StatCard from '@/components/ui/StatCard';
 import {
@@ -1257,14 +1258,37 @@ const VendorServicesPage = () => {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Thời gian chuẩn bị trước giờ G</label>
-                    <input
-                      type="text"
-                      placeholder="VD: 3 giờ trước sự kiện"
-                      value={formData.leadTime}
-                      onChange={(e) => setFormData({ ...formData, leadTime: e.target.value })}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
-                    />
+                    <label className="text-xs font-bold text-slate-700">
+                      Thời gian chuẩn bị trước giờ G
+                    </label>
+                    <select
+                      value={LEAD_TIME_PRESETS.some(p => p.value === formData.leadTime) ? formData.leadTime : (formData.leadTime ? 'custom' : '2 giờ trước sự kiện')}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val !== 'custom') {
+                          setFormData({ ...formData, leadTime: val });
+                        }
+                      }}
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 cursor-pointer font-medium text-slate-800"
+                    >
+                      {LEAD_TIME_PRESETS.map((preset) => (
+                        <option key={preset.value} value={preset.value}>
+                          {preset.label}
+                        </option>
+                      ))}
+                      <option value="custom">Tùy chỉnh khác...</option>
+                    </select>
+
+                    {/* Ô nhập tùy chỉnh nếu chọn khác preset */}
+                    {!LEAD_TIME_PRESETS.some(p => p.value === formData.leadTime) && (
+                      <input
+                        type="text"
+                        placeholder="VD: 5 giờ trước sự kiện"
+                        value={formData.leadTime}
+                        onChange={(e) => setFormData({ ...formData, leadTime: e.target.value })}
+                        className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm outline-none focus:border-primary focus:bg-white"
+                      />
+                    )}
                   </div>
                 </div>
 

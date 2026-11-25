@@ -35,7 +35,8 @@ import {
   ExternalLink,
   Volume2,
   ClipboardList,
-  FileText
+  FileText,
+  AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -47,6 +48,7 @@ import { formatBookingDateTime, buildBookingCheckoutPath } from '@/services/vend
 import { eventService } from '@/services/events/eventService';
 import { formatVendorSlaBadge } from '@/services/core/chatService';
 import { useAuth } from '@/stores/useAuth';
+import { validateSetupTimeSufficiency } from '@/lib/leadTimeHelper';
 import OrganizerBookingCard from './components/OrganizerBookingCard';
 import BookingDisputeModal from './components/BookingDisputeModal';
 
@@ -156,6 +158,7 @@ const OrganizerServicesPage = () => {
   const availableEvents = organizerEvents;
 
   // Hire Form State
+  const [agreeHandover, setAgreeHandover] = useState(false);
   const [hireForm, setHireForm] = useState({
     eventId: eventIdParam || '',
     executionDate: todayStr,
@@ -167,6 +170,17 @@ const OrganizerServicesPage = () => {
     contactPhone: user?.phone || '',
     contactEmail: user?.email || ''
   });
+
+  const setupValidation = useMemo(() => {
+    if (!hireModalService) {
+      return { isValid: true, message: '', leadHours: 2, setupDateTime: null, setupTimeDisplay: '' };
+    }
+    return validateSetupTimeSufficiency(
+      hireForm.executionDate,
+      hireForm.isAllDay ? '08:00' : hireForm.startTime,
+      hireModalService.leadTime
+    );
+  }, [hireModalService, hireForm.executionDate, hireForm.startTime, hireForm.isAllDay]);
 
   const handleDateChange = (date) => {
     const formatted = formatServiceDate(date, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
@@ -400,6 +414,7 @@ const OrganizerServicesPage = () => {
   const openHireModal = (service, e) => {
     if (e) e.stopPropagation();
     setHireModalService(service);
+    setAgreeHandover(false);
     const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId) || organizerEvents[0];
     if (selectedEvt) {
       const evtDate = selectedEvt.rawDate || hireForm.executionDate || todayStr;
@@ -432,11 +447,26 @@ const OrganizerServicesPage = () => {
       return;
     }
 
+    if (!setupValidation.isValid) {
+      toast.error(setupValidation.message || 'Thời gian sự kiện không đủ để Nhà cung cấp chuẩn bị trước giờ G.');
+      return;
+    }
+
+    if (!agreeHandover) {
+      toast.error('Vui lòng tích xác nhận cam kết bàn giao mặt bằng đúng giờ cho Nhà cung cấp.');
+      return;
+    }
+
+    const handoverNote = `[BÀN GIAO MẶT BẰNG & SETUP: Có mặt từ ${setupValidation.setupTimeDisplay} (Yêu cầu chuẩn bị ${hireModalService.leadTime || '2 giờ'} trước giờ G)]`;
+    const combinedNotes = hireForm.specialNotes?.trim()
+      ? `${handoverNote}\n${hireForm.specialNotes.trim()}`
+      : handoverNote;
+
     try {
       const booking = await marketplaceService.bookService({
         serviceId: hireModalService.id,
         eventId: selectedEvt.id,
-        notes: hireForm.specialNotes,
+        notes: combinedNotes,
         organizerPhone: hireForm.contactPhone || user?.phone || '',
         organizerEmail: hireForm.contactEmail || user?.email || '',
       });
@@ -446,6 +476,7 @@ const OrganizerServicesPage = () => {
         { duration: 4500 }
       );
       setHireModalService(null);
+      setAgreeHandover(false);
       await loadData();
       setActiveTab('my_bookings');
     } catch (err) {
@@ -1554,7 +1585,10 @@ const OrganizerServicesPage = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fadeIn">
           <div className="relative w-full max-w-xl rounded-[32px] bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
             <button
-              onClick={() => setHireModalService(null)}
+              onClick={() => {
+                setHireModalService(null);
+                setAgreeHandover(false);
+              }}
               className="absolute right-5 top-5 p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
             >
               <X className="h-5 w-5" />
@@ -1765,8 +1799,68 @@ const OrganizerServicesPage = () => {
                     placeholder="Mô tả cụ thể yêu cầu setup, kích thước sân khấu, thời gian bàn giao thử âm thanh..."
                     value={hireForm.specialNotes}
                     onChange={(e) => setHireForm({ ...hireForm, specialNotes: e.target.value })}
-                    className="w-full p-3 text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                    className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                   />
+                </div>
+
+                {/* Ràng buộc chuẩn bị trước giờ G & Cam kết bàn giao mặt bằng */}
+                <div className="space-y-3 p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-amber-600 shrink-0" />
+                      <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                        Ràng buộc chuẩn bị trước giờ G & Bàn giao mặt bằng
+                      </span>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+                      Cần: {hireModalService.leadTime || '2 giờ trước sự kiện'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div className="p-2.5 rounded-xl bg-white border border-amber-100">
+                      <span className="text-slate-500 block text-[11px]">Giờ sự kiện bắt đầu:</span>
+                      <strong className="text-slate-800 font-bold">
+                        {hireForm.isAllDay ? '08:00' : (hireForm.startTime || '08:00')}, {hireForm.executionDate || todayStr}
+                      </strong>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-white border border-amber-100">
+                      <span className="text-slate-500 block text-[11px]">Bàn giao mặt bằng / Setup từ:</span>
+                      <strong className="text-indigo-600 font-bold">
+                        {setupValidation.setupTimeDisplay || 'Đang tính toán...'}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {!setupValidation.isValid && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+                      <div className="space-y-1">
+                        <p className="font-bold">Không thể đặt dịch vụ do quá sát giờ:</p>
+                        <p>{setupValidation.message}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <label className={`flex items-start gap-2.5 p-3 rounded-xl border transition cursor-pointer select-none ${
+                    agreeHandover
+                      ? 'bg-emerald-50/90 border-emerald-300 text-emerald-900 shadow-sm'
+                      : 'bg-white border-amber-200 text-slate-700 hover:bg-amber-50/40'
+                  }`}>
+                    <input
+                      type="checkbox"
+                      checked={agreeHandover}
+                      onChange={(e) => setAgreeHandover(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                    />
+                    <span className="text-xs leading-relaxed">
+                      <strong>Cam kết bàn giao:</strong> Tôi xác nhận địa điểm tổ chức sẽ được mở cửa và bàn giao mặt bằng hoàn chỉnh từ mốc{' '}
+                      <strong className="text-indigo-600 underline">
+                        {setupValidation.setupTimeDisplay || 'giờ quy định'}
+                      </strong>{' '}
+                      để Nhà cung cấp (<strong>{hireModalService.vendorName}</strong>) có đủ thời gian thi công, chuẩn bị kỹ thuật trước giờ G.
+                    </span>
+                  </label>
                 </div>
 
                 {/* Cost breakdown summary box */}
@@ -1791,14 +1885,22 @@ const OrganizerServicesPage = () => {
                 <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => setHireModalService(null)}
+                    onClick={() => {
+                      setHireModalService(null);
+                      setAgreeHandover(false);
+                    }}
                     className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-100 transition"
                   >
                     Hủy bỏ
                   </button>
                   <button
                     type="submit"
-                    disabled={availableEvents.length === 0 || !hireForm.eventId}
+                    disabled={
+                      availableEvents.length === 0 ||
+                      !hireForm.eventId ||
+                      !setupValidation.isValid ||
+                      !agreeHandover
+                    }
                     className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black hover:bg-indigo-700 shadow-lg shadow-indigo-600/20 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Xác nhận gửi yêu cầu thuê

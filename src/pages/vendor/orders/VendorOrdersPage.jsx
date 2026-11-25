@@ -122,51 +122,58 @@ const mapBookingToOrder = (b, servicesMap = {}) => {
   const fallbackImage =
     'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=400&q=80';
 
-  return {
-    id: b.id,
-    rawCreatedAt,
-    createdAt: createdStr,
-    eventName: b.eventName || 'Sự kiện doanh nghiệp',
-    eventType: 'Sự kiện & Hội thảo',
-    eventDate: datePart,
-    eventTime: timePart,
-    eventStartAt: b.eventStartAt || null,
-    eventEndAt: b.eventEndAt || null,
-    location: b.eventLocation || 'Địa điểm theo thỏa thuận',
-    organizer: {
-      id: b.organizerId,
-      name: b.organizerName || 'Nhà tổ chức sự kiện',
-      company: 'Prestige Events Partner',
-      phone: b.organizerPhone || '0901234567',
-      email: b.organizerEmail || 'organizer@prestigeplanner.com',
-      avatar:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-    },
-    service: {
-      id: b.serviceId,
-      name: b.serviceName || svc.name || 'Gói dịch vụ sự kiện',
-      category: svc.categoryName || svc.category || 'Âm thanh & Ánh sáng',
-      imageUrl: svc.imageUrl || fallbackImage,
-      price: quotedPrice,
-      priceUnit: svc.priceUnit || 'gói trọn gói'
-    },
-    depositAmount,
-    isDepositPaid: depositPaid,
-    depositPaidAt: b.depositPaidAt || null,
-    remainingAmount,
-    totalAmount: quotedPrice,
-    status,
-    autoAccepted: Boolean(b.autoAccepted),
-    cancelledBy: b.cancelledBy || null,
-    acceptanceDeadline: b.acceptanceDeadline || null,
-    settledAt: b.settledAt || null,
-    disputeReason: b.disputeReason || null,
-    disputeResolution: b.disputeResolution || null,
-    disputeResolutionNote: b.disputeResolutionNote || null,
-    paymentStatus,
-    setupDeadline: 'Bàn giao trước giờ G 2 tiếng',
-    note: b.notes || ''
-  };
+    const notesText = b.notes || '';
+    const setupMatch = notesText.match(/\[BÀN GIAO MẶT BẰNG & SETUP:\s*(.*?)\]/i);
+    const setupDeadline = setupMatch
+      ? setupMatch[1]
+      : (svc.leadTime ? `Có mặt chuẩn bị: ${svc.leadTime}` : 'Bàn giao trước giờ G 2 tiếng');
+    const cleanNotes = notesText.replace(/\[BÀN GIAO MẶT BẰNG & SETUP:\s*.*?\]\s*/i, '').trim();
+
+    return {
+      id: b.id,
+      rawCreatedAt,
+      createdAt: createdStr,
+      eventName: b.eventName || 'Sự kiện doanh nghiệp',
+      eventType: 'Sự kiện & Hội thảo',
+      eventDate: datePart,
+      eventTime: timePart,
+      eventStartAt: b.eventStartAt || null,
+      eventEndAt: b.eventEndAt || null,
+      location: b.eventLocation || 'Địa điểm theo thỏa thuận',
+      organizer: {
+        id: b.organizerId,
+        name: b.organizerName || 'Nhà tổ chức sự kiện',
+        company: 'Prestige Events Partner',
+        phone: b.organizerPhone || '0901234567',
+        email: b.organizerEmail || 'organizer@prestigeplanner.com',
+        avatar:
+          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
+      },
+      service: {
+        id: b.serviceId,
+        name: b.serviceName || svc.name || 'Gói dịch vụ sự kiện',
+        category: svc.categoryName || svc.category || 'Âm thanh & Ánh sáng',
+        imageUrl: svc.imageUrl || fallbackImage,
+        price: quotedPrice,
+        priceUnit: svc.priceUnit || 'gói trọn gói'
+      },
+      depositAmount,
+      isDepositPaid: depositPaid,
+      depositPaidAt: b.depositPaidAt || null,
+      remainingAmount,
+      totalAmount: quotedPrice,
+      status,
+      autoAccepted: Boolean(b.autoAccepted),
+      cancelledBy: b.cancelledBy || null,
+      acceptanceDeadline: b.acceptanceDeadline || null,
+      settledAt: b.settledAt || null,
+      disputeReason: b.disputeReason || null,
+      disputeResolution: b.disputeResolution || null,
+      disputeResolutionNote: b.disputeResolutionNote || null,
+      paymentStatus,
+      setupDeadline,
+      note: cleanNotes || notesText
+    };
 };
 
 const VendorOrdersPage = () => {
@@ -560,11 +567,17 @@ const VendorOrdersPage = () => {
                     <p className="text-xs text-slate-600 font-medium line-clamp-1">
                       Dịch vụ: <strong>{order.service.name}</strong>
                     </p>
-                    <div className="flex items-center gap-4 text-xs text-slate-500 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 pt-1">
                       <span className="inline-flex items-center gap-1 text-indigo-600 font-semibold">
                         <Calendar className="h-3.5 w-3.5" />
                         {order.eventDate}{order.eventTime ? ` (${order.eventTime})` : ''}
                       </span>
+                      {order.setupDeadline && (
+                        <span className="inline-flex items-center gap-1 text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200 text-[11px]">
+                          <Clock className="h-3 w-3 text-amber-600" />
+                          Setup: {order.setupDeadline}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
