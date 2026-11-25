@@ -324,25 +324,37 @@ const VendorOrdersPage = () => {
   };
 
   // Từ chối / Hủy đơn
-  const handleCancelOrder = async (order) => {
+  const executeCancelOrReject = async (order, confirmMessage, successMessage) => {
     const orderId = typeof order === 'string' ? order : order?.id;
     if (!orderId) return;
-    const confirmMessage =
-      'Bạn có chắc chắn muốn hủy đơn đặt này? Sau khi đã đặt cọc, tiền cọc sẽ được hoàn lại cho Nhà tổ chức theo chính sách Sàn.';
     if (window.confirm(confirmMessage)) {
       try {
         await marketplaceService.updateBookingStatus(orderId, 'CANCELLED');
-        toast.success(`Đã cập nhật đơn ${orderId} sang trạng thái Hủy.`);
+        toast.success(successMessage(orderId));
         if (selectedDetailOrder?.id === orderId) {
           setSelectedDetailOrder((prev) => (prev ? { ...prev, status: 'CANCELLED' } : null));
         }
         await loadOrders();
       } catch (err) {
-        console.error('Lỗi khi hủy đơn:', err);
-        toast.error(extractApiError(err, 'Có lỗi khi hủy đơn'));
+        console.error('Lỗi khi cập nhật hủy/từ chối đơn:', err);
+        toast.error(extractApiError(err, 'Có lỗi khi thực hiện thao tác'));
       }
     }
   };
+
+  const handleCancelOrder = (order) =>
+    executeCancelOrReject(
+      order,
+      'Bạn có chắc chắn muốn hủy đơn đặt này? Sau khi đã đặt cọc, tiền cọc sẽ được hoàn lại cho Nhà tổ chức theo chính sách Sàn.',
+      (orderId) => `Đã cập nhật đơn ${orderId} sang trạng thái Hủy.`
+    );
+
+  const handleRejectOrder = (order) =>
+    executeCancelOrReject(
+      order,
+      'Bạn có chắc chắn muốn từ chối (không tiếp nhận) yêu cầu đặt dịch vụ này không?',
+      (orderId) => `Đã từ chối tiếp nhận đơn ${orderId}.`
+    );
 
   return (
     <div className="space-y-8 pb-12">
@@ -679,10 +691,10 @@ const VendorOrdersPage = () => {
                     Chat
                   </button>
 
-                  {showCancel && (
+                  {showCancel && !isRequested && (
                     <button
                       onClick={() => handleCancelOrder(order)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                     >
                       Hủy đơn
                     </button>
@@ -690,13 +702,22 @@ const VendorOrdersPage = () => {
 
                   {/* Nút hành động tương ứng với từng trạng thái */}
                   {isRequested && (
-                    <button
-                      onClick={() => handleConfirmOrder(order.id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Tiếp nhận đơn
-                    </button>
+                    <>
+                      <button
+                        onClick={() => handleRejectOrder(order)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100 transition cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Không tiếp nhận
+                      </button>
+                      <button
+                        onClick={() => handleConfirmOrder(order.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition cursor-pointer"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Tiếp nhận đơn
+                      </button>
+                    </>
                   )}
 
                   {isConfirmed && (
@@ -953,7 +974,7 @@ const VendorOrdersPage = () => {
 
               {/* Footer Cố định */}
             <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/90 px-6 py-4 sm:px-8 shrink-0">
-              {canCancel(selectedDetailOrder) ? (
+              {canCancel(selectedDetailOrder) && selectedDetailOrder.status !== 'REQUESTED' ? (
                 <button
                   type="button"
                   onClick={() => handleCancelOrder(selectedDetailOrder)}
@@ -975,13 +996,23 @@ const VendorOrdersPage = () => {
                 </button>
 
                 {selectedDetailOrder.status === 'REQUESTED' && (
-                  <button
-                    type="button"
-                    onClick={() => handleConfirmOrder(selectedDetailOrder.id)}
-                    className="rounded-2xl bg-primary px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition cursor-pointer"
-                  >
-                    Tiếp nhận đơn ngay
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleRejectOrder(selectedDetailOrder)}
+                      className="inline-flex items-center gap-1.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-100 transition cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Không tiếp nhận
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmOrder(selectedDetailOrder.id)}
+                      className="rounded-2xl bg-primary px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary/95 transition cursor-pointer"
+                    >
+                      Tiếp nhận đơn ngay
+                    </button>
+                  </>
                 )}
 
                 {selectedDetailOrder.status === 'CONFIRMED' && (

@@ -1119,7 +1119,7 @@ const VendorServicesPage = () => {
                             <span className="block text-[11px] text-slate-400">Số lượng báo giá:</span>
                             <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700">
                               <FileText className="h-3.5 w-3.5 text-primary" />
-                              {req.proposalCount || 0} báo giá
+                              {req.proposalsCount ?? req.proposalCount ?? 0} báo giá
                             </span>
                           </div>
                         </div>
@@ -1130,7 +1130,7 @@ const VendorServicesPage = () => {
                         <button
                           type="button"
                           onClick={() => handleChatWithOrganizer(req)}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition cursor-pointer"
                         >
                           <MessageSquare className="h-3.5 w-3.5 text-primary" />
                           Nhắn tin thương lượng
@@ -1142,12 +1142,12 @@ const VendorServicesPage = () => {
                           disabled={!isOpen}
                           className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition shadow-sm ${
                             isOpen
-                              ? 'bg-primary text-white hover:bg-primary/95 shadow-primary/20'
+                              ? 'bg-primary text-white hover:bg-primary/95 shadow-primary/20 cursor-pointer'
                               : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                           }`}
                         >
                           <Send className="h-3.5 w-3.5" />
-                          Gửi báo giá / Đề xuất
+                          {isOpen ? 'Gửi báo giá / Đề xuất' : 'Đã dừng nhận báo giá'}
                         </button>
                       </div>
                     </div>

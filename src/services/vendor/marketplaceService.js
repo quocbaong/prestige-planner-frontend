@@ -411,6 +411,14 @@ export const marketplaceService = {
     return response.data;
   },
 
+  // Organizer rejects a specific proposal
+  rejectProposal: async (proposalId) => {
+    const response = await api.post(`/marketplace/proposals/${proposalId}/reject`);
+    notifyProposalUpdate();
+    notifyRequestUpdate();
+    return response.data;
+  },
+
   // Subscription helpers for cross-component sync
   subscribe: (callback) => {
     if (typeof window === 'undefined') return () => {};

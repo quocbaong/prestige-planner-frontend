@@ -749,12 +749,26 @@ const OrganizerServicesPage = () => {
     if (window.confirm(`Bạn có chắc chắn muốn chọn báo giá từ "${proposal.vendorName}" với mức giá ${formatVND(proposal.proposedPrice)}?`)) {
       try {
         await marketplaceService.acceptProposal(request, proposal);
-        toast.success(`🎉 Đã đồng ý báo giá từ ${proposal.vendorName}! Gói dịch vụ đã được tạo thành công trong danh sách của bạn.`);
+        toast.success(`🎉 Đã đồng ý báo giá từ ${proposal.vendorName}! Bài đăng đã dừng nhận báo giá mới.`);
         setViewingRequest(null);
         await loadData();
         setActiveTab('my_bookings');
       } catch (err) {
-        toast.error(err?.message || 'Có lỗi khi chấp thuận báo giá');
+        toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi chấp thuận báo giá');
+      }
+    }
+  };
+
+  const handleRejectProposal = async (request, proposal) => {
+    if (window.confirm(`Bạn có chắc chắn muốn từ chối (không chấp nhận) báo giá từ "${proposal.vendorName}"?`)) {
+      try {
+        await marketplaceService.rejectProposal(proposal.id);
+        toast.success(`Đã từ chối báo giá từ ${proposal.vendorName}.`);
+        const updatedProposals = await marketplaceService.getServiceProposals(request.id);
+        setRequestProposals(Array.isArray(updatedProposals) ? updatedProposals : []);
+        await loadData();
+      } catch (err) {
+        toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi từ chối báo giá');
       }
     }
   };
@@ -1265,7 +1279,7 @@ const OrganizerServicesPage = () => {
             <div className="space-y-4">
               {myRequests.map((req) => {
                 const catObj = SERVICE_CATEGORIES.find(c => c.id === req.categoryId);
-                const isCompleted = req.status === 'COMPLETED';
+                const isCompleted = req.status === 'COMPLETED' || req.status === 'FULFILLED';
                 const isClosed = req.status === 'CLOSED';
 
                 return (
@@ -1287,7 +1301,7 @@ const OrganizerServicesPage = () => {
                             isClosed ? 'bg-slate-100 text-slate-600 border-slate-200' :
                             'bg-amber-50 text-amber-700 border-amber-200'
                           }`}>
-                            {isCompleted ? '✓ Đã chọn đối tác' : isClosed ? 'Đã đóng' : '● Đang nhận báo giá'}
+                            {isCompleted ? '✓ Đã chốt đối tác (Dừng nhận báo giá)' : isClosed ? 'Đã đóng' : '● Đang nhận báo giá'}
                           </span>
                         </div>
                         <h3 className="text-base sm:text-lg font-bold text-slate-900">{req.title}</h3>
@@ -2480,12 +2494,19 @@ const OrganizerServicesPage = () => {
                 <div className="space-y-4">
                   {requestProposals.map((prop) => {
                     const isAccepted = prop.status === 'ACCEPTED';
+                    const isRejected = prop.status === 'REJECTED';
+                    const isRequestClosed = ['COMPLETED', 'FULFILLED', 'CLOSED'].includes(viewingRequest.status);
+                    const canDecide = !isRequestClosed && (!prop.status || prop.status === 'PENDING');
 
                     return (
                       <div
                         key={prop.id}
                         className={`p-5 rounded-2xl border bg-white shadow-sm transition space-y-4 ${
-                          isAccepted ? 'border-emerald-300 ring-2 ring-emerald-500/20 bg-emerald-50/20' : 'border-slate-200 hover:border-indigo-200'
+                          isAccepted
+                            ? 'border-emerald-300 ring-2 ring-emerald-500/20 bg-emerald-50/20'
+                            : isRejected
+                            ? 'border-slate-200 bg-slate-50/60 opacity-75'
+                            : 'border-slate-200 hover:border-indigo-200'
                         }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -2533,19 +2554,34 @@ const OrganizerServicesPage = () => {
                             Nhắn tin thương lượng
                           </button>
 
-                          {viewingRequest.status !== 'COMPLETED' ? (
-                            <button
-                              type="button"
-                              onClick={() => handleAcceptProposal(viewingRequest, prop)}
-                              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm shadow-emerald-200 active:scale-95 cursor-pointer"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Chấp thuận báo giá & Đặt dịch vụ
-                            </button>
+                          {canDecide ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleRejectProposal(viewingRequest, prop)}
+                                className="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-600 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                Không chấp nhận
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAcceptProposal(viewingRequest, prop)}
+                                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm shadow-emerald-200 active:scale-95 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Chấp thuận báo giá & Đặt dịch vụ
+                              </button>
+                            </>
                           ) : isAccepted ? (
                             <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">
                               <Check className="w-3.5 h-3.5" />
-                              Đã chọn báo giá này
+                              Đã chọn báo giá này (Đã dừng nhận báo giá)
+                            </span>
+                          ) : isRejected ? (
+                            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold">
+                              <X className="w-3.5 h-3.5" />
+                              Không chấp nhận
                             </span>
                           ) : null}
                         </div>
