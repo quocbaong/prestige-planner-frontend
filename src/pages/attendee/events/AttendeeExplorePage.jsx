@@ -152,9 +152,23 @@ const AttendeeExplorePage = () => {
       try {
         setLoadingFeatured(true);
         const res = await eventService.getPublicFeaturedEvents();
-        setFeaturedEvents(res.data || []);
+        const rawList = Array.isArray(res?.data) ? res.data : (res?.data?.content || []);
+        if (rawList.length > 0) {
+          setFeaturedEvents(rawList);
+        } else {
+          const fallbackRes = await eventService.getPublicEvents({ status: 'PUBLISHED', page: 0, size: 6 });
+          const fallbackList = Array.isArray(fallbackRes?.data) ? fallbackRes.data : (fallbackRes?.data?.content || []);
+          setFeaturedEvents(fallbackList);
+        }
       } catch (err) {
         console.error('Error fetching featured events:', err);
+        try {
+          const fallbackRes = await eventService.getPublicEvents({ status: 'PUBLISHED', page: 0, size: 6 });
+          const fallbackList = Array.isArray(fallbackRes?.data) ? fallbackRes.data : (fallbackRes?.data?.content || []);
+          setFeaturedEvents(fallbackList);
+        } catch (e) {
+          console.error('Error fetching fallback events:', e);
+        }
       } finally {
         setLoadingFeatured(false);
       }

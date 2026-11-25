@@ -37,10 +37,35 @@ const FeaturedEventsSection = () => {
   useEffect(() => {
     const fetchFeaturedEvents = async () => {
       try {
+        setLoading(true);
         const response = await eventService.getPublicFeaturedEvents();
-        setEvents(response.data || []);
+        const rawList = Array.isArray(response?.data)
+          ? response.data
+          : (response?.data?.content || []);
+
+        let validEvents = rawList;
+
+        // Nếu API featured chưa có hoặc rỗng, tự động fallback sang lấy các sự kiện PUBLISHED mới nhất
+        if (!validEvents || validEvents.length === 0) {
+          const publicRes = await eventService.getPublicEvents({ page: 0, size: 6, status: 'PUBLISHED' });
+          const publicList = Array.isArray(publicRes?.data)
+            ? publicRes.data
+            : (publicRes?.data?.content || []);
+          validEvents = publicList;
+        }
+
+        setEvents(validEvents);
       } catch (error) {
-        console.error('Error fetching featured events:', error);
+        console.error('Error fetching featured events, falling back to public events:', error);
+        try {
+          const publicRes = await eventService.getPublicEvents({ page: 0, size: 6, status: 'PUBLISHED' });
+          const publicList = Array.isArray(publicRes?.data)
+            ? publicRes.data
+            : (publicRes?.data?.content || []);
+          setEvents(publicList);
+        } catch (fallbackError) {
+          console.error('Error fetching fallback public events:', fallbackError);
+        }
       } finally {
         setLoading(false);
       }
@@ -90,7 +115,7 @@ const FeaturedEventsSection = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10">
             {events.map((event, index) => {
               const display = categoryDisplay[event.category] || categoryDisplay.OTHER;
-              const image = event.thumbnailUrl || event.bannerUrl || display.image;
+              const image = eventService.getEventImageUrl(event) || event.thumbnailUrl || event.bannerUrl || display.image;
 
               return (
                 <Motion.div
@@ -102,10 +127,15 @@ const FeaturedEventsSection = () => {
                   onClick={() => navigate(eventPath(event))}
                   className="group bg-white rounded-[2.2rem] p-4 shadow-sm border border-slate-100 hover:shadow-2xl hover:shadow-indigo-500/10 transition-all duration-500 cursor-pointer"
                 >
-                  <div className="relative aspect-[16/10] rounded-[1.8rem] overflow-hidden mb-6 shadow-inner">
+                  <div className="relative aspect-[16/10] rounded-[1.8rem] overflow-hidden mb-6 shadow-inner bg-slate-100">
                     <img
                       src={image}
                       alt={event.title}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== display.image) {
+                          e.currentTarget.src = display.image;
+                        }
+                      }}
                       className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                     />
                     <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
