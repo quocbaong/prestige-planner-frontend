@@ -1,10 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from '@/lib/axios';
 import { Sparkles, MessageSquarePlus, Archive, X } from 'lucide-react';
+import { useAuth } from '@/stores/useAuth';
+import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
 import { useAiConversation } from '@/hooks/useAiConversation.js';
 import { TURN_UI_STATES, deriveTurnUiState } from '@/services/ai/aiRunState.js';
 import { eventService } from '@/services/events/eventService';
 import { AiMessageList } from './AiMessageList.jsx';
 import { AiComposer } from './AiComposer.jsx';
+import { createAiHandoverApi } from '@/services/ai/aiHandoverApi.js';
+import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
+import { HANDOVER_MAX_SUMMARY_LENGTH, handoverKeyFor } from './aiHandoverState.js';
 
 export function AiConversationPanel({
   eventId = null,
@@ -31,6 +38,22 @@ export function AiConversationPanel({
     quotaResetAt,
     hasMoreHistory,
   } = useAiConversation({ eventId });
+
+  const { user } = useAuth() || {};
+  const capabilities = useAiCapabilities();
+  const isAttendee = String(user?.role || '').toUpperCase() === 'ATTENDEE';
+  const canHandover =
+    isAttendee &&
+    capabilities?.states?.handover?.enabled === true &&
+    Boolean(conversation?.id);
+
+  const navigate = useNavigate();
+  const handoverApi = useMemo(
+    () => createAiHandoverApi(api, { aiEnabled: isAiBuildEnabled(import.meta.env) }),
+    []
+  );
+  const [forwarding, setForwarding] = useState(false);
+  const [forwardError, setForwardError] = useState(null);
 
   const isArchived = conversation?.aiLifecycle === 'ARCHIVED' || status === 'archived';
 
@@ -64,6 +87,37 @@ export function AiConversationPanel({
   }, [contextEventId]);
 
   const eventTitle = eventTitleState.eventId === contextEventId ? eventTitleState.title : null;
+
+  // Decision 2026-11-26: no dialog. Tapping "forward this question" under an answer the AI could
+  // not give sends that question to the Event's organizer at once (the tap is the consent) and
+  // opens the organizer conversation.
+  const forwardToOrganizer = async (question, answerId) => {
+    if (!conversation?.id || !contextEventId || !answerId || forwarding) return;
+    setForwarding(true);
+    setForwardError(null);
+    try {
+      const result = await handoverApi.createHandover(
+        conversation.id,
+        {
+          eventId: contextEventId,
+          topic: 'OTHER',
+          summary: String(question || '').trim().slice(0, HANDOVER_MAX_SUMMARY_LENGTH),
+          shareSummary: true,
+        },
+        handoverKeyFor(answerId)
+      );
+      if (result?.messageSent === true && result?.status === 'DELIVERED' && result?.targetConversationId) {
+        if (isPopup && onClose) onClose();
+        navigate('/attendee/chat', { state: { conversationId: result.targetConversationId } });
+      } else {
+        setForwardError('Chưa gửi được câu hỏi cho Ban Tổ Chức. Vui lòng thử lại.');
+      }
+    } catch (err) {
+      setForwardError(err?.message || 'Chưa gửi được câu hỏi cho Ban Tổ Chức. Vui lòng thử lại.');
+    } finally {
+      setForwarding(false);
+    }
+  };
 
   const hasActiveTurn = Boolean(
     turns?.some((turn) => {
@@ -218,7 +272,15 @@ export function AiConversationPanel({
         onLoadMore={hasMoreHistory ? loadMoreHistory : null}
         quotaResetAt={quotaResetAt}
         error={error}
+        isEventContext={isEventContext}
+        onHandover={canHandover && !forwarding ? (question, answerId) => forwardToOrganizer(question, answerId) : null}
       />
+
+      {forwardError && (
+        <p role="alert" className="px-4 pb-2 text-xs text-red-600 dark:text-red-400">
+          {forwardError}
+        </p>
+      )}
 
       {/* Composer */}
       <AiComposer
@@ -230,6 +292,7 @@ export function AiConversationPanel({
         isArchived={isArchived}
         onNewConversation={handleNewConversation}
       />
+
     </div>
   );
 }

@@ -145,6 +145,7 @@ const formatPrice = (price) => {
 };
 
 const getTicketAvailabilityReason = (ticket, event, now = Date.now()) => {
+  if (event?.status === 'COMPLETED') return 'Sự kiện đã kết thúc';
   if (event?.isSalesActive === false) return 'Tạm ngừng bán';
   if (ticket?.isActive === false) return 'Đã ngừng bán';
   if (ticket?.saleStartDate && now < Date.parse(ticket.saleStartDate)) {
@@ -330,12 +331,20 @@ const EventDetailPage = () => {
   };
 
   useEffect(() => {
+    let interval = null;
+    const stopPollingIfEnded = (data) => {
+      if (interval && (data?.status === 'COMPLETED' || data?.status === 'CANCELLED')) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
     const fetchEventData = async () => {
       try {
         setLoading(true);
         const eventRes = await eventService.getPublicEventDetail(id);
         const eventData = eventRes.data;
         setEvent(eventData);
+        stopPollingIfEnded(eventData);
         eventService.recordRecentlyViewed(eventData);
 
         if (eventData.ticketTypes && eventData.ticketTypes.length > 0) {
@@ -391,11 +400,13 @@ const EventDetailPage = () => {
     };
     fetchEventData();
 
-    // Polling interval to fetch ticket availability in real-time
-    const interval = setInterval(async () => {
+    // Polling interval to fetch ticket availability in real-time. An ended or cancelled Event sells
+    // nothing, so polling stops once its status says so (live 2026-11-26: it ran every 5 s forever).
+    interval = setInterval(async () => {
       try {
         const eventRes = await eventService.getPublicEventDetail(id);
         setEvent(eventRes.data);
+        stopPollingIfEnded(eventRes.data);
       } catch (err) {
         console.error('Failed to silently refresh event tickets:', err);
       }
@@ -1018,7 +1029,7 @@ const EventDetailPage = () => {
                                     </span>
                                     {event.isSalesActive === false && (
                                       <span className="text-[11px] font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                                        Tạm ngưng bán vé
+                                        {event.status === 'COMPLETED' ? 'Sự kiện đã kết thúc' : 'Tạm ngưng bán vé'}
                                       </span>
                                     )}
                                   </div>
@@ -1084,7 +1095,7 @@ const EventDetailPage = () => {
                                       className="flex-1 bg-amber-50 text-amber-700 border border-amber-200 py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 cursor-not-allowed"
                                     >
                                       <span className="material-symbols-outlined text-lg">pause_circle</span>
-                                      Tạm ngưng bán vé
+                                      {event.status === 'COMPLETED' ? 'Sự kiện đã kết thúc' : 'Tạm ngưng bán vé'}
                                     </button>
                                   ) : user ? (
                                     <button

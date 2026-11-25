@@ -1,8 +1,11 @@
 import React, { useRef, useEffect } from 'react';
 import DOMPurify from 'dompurify';
-import { Sparkles, Clock } from 'lucide-react';
+import { Sparkles, Clock, Headphones } from 'lucide-react';
 import { TURN_UI_STATES, deriveTurnUiState } from '@/services/ai/aiRunState.js';
 import { AiTurnStatus } from './AiTurnStatus.jsx';
+import { AiResourceCards } from './AiResourceCards.jsx';
+import { answerMarkup } from './aiResourceCards.js';
+import { offersHandover } from './aiHandoverState.js';
 
 /**
  * Parses basic Markdown syntax and sanitizes using DOMPurify.
@@ -20,17 +23,8 @@ function formatMessageContent(content) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-  // 2. Format code blocks: ```code``` -> <pre><code>code</code></pre>
-  html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
-
-  // 3. Format inline code: `code` -> <code>code</code>
-  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
-
-  // 4. Format bold: **text** or __text__ -> <strong>text</strong>
-  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-
-  // 5. Format italic: *text* -> <em>text</em>
-  html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  // 2-5. Code, bold and italic (shared rules with mobile; masked emails stay literal).
+  html = answerMarkup(html);
 
   // 6. Convert newlines to <br />
   html = html.replace(/\n/g, '<br />');
@@ -68,7 +62,7 @@ function UserBubble({ message }) {
 }
 
 // Source chips are intentionally not shown: the chat displays only the answer text (owner decision 2026-11-19).
-function AssistantBubble({ message }) {
+function AssistantBubble({ message, onHandover = null }) {
   const time = formatChatTime(message?.createdAt);
   const isRedacted = message?.contentStatus === 'REDACTED';
 
@@ -104,6 +98,21 @@ function AssistantBubble({ message }) {
                   __html: formatMessageContent(message?.body || message?.text),
                 }}
               />
+              <AiResourceCards
+                cards={message?.payload?.cards}
+                contentStatus={message?.contentStatus}
+                className="mt-2.5"
+              />
+              {onHandover && (
+                <button
+                  type="button"
+                  onClick={onHandover}
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-[12px] border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition cursor-pointer"
+                >
+                  <Headphones className="w-3.5 h-3.5" aria-hidden="true" />
+                  Gửi câu hỏi này cho Ban Tổ Chức
+                </button>
+              )}
             </>
           )}
         </div>
@@ -126,8 +135,14 @@ export function AiMessageList({
   onLoadMore = null,
   quotaResetAt = null,
   error = null,
+  isEventContext = false,
+  onHandover = null,
   className = '',
 }) {
+  // The question an answer replies to: the turn's own, or the user message just before it.
+  const offerFor = (message, question) =>
+    onHandover && offersHandover(message, isEventContext) ? () => onHandover(question, message.id) : null;
+
   const endRef = useRef(null);
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -182,7 +197,13 @@ export function AiMessageList({
             <div key={key} className="space-y-3">
               {turn.userMessage && <UserBubble message={turn.userMessage} />}
               {turn.assistantMessage && (
-                <AssistantBubble message={turn.assistantMessage} />
+                <AssistantBubble
+                  message={turn.assistantMessage}
+                  onHandover={offerFor(
+                    turn.assistantMessage,
+                    turn.userMessage?.body ?? turn.userMessage?.text ?? ''
+                  )}
+                />
               )}
               {showTurnStatus && (
                 <div className="pl-9 pr-2">
@@ -201,8 +222,13 @@ export function AiMessageList({
         /* Fallback rendering directly from messages if turns are not reconstructed */
         messages.map((msg, index) => {
           const key = msg.id || msg.clientMessageId || `msg-${index}`;
+          const previous = messages[index - 1];
           return msg.isAssistant || msg.senderRole === 'AI_ASSISTANT' ? (
-            <AssistantBubble key={key} message={msg} />
+            <AssistantBubble
+              key={key}
+              message={msg}
+              onHandover={offerFor(msg, previous?.body ?? previous?.text ?? '')}
+            />
           ) : (
             <UserBubble key={key} message={msg} />
           );
