@@ -70,6 +70,11 @@ export const STANDARD_PRICE_UNITS = [
 ];
 
 const statusStyles = {
+  DRAFT: {
+    label: 'Bản nháp',
+    badge: 'bg-slate-100 text-slate-700 border-slate-300',
+    dot: 'bg-slate-400'
+  },
   ACTIVE: {
     label: 'Đang hoạt động',
     badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -446,11 +451,14 @@ const VendorServicesPage = () => {
         vendorName: user?.fullName || 'Đối Tác Cung Cấp Vendor',
         vendorEmail: user?.email || 'vendor@prestigeplanner.com',
         vendorPhone: user?.phone || '0901 234 567',
+        status: 'DRAFT',
       });
 
       setIsRegisterModalOpen(false);
       handleRemoveImage();
-      toast.success('🎉 Đã gửi hồ sơ đăng ký dịch vụ lên Ban Quản Trị Sàn để kiểm duyệt!');
+      toast.success('🎉 Đã lưu dịch vụ thành công (Bản nháp)! Hãy bấm "Gửi duyệt lên Sàn" khi bạn đã sẵn sàng.', {
+        duration: 5000
+      });
       await loadServices();
 
       // Reset Form
@@ -487,6 +495,20 @@ const VendorServicesPage = () => {
       await loadServices();
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Có lỗi khi cập nhật dịch vụ');
+    }
+  };
+
+  // Gửi dịch vụ lên sàn cho Admin duyệt
+  const handleSendToAdmin = async (service, e) => {
+    if (e) e.stopPropagation();
+    try {
+      await marketplaceService.updateService(service.id, { status: 'PENDING' });
+      toast.success(`🎉 Đã gửi hồ sơ dịch vụ "${service.name}" lên Ban Quản Trị Sàn để kiểm duyệt!`, {
+        duration: 4500
+      });
+      await loadServices();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi gửi duyệt dịch vụ');
     }
   };
 
@@ -640,8 +662,9 @@ const VendorServicesPage = () => {
                   className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
                 >
                   <option value="ALL">Tất cả trạng thái</option>
-                  <option value="ACTIVE">Đang hoạt động</option>
+                  <option value="DRAFT">Bản nháp (Chưa gửi duyệt)</option>
                   <option value="PENDING">Chờ kiểm duyệt</option>
+                  <option value="ACTIVE">Đang hoạt động</option>
                   <option value="PAUSED">Tạm ngưng</option>
                 </select>
               </div>
@@ -817,42 +840,66 @@ const VendorServicesPage = () => {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2 border-t border-slate-100 bg-slate-50/70 p-4">
-                <button
-                  onClick={() => setSelectedDetailService(service)}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  Xem chi tiết
-                </button>
+              <div className="flex flex-col gap-2.5 border-t border-slate-100 bg-slate-50/70 p-4">
+                {service.status === 'DRAFT' && (
+                  <button
+                    type="button"
+                    onClick={(e) => handleSendToAdmin(service, e)}
+                    className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md shadow-indigo-600/20 transition active:scale-95"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    Gửi duyệt lên Sàn
+                  </button>
+                )}
 
-                <button
-                  onClick={() => setEditingService({ ...service })}
-                  className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-100 hover:text-primary"
-                  title="Chỉnh sửa dịch vụ"
-                >
-                  <Edit3 className="h-4 w-4" />
-                </button>
+                {service.status === 'REVISION' && (
+                  <button
+                    type="button"
+                    onClick={(e) => handleSendToAdmin(service, e)}
+                    className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black shadow-md shadow-orange-600/20 transition active:scale-95"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    Gửi Admin duyệt lại
+                  </button>
+                )}
 
-                <button
-                  onClick={() => handleToggleStatus(service.id)}
-                  className={`rounded-xl border p-2 transition ${
-                    isPaused
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
-                      : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-amber-600'
-                  }`}
-                  title={isPaused ? 'Kích hoạt nhận khách' : 'Tạm dừng nhận khách'}
-                >
-                  <Power className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setSelectedDetailService(service)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Xem chi tiết
+                  </button>
 
-                <button
-                  onClick={() => handleDeleteService(service.id)}
-                  className="rounded-xl border border-slate-200 bg-white p-2 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                  title="Xóa dịch vụ"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                  <button
+                    onClick={() => setEditingService({ ...service })}
+                    className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-100 hover:text-primary"
+                    title="Chỉnh sửa dịch vụ"
+                  >
+                    <Edit3 className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    onClick={() => handleToggleStatus(service.id)}
+                    className={`rounded-xl border p-2 transition ${
+                      isPaused
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                        : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-amber-600'
+                    }`}
+                    title={isPaused ? 'Kích hoạt nhận khách' : 'Tạm dừng nhận khách'}
+                  >
+                    <Power className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    onClick={() => handleDeleteService(service.id)}
+                    className="rounded-xl border border-slate-200 bg-white p-2 text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                    title="Xóa dịch vụ"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </div>
           );
@@ -1113,15 +1160,15 @@ const VendorServicesPage = () => {
             {/* Header Cố định */}
             <div className="flex items-start justify-between border-b border-slate-100 bg-white px-6 py-5 sm:px-8 shrink-0">
               <div className="space-y-1">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-0.5 text-xs font-bold text-primary">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Kiểm duyệt dịch vụ Sàn
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-0.5 text-xs font-bold text-slate-700">
+                  <FileText className="h-3.5 w-3.5" />
+                  Đăng ký dịch vụ mới
                 </span>
                 <h2 className="text-xl font-black text-slate-900 sm:text-2xl">
-                  Đăng ký dịch vụ mới lên Sàn
+                  Thêm gói dịch vụ mới
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Hồ sơ dịch vụ của bạn sẽ được gửi tới Ban Quản Trị để kiểm duyệt tiêu chuẩn chất lượng trước khi hiển thị cho các Nhà tổ chức sự kiện (Organizer).
+                  Dịch vụ sẽ được lưu vào danh sách của bạn dưới dạng Bản nháp. Bạn có thể kiểm tra kỹ thông tin và chủ động bấm &quot;Gửi duyệt lên Sàn&quot; khi sẵn sàng.
                 </p>
               </div>
               <button
@@ -1430,8 +1477,8 @@ const VendorServicesPage = () => {
                     </>
                   ) : (
                     <>
-                      <ShieldCheck className="h-4 w-4" />
-                      Gửi duyệt lên Sàn
+                      <CheckCircle2 className="h-4 w-4" />
+                      Lưu dịch vụ (Bản nháp)
                     </>
                   )}
                 </button>
@@ -1625,7 +1672,7 @@ const VendorServicesPage = () => {
             </div>
 
             {/* Footer Cố định */}
-            <div className="flex items-center justify-end border-t border-slate-100 bg-slate-50/90 px-6 py-4 sm:px-8 shrink-0">
+            <div className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/90 px-6 py-4 sm:px-8 shrink-0">
               <button
                 type="button"
                 onClick={() => setSelectedDetailService(null)}
@@ -1633,6 +1680,20 @@ const VendorServicesPage = () => {
               >
                 Đóng
               </button>
+              {(selectedDetailService.status === 'DRAFT' || selectedDetailService.status === 'REVISION') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const s = selectedDetailService;
+                    setSelectedDetailService(null);
+                    handleSendToAdmin(s);
+                  }}
+                  className="rounded-2xl bg-indigo-600 hover:bg-indigo-700 px-6 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/25 transition flex items-center gap-2"
+                >
+                  <Send className="h-4 w-4" />
+                  {selectedDetailService.status === 'REVISION' ? 'Gửi Admin duyệt lại' : 'Gửi duyệt lên Sàn'}
+                </button>
+              )}
             </div>
           </div>
         </div>,
