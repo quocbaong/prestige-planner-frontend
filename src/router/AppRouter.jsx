@@ -54,6 +54,7 @@ const AdminKnowledgePage = lazyPage(() => import('@/pages/admin/knowledge/AdminK
 
 const AttendeeDashboardPage = lazyPage(() => import('@/pages/attendee/dashboard/AttendeeDashboardPage'));
 const AttendeeTicketsPage = lazyPage(() => import('@/pages/attendee/tickets/AttendeeTicketsPage'));
+const AttendeeOrderDetailPage = lazyPage(() => import('@/pages/attendee/orders/AttendeeOrderDetailPage'));
 const AttendeeEventsPage = lazyPage(() => import('@/pages/attendee/events/AttendeeEventsPage'));
 const AttendeeExplorePage = lazyPage(() => import('@/pages/attendee/events/AttendeeExplorePage'));
 const AttendeeQRPage = lazyPage(() => import('@/pages/attendee/tickets/AttendeeQRPage'));
@@ -159,6 +160,7 @@ const AppRouter = () => {
           <Route index element={<Navigate to="/attendee/dashboard" replace />} />
           <Route path="dashboard" element={<AttendeeDashboardPage />} />
           <Route path="tickets" element={<AttendeeTicketsPage />} />
+          <Route path="orders/:registrationId" element={<AttendeeOrderDetailPage />} />
           <Route path="events" element={<AttendeeEventsPage />} />
           <Route path="events/:id/:slug?" element={<EventDetailPage />} />
           <Route path="explore" element={<AttendeeExplorePage />} />
