@@ -180,7 +180,7 @@ const ChatPage = ({ role: propRole }) => {
         { id: 'explore', label: 'Khám phá', path: '/attendee/explore', icon: Store },
         { id: 'tickets', label: 'Vé của tôi', path: '/attendee/tickets', icon: Ticket },
         { id: 'chat', label: 'Tin nhắn', path: '/attendee/chat', icon: MessageSquare },
-        { id: 'qr', label: 'Check-in QR', path: '/attendee/qr', icon: QrCode },
+        { id: 'qr', label: 'Check-in', path: '/attendee/qr', icon: QrCode },
         { id: 'reviews', label: 'Đánh giá', path: '/attendee/reviews', icon: Star },
         { id: 'favorites', label: 'Yêu thích', path: '/attendee/favorites', icon: Heart },
         { id: 'help', label: 'Hỗ trợ', path: '/attendee/help', icon: HelpCircle },

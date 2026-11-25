@@ -98,7 +98,7 @@ const AttendeeSidebar = ({ isCollapsed = false }) => {
     { icon: Calendar, label: 'Sự kiện của tôi', path: '/attendee/events' },
     { icon: Ticket, label: 'Vé', path: '/attendee/tickets' },
     { icon: MessageSquare, label: 'Tin nhắn', path: '/attendee/chat', badge: chatUnreadCount },
-    { icon: QrCode, label: 'Check-in QR', path: '/attendee/qr' },
+    { icon: QrCode, label: 'Check-in', path: '/attendee/qr' },
     { icon: Star, label: 'Đánh giá', path: '/attendee/reviews' },
     { icon: Heart, label: 'Sự kiện yêu thích', path: '/attendee/favorites' },
     { icon: HelpCircle, label: 'Hỗ trợ', path: '/attendee/help' },
