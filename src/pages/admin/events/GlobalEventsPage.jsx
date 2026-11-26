@@ -128,12 +128,21 @@ const GlobalEventsPage = () => {
         const hasStarted = event.startDate && Date.parse(event.startDate) <= Date.now();
         const isPublishedStatus = ['PUBLISHED', 'ON_SALE', 'ONGOING', 'SOLD_OUT'].includes(event.status);
         const isApprovedDraft = event.status === 'DRAFT' && event.isApproved;
-        const statusText = event.isPendingApproval ? 'Chờ phê duyệt'
-          : event.status === 'CANCELLED' ? 'Bị đình chỉ'
+        const isPending = Boolean(
+          event.isPendingApproval ||
+          event.pendingApproval ||
+          event.status === 'PENDING_APPROVAL' ||
+          event.status === 'PENDING' ||
+          event.status?.name === 'PENDING_APPROVAL' ||
+          event.status?.name === 'PENDING'
+        );
+        const statusText = isPending ? 'Chờ phê duyệt'
+          : event.status === 'CANCELLED' || event.status === 'SUSPENDED' ? 'Bị đình chỉ'
             : event.status === 'COMPLETED' || hasEnded ? 'Đã hoàn tất'
               : (isPublishedStatus || isApprovedDraft) && hasStarted ? 'Đang diễn ra'
                 : (isPublishedStatus || isApprovedDraft) ? 'Sắp diễn ra'
-                  : 'Đã hoàn tất';
+                  : event.status === 'DRAFT' ? 'Bản nháp'
+                    : 'Đã hoàn tất';
         const joined = Number(event.currentAttendees || 0);
         const total = Number(event.maxAttendees || 0);
         const orgName = event.organizerName || event.organizer?.name || event.organizer?.organizationName || event.organizer?.fullName || event.organizationName || 'Prestige Events JSC';
@@ -345,6 +354,9 @@ const GlobalEventsPage = () => {
         isLoading: false
       });
       await fetchEvents();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('admin_events_updated'));
+      }
     } catch (error) {
       console.error('Lỗi khi thực hiện thao tác sự kiện', error);
       setActionError(error.apiError?.message || error.response?.data?.message || 'Có lỗi xảy ra khi thực hiện thao tác');
@@ -388,9 +400,14 @@ const GlobalEventsPage = () => {
                 type="button"
                 onClick={() => {
                   setSelectedStatus('Chờ phê duyệt');
+                  setSearchQuery('');
+                  setSelectedCategory('Tất cả hạng mục');
+                  setSelectedOrganizerRole('Tất cả cấp độ');
                   setCurrentPage(1);
+                  const el = document.getElementById('events-table-section');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-400/20 transition hover:bg-amber-300 active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-400/20 transition hover:bg-amber-300 active:scale-95 cursor-pointer animate-pulse"
               >
                 <Clock className="h-4 w-4" />
                 <span>Xử lý {stats.pendingEvents} sự kiện chờ duyệt</span>
@@ -423,15 +440,29 @@ const GlobalEventsPage = () => {
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
         />
-        <StatCard
-          title="Chờ phê duyệt"
-          value={stats.pendingEvents.toLocaleString()}
-          trend={stats.pendingEvents > 0 ? "warning" : "neutral"}
-          trendValue={stats.pendingEvents > 0 ? "Khẩn cấp" : "Đã duyệt hết"}
-          icon={Clock}
-          iconBg="bg-amber-50"
-          iconColor="text-amber-600"
-        />
+        <div
+          onClick={() => {
+            setSelectedStatus("Chờ phê duyệt");
+            setSearchQuery("");
+            setSelectedCategory("Tất cả hạng mục");
+            setSelectedOrganizerRole("Tất cả cấp độ");
+            setCurrentPage(1);
+            const el = document.getElementById('events-table-section');
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+          }}
+          className="cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.99]"
+          title="Bấm để lọc sự kiện chờ phê duyệt"
+        >
+          <StatCard
+            title="Chờ phê duyệt"
+            value={stats.pendingEvents.toLocaleString()}
+            trend={stats.pendingEvents > 0 ? "warning" : "neutral"}
+            trendValue={stats.pendingEvents > 0 ? `${stats.pendingEvents} sự kiện` : "0 sự kiện"}
+            icon={Clock}
+            iconBg="bg-amber-50"
+            iconColor="text-amber-600"
+          />
+        </div>
         <StatCard
           title="Bị báo cáo / Đình chỉ"
           value={stats.reportedEvents.toLocaleString()}
@@ -513,7 +544,7 @@ const GlobalEventsPage = () => {
       )}
 
       {/* Main Table Content */}
-      <div className="bg-white rounded-[28px] border border-slate-200/80 shadow-sm overflow-hidden">
+      <div id="events-table-section" className="bg-white rounded-[28px] border border-slate-200/80 shadow-sm overflow-hidden scroll-mt-6">
         {/* Table Toolbar */}
         <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -836,13 +867,11 @@ const GlobalEventsPage = () => {
               onClick={() => {
                 setSelectedStatus("Chờ phê duyệt");
                 setSearchQuery("");
-                setAppliedFilters({
-                  search: "",
-                  category: "Tất cả hạng mục",
-                  organizerRole: "Tất cả cấp độ",
-                  status: "Chờ phê duyệt"
-                });
+                setSelectedCategory("Tất cả hạng mục");
+                setSelectedOrganizerRole("Tất cả cấp độ");
                 setCurrentPage(1);
+                const el = document.getElementById('events-table-section');
+                if (el) el.scrollIntoView({ behavior: 'smooth' });
               }}
               className="inline-flex items-center gap-2 bg-white text-primary px-6 py-3 rounded-2xl font-bold text-xs shadow-md hover:shadow-lg hover:-translate-y-0.5 transition cursor-pointer active:scale-95"
             >

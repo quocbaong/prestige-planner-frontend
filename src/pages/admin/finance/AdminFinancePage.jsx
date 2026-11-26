@@ -670,6 +670,19 @@ const AdminFinancePage = () => {
             )}
           </button>
 
+          <button
+            onClick={() => setActiveTab('shortfalls')}
+            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 cursor-pointer ${
+              activeTab === 'shortfalls' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            <AlertCircle className="w-4 h-4" />
+            Phần còn thiếu chưa thanh toán ({shortfalls.length})
+            {activeTab === 'shortfalls' && (
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+            )}
+          </button>
+
         </div>
 
         {/* TAB 1: PAYOUT MANAGEMENT */}
@@ -1397,18 +1410,20 @@ const AdminFinancePage = () => {
           />
         )}
 
-      </div>
+        {/* TAB: OUTSTANDING BOOKING SHORTFALLS */}
+        {activeTab === 'shortfalls' && (
+          <BookingShortfallsSection
+            rows={shortfalls}
+            loading={shortfallsLoading}
+            error={shortfallsError}
+            onRetry={fetchShortfalls}
+            onSettleBooking={handleSettleBooking}
+            formatCurrency={formatCurrency}
+            formatDate={formatDate}
+          />
+        )}
 
-      {/* SECTION: OUTSTANDING BOOKING SHORTFALLS */}
-      <BookingShortfallsSection
-        rows={shortfalls}
-        loading={shortfallsLoading}
-        error={shortfallsError}
-        onRetry={fetchShortfalls}
-        onSettleBooking={handleSettleBooking}
-        formatCurrency={formatCurrency}
-        formatDate={formatDate}
-      />
+      </div>
 
             {typeof document !== 'undefined' && createPortal(
         <>

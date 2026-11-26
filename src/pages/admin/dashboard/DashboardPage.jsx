@@ -118,7 +118,6 @@ const DashboardPage = () => {
   const [bookings, setBookings] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pendingServicesCount, setPendingServicesCount] = useState(0);
 
   // Date Filters
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -152,11 +151,10 @@ const DashboardPage = () => {
   const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
-      const [eventsRes, financeRes, bookingsRes, statsRes, usersRes] = await Promise.allSettled([
+      const [eventsRes, financeRes, bookingsRes, usersRes] = await Promise.allSettled([
         adminEventService.list().catch(() => eventService.getEvents()),
         financeService.getAdminOverview(),
         marketplaceService.getBookings(),
-        marketplaceService.getAdminStats(),
         userService.getUsers(),
       ]);
 
@@ -175,13 +173,6 @@ const DashboardPage = () => {
         setBookings(Array.isArray(list) ? list : []);
       }
 
-      if (statsRes.status === 'fulfilled') {
-        const st = statsRes.value;
-        if (st && typeof st.pending === 'number') {
-          setPendingServicesCount(st.pending);
-        }
-      }
-
       if (usersRes.status === 'fulfilled') {
         const list = Array.isArray(usersRes.value?.data) ? usersRes.value?.data : [];
         setUsers(list);
@@ -197,21 +188,6 @@ const DashboardPage = () => {
   useEffect(() => {
     fetchDashboardData();
   }, [fetchDashboardData]);
-
-  // Subscribe to marketplace updates
-  useEffect(() => {
-    const unsub = marketplaceService.subscribe(() => {
-      marketplaceService
-        .getAdminStats()
-        .then((res) => {
-          if (res && typeof res.pending === 'number') {
-            setPendingServicesCount(res.pending);
-          }
-        })
-        .catch(() => {});
-    });
-    return () => unsub();
-  }, []);
 
   // ─── 1. Real KPI Computations ──────────────────────────────────────────────
   const kpiStats = useMemo(() => {
@@ -664,32 +640,6 @@ const DashboardPage = () => {
           </div>
         </div>
       </section>
-
-      {/* Pending Services Review Alert */}
-      {pendingServicesCount > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-3xl shadow-sm animate-fadeIn">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center font-black text-lg shadow-md shadow-amber-500/20 shrink-0">
-              {pendingServicesCount}
-            </div>
-            <div>
-              <h4 className="text-base font-bold text-slate-900">
-                Có {pendingServicesCount} gói dịch vụ mới từ Vendor đang chờ duyệt sàn
-              </h4>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Kiểm tra hồ sơ quy cách kỹ thuật và phê duyệt để đưa lên Chợ dịch vụ cho Nhà tổ chức tìm thuê.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => navigate('/admin/services')}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-bold rounded-2xl shadow-md shadow-amber-500/20 transition cursor-pointer self-start sm:self-auto shrink-0"
-          >
-            <span>Duyệt dịch vụ ngay</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-      )}
 
       {/* 2. Metrics Grid - 4 Real Data Stat Cards */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

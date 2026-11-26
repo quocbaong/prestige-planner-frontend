@@ -35,7 +35,8 @@ import {
   ExternalLink,
   Volume2,
   ClipboardList,
-  FileText
+  FileText,
+  AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -47,6 +48,7 @@ import { formatBookingDateTime, buildBookingCheckoutPath } from '@/services/vend
 import { eventService } from '@/services/events/eventService';
 import { formatVendorSlaBadge } from '@/services/core/chatService';
 import { useAuth } from '@/stores/useAuth';
+import { validateSetupTimeSufficiency } from '@/lib/leadTimeHelper';
 import OrganizerBookingCard from './components/OrganizerBookingCard';
 import BookingDisputeModal from './components/BookingDisputeModal';
 
@@ -58,6 +60,16 @@ const CATEGORY_ICONS = {
   media_photo: ImageIcon,
   catering: Tag,
   equipment: BriefcaseBusiness,
+};
+
+const toLocalDateStr = (d) => {
+  if (!d || isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const toLocalTimeStr = (d) => {
+  if (!d || isNaN(d.getTime())) return '';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
 const formatServiceDate = (dateStr, startTime, endTime, isAllDay) => {
@@ -133,7 +145,7 @@ const OrganizerServicesPage = () => {
     }
   });
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => toLocalDateStr(new Date()), []);
 
   // Reverse Marketplace / RFP: Service Requests & Proposals
   const [serviceRequests, setServiceRequests] = useState([]);
@@ -156,6 +168,7 @@ const OrganizerServicesPage = () => {
   const availableEvents = organizerEvents;
 
   // Hire Form State
+  const [agreeHandover, setAgreeHandover] = useState(false);
   const [hireForm, setHireForm] = useState({
     eventId: eventIdParam || '',
     executionDate: todayStr,
@@ -167,6 +180,17 @@ const OrganizerServicesPage = () => {
     contactPhone: user?.phone || '',
     contactEmail: user?.email || ''
   });
+
+  const setupValidation = useMemo(() => {
+    if (!hireModalService) {
+      return { isValid: true, message: '', leadHours: 2, setupDateTime: null, setupTimeDisplay: '' };
+    }
+    return validateSetupTimeSufficiency(
+      hireForm.executionDate,
+      hireForm.isAllDay ? '08:00' : hireForm.startTime,
+      hireModalService.leadTime
+    );
+  }, [hireModalService, hireForm.executionDate, hireForm.startTime, hireForm.isAllDay]);
 
   const handleDateChange = (date) => {
     const formatted = formatServiceDate(date, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
@@ -306,22 +330,37 @@ const OrganizerServicesPage = () => {
       .then((res) => {
         const list = Array.isArray(res?.data) ? res.data : [];
         if (list.length > 0) {
-          const mapped = list.map((evt) => ({
-            id: evt.id,
-            name: evt.title || evt.name,
-            rawDate: evt.startDate ? evt.startDate.split('T')[0] : '',
-            date: evt.startDate ? new Date(evt.startDate).toLocaleDateString('vi-VN') : 'Sắp diễn ra',
-            venue: evt.venue || evt.address || 'Địa điểm chưa công bố',
-            attendees: `${evt.currentAttendees || 0} / ${evt.maxAttendees || 500} khách`
-          }));
+          const mapped = list.map((evt) => {
+            const startObj = evt.startDate ? new Date(evt.startDate) : null;
+            const endObj = evt.endDate ? new Date(evt.endDate) : null;
+            const localDate = startObj && !isNaN(startObj.getTime()) ? toLocalDateStr(startObj) : '';
+            const localStartTime = startObj && !isNaN(startObj.getTime()) ? toLocalTimeStr(startObj) : '';
+            const localEndTime = endObj && !isNaN(endObj.getTime()) ? toLocalTimeStr(endObj) : '';
+            return {
+              id: evt.id,
+              name: evt.title || evt.name,
+              rawDate: localDate,
+              rawStartTime: localStartTime,
+              rawEndTime: localEndTime,
+              date: startObj && !isNaN(startObj.getTime()) ? startObj.toLocaleDateString('vi-VN') : 'Sắp diễn ra',
+              venue: evt.venue || evt.address || 'Địa điểm chưa công bố',
+              attendees: `${evt.currentAttendees || 0} / ${evt.maxAttendees || 500} khách`
+            };
+          });
           setOrganizerEvents(mapped);
-          if (mapped[0] && !eventIdParam) {
-            const initialDate = mapped[0].rawDate || todayStr;
-            const initialFormatted = formatServiceDate(initialDate, '08:00', '17:00', false);
+          const initialEvt = (eventIdParam && mapped.find((m) => m.id === eventIdParam)) || mapped[0];
+          if (initialEvt) {
+            const initialDate = initialEvt.rawDate || todayStr;
+            const initialStart = initialEvt.rawStartTime || '08:00';
+            const initialEnd = initialEvt.rawEndTime || '17:00';
+            const initialFormatted = formatServiceDate(initialDate, initialStart, initialEnd, false);
             setHireForm((prev) => ({
               ...prev,
-              eventId: mapped[0].id,
+              eventId: initialEvt.id,
               executionDate: initialDate,
+              startTime: initialStart,
+              endTime: initialEnd,
+              isAllDay: false,
               serviceDate: initialFormatted
             }));
           }
@@ -400,14 +439,20 @@ const OrganizerServicesPage = () => {
   const openHireModal = (service, e) => {
     if (e) e.stopPropagation();
     setHireModalService(service);
+    setAgreeHandover(false);
     const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId) || organizerEvents[0];
     if (selectedEvt) {
-      const evtDate = selectedEvt.rawDate || hireForm.executionDate || todayStr;
-      const formatted = formatServiceDate(evtDate, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
+      const evtDate = selectedEvt.rawDate || todayStr;
+      const evtStart = selectedEvt.rawStartTime || '08:00';
+      const evtEnd = selectedEvt.rawEndTime || '17:00';
+      const formatted = formatServiceDate(evtDate, evtStart, evtEnd, false);
       setHireForm((prev) => ({
         ...prev,
         eventId: selectedEvt.id,
         executionDate: evtDate,
+        startTime: evtStart,
+        endTime: evtEnd,
+        isAllDay: false,
         serviceDate: formatted
       }));
     } else {
@@ -432,11 +477,38 @@ const OrganizerServicesPage = () => {
       return;
     }
 
+    if (!hireForm.isAllDay && hireForm.startTime && hireForm.endTime && hireForm.endTime <= hireForm.startTime) {
+      toast.error('Giờ kết thúc dịch vụ phải sau giờ bắt đầu.');
+      return;
+    }
+
+    if (!setupValidation.isValid) {
+      toast.error(setupValidation.message || 'Thời gian sự kiện không đủ để Nhà cung cấp chuẩn bị trước giờ G.');
+      return;
+    }
+
+    if (!agreeHandover) {
+      toast.error('Vui lòng tích xác nhận cam kết bàn giao mặt bằng đúng giờ cho Nhà cung cấp.');
+      return;
+    }
+
+    const handoverNote = `[BÀN GIAO MẶT BẰNG & SETUP: Có mặt từ ${setupValidation.setupTimeDisplay} (Yêu cầu chuẩn bị ${hireModalService.leadTime || '2 giờ'} trước giờ G)]`;
+    const combinedNotes = hireForm.specialNotes?.trim()
+      ? `${handoverNote}\n${hireForm.specialNotes.trim()}`
+      : handoverNote;
+
     try {
+      const effectiveStart = hireForm.isAllDay ? '08:00' : (hireForm.startTime || '08:00');
+      const effectiveEnd = hireForm.isAllDay ? '18:00' : (hireForm.endTime || '17:00');
+      const startDt = new Date(`${hireForm.executionDate}T${effectiveStart}:00`);
+      const endDt = new Date(`${hireForm.executionDate}T${effectiveEnd}:00`);
+
       const booking = await marketplaceService.bookService({
         serviceId: hireModalService.id,
         eventId: selectedEvt.id,
-        notes: hireForm.specialNotes,
+        serviceStartAt: !isNaN(startDt.getTime()) ? startDt.toISOString() : undefined,
+        serviceEndAt: !isNaN(endDt.getTime()) && endDt > startDt ? endDt.toISOString() : undefined,
+        notes: combinedNotes,
         organizerPhone: hireForm.contactPhone || user?.phone || '',
         organizerEmail: hireForm.contactEmail || user?.email || '',
       });
@@ -446,6 +518,7 @@ const OrganizerServicesPage = () => {
         { duration: 4500 }
       );
       setHireModalService(null);
+      setAgreeHandover(false);
       await loadData();
       setActiveTab('my_bookings');
     } catch (err) {
@@ -718,12 +791,26 @@ const OrganizerServicesPage = () => {
     if (window.confirm(`Bạn có chắc chắn muốn chọn báo giá từ "${proposal.vendorName}" với mức giá ${formatVND(proposal.proposedPrice)}?`)) {
       try {
         await marketplaceService.acceptProposal(request, proposal);
-        toast.success(`🎉 Đã đồng ý báo giá từ ${proposal.vendorName}! Gói dịch vụ đã được tạo thành công trong danh sách của bạn.`);
+        toast.success(`🎉 Đã đồng ý báo giá từ ${proposal.vendorName}! Bài đăng đã dừng nhận báo giá mới.`);
         setViewingRequest(null);
         await loadData();
         setActiveTab('my_bookings');
       } catch (err) {
-        toast.error(err?.message || 'Có lỗi khi chấp thuận báo giá');
+        toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi chấp thuận báo giá');
+      }
+    }
+  };
+
+  const handleRejectProposal = async (request, proposal) => {
+    if (window.confirm(`Bạn có chắc chắn muốn từ chối (không chấp nhận) báo giá từ "${proposal.vendorName}"?`)) {
+      try {
+        await marketplaceService.rejectProposal(proposal.id);
+        toast.success(`Đã từ chối báo giá từ ${proposal.vendorName}.`);
+        const updatedProposals = await marketplaceService.getServiceProposals(request.id);
+        setRequestProposals(Array.isArray(updatedProposals) ? updatedProposals : []);
+        await loadData();
+      } catch (err) {
+        toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi từ chối báo giá');
       }
     }
   };
@@ -1036,19 +1123,25 @@ const OrganizerServicesPage = () => {
                         </p>
 
                         {/* Top Inclusions bullets */}
-                        {service.includedItems && service.includedItems.length > 0 && (
-                          <div className="pt-2 space-y-1">
-                            {service.includedItems.slice(0, 2).map((item, idx) => (
-                              <div
-                                key={idx}
-                                className="flex items-center gap-1.5 text-xs text-slate-600 truncate"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                                <span className="truncate">{item}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        {(() => {
+                          const validItems = (service.includedItems || []).filter(
+                            (i) => i !== 'Bàn giao đúng giờ' && i !== 'Hỗ trợ kỹ thuật trực tiếp'
+                          );
+                          if (validItems.length === 0) return null;
+                          return (
+                            <div className="pt-2 space-y-1">
+                              {validItems.slice(0, 2).map((item, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex items-center gap-1.5 text-xs text-slate-600 truncate"
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                                  <span className="truncate">{item}</span>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Pricing & Actions */}
@@ -1228,7 +1321,7 @@ const OrganizerServicesPage = () => {
             <div className="space-y-4">
               {myRequests.map((req) => {
                 const catObj = SERVICE_CATEGORIES.find(c => c.id === req.categoryId);
-                const isCompleted = req.status === 'COMPLETED';
+                const isCompleted = req.status === 'COMPLETED' || req.status === 'FULFILLED';
                 const isClosed = req.status === 'CLOSED';
 
                 return (
@@ -1250,7 +1343,7 @@ const OrganizerServicesPage = () => {
                             isClosed ? 'bg-slate-100 text-slate-600 border-slate-200' :
                             'bg-amber-50 text-amber-700 border-amber-200'
                           }`}>
-                            {isCompleted ? '✓ Đã chọn đối tác' : isClosed ? 'Đã đóng' : '● Đang nhận báo giá'}
+                            {isCompleted ? '✓ Đã chốt đối tác (Dừng nhận báo giá)' : isClosed ? 'Đã đóng' : '● Đang nhận báo giá'}
                           </span>
                         </div>
                         <h3 className="text-base sm:text-lg font-bold text-slate-900">{req.title}</h3>
@@ -1395,24 +1488,30 @@ const OrganizerServicesPage = () => {
               </div>
 
               {/* Inclusions */}
-              {detailService.includedItems && detailService.includedItems.length > 0 && (
-                <div className="space-y-2">
-                  <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                    Các hạng mục cam kết bàn giao ({detailService.includedItems.length})
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {detailService.includedItems.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-start gap-2 text-xs text-slate-700 bg-emerald-50/50 border border-emerald-100 p-2.5 rounded-xl"
-                      >
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>{item}</span>
-                      </div>
-                    ))}
+              {(() => {
+                const validItems = (detailService.includedItems || []).filter(
+                  (i) => i !== 'Bàn giao đúng giờ' && i !== 'Hỗ trợ kỹ thuật trực tiếp'
+                );
+                if (validItems.length === 0) return null;
+                return (
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+                      Các hạng mục cam kết bàn giao ({validItems.length})
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {validItems.map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-start gap-2 text-xs text-slate-700 bg-emerald-50/50 border border-emerald-100 p-2.5 rounded-xl"
+                        >
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                          <span>{item}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Cancellation policy */}
               <div className="space-y-2">
@@ -1554,7 +1653,10 @@ const OrganizerServicesPage = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fadeIn">
           <div className="relative w-full max-w-xl rounded-[32px] bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
             <button
-              onClick={() => setHireModalService(null)}
+              onClick={() => {
+                setHireModalService(null);
+                setAgreeHandover(false);
+              }}
               className="absolute right-5 top-5 p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
             >
               <X className="h-5 w-5" />
@@ -1600,11 +1702,16 @@ const OrganizerServicesPage = () => {
                         const val = e.target.value;
                         const selectedEvt = availableEvents.find((evt) => evt.id === val);
                         const evtDate = selectedEvt?.rawDate || hireForm.executionDate;
-                        const formatted = formatServiceDate(evtDate, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
+                        const evtStart = selectedEvt?.rawStartTime || '08:00';
+                        const evtEnd = selectedEvt?.rawEndTime || '17:00';
+                        const formatted = formatServiceDate(evtDate, evtStart, evtEnd, false);
                         setHireForm({
                           ...hireForm,
                           eventId: val,
                           executionDate: evtDate,
+                          startTime: evtStart,
+                          endTime: evtEnd,
+                          isAllDay: false,
                           serviceDate: formatted
                         });
                       }}
@@ -1635,7 +1742,17 @@ const OrganizerServicesPage = () => {
                       <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
                         <span className="font-semibold text-indigo-700">📍 {curEvt.venue}</span>
                         <span className="text-slate-300">|</span>
-                        <span>📅 Ngày: <strong>{curEvt.date}</strong></span>
+                        <span>
+                          📅 Sự kiện:{' '}
+                          <strong>
+                            {curEvt.date}
+                            {curEvt.rawStartTime && curEvt.rawEndTime
+                              ? ` (${curEvt.rawStartTime} - ${curEvt.rawEndTime})`
+                              : curEvt.rawStartTime
+                              ? ` (${curEvt.rawStartTime})`
+                              : ''}
+                          </strong>
+                        </span>
                       </div>
                     ) : null;
                   })()}
@@ -1718,14 +1835,23 @@ const OrganizerServicesPage = () => {
                   </div>
 
                   {/* Summary badge */}
-                  {hireForm.serviceDate && (
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-950 font-medium">
-                      <CalendarCheck className="h-4 w-4 text-indigo-600 shrink-0" />
-                      <span>
-                        Lịch phục vụ gửi tới Vendor: <strong className="text-indigo-700">{hireForm.serviceDate}</strong>
-                      </span>
-                    </div>
-                  )}
+                  {(() => {
+                    const liveServiceDate = formatServiceDate(
+                      hireForm.executionDate,
+                      hireForm.startTime,
+                      hireForm.endTime,
+                      hireForm.isAllDay
+                    );
+                    if (!liveServiceDate) return null;
+                    return (
+                      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-950 font-medium">
+                        <CalendarCheck className="h-4 w-4 text-indigo-600 shrink-0" />
+                        <span>
+                          Lịch phục vụ gửi tới Vendor: <strong className="text-indigo-700">{liveServiceDate}</strong>
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Contact phone */}
@@ -1765,12 +1891,75 @@ const OrganizerServicesPage = () => {
                     placeholder="Mô tả cụ thể yêu cầu setup, kích thước sân khấu, thời gian bàn giao thử âm thanh..."
                     value={hireForm.specialNotes}
                     onChange={(e) => setHireForm({ ...hireForm, specialNotes: e.target.value })}
-                    className="w-full p-3 text-sm rounded-none border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
+                    className="w-full p-3 text-sm rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
 
+                {/* Ràng buộc chuẩn bị trước giờ G & Cam kết bàn giao mặt bằng */}
+                <div className="space-y-3 p-4 rounded-[16px] bg-amber-50/60 border border-amber-200/90">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-amber-100 text-amber-600 shrink-0">
+                        <Clock className="h-3.5 w-3.5" />
+                      </div>
+                      <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                        Chuẩn bị trước giờ G & Bàn giao mặt bằng
+                      </span>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200/80 shrink-0">
+                      Cần: {hireModalService.leadTime || '2 giờ trước sự kiện'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="px-3.5 py-2.5 rounded-[12px] bg-white border border-amber-200/60 shadow-2xs">
+                      <span className="text-slate-500 block text-[11px] mb-0.5">Giờ sự kiện bắt đầu</span>
+                      <strong className="text-slate-900 font-bold text-[13px]">
+                        {hireForm.isAllDay ? '08:00' : (hireForm.startTime || '08:00')}, ngày{' '}
+                        {(hireForm.executionDate || todayStr).split('-').reverse().join('/')}
+                      </strong>
+                    </div>
+                    <div className="px-3.5 py-2.5 rounded-[12px] bg-white border border-indigo-200/70 shadow-2xs">
+                      <span className="text-slate-500 block text-[11px] mb-0.5">Bàn giao mặt bằng / Setup từ</span>
+                      <strong className="text-indigo-600 font-bold text-[13px]">
+                        {setupValidation.setupTimeDisplay || 'Đang tính toán...'}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {!setupValidation.isValid && (
+                    <div className="p-3 rounded-[12px] bg-rose-50/95 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+                      <div className="space-y-0.5 leading-relaxed">
+                        <p className="font-bold text-rose-900">Không thể đặt dịch vụ do quá sát giờ:</p>
+                        <p>{setupValidation.message}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <label className={`flex items-start gap-3 p-3.5 rounded-[12px] border transition cursor-pointer select-none ${
+                    agreeHandover
+                      ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950 shadow-2xs'
+                      : 'bg-white border-amber-200/90 text-slate-700 hover:border-amber-300 hover:bg-amber-50/30'
+                  }`}>
+                    <input
+                      type="checkbox"
+                      checked={agreeHandover}
+                      onChange={(e) => setAgreeHandover(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded-[4px] border-slate-300 accent-indigo-600 cursor-pointer"
+                    />
+                    <span className="text-xs leading-relaxed">
+                      <strong className="text-slate-900">Cam kết bàn giao:</strong> Tôi xác nhận địa điểm tổ chức sẽ được mở cửa và bàn giao mặt bằng hoàn chỉnh từ mốc{' '}
+                      <strong className="text-indigo-600 underline decoration-indigo-300 underline-offset-2">
+                        {setupValidation.setupTimeDisplay || 'giờ quy định'}
+                      </strong>{' '}
+                      để Nhà cung cấp (<strong className="text-slate-900">{hireModalService.vendorName}</strong>) có đủ thời gian thi công, chuẩn bị kỹ thuật trước giờ G.
+                    </span>
+                  </label>
+                </div>
+
                 {/* Cost breakdown summary box */}
-                <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-4 space-y-2 text-xs">
+                <div className="rounded-[14px] bg-indigo-50/70 border border-indigo-100 p-4 space-y-2 text-xs">
                   <div className="flex justify-between text-slate-700">
                     <span>Đơn giá niêm yết:</span>
                     <strong className="text-slate-900">{formatVND(hireModalService.price)}</strong>
@@ -1791,14 +1980,22 @@ const OrganizerServicesPage = () => {
                 <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => setHireModalService(null)}
+                    onClick={() => {
+                      setHireModalService(null);
+                      setAgreeHandover(false);
+                    }}
                     className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-100 transition"
                   >
                     Hủy bỏ
                   </button>
                   <button
                     type="submit"
-                    disabled={availableEvents.length === 0 || !hireForm.eventId}
+                    disabled={
+                      availableEvents.length === 0 ||
+                      !hireForm.eventId ||
+                      !setupValidation.isValid ||
+                      !agreeHandover
+                    }
                     className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black hover:bg-indigo-700 shadow-lg shadow-indigo-600/20 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Xác nhận gửi yêu cầu thuê
@@ -2363,12 +2560,19 @@ const OrganizerServicesPage = () => {
                 <div className="space-y-4">
                   {requestProposals.map((prop) => {
                     const isAccepted = prop.status === 'ACCEPTED';
+                    const isRejected = prop.status === 'REJECTED';
+                    const isRequestClosed = ['COMPLETED', 'FULFILLED', 'CLOSED'].includes(viewingRequest.status);
+                    const canDecide = !isRequestClosed && (!prop.status || prop.status === 'PENDING');
 
                     return (
                       <div
                         key={prop.id}
                         className={`p-5 rounded-2xl border bg-white shadow-sm transition space-y-4 ${
-                          isAccepted ? 'border-emerald-300 ring-2 ring-emerald-500/20 bg-emerald-50/20' : 'border-slate-200 hover:border-indigo-200'
+                          isAccepted
+                            ? 'border-emerald-300 ring-2 ring-emerald-500/20 bg-emerald-50/20'
+                            : isRejected
+                            ? 'border-slate-200 bg-slate-50/60 opacity-75'
+                            : 'border-slate-200 hover:border-indigo-200'
                         }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -2416,19 +2620,34 @@ const OrganizerServicesPage = () => {
                             Nhắn tin thương lượng
                           </button>
 
-                          {viewingRequest.status !== 'COMPLETED' ? (
-                            <button
-                              type="button"
-                              onClick={() => handleAcceptProposal(viewingRequest, prop)}
-                              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm shadow-emerald-200 active:scale-95 cursor-pointer"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Chấp thuận báo giá & Đặt dịch vụ
-                            </button>
+                          {canDecide ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleRejectProposal(viewingRequest, prop)}
+                                className="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-600 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                Không chấp nhận
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAcceptProposal(viewingRequest, prop)}
+                                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm shadow-emerald-200 active:scale-95 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Chấp thuận báo giá & Đặt dịch vụ
+                              </button>
+                            </>
                           ) : isAccepted ? (
                             <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">
                               <Check className="w-3.5 h-3.5" />
-                              Đã chọn báo giá này
+                              Đã chọn báo giá này (Đã dừng nhận báo giá)
+                            </span>
+                          ) : isRejected ? (
+                            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold">
+                              <X className="w-3.5 h-3.5" />
+                              Không chấp nhận
                             </span>
                           ) : null}
                         </div>

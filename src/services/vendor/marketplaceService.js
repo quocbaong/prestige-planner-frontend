@@ -15,6 +15,12 @@ export const SERVICE_CATEGORIES = [
 ];
 
 export const SERVICE_STATUSES = {
+  DRAFT: {
+    label: 'Bản nháp',
+    badge: 'bg-slate-100 text-slate-700 border-slate-300',
+    dot: 'bg-slate-400',
+    description: 'Dịch vụ đã tạo, đang lưu nháp và chưa gửi Ban Quản Trị duyệt'
+  },
   PENDING: {
     label: 'Chờ duyệt sàn',
     badge: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -173,11 +179,28 @@ export const marketplaceService = {
     return response.data || [];
   },
 
-  // Vendor: Register new service package (status: PENDING)
+  // Vendor: Register new service package (default status: DRAFT)
   createService: async (serviceData) => {
-    const response = await api.post('/marketplace/vendor/services', serviceData);
+    const payload = {
+      ...serviceData,
+      status: serviceData.status || 'DRAFT'
+    };
+    const response = await api.post('/marketplace/vendor/services', payload);
+    let result = response.data;
+    if (payload.status && result && result.status !== payload.status) {
+      try {
+        const updateRes = await api.put(`/marketplace/vendor/services/${result.id}`, {
+          status: payload.status
+        });
+        if (updateRes?.data) {
+          result = updateRes.data;
+        }
+      } catch (e) {
+        console.warn('Sync draft status failed:', e);
+      }
+    }
     notifyServiceUpdate();
-    return response.data;
+    return result;
   },
 
   // Vendor: Update service package
@@ -385,6 +408,14 @@ export const marketplaceService = {
     notifyProposalUpdate();
     notifyRequestUpdate();
     notifyBookingUpdate();
+    return response.data;
+  },
+
+  // Organizer rejects a specific proposal
+  rejectProposal: async (proposalId) => {
+    const response = await api.post(`/marketplace/proposals/${proposalId}/reject`);
+    notifyProposalUpdate();
+    notifyRequestUpdate();
     return response.data;
   },
 

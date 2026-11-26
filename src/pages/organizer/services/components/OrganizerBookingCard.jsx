@@ -96,11 +96,30 @@ const OrganizerBookingCard = ({
           </div>
         </div>
 
-        {booking.notes && (
-          <p className="text-xs text-slate-500 italic bg-amber-50/50 p-2.5 rounded-xl border border-amber-100">
-            <strong>Ghi chú yêu cầu:</strong> &quot;{booking.notes}&quot;
-          </p>
-        )}
+        {booking.notes && (() => {
+          const notesText = booking.notes || '';
+          const setupMatch = notesText.match(/\[BÀN GIAO MẶT BẰNG & SETUP:\s*(.*?)\]/i);
+          const setupInfo = setupMatch ? setupMatch[1] : null;
+          const cleanNotes = notesText.replace(/\[BÀN GIAO MẶT BẰNG & SETUP:\s*.*?\]\s*/i, '').trim();
+
+          return (
+            <div className="space-y-1.5">
+              {setupInfo && (
+                <div className="flex items-center gap-2 text-xs font-semibold text-indigo-950 bg-indigo-50/90 border border-indigo-200/80 px-3 py-2 rounded-xl">
+                  <Clock className="h-4 w-4 shrink-0 text-indigo-600" />
+                  <span>
+                    <strong>Bàn giao mặt bằng & Setup:</strong> {setupInfo}
+                  </span>
+                </div>
+              )}
+              {cleanNotes && (
+                <p className="text-xs text-slate-500 italic bg-amber-50/50 p-2.5 rounded-xl border border-amber-100">
+                  <strong>Ghi chú yêu cầu:</strong> &quot;{cleanNotes}&quot;
+                </p>
+              )}
+            </div>
+          );
+        })()}
 
         {booking.status === 'COMPLETED' && remaining && (
           <div className="flex items-center gap-2 text-xs font-semibold text-orange-700 bg-orange-50 border border-orange-200 px-3 py-2 rounded-xl">

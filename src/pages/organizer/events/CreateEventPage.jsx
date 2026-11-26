@@ -160,98 +160,6 @@ const CreateEventPage = () => {
     setSchedules(prev => prev.filter(s => s.id !== id));
   };
 
-  // Sample templates to quickly populate standard schedule
-  const handleLoadSampleSchedules = () => {
-    if (form.eventFormat === 'ONLINE') {
-      const platformObj = ONLINE_PLATFORMS.find(p => p.value === form.onlinePlatform) || ONLINE_PLATFORMS[0];
-      setSchedules([
-        {
-          id: 'sample-1',
-          startTime: '08:00',
-          endTime: '08:30',
-          title: 'Mở phòng họp & Điểm danh trực tuyến',
-          description: 'Ban tổ chức mở phòng chờ, kiểm tra âm thanh, camera và điểm danh thành viên tham gia',
-          speaker: 'Ban Kỹ thuật & Điều phối',
-          location: `Phòng chờ ${platformObj.label}`,
-          icon: 'how_to_reg'
-        },
-        {
-          id: 'sample-2',
-          startTime: '08:30',
-          endTime: '09:00',
-          title: 'Khai mạc Webinar & Giới thiệu chương trình',
-          description: 'Tuyên bố lý do, phổ biến nội quy phòng họp trực tuyến và giới thiệu diễn giả',
-          speaker: 'Ban Tổ Chức / Host',
-          location: platformObj.label,
-          icon: 'campaign'
-        },
-        {
-          id: 'sample-3',
-          startTime: '09:00',
-          endTime: '11:00',
-          title: 'Thuyết trình chuyên đề & Thảo luận Q&A trực tuyến',
-          description: 'Diễn giả trình bày slide chuyên môn và giải đáp câu hỏi trực tiếp qua khung chat và mic',
-          speaker: 'Chuyên gia khách mời',
-          location: platformObj.label,
-          icon: 'groups'
-        },
-        {
-          id: 'sample-4',
-          startTime: '11:00',
-          endTime: '11:30',
-          title: 'Tổng kết, Khảo sát & Bế mạc Webinar',
-          description: 'Gửi link khảo sát đánh giá, chia sẻ tài liệu số và lời cảm ơn từ ban tổ chức',
-          speaker: 'Ban Tổ Chức',
-          location: platformObj.label,
-          icon: 'workspace_premium'
-        }
-      ]);
-    } else {
-      setSchedules([
-        {
-          id: 'sample-1',
-          startTime: '08:00',
-          endTime: '08:30',
-          title: 'Check-in & Đón tiếp đại biểu',
-          description: 'Đón tiếp khách mời, phát tài liệu và thẻ đeo đại biểu',
-          speaker: 'Ban Lễ Tân',
-          location: form.venue || 'Sảnh chính (Main Lobby)',
-          icon: 'how_to_reg'
-        },
-        {
-          id: 'sample-2',
-          startTime: '08:30',
-          endTime: '09:30',
-          title: 'Khai mạc & Giới thiệu chương trình',
-          description: 'Tuyên bố lý do, giới thiệu đoàn chủ tọa và phát biểu khai mạc',
-          speaker: 'Ban Tổ Chức',
-          location: 'Hội trường chính',
-          icon: 'campaign'
-        },
-        {
-          id: 'sample-3',
-          startTime: '09:45',
-          endTime: '11:30',
-          title: 'Thuyết trình chuyên đề & Tọa đàm thảo luận',
-          description: 'Báo cáo chuyên sâu và phần hỏi đáp trực tiếp cùng các chuyên gia hàng đầu',
-          speaker: 'Chuyên gia khách mời',
-          location: 'Hội trường chính',
-          icon: 'groups'
-        },
-        {
-          id: 'sample-4',
-          startTime: '11:30',
-          endTime: '12:00',
-          title: 'Tổng kết & Bế mạc sự kiện',
-          description: 'Lời cảm ơn từ ban tổ chức, chụp ảnh lưu niệm và trao chứng nhận tham gia',
-          speaker: 'Ban Tổ Chức',
-          location: 'Sân khấu trung tâm',
-          icon: 'workspace_premium'
-        }
-      ]);
-    }
-  };
-
   const handleStepNext = () => {
     // Validation for Step 1
     if (step === 1) {
@@ -1020,14 +928,6 @@ const CreateEventPage = () => {
                             </p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={handleLoadSampleSchedules}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition shadow-2xs cursor-pointer shrink-0 active:scale-95"
-                        >
-                          <Plus className="w-3.5 h-3.5 text-indigo-600" />
-                          <span>Dùng lịch mẫu gợi ý</span>
-                        </button>
                       </div>
 
                       {/* Existing Schedules Timeline List */}
