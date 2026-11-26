@@ -299,44 +299,6 @@ const OrganizerEventsPage = () => {
     }
   };
 
-  const handleApplyScheduleTemplate = async () => {
-    const event = modalConfig.event;
-    if (!event) return;
-    const eventDateStr = event.startDate ? event.startDate.split('T')[0] : new Date().toISOString().split('T')[0];
-    const templates = [
-      { startTime: '08:00', endTime: '08:30', title: 'Đón tiếp khách mời & Check-in', speaker: 'Ban tổ chức', location: 'Sảnh chính', icon: 'how_to_reg', description: 'Đón khách, phát thẻ đeo, tài liệu sự kiện và hướng dẫn vị trí chỗ ngồi.' },
-      { startTime: '08:30', endTime: '09:15', title: 'Khai mạc chương trình & Tuyên bố lý do', speaker: 'Đại diện Ban tổ chức', location: 'Hội trường chính', icon: 'campaign', description: 'Phát biểu khai mạc, giới thiệu đại biểu và nội dung chính của chương trình.' },
-      { startTime: '09:15', endTime: '10:30', title: 'Phiên thuyết trình & Thảo luận chuyên đề', speaker: 'Diễn giả khách mời', location: 'Sân khấu A', icon: 'groups', description: 'Trình bày các giải pháp thực tiễn, kinh nghiệm thực chiến và case study.' },
-      { startTime: '10:30', endTime: '11:00', title: 'Tea Break & Giao lưu kết nối (Networking)', speaker: 'Tự do', location: 'Khu vực Tiệc trà', icon: 'coffee', description: 'Thưởng thức tiệc nhẹ, chụp ảnh lưu niệm và mở rộng cơ hội hợp tác.' },
-      { startTime: '11:00', endTime: '11:45', title: 'Tọa đàm Hỏi - Đáp (Q&A) & Bế mạc', speaker: 'Ban điều phối', location: 'Hội trường chính', icon: 'handshake', description: 'Giải đáp thắc mắc từ người tham dự, trao quà lưu niệm và tổng kết sự kiện.' }
-    ];
-
-    setScheduleSubmitting(true);
-    try {
-      for (let i = 0; i < templates.length; i++) {
-        const t = templates[i];
-        const startIso = new Date(`${eventDateStr}T${t.startTime}:00`).toISOString();
-        const endIso = new Date(`${eventDateStr}T${t.endTime}:00`).toISOString();
-        await scheduleService.createSchedule(event.id, {
-          title: t.title,
-          description: t.description,
-          speaker: t.speaker,
-          location: t.location,
-          icon: t.icon,
-          startTime: startIso,
-          endTime: endIso,
-          sortOrder: eventSchedules.length + i,
-        });
-      }
-      await loadEventSchedules(event.id);
-      showNotification('Đã áp dụng lịch trình mẫu thành công!', 'success');
-    } catch {
-      showNotification('Lỗi áp dụng lịch trình mẫu', 'error');
-    } finally {
-      setScheduleSubmitting(false);
-    }
-  };
-
   const handleDelete = (event) => {
     setModalConfig({ isOpen: true, type: 'delete', event });
   };
@@ -1068,15 +1030,6 @@ const OrganizerEventsPage = () => {
                           </p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleApplyScheduleTemplate}
-                        disabled={scheduleSubmitting}
-                        className="px-4 py-2 rounded-xl bg-white text-primary border border-primary/20 text-xs font-black shadow-sm hover:bg-primary hover:text-white transition-all flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
-                      >
-                        <span className="material-symbols-outlined text-sm">auto_fix_high</span>
-                        Áp dụng lịch trình mẫu
-                      </button>
                     </div>
 
                     {/* Schedule List */}
@@ -1878,7 +1831,11 @@ const OrganizerEventsPage = () => {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {paginatedEvents.map((event) => (
-                  <tr key={event.id} className="hover:bg-slate-50/80 transition-colors group">
+                  <tr
+                    key={event.id}
+                    onClick={() => navigate(`/organizer/events/${event.id}${event.slug ? `/${event.slug}` : ''}`)}
+                    className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
+                  >
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="h-10 w-10 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 shadow-xs bg-slate-100">
@@ -1919,7 +1876,7 @@ const OrganizerEventsPage = () => {
                     <td className="px-3 py-3.5 whitespace-nowrap text-right">
                       <span className="text-sm font-black text-emerald-600 tabular-nums">{event.revenue}</span>
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-center">
+                    <td className="px-4 py-3.5 whitespace-nowrap text-center" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-center gap-1">
                         {event.rawStatus === 'DRAFT' && event.isApproved && (
                           <button

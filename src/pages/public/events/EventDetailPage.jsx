@@ -186,6 +186,12 @@ const EventDetailPage = () => {
   const location = useLocation();
   const { user } = useAuth();
   const isAttendeeSpace = location.pathname.startsWith('/attendee');
+  const isOrganizerSpace = location.pathname.startsWith('/organizer');
+  const isAppSpace = isAttendeeSpace || isOrganizerSpace;
+  const fetchEventBySpace = (eventId) =>
+    isOrganizerSpace
+      ? eventService.getEvent(eventId).catch(() => eventService.getPublicEventDetail(eventId))
+      : eventService.getPublicEventDetail(eventId);
   const statePendingRegistrationId = location.state?.pendingRegistrationId;
   const pendingRegistrationStorageKey = getPendingRegistrationStorageKey(user?.id, id);
   const [storedPendingRegistrationId, setStoredPendingRegistrationId] = useState(null);
@@ -334,7 +340,7 @@ const EventDetailPage = () => {
     const fetchEventData = async () => {
       try {
         setLoading(true);
-        const eventRes = await eventService.getPublicEventDetail(id);
+        const eventRes = await fetchEventBySpace(id);
         const eventData = eventRes.data;
         setEvent(eventData);
         eventService.recordRecentlyViewed(eventData);
@@ -361,26 +367,30 @@ const EventDetailPage = () => {
           setSchedules([]);
         }
 
-        if (user?.id) {
-          const registrationsRes = await registrationService.getMyRegistrations();
-          const eventRegistrations = (registrationsRes.data || []).filter(
-            registration => String(registration.eventId) === String(eventData.id)
-              && registration.status === 'PENDING'
-          );
-          const pendingRegistration = eventRegistrations.find(
-            registration => String(registration.id) === String(pendingRegistrationId)
-          ) || eventRegistrations[0];
+        if (user?.id && user?.role === 'ATTENDEE') {
+          try {
+            const registrationsRes = await registrationService.getMyRegistrations();
+            const eventRegistrations = (registrationsRes.data || []).filter(
+              registration => String(registration.eventId) === String(eventData.id)
+                && registration.status === 'PENDING'
+            );
+            const pendingRegistration = eventRegistrations.find(
+              registration => String(registration.id) === String(pendingRegistrationId)
+            ) || eventRegistrations[0];
 
-          if (pendingRegistration) {
-            setActiveRegistration(pendingRegistration);
-            if (pendingRegistrationStorageKey) {
-              localStorage.setItem(pendingRegistrationStorageKey, String(pendingRegistration.id));
+            if (pendingRegistration) {
+              setActiveRegistration(pendingRegistration);
+              if (pendingRegistrationStorageKey) {
+                localStorage.setItem(pendingRegistrationStorageKey, String(pendingRegistration.id));
+              }
+              setFlowState('payment_pending');
+            } else if (pendingRegistrationId && pendingRegistrationStorageKey) {
+              // The order may have been confirmed or cancelled in another tab.
+              localStorage.removeItem(pendingRegistrationStorageKey);
+              setStoredPendingRegistrationId(null);
             }
-            setFlowState('payment_pending');
-          } else if (pendingRegistrationId && pendingRegistrationStorageKey) {
-            // The order may have been confirmed or cancelled in another tab.
-            localStorage.removeItem(pendingRegistrationStorageKey);
-            setStoredPendingRegistrationId(null);
+          } catch (regErr) {
+            console.warn('Không thể tải thông tin đăng ký cá nhân:', regErr);
           }
         }
       } catch (err) {
@@ -395,7 +405,7 @@ const EventDetailPage = () => {
     // Polling interval to fetch ticket availability in real-time
     const interval = setInterval(async () => {
       try {
-        const eventRes = await eventService.getPublicEventDetail(id);
+        const eventRes = await fetchEventBySpace(id);
         setEvent(eventRes.data);
       } catch (err) {
         console.error('Failed to silently refresh event tickets:', err);
@@ -417,14 +427,21 @@ const EventDetailPage = () => {
   // comparison itself: after the replace the param matches, so this fires exactly once, no loop.
   useEffect(() => {
     if (!event?.slug || slug === event.slug) return;
-    navigate(isAttendeeSpace ? attendeeEventPath(event) : eventPath(event), {
-      replace: true,
-      state: location.state
-    });
-  }, [event, isAttendeeSpace, navigate, slug, location.state]);
+    navigate(
+      isOrganizerSpace
+        ? `/organizer/events/${event.id}/${event.slug}`
+        : isAttendeeSpace
+        ? attendeeEventPath(event)
+        : eventPath(event),
+      {
+        replace: true,
+        state: location.state
+      }
+    );
+  }, [event, isAttendeeSpace, isOrganizerSpace, navigate, slug, location.state]);
 
   useEffect(() => {
-    if (!user?.id || !pendingRegistrationId || !event?.id || flowState !== 'payment_pending') {
+    if (!user?.id || user?.role !== 'ATTENDEE' || !pendingRegistrationId || !event?.id || flowState !== 'payment_pending') {
       return undefined;
     }
 
@@ -442,7 +459,7 @@ const EventDetailPage = () => {
     };
     const refreshEvent = async () => {
       try {
-        const eventRes = await eventService.getPublicEventDetail(id);
+        const eventRes = await fetchEventBySpace(id);
         if (!disposed) setEvent(eventRes.data);
       } catch (err) {
         if (!disposed) console.error('Failed to refresh event data:', err);
@@ -511,7 +528,7 @@ const EventDetailPage = () => {
 
   const refreshEventData = async () => {
     try {
-      const eventRes = await eventService.getPublicEventDetail(id);
+      const eventRes = await fetchEventBySpace(id);
       setEvent(eventRes.data);
     } catch (err) {
       console.error('Failed to refresh event data:', err);
@@ -761,28 +778,31 @@ const EventDetailPage = () => {
 
   if (loading) {
     return (
-      <div className={isAttendeeSpace ? "flex items-center justify-center py-32 w-full" : "min-h-screen bg-[#fafafc] font-sans flex flex-col"}>
-        {!isAttendeeSpace && <LandingNavbar />}
-        <div className={isAttendeeSpace ? "" : "flex-1 flex items-center justify-center pt-32"}>
+      <div className={isAppSpace ? "flex items-center justify-center py-32 w-full" : "min-h-screen bg-[#fafafc] font-sans flex flex-col"}>
+        {!isAppSpace && <LandingNavbar />}
+        <div className={isAppSpace ? "" : "flex-1 flex items-center justify-center pt-32"}>
           <div className="w-12 h-12 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin"></div>
         </div>
-        {!isAttendeeSpace && <LandingFooter />}
+        {!isAppSpace && <LandingFooter />}
       </div>
     );
   }
 
   if (error || !event) {
     return (
-      <div className={isAttendeeSpace ? "p-8 flex flex-col items-center justify-center gap-4" : "min-h-screen bg-[#fafafc] font-sans flex flex-col"}>
-        {!isAttendeeSpace && <LandingNavbar />}
-        <div className={isAttendeeSpace ? "flex flex-col items-center gap-4" : "flex-1 flex flex-col items-center justify-center pt-32 gap-4"}>
+      <div className={isAppSpace ? "p-8 flex flex-col items-center justify-center gap-4" : "min-h-screen bg-[#fafafc] font-sans flex flex-col"}>
+        {!isAppSpace && <LandingNavbar />}
+        <div className={isAppSpace ? "flex flex-col items-center gap-4" : "flex-1 flex flex-col items-center justify-center pt-32 gap-4"}>
           <span className="material-symbols-outlined text-6xl text-slate-300">error</span>
           <p className="text-slate-600 font-bold text-lg">{error || 'Không tìm thấy sự kiện'}</p>
-          <button onClick={() => navigate(isAttendeeSpace ? '/attendee/explore' : '/events')} className="bg-indigo-600 text-white px-6 py-2.5 rounded-full font-bold">
+          <button
+            onClick={() => navigate(isOrganizerSpace ? '/organizer/events' : isAttendeeSpace ? '/attendee/explore' : '/events')}
+            className="bg-indigo-600 text-white px-6 py-2.5 rounded-full font-bold"
+          >
             Quay lại sự kiện
           </button>
         </div>
-        {!isAttendeeSpace && <LandingFooter />}
+        {!isAppSpace && <LandingFooter />}
       </div>
     );
   }
@@ -790,12 +810,12 @@ const EventDetailPage = () => {
   const catInfo = categoryMap[event.category] || categoryMap.OTHER;
 
   return (
-    <div className={isAttendeeSpace ? "p-8 max-w-[1600px] mx-auto bg-[#fafafc] rounded-[40px] shadow-sm border border-indigo-50/50 my-6" : "min-h-screen bg-[#fafafc] font-sans selection:bg-[#5c46e5]/20 flex flex-col"}>
-      {!isAttendeeSpace && <LandingNavbar />}
+    <div className={isAppSpace ? "p-8 max-w-[1600px] mx-auto bg-[#fafafc] rounded-[40px] shadow-sm border border-indigo-50/50 my-6" : "min-h-screen bg-[#fafafc] font-sans selection:bg-[#5c46e5]/20 flex flex-col"}>
+      {!isAppSpace && <LandingNavbar />}
 
-      <main className={isAttendeeSpace ? "" : "pt-24 lg:pt-[100px] flex-1"}>
+      <main className={isAppSpace ? "" : "pt-24 lg:pt-[100px] flex-1"}>
         {/* Back Button */}
-        <div className={isAttendeeSpace ? "mb-6" : "max-w-[1400px] mx-auto px-6 mb-6"}>
+        <div className={isAppSpace ? "mb-6" : "max-w-[1400px] mx-auto px-6 mb-6"}>
           <button
             onClick={() => navigate(-1)}
             className="flex items-center gap-2 text-slate-500 hover:text-indigo-600 font-black text-sm transition-colors group"
@@ -806,7 +826,7 @@ const EventDetailPage = () => {
         </div>
 
         {/* Hero Section */}
-        <div className={isAttendeeSpace ? "mb-12" : "max-w-[1400px] mx-auto px-6 mb-12"}>
+        <div className={isAppSpace ? "mb-12" : "max-w-[1400px] mx-auto px-6 mb-12"}>
           <div className="relative rounded-[40px] overflow-hidden h-[400px] lg:h-[500px] shadow-2xl">
             <img
               src={eventService.getEventImageUrl(event) || "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1600"}
@@ -1470,7 +1490,7 @@ const EventDetailPage = () => {
         </div>
       </main>
 
-      {!isAttendeeSpace && <LandingFooter />}
+      {!isAppSpace && <LandingFooter />}
 
       {/* Seat Selection Modal (Only for Offline / In-Person Events) */}
       {!isOnline && (

@@ -62,6 +62,16 @@ const CATEGORY_ICONS = {
   equipment: BriefcaseBusiness,
 };
 
+const toLocalDateStr = (d) => {
+  if (!d || isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const toLocalTimeStr = (d) => {
+  if (!d || isNaN(d.getTime())) return '';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
 const formatServiceDate = (dateStr, startTime, endTime, isAllDay) => {
   if (!dateStr) return '';
   try {
@@ -135,7 +145,7 @@ const OrganizerServicesPage = () => {
     }
   });
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => toLocalDateStr(new Date()), []);
 
   // Reverse Marketplace / RFP: Service Requests & Proposals
   const [serviceRequests, setServiceRequests] = useState([]);
@@ -320,22 +330,37 @@ const OrganizerServicesPage = () => {
       .then((res) => {
         const list = Array.isArray(res?.data) ? res.data : [];
         if (list.length > 0) {
-          const mapped = list.map((evt) => ({
-            id: evt.id,
-            name: evt.title || evt.name,
-            rawDate: evt.startDate ? evt.startDate.split('T')[0] : '',
-            date: evt.startDate ? new Date(evt.startDate).toLocaleDateString('vi-VN') : 'Sắp diễn ra',
-            venue: evt.venue || evt.address || 'Địa điểm chưa công bố',
-            attendees: `${evt.currentAttendees || 0} / ${evt.maxAttendees || 500} khách`
-          }));
+          const mapped = list.map((evt) => {
+            const startObj = evt.startDate ? new Date(evt.startDate) : null;
+            const endObj = evt.endDate ? new Date(evt.endDate) : null;
+            const localDate = startObj && !isNaN(startObj.getTime()) ? toLocalDateStr(startObj) : '';
+            const localStartTime = startObj && !isNaN(startObj.getTime()) ? toLocalTimeStr(startObj) : '';
+            const localEndTime = endObj && !isNaN(endObj.getTime()) ? toLocalTimeStr(endObj) : '';
+            return {
+              id: evt.id,
+              name: evt.title || evt.name,
+              rawDate: localDate,
+              rawStartTime: localStartTime,
+              rawEndTime: localEndTime,
+              date: startObj && !isNaN(startObj.getTime()) ? startObj.toLocaleDateString('vi-VN') : 'Sắp diễn ra',
+              venue: evt.venue || evt.address || 'Địa điểm chưa công bố',
+              attendees: `${evt.currentAttendees || 0} / ${evt.maxAttendees || 500} khách`
+            };
+          });
           setOrganizerEvents(mapped);
-          if (mapped[0] && !eventIdParam) {
-            const initialDate = mapped[0].rawDate || todayStr;
-            const initialFormatted = formatServiceDate(initialDate, '08:00', '17:00', false);
+          const initialEvt = (eventIdParam && mapped.find((m) => m.id === eventIdParam)) || mapped[0];
+          if (initialEvt) {
+            const initialDate = initialEvt.rawDate || todayStr;
+            const initialStart = initialEvt.rawStartTime || '08:00';
+            const initialEnd = initialEvt.rawEndTime || '17:00';
+            const initialFormatted = formatServiceDate(initialDate, initialStart, initialEnd, false);
             setHireForm((prev) => ({
               ...prev,
-              eventId: mapped[0].id,
+              eventId: initialEvt.id,
               executionDate: initialDate,
+              startTime: initialStart,
+              endTime: initialEnd,
+              isAllDay: false,
               serviceDate: initialFormatted
             }));
           }
@@ -417,12 +442,17 @@ const OrganizerServicesPage = () => {
     setAgreeHandover(false);
     const selectedEvt = organizerEvents.find((evt) => evt.id === hireForm.eventId) || organizerEvents[0];
     if (selectedEvt) {
-      const evtDate = selectedEvt.rawDate || hireForm.executionDate || todayStr;
-      const formatted = formatServiceDate(evtDate, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
+      const evtDate = selectedEvt.rawDate || todayStr;
+      const evtStart = selectedEvt.rawStartTime || '08:00';
+      const evtEnd = selectedEvt.rawEndTime || '17:00';
+      const formatted = formatServiceDate(evtDate, evtStart, evtEnd, false);
       setHireForm((prev) => ({
         ...prev,
         eventId: selectedEvt.id,
         executionDate: evtDate,
+        startTime: evtStart,
+        endTime: evtEnd,
+        isAllDay: false,
         serviceDate: formatted
       }));
     } else {
@@ -447,6 +477,11 @@ const OrganizerServicesPage = () => {
       return;
     }
 
+    if (!hireForm.isAllDay && hireForm.startTime && hireForm.endTime && hireForm.endTime <= hireForm.startTime) {
+      toast.error('Giờ kết thúc dịch vụ phải sau giờ bắt đầu.');
+      return;
+    }
+
     if (!setupValidation.isValid) {
       toast.error(setupValidation.message || 'Thời gian sự kiện không đủ để Nhà cung cấp chuẩn bị trước giờ G.');
       return;
@@ -463,9 +498,16 @@ const OrganizerServicesPage = () => {
       : handoverNote;
 
     try {
+      const effectiveStart = hireForm.isAllDay ? '08:00' : (hireForm.startTime || '08:00');
+      const effectiveEnd = hireForm.isAllDay ? '18:00' : (hireForm.endTime || '17:00');
+      const startDt = new Date(`${hireForm.executionDate}T${effectiveStart}:00`);
+      const endDt = new Date(`${hireForm.executionDate}T${effectiveEnd}:00`);
+
       const booking = await marketplaceService.bookService({
         serviceId: hireModalService.id,
         eventId: selectedEvt.id,
+        serviceStartAt: !isNaN(startDt.getTime()) ? startDt.toISOString() : undefined,
+        serviceEndAt: !isNaN(endDt.getTime()) && endDt > startDt ? endDt.toISOString() : undefined,
         notes: combinedNotes,
         organizerPhone: hireForm.contactPhone || user?.phone || '',
         organizerEmail: hireForm.contactEmail || user?.email || '',
@@ -1660,11 +1702,16 @@ const OrganizerServicesPage = () => {
                         const val = e.target.value;
                         const selectedEvt = availableEvents.find((evt) => evt.id === val);
                         const evtDate = selectedEvt?.rawDate || hireForm.executionDate;
-                        const formatted = formatServiceDate(evtDate, hireForm.startTime, hireForm.endTime, hireForm.isAllDay);
+                        const evtStart = selectedEvt?.rawStartTime || '08:00';
+                        const evtEnd = selectedEvt?.rawEndTime || '17:00';
+                        const formatted = formatServiceDate(evtDate, evtStart, evtEnd, false);
                         setHireForm({
                           ...hireForm,
                           eventId: val,
                           executionDate: evtDate,
+                          startTime: evtStart,
+                          endTime: evtEnd,
+                          isAllDay: false,
                           serviceDate: formatted
                         });
                       }}
@@ -1695,7 +1742,17 @@ const OrganizerServicesPage = () => {
                       <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
                         <span className="font-semibold text-indigo-700">📍 {curEvt.venue}</span>
                         <span className="text-slate-300">|</span>
-                        <span>📅 Ngày: <strong>{curEvt.date}</strong></span>
+                        <span>
+                          📅 Sự kiện:{' '}
+                          <strong>
+                            {curEvt.date}
+                            {curEvt.rawStartTime && curEvt.rawEndTime
+                              ? ` (${curEvt.rawStartTime} - ${curEvt.rawEndTime})`
+                              : curEvt.rawStartTime
+                              ? ` (${curEvt.rawStartTime})`
+                              : ''}
+                          </strong>
+                        </span>
                       </div>
                     ) : null;
                   })()}
@@ -1778,14 +1835,23 @@ const OrganizerServicesPage = () => {
                   </div>
 
                   {/* Summary badge */}
-                  {hireForm.serviceDate && (
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-950 font-medium">
-                      <CalendarCheck className="h-4 w-4 text-indigo-600 shrink-0" />
-                      <span>
-                        Lịch phục vụ gửi tới Vendor: <strong className="text-indigo-700">{hireForm.serviceDate}</strong>
-                      </span>
-                    </div>
-                  )}
+                  {(() => {
+                    const liveServiceDate = formatServiceDate(
+                      hireForm.executionDate,
+                      hireForm.startTime,
+                      hireForm.endTime,
+                      hireForm.isAllDay
+                    );
+                    if (!liveServiceDate) return null;
+                    return (
+                      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-950 font-medium">
+                        <CalendarCheck className="h-4 w-4 text-indigo-600 shrink-0" />
+                        <span>
+                          Lịch phục vụ gửi tới Vendor: <strong className="text-indigo-700">{liveServiceDate}</strong>
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Contact phone */}

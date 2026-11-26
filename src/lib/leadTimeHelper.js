@@ -111,16 +111,31 @@ export const validateSetupTimeSufficiency = (executionDateStr, startTimeStr, lea
   }
 
   const setupTimeDisplay = formatSetupTimeDisplay(setupDateTime);
+  const eventDateTime = new Date(`${executionDateStr}T${startTimeStr || '08:00'}:00`);
+  const leadMs = leadHours * 60 * 60 * 1000;
+  const earliestValidStart = new Date(now.getTime() + leadMs);
+  const earliestDisplay = formatSetupTimeDisplay(earliestValidStart);
+  const hoursText =
+    leadHours < 1
+      ? `${Math.round(leadHours * 60)} phút`
+      : leadHours >= 24 && leadHours % 24 === 0
+      ? `${leadHours / 24} ngày`
+      : `${leadHours} giờ`;
 
   // So sánh với thời điểm hiện tại
   if (setupDateTime.getTime() <= now.getTime()) {
-    const hoursText = leadHours >= 24 ? `${leadHours / 24} ngày` : `${leadHours} giờ`;
+    const message =
+      eventDateTime.getTime() <= now.getTime()
+        ? `Thời gian bắt đầu dịch vụ đã qua! Cần đặt trước tối thiểu ${hoursText} để Nhà cung cấp chuẩn bị — thời gian bắt đầu sớm nhất có thể chọn là ${earliestDisplay}.`
+        : `Không đủ thời gian chuẩn bị (${hoursText} trước giờ G)! Mốc bàn giao ${setupTimeDisplay} đã qua — vui lòng chọn giờ bắt đầu từ ${earliestDisplay} trở đi.`;
     return {
       isValid: false,
-      message: `Không đủ thời gian chuẩn bị! Dịch vụ này yêu cầu bàn giao mặt bằng từ ${setupTimeDisplay} (trước giờ G ${hoursText}). Vui lòng chọn thời gian sự kiện sau thời điểm này.`,
+      message,
       leadHours,
       setupDateTime,
       setupTimeDisplay,
+      earliestValidStart,
+      earliestDisplay,
     };
   }
 
@@ -130,5 +145,7 @@ export const validateSetupTimeSufficiency = (executionDateStr, startTimeStr, lea
     leadHours,
     setupDateTime,
     setupTimeDisplay,
+    earliestValidStart,
+    earliestDisplay,
   };
 };
