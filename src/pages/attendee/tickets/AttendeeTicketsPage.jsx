@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -32,13 +32,23 @@ import {
   Lock,
   X,
   Video,
-  Laptop
+  Laptop,
+  QrCode,
+  WifiOff
 } from 'lucide-react';
 import { useAuth } from '@/stores/AuthContext';
 import { registrationService } from '@/services/attendee/registrationService';
 import { ticketService, syncOnlineTicketAssignments } from '@/services/attendee/ticketService';
 import { TOPIC_LABELS } from '@/services/core/chatService';
+import { chatSocket } from '@/services/core/chatSocket';
 import { eventPath } from '@/lib/eventPath';
+import {
+  nextRefreshDelayMs,
+  mapQrError,
+  formatCheckedIn,
+  getSecondsRemaining,
+  getTransferErrorMessage,
+} from '@/lib/checkin/dynamicQr';
 
 const categoryMap = {
   MUSIC: { label: 'ÂM NHẠC', icon: 'music_note', color: 'from-pink-500 to-rose-600', text: 'text-rose-500', bg: 'bg-rose-50' },
@@ -166,13 +176,6 @@ const isEventOnline = (reg) => {
   );
 };
 
-const getDynamicQrValue = (ticketCode, timeStep) => {
-  if (!ticketCode) return '';
-  const step = timeStep || Math.floor(Date.now() / 30000);
-  const hash = ((step * 9301 + 49297) % 233280).toString(16);
-  return `TOTP_${ticketCode}_STEP_${step}_HASH_${hash}`;
-};
-
 const renderTicketQrDisplay = (
   ticket,
   isSingle = true,
@@ -186,11 +189,16 @@ const renderTicketQrDisplay = (
   isOnline = false,
   onJoinWaitingRoom = null,
   platform = '',
-  dynamicSecondsLeft = 30,
-  dynamicTimeStep = Math.floor(Date.now() / 30000)
+  qrState = null,
+  dynamicSecondsLeft = 0,
+  isNetworkOnline = true,
+  onRetryQr = null,
+  activeQrTicketId = null
 ) => {
-  const isPending = ticket.status === 'PENDING' || !ticket.qrCodeToken;
-  const isUsed = ticket.status === 'USED';
+  void ticketIndex;
+  void platform;
+  const isPending = ticket.status === 'PENDING';
+  const isUsed = ticket.status === 'USED' || (isSingle && qrState?.status === 'checked_in');
   const isInvalid = ticket.status === 'CANCELLED' || ticket.status === 'REFUNDED';
 
   if (isInvalid) {
@@ -221,12 +229,14 @@ const renderTicketQrDisplay = (
   const normalizedBuyerEmail = (currentUserEmail || '').toLowerCase().trim();
   const companionEmail = (assignedCompanion?.email || '').toLowerCase().trim();
   const isTransferredToOther = Boolean(
-    assignedCompanion &&
-    companionEmail &&
-    assignedCompanion.isAssigned !== false &&
-    normalizedBuyerEmail &&
-    companionEmail !== normalizedBuyerEmail
+    (assignedCompanion &&
+      companionEmail &&
+      assignedCompanion.isAssigned !== false &&
+      normalizedBuyerEmail &&
+      companionEmail !== normalizedBuyerEmail) ||
+    (isSingle && qrState?.status === 'transferred')
   );
+  const transferredRecipientEmail = assignedCompanion?.email || ticket.holderEmail || 'người nhận';
 
   if (isTransferredToOther) {
     if (!isSingle) {
@@ -292,16 +302,13 @@ const renderTicketQrDisplay = (
           <Send className="w-5 h-5" />
         </div>
         <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[9px] font-black uppercase tracking-wider mb-1.5">
-          Mã QR đã chuyển giao
+          Đã chuyển cho {transferredRecipientEmail}
         </span>
-        <p className="text-xs font-black text-slate-900 leading-tight">
-          Đã gửi cho:
-        </p>
         <p className="text-[11px] font-bold text-indigo-700 truncate max-w-[180px] mb-1">
-          {assignedCompanion.email}
+          {transferredRecipientEmail}
         </p>
         <p className="text-[9px] text-slate-400 leading-relaxed mb-3">
-          Mã QR chỉ hiển thị trên máy người nhận để chống quét đúp tại cổng.
+          Mã QR chỉ hiển thị cho người nhận qua liên kết trong email để chống quét đúp tại cổng.
         </p>
 
         <div className="flex items-center gap-1.5 w-full">
@@ -313,15 +320,6 @@ const renderTicketQrDisplay = (
           >
             <Undo2 className="w-3 h-3" />
             <span>Thu hồi</span>
-          </button>
-          <button
-            type="button"
-            onClick={onCopyMagicLink}
-            className="flex-1 py-1.5 px-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer"
-            title="Sao chép link xem vé gửi bạn qua tin nhắn"
-          >
-            {isCopied ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
-            <span>{isCopied ? 'Đã chép' : 'Copy link'}</span>
           </button>
         </div>
       </div>
@@ -390,61 +388,154 @@ const renderTicketQrDisplay = (
     );
   }
 
-  // OFFLINE NON-TRANSFERRED TICKET (Dynamic TOTP QR code rotating every 30s)
-  const qrValue = ticket.ticketCode
-    ? getDynamicQrValue(ticket.ticketCode, dynamicTimeStep)
-    : (ticket.qrCodeToken || ticket.ticketCode || '');
-  const progressPercent = Math.max(0, Math.min(100, (dynamicSecondsLeft / 30) * 100));
+  // OFFLINE NON-TRANSFERRED TICKET (API-driven Dynamic QR)
+  const checkedInLabel = formatCheckedIn(qrState?.checkedInAt || ticket.checkedInAt);
 
-  return (
-    <div className={`flex flex-col items-center shrink-0 ${isSingle ? 'w-full max-w-[250px]' : ''}`}>
-      <div className="relative flex items-center justify-center shrink-0">
-        <div className={`bg-white ${isSingle ? 'p-2.5 rounded-2xl shadow-md shadow-indigo-100/50 border border-slate-100' : 'p-2 rounded-2xl border border-slate-200/80 shadow-2xs shrink-0'} flex items-center justify-center transition relative overflow-hidden ${isUsed ? 'opacity-30 grayscale filter' : ''}`}>
+  if (isUsed) {
+    if (!isSingle) {
+      return (
+        <div className="w-18 h-18 sm:w-20 sm:h-20 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col items-center justify-center p-2 text-center shrink-0">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 mb-1" />
+          <span className="text-[8.5px] font-black text-emerald-700 leading-tight">
+            {checkedInLabel}
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex flex-col items-center justify-center bg-emerald-50/70 border border-emerald-200 rounded-3xl p-5 text-center shrink-0 w-full max-w-[250px] min-h-[176px]">
+        <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-2.5">
+          <CheckCircle2 className="w-6 h-6" />
+        </div>
+        <span className="bg-emerald-600 text-white font-black text-[11px] px-3.5 py-1.5 rounded-full shadow-sm tracking-wide">
+          {checkedInLabel}
+        </span>
+        <span className="text-[10px] text-slate-500 mt-2 font-medium">
+          Vé đã được soát tại cổng
+        </span>
+      </div>
+    );
+  }
+
+  if (!isSingle) {
+    const canShowLiveMiniQr =
+      Boolean(ticket.id) &&
+      Boolean(activeQrTicketId) &&
+      String(ticket.id) === String(activeQrTicketId) &&
+      isNetworkOnline &&
+      qrState?.status === 'ready' &&
+      Boolean(qrState.payload);
+
+    if (canShowLiveMiniQr) {
+      return (
+        <div className="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-2xs shrink-0 flex items-center justify-center">
           <QRCodeSVG
-            value={qrValue}
+            value={qrState.payload}
             title="Check-in Dynamic QR Code"
             marginSize={1}
-            className={`${isSingle ? 'w-32 h-32 sm:w-36 sm:h-36' : 'w-16 h-16 sm:w-18 sm:h-18'} object-contain`}
+            className="w-16 h-16 sm:w-18 sm:h-18 object-contain"
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div className="w-18 h-18 sm:w-20 sm:h-20 bg-indigo-50/70 border border-indigo-200/80 rounded-2xl flex flex-col items-center justify-center p-2 text-center shrink-0">
+        <QrCode className="w-5 h-5 text-indigo-600 mb-1" />
+        <span className="text-[9px] font-black text-indigo-700 leading-tight uppercase">
+          QR động
+        </span>
+      </div>
+    );
+  }
+
+  if (!isNetworkOnline || qrState?.status === 'network_error') {
+    return (
+      <div className="flex flex-col items-center justify-center bg-amber-50/70 border border-amber-200 rounded-3xl p-5 text-center shrink-0 w-full max-w-[250px] min-h-[176px]">
+        <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-2">
+          <WifiOff className="w-5 h-5" />
+        </div>
+        <p className="text-xs font-black text-slate-800 leading-snug">
+          Cần kết nối mạng để hiển thị mã QR
+        </p>
+        <p className="text-[10px] text-slate-500 mt-1 mb-3">
+          Mã QR động được cấp từ máy chủ khi trực tuyến.
+        </p>
+        {onRetryQr && (
+          <button
+            type="button"
+            onClick={onRetryQr}
+            className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black transition cursor-pointer"
+          >
+            Thử lại
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (qrState?.status === 'forbidden' || qrState?.status === 'invalid') {
+    return (
+      <div className="flex flex-col items-center justify-center bg-rose-50/70 border border-rose-200 rounded-3xl p-5 text-center shrink-0 w-full max-w-[250px] min-h-[176px]">
+        <AlertCircle className="w-7 h-7 text-rose-500 mb-2" />
+        <p className="text-xs font-black text-rose-700 leading-snug">
+          {qrState.status === 'forbidden'
+            ? 'Không có quyền xem mã QR vé này'
+            : 'Vé không hợp lệ để check-in'}
+        </p>
+      </div>
+    );
+  }
+
+  if (qrState?.status !== 'ready' || !qrState?.payload) {
+    return (
+      <div className="flex flex-col items-center justify-center bg-white border border-slate-200/80 rounded-3xl p-5 text-center shrink-0 w-full max-w-[250px] min-h-[176px]">
+        <div className="w-9 h-9 border-3 border-indigo-500/20 border-t-indigo-600 rounded-full animate-spin mb-2" />
+        <span className="text-[11px] font-bold text-slate-500">Đang lấy mã QR động...</span>
+      </div>
+    );
+  }
+
+  const progressBase = Math.max(1, qrState.ttlSeconds || dynamicSecondsLeft || 1);
+  const progressPercent = Math.max(0, Math.min(100, (dynamicSecondsLeft / progressBase) * 100));
+
+  return (
+    <div className="flex flex-col items-center shrink-0 w-full max-w-[250px]">
+      <div className="relative flex items-center justify-center shrink-0">
+        <div className="bg-white p-2.5 rounded-2xl shadow-md shadow-indigo-100/50 border border-slate-100 flex items-center justify-center transition relative overflow-hidden">
+          <QRCodeSVG
+            value={qrState.payload}
+            title="Check-in Dynamic QR Code"
+            marginSize={1}
+            className="w-32 h-32 sm:w-36 sm:h-36 object-contain"
           />
 
           {/* Animated live scanline effect to prove live dynamic screen */}
-          {isSingle && !isUsed && (
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-indigo-500/10 to-transparent pointer-events-none rounded-2xl animate-pulse" />
-          )}
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-indigo-500/10 to-transparent pointer-events-none rounded-2xl animate-pulse" />
         </div>
-        {isUsed && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="bg-slate-900/85 text-white font-black text-[10px] uppercase px-3.5 py-1.5 rounded-full shadow-lg tracking-wider border border-white/20">
-              Đã check-in
-            </span>
-          </div>
-        )}
       </div>
 
-      {isSingle && !isUsed && (
-        <div className="w-full mt-2 space-y-1">
-          {/* 30s Countdown timer row */}
-          <div className="flex items-center justify-between text-[11px] px-1 font-bold">
-            <span className="text-slate-400 flex items-center gap-1 text-[10.5px]">
-              <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
-              <span>Mã QR đổi sau:</span>
-            </span>
-            <span className={`font-mono font-black ${dynamicSecondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
-              {dynamicSecondsLeft}s
-            </span>
-          </div>
-
-          {/* Progress bar (30s) */}
-          <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
-            <div
-              className={`h-full transition-all duration-1000 rounded-full ${
-                dynamicSecondsLeft <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-indigo-500 to-purple-600'
-              }`}
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
+      <div className="w-full mt-2 space-y-1">
+        <div className="flex items-center justify-between text-[11px] px-1 font-bold">
+          <span className="text-slate-400 flex items-center gap-1 text-[10.5px]">
+            <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
+            <span>Mã QR đổi sau:</span>
+          </span>
+          <span className={`font-mono font-black ${dynamicSecondsLeft <= 5 ? 'text-rose-600' : 'text-indigo-600'}`}>
+            {dynamicSecondsLeft}s
+          </span>
         </div>
-      )}
+
+        <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+          <div
+            className={`h-full transition-all duration-1000 rounded-full ${
+              dynamicSecondsLeft <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-indigo-500 to-purple-600'
+            }`}
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+      </div>
     </div>
   );
 };
@@ -486,25 +577,59 @@ const AttendeeTicketsPage = () => {
     });
   };
 
-  // Dynamic QR Code Rotation State (TOTP 30s)
-  const [dynamicSecondsLeft, setDynamicSecondsLeft] = useState(30);
-  const [dynamicTimeStep, setDynamicTimeStep] = useState(Math.floor(Date.now() / 30000));
+  // API-driven Dynamic QR Code State
+  const [isNetworkOnline, setIsNetworkOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [qrState, setQrState] = useState({
+    status: 'idle',
+    payload: '',
+    ttlSeconds: 0,
+    expiresAt: null,
+    checkedInAt: null,
+  });
+  const [dynamicSecondsLeft, setDynamicSecondsLeft] = useState(0);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [copiedIndex, setCopiedIndex] = useState(null);
 
-  // Dynamic QR Code Countdown Timer (TOTP 30s)
   useEffect(() => {
-    const timer = setInterval(() => {
-      setDynamicSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setDynamicTimeStep(Math.floor(Date.now() / 30000));
-          return 30;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
+    const handleOnline = () => setIsNetworkOnline(true);
+    const handleOffline = () => setIsNetworkOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, []);
+
+  const markTicketUsedLocally = useCallback((ticketId, checkedInAt) => {
+    const targetId = String(ticketId);
+    const stamp = checkedInAt || new Date().toISOString();
+    const applyUsed = (reg) => ({
+      ...reg,
+      tickets: Array.isArray(reg.tickets)
+        ? reg.tickets.map((t) =>
+            String(t.id) === targetId ? { ...t, status: 'USED', checkedInAt: stamp } : t
+          )
+        : reg.tickets,
+    });
+    setRegistrations((prev) => prev.map(applyUsed));
+    setSelectedReg((prev) => (prev ? applyUsed(prev) : prev));
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const release = chatSocket.acquire(user.id);
+    const unsub = chatSocket.on('ticket:checked-in', (payload) => {
+      if (!payload?.ticketId) return;
+      markTicketUsedLocally(payload.ticketId, payload.checkedInAt);
+    });
+    return () => {
+      unsub();
+      release();
+    };
+  }, [user?.id, markTicketUsedLocally]);
 
   // Companion Assignment / Transfer State
   const [assignmentsMap, setAssignmentsMap] = useState({});
@@ -605,8 +730,7 @@ const AttendeeTicketsPage = () => {
       toast.success('Đã thu hồi vé về tài khoản chính thành công!');
     } catch (err) {
       console.error('Lỗi thu hồi vé:', err);
-      const msg = err.response?.data?.message || err.message || 'Không thể thu hồi vé. Vui lòng thử lại.';
-      toast.error(msg);
+      toast.error(getTransferErrorMessage(err, 'Không thể thu hồi vé. Vui lòng thử lại.'));
     }
   };
 
@@ -699,21 +823,16 @@ const AttendeeTicketsPage = () => {
       setIsTransferModalOpen(false);
     } catch (err) {
       console.error('Lỗi chuyển vé:', err);
-      const msg = err.response?.data?.message || err.message || 'Không thể chuyển vé. Vui lòng thử lại.';
-      setTransferError(msg);
+      setTransferError(getTransferErrorMessage(err, 'Không thể chuyển vé. Vui lòng thử lại.'));
     } finally {
       setTransferLoading(false);
     }
   };
 
   const handleCopyMagicLink = (ticket, companion, idx) => {
-    const code = ticket?.ticketCode || 'PP-VIP';
+    if (!isEventOnline(selectedReg)) return;
     const email = companion?.email || '';
-    const seat = ticket?.seatNumber || '';
-    const isOnline = isEventOnline(selectedReg);
-    const url = isOnline
-      ? `${window.location.origin}/events/${selectedReg?.eventId}/room?email=${encodeURIComponent(email)}`
-      : `${window.location.origin}/tickets/guest-view?code=${code}&email=${encodeURIComponent(email)}&event=${encodeURIComponent(selectedReg?.eventTitle || '')}&venue=${encodeURIComponent(selectedReg?.venue || selectedReg?.eventVenue || '')}&seat=${seat}`;
+    const url = `${window.location.origin}/events/${selectedReg?.eventId}/room?email=${encodeURIComponent(email)}`;
     navigator.clipboard.writeText(url);
     setCopiedIndex(idx);
     setTimeout(() => setCopiedIndex(null), 2500);
@@ -750,9 +869,11 @@ const AttendeeTicketsPage = () => {
         const data = response.data || [];
         setRegistrations(data);
 
-        const selectedId = location.state?.selectedRegId;
+        const searchParams = new URLSearchParams(location.search);
+        const queryRegistrationId = searchParams.get('registrationId');
+        const selectedId = location.state?.selectedRegId || queryRegistrationId;
         if (selectedId) {
-          const matched = data.find(r => r.id === selectedId);
+          const matched = data.find(r => String(r.id) === String(selectedId));
           if (matched) {
             setSelectedReg(matched);
             return;
@@ -770,11 +891,186 @@ const AttendeeTicketsPage = () => {
       }
     };
     fetchRegistrations();
-  }, [location.state]);
+  }, [location.state, location.search]);
 
   useEffect(() => {
     setActiveTicketIndex(0);
   }, [selectedReg?.id]);
+
+  const activeRegForHook = selectedReg || registrations[0] || null;
+  const isOnlineEventForHook = isEventOnline(activeRegForHook);
+  const activeTicketsForHook = activeRegForHook?.tickets || [];
+  const currentTicketForHook = activeTicketsForHook[activeTicketIndex] || activeTicketsForHook[0] || null;
+  const currentCompanionForHook = assignmentsMap[activeTicketIndex];
+  const currentBuyerEmailForHook = getEffectiveBuyerEmail(user, activeRegForHook);
+  const isCurrentTransferredForHook = Boolean(
+    currentCompanionForHook &&
+      currentCompanionForHook.email &&
+      currentCompanionForHook.email.toLowerCase().trim() !== currentBuyerEmailForHook
+  );
+  const currentTicketIdForHook = currentTicketForHook?.id || null;
+  const currentTicketStatusForHook = currentTicketForHook?.status || '';
+  const currentTicketCheckedInAtForHook = currentTicketForHook?.checkedInAt || null;
+  const activeRegStatusForHook = activeRegForHook?.status || '';
+
+  useEffect(() => {
+    if (
+      activeRegStatusForHook !== 'CONFIRMED' ||
+      !currentTicketIdForHook ||
+      isOnlineEventForHook ||
+      isCurrentTransferredForHook
+    ) {
+      setQrState({
+        status: isCurrentTransferredForHook ? 'transferred' : 'idle',
+        payload: '',
+        ttlSeconds: 0,
+        expiresAt: null,
+        checkedInAt: null,
+      });
+      return undefined;
+    }
+
+    if (currentTicketStatusForHook === 'USED') {
+      setQrState({
+        status: 'checked_in',
+        payload: '',
+        ttlSeconds: 0,
+        expiresAt: null,
+        checkedInAt: currentTicketCheckedInAtForHook,
+      });
+      return undefined;
+    }
+
+    if (currentTicketStatusForHook && currentTicketStatusForHook !== 'ACTIVE') {
+      setQrState({
+        status: 'invalid',
+        payload: '',
+        ttlSeconds: 0,
+        expiresAt: null,
+        checkedInAt: null,
+      });
+      return undefined;
+    }
+
+    if (!isNetworkOnline) {
+      setQrState({
+        status: 'network_error',
+        payload: '',
+        ttlSeconds: 0,
+        expiresAt: null,
+        checkedInAt: null,
+      });
+      return undefined;
+    }
+
+    let cancelled = false;
+    let refreshTimer = null;
+
+    const fetchDynamicQr = async () => {
+      setQrState((prev) =>
+        prev.status === 'ready' && prev.payload
+          ? prev
+          : {
+              status: 'loading',
+              payload: '',
+              ttlSeconds: 0,
+              expiresAt: null,
+              checkedInAt: null,
+            }
+      );
+
+      try {
+        const res = await ticketService.getDynamicQr(currentTicketIdForHook);
+        if (cancelled) return;
+        const data = res?.data || {};
+        setQrState({
+          status: 'ready',
+          payload: data.payload || '',
+          ttlSeconds: Number(data.ttlSeconds) || 0,
+          expiresAt: data.expiresAt || null,
+          checkedInAt: null,
+        });
+        setDynamicSecondsLeft(getSecondsRemaining(data.expiresAt));
+        const delayMs = nextRefreshDelayMs(data);
+        refreshTimer = setTimeout(fetchDynamicQr, delayMs);
+      } catch (err) {
+        if (cancelled) return;
+        const mapped = mapQrError(err);
+        if (mapped.kind === 'CHECKED_IN') {
+          markTicketUsedLocally(currentTicketIdForHook, mapped.checkedInAt);
+          setQrState({
+            status: 'checked_in',
+            payload: '',
+            ttlSeconds: 0,
+            expiresAt: null,
+            checkedInAt: mapped.checkedInAt || currentTicketCheckedInAtForHook || null,
+          });
+        } else if (mapped.kind === 'TRANSFERRED') {
+          setQrState({
+            status: 'transferred',
+            payload: '',
+            ttlSeconds: 0,
+            expiresAt: null,
+            checkedInAt: null,
+          });
+        } else if (mapped.kind === 'FORBIDDEN') {
+          setQrState({
+            status: 'forbidden',
+            payload: '',
+            ttlSeconds: 0,
+            expiresAt: null,
+            checkedInAt: null,
+          });
+        } else if (mapped.kind === 'NETWORK') {
+          setQrState({
+            status: 'network_error',
+            payload: '',
+            ttlSeconds: 0,
+            expiresAt: null,
+            checkedInAt: null,
+          });
+        } else {
+          setQrState({
+            status: 'invalid',
+            payload: '',
+            ttlSeconds: 0,
+            expiresAt: null,
+            checkedInAt: null,
+          });
+        }
+      }
+    };
+
+    fetchDynamicQr();
+
+    return () => {
+      cancelled = true;
+      if (refreshTimer) clearTimeout(refreshTimer);
+    };
+  }, [
+    activeRegStatusForHook,
+    currentTicketIdForHook,
+    currentTicketStatusForHook,
+    currentTicketCheckedInAtForHook,
+    isOnlineEventForHook,
+    isCurrentTransferredForHook,
+    isNetworkOnline,
+    refreshNonce,
+    markTicketUsedLocally,
+  ]);
+
+  useEffect(() => {
+    if (qrState.status !== 'ready' || !qrState.expiresAt) {
+      setDynamicSecondsLeft(0);
+      return undefined;
+    }
+    const update = () => {
+      setDynamicSecondsLeft(getSecondsRemaining(qrState.expiresAt));
+    };
+    update();
+    const interval = setInterval(update, 1000);
+    return () => clearInterval(interval);
+  }, [qrState.status, qrState.expiresAt]);
 
   if (loading) {
     return (
@@ -1116,8 +1412,11 @@ const AttendeeTicketsPage = () => {
                           isOnline,
                           () => navigate(`/events/${activeReg.eventId}/room`),
                           activeReg.onlinePlatform,
+                          qrState,
                           dynamicSecondsLeft,
-                          dynamicTimeStep
+                          isNetworkOnline,
+                          () => setRefreshNonce((n) => n + 1),
+                          currentTicket?.id || null
                         )}
 
                         {/* Ticket Details */}
@@ -1225,8 +1524,11 @@ const AttendeeTicketsPage = () => {
                               isEventOnline(activeReg),
                               () => navigate(`/events/${activeReg.eventId}/room`),
                               activeReg.onlinePlatform,
+                              qrState,
                               dynamicSecondsLeft,
-                              dynamicTimeStep
+                              isNetworkOnline,
+                              () => setRefreshNonce((n) => n + 1),
+                              currentTicketIdForHook
                             )}
 
                             <div className="text-left min-w-0 flex-1 flex flex-col justify-center gap-1">
@@ -1260,15 +1562,19 @@ const AttendeeTicketsPage = () => {
                                   >
                                     Thu hồi
                                   </button>
-                                  <span className="text-slate-300">•</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleCopyMagicLink(t, companion, idx)}
-                                    className="text-indigo-600 hover:text-indigo-700 font-bold hover:underline cursor-pointer"
-                                    title={isEventOnline(activeReg) ? "Sao chép link phòng chờ ảo" : "Sao chép link nhận vé"}
-                                  >
-                                    {copiedIndex === idx ? 'Đã chép link' : 'Copy link'}
-                                  </button>
+                                  {isEventOnline(activeReg) && (
+                                    <>
+                                      <span className="text-slate-300">•</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopyMagicLink(t, companion, idx)}
+                                        className="text-indigo-600 hover:text-indigo-700 font-bold hover:underline cursor-pointer"
+                                        title="Sao chép link phòng chờ ảo"
+                                      >
+                                        {copiedIndex === idx ? 'Đã chép link' : 'Copy link'}
+                                      </button>
+                                    </>
+                                  )}
                                 </div>
                               )}
                             </div>

@@ -9,6 +9,7 @@
  */
 
 import { mapAiError } from './aiErrors.js';
+import { validateCards } from '../../components/ai/aiResourceCards.js';
 
 /** The Idempotency-Key format Chat accepts (contract: 1..64 chars); anything else is a 422 AI_INPUT_INVALID. */
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
@@ -75,7 +76,16 @@ export function mapAiMessage(raw, currentUserId) {
 
   const contentStatus = isRedacted ? 'REDACTED' : (raw.contentStatus || raw.content_status || 'AVAILABLE');
   const body = isRedacted ? null : (raw.body !== undefined ? raw.body : null);
-  const payload = isRedacted ? null : (raw.payload !== undefined ? raw.payload : null);
+  const rawPayload = isRedacted ? null : (raw.payload !== undefined ? raw.payload : null);
+  let payload = rawPayload;
+  if (!isRedacted && isAssistant && rawPayload && typeof rawPayload === 'object' && !Array.isArray(rawPayload)) {
+    if (rawPayload.cards !== undefined) {
+      payload = {
+        ...rawPayload,
+        cards: validateCards(rawPayload.cards),
+      };
+    }
+  }
 
   const aiTurn = raw.aiTurn ?? raw.ai_turn ?? null;
 

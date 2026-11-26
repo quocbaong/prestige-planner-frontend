@@ -70,9 +70,11 @@ export const registrationService = {
     }
     return res;
   },
-  getMyRegistrationDetail: async (registrationId) => {
+  // withEvent: also read the public Event for online flags (checkout). The public endpoint only
+  // serves PUBLISHED Events, so order history (past/cancelled Events) must skip it or it 404s.
+  getMyRegistrationDetail: async (registrationId, { withEvent = true } = {}) => {
     const res = await api.get(`/attendee/registrations/${registrationId}`);
-    if (res?.data && res.data.eventId) {
+    if (withEvent && res?.data && res.data.eventId) {
       try {
         const evtRes = await api.get(`/events/${res.data.eventId}`);
         const evt = evtRes.data;

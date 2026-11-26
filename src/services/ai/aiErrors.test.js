@@ -458,3 +458,27 @@ test('PROVE: no module imports axios, socket.io-client or network APIs', () => {
   assert.equal(/from\s+['"]node:https['"]/.test(source), false, 'Must not import node:https');
   assert.equal(/fetch\(/.test(source), false, 'Must not use fetch');
 });
+
+test('AI_AUTHORIZATION_UNAVAILABLE (503 on send) keeps draft and AI_CONTEXT_REVOKED has no retry suggestion', () => {
+  const authUnavail = mapAiError({
+    response: {
+      status: 503,
+      data: {
+        code: 'AI_AUTHORIZATION_UNAVAILABLE',
+        message: 'Raw internal auth outage detail',
+      },
+    },
+  });
+  assert.equal(authUnavail.code, 'AI_AUTHORIZATION_UNAVAILABLE');
+  assert.equal(authUnavail.httpStatus, 503);
+  assert.equal(authUnavail.keepDraft, true);
+  assert.equal(authUnavail.autoRetry, false);
+  assert.doesNotMatch(authUnavail.userMessage, /Raw internal/);
+  assert.ok(authUnavail.userMessage.length > 0);
+
+  const revoked = mapAiError('AI_CONTEXT_REVOKED');
+  assert.equal(revoked.code, 'AI_CONTEXT_REVOKED');
+  assert.equal(revoked.action, AI_ERROR_ACTIONS.DISABLE);
+  assert.equal(revoked.autoRetry, false);
+  assert.doesNotMatch(revoked.userMessage, /thử lại/i);
+});

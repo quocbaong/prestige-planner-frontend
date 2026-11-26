@@ -114,9 +114,11 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const loginWithGoogle = async (idToken, role = 'ATTENDEE') => {
+  // `rememberMe` means what it does on password login: the server sets the refresh cookie either way
+  // (that cookie is what survives a reload), and only keeps it past the browser session when asked.
+  const loginWithGoogle = async (idToken, role = 'ATTENDEE', rememberMe = false) => {
     try {
-      const response = await authService.googleAuth({ idToken, role });
+      const response = await authService.googleAuth({ idToken, role, rememberMe });
       const { accessToken, user: userData } = response.data;
       const cleanedUser = sanitizeUser(userData);
 

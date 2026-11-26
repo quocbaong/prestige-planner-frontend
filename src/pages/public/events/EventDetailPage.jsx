@@ -17,7 +17,6 @@ import LandingFooter from '@/components/common/LandingFooter';
 import { bookingAvailability } from '@/lib/booking';
 import { eventPath, attendeeEventPath } from '@/lib/eventPath';
 import { apiErrorMessage } from '@/lib/errorMessages';
-import { QRCodeSVG } from 'qrcode.react';
 import SeatSelectionModal from './components/SeatSelectionModal';
 
 const categoryMap = {
@@ -146,6 +145,7 @@ const formatPrice = (price) => {
 };
 
 const getTicketAvailabilityReason = (ticket, event, now = Date.now()) => {
+  if (event?.status === 'COMPLETED') return 'Sự kiện đã kết thúc';
   if (event?.isSalesActive === false) return 'Tạm ngừng bán';
   if (ticket?.isActive === false) return 'Đã ngừng bán';
   if (ticket?.saleStartDate && now < Date.parse(ticket.saleStartDate)) {
@@ -337,12 +337,20 @@ const EventDetailPage = () => {
   };
 
   useEffect(() => {
+    let interval = null;
+    const stopPollingIfEnded = (data) => {
+      if (interval && (data?.status === 'COMPLETED' || data?.status === 'CANCELLED')) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
     const fetchEventData = async () => {
       try {
         setLoading(true);
         const eventRes = await fetchEventBySpace(id);
         const eventData = eventRes.data;
         setEvent(eventData);
+        stopPollingIfEnded(eventData);
         eventService.recordRecentlyViewed(eventData);
 
         if (eventData.ticketTypes && eventData.ticketTypes.length > 0) {
@@ -402,11 +410,13 @@ const EventDetailPage = () => {
     };
     fetchEventData();
 
-    // Polling interval to fetch ticket availability in real-time
-    const interval = setInterval(async () => {
+    // Polling interval to fetch ticket availability in real-time. An ended or cancelled Event sells
+    // nothing, so polling stops once its status says so (live 2026-11-26: it ran every 5 s forever).
+    interval = setInterval(async () => {
       try {
         const eventRes = await fetchEventBySpace(id);
         setEvent(eventRes.data);
+        stopPollingIfEnded(eventRes.data);
       } catch (err) {
         console.error('Failed to silently refresh event tickets:', err);
       }
@@ -1039,7 +1049,7 @@ const EventDetailPage = () => {
                                     </span>
                                     {event.isSalesActive === false && (
                                       <span className="text-[11px] font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                                        Tạm ngưng bán vé
+                                        {event.status === 'COMPLETED' ? 'Sự kiện đã kết thúc' : 'Tạm ngưng bán vé'}
                                       </span>
                                     )}
                                   </div>
@@ -1105,7 +1115,7 @@ const EventDetailPage = () => {
                                       className="flex-1 bg-amber-50 text-amber-700 border border-amber-200 py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 cursor-not-allowed"
                                     >
                                       <span className="material-symbols-outlined text-lg">pause_circle</span>
-                                      Tạm ngưng bán vé
+                                      {event.status === 'COMPLETED' ? 'Sự kiện đã kết thúc' : 'Tạm ngưng bán vé'}
                                     </button>
                                   ) : user ? (
                                     <button
@@ -1408,12 +1418,6 @@ const EventDetailPage = () => {
                         {activeRegistration.tickets && activeRegistration.tickets.map((t, idx) => (
                           <div key={t.id || idx} className="border-t border-dashed border-slate-200 pt-6 mt-6">
                             <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100 flex flex-col items-center">
-                              <QRCodeSVG
-                                value={t.qrCodeToken || t.ticketCode}
-                                title="Vé QR"
-                                marginSize={4}
-                                className="w-40 h-40 bg-white p-2 rounded-2xl shadow-sm mb-4"
-                              />
                               <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Mã vé</p>
                               <p className="text-indigo-600 font-extrabold text-lg mt-0.5">#{t.ticketCode}</p>
                               <span className="mt-3 px-3 py-1 bg-indigo-50 text-indigo-600 text-xs font-black rounded-lg uppercase">
@@ -1424,10 +1428,10 @@ const EventDetailPage = () => {
                         ))}
 
                         <button
-                          onClick={() => navigate('/attendee/tickets')}
+                          onClick={() => navigate('/attendee/tickets', { state: { selectedRegId: activeRegistration.id } })}
                           className="w-full bg-[#5c46e5] text-white py-4 rounded-2xl font-black text-base hover:bg-[#4d38da] transition mt-6"
                         >
-                          Đi đến Vé của tôi
+                          Xem QR vào cổng
                         </button>
                       </Motion.div>
                     )}

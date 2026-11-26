@@ -54,6 +54,7 @@ const AdminKnowledgePage = lazyPage(() => import('@/pages/admin/knowledge/AdminK
 
 const AttendeeDashboardPage = lazyPage(() => import('@/pages/attendee/dashboard/AttendeeDashboardPage'));
 const AttendeeTicketsPage = lazyPage(() => import('@/pages/attendee/tickets/AttendeeTicketsPage'));
+const AttendeeOrderDetailPage = lazyPage(() => import('@/pages/attendee/orders/AttendeeOrderDetailPage'));
 const AttendeeEventsPage = lazyPage(() => import('@/pages/attendee/events/AttendeeEventsPage'));
 const AttendeeExplorePage = lazyPage(() => import('@/pages/attendee/events/AttendeeExplorePage'));
 const AttendeeQRPage = lazyPage(() => import('@/pages/attendee/tickets/AttendeeQRPage'));
@@ -64,6 +65,7 @@ const AttendeeSettingsPage = lazyPage(() => import('@/pages/attendee/settings/At
 const OrganizerDashboardPage = lazyPage(() => import('@/pages/organizer/dashboard/OrganizerDashboardPage'));
 const OrganizerEventsPage = lazyPage(() => import('@/pages/organizer/events/OrganizerEventsPage'));
 const OrganizerEventDetailPage = lazyPage(() => import('@/pages/organizer/events/OrganizerEventDetailPage'));
+const OrganizerCheckinPage = lazyPage(() => import('@/pages/organizer/checkin/OrganizerCheckinPage'));
 const OrganizerAttendeesPage = lazyPage(() => import('@/pages/organizer/attendees/OrganizerAttendeesPage'));
 const OrganizerEventAttendeesPage = lazyPage(() => import('@/pages/organizer/attendees/OrganizerEventAttendeesPage'));
 const OrganizerSchedulePage = lazyPage(() => import('@/pages/organizer/schedule/OrganizerSchedulePage'));
@@ -159,6 +161,7 @@ const AppRouter = () => {
           <Route index element={<Navigate to="/attendee/dashboard" replace />} />
           <Route path="dashboard" element={<AttendeeDashboardPage />} />
           <Route path="tickets" element={<AttendeeTicketsPage />} />
+          <Route path="orders/:registrationId" element={<AttendeeOrderDetailPage />} />
           <Route path="events" element={<AttendeeEventsPage />} />
           <Route path="events/:id/:slug?" element={<EventDetailPage />} />
           <Route path="explore" element={<AttendeeExplorePage />} />
@@ -175,6 +178,7 @@ const AppRouter = () => {
           <Route index element={<Navigate to="/organizer/dashboard" replace />} />
           <Route path="dashboard" element={<OrganizerDashboardPage />} />
           <Route path="events" element={<OrganizerEventsPage />} />
+          <Route path="check-in" element={<OrganizerCheckinPage />} />
           <Route path="events/create" element={<CreateEventPage />} />
           <Route path="events/:id/:slug?" element={<OrganizerEventDetailPage />} />
           <Route path="services" element={<OrganizerServicesPage />} />

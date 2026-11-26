@@ -184,8 +184,9 @@ const OrganizerDashboardPage = () => {
              name: e.title,
              type: e.category || 'Sự kiện',
              date: e.startDate ? new Date(e.startDate).toLocaleDateString('vi-VN') : '--',
-             status: e.status === 'PUBLISHED' || e.status === 'ON_SALE' ? 'Đang bán vé' : e.status === 'DRAFT' ? 'Sắp diễn ra' : 'Hoàn thành',
-             statusColor: e.status === 'PUBLISHED' || e.status === 'ON_SALE' ? 'emerald' : e.status === 'DRAFT' ? 'amber' : 'slate',
+             // A cancelled event used to fall through to "Hoàn thành".
+             status: e.status === 'PUBLISHED' || e.status === 'ON_SALE' ? 'Đang bán vé' : e.status === 'DRAFT' ? 'Sắp diễn ra' : e.status === 'CANCELLED' ? 'Đã huỷ' : 'Hoàn thành',
+             statusColor: e.status === 'PUBLISHED' || e.status === 'ON_SALE' ? 'emerald' : e.status === 'DRAFT' ? 'amber' : e.status === 'CANCELLED' ? 'rose' : 'slate',
              income: (e.revenue || eventRevenues[e.id]) ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(e.revenue || eventRevenues[e.id]) : '0 ₫',
              img: e.bannerUrl || e.thumbnailUrl || 'https://images.unsplash.com/photo-1540575861501-7ad05823c9f5?auto=format&fit=crop&q=80&w=200'
           }));
