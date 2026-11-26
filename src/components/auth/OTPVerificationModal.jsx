@@ -60,7 +60,9 @@ const OTPVerificationModal = ({ isOpen, email, onClose, onVerified }) => {
       toast.success('Xác thực email thành công!');
       onVerified();
     } catch (error) {
-      toast.error(error.response?.data || 'Mã OTP không chính xác');
+      // The body is an error object ({code, message, ...}); rendering it whole crashed React (#31).
+      const data = error.response?.data;
+      toast.error((typeof data === 'string' ? data : data?.message) || 'Mã OTP không chính xác');
     } finally {
       setLoading(false);
     }
