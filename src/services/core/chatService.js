@@ -374,12 +374,14 @@ export const chatService = {
    * POST /api/v1/chat/conversations
    * Open or retrieve an existing conversation by context (SERVICE | BOOKING | EVENT)
    */
-  createOrOpenConversation: async ({ contextType, contextId, topic, initialMessage }) => {
+  createOrOpenConversation: async ({ contextType, contextId, topic, initialMessage, counterpartId }) => {
     const payload = {
       contextType,
       contextId: String(contextId).trim(),
     };
     if (topic) payload.topic = topic;
+    // RFP chats opened by the organizer name the vendor whose proposal they are answering.
+    if (counterpartId) payload.counterpartId = String(counterpartId);
     if (initialMessage) payload.initialMessage = initialMessage;
 
     const response = await api.post('/chat/conversations', payload);

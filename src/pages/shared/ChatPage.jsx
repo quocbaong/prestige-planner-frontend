@@ -669,19 +669,21 @@ const ChatPage = ({ role: propRole }) => {
 
       // Handle context opening (from OrganizerServicesPage, VendorOrdersPage, or Event page)
       if (!handledContextRef.current && location.state) {
-        const { service, order, booking, event, initialMessage, topic } = location.state;
+        const { service, order, booking, event, rfp, initialMessage, topic } = location.state;
         const bookingTarget = order || booking;
 
-        if (service?.id || bookingTarget?.id || event?.id) {
+        // rfp = "Nhắn tin thương lượng" on a service request ({requestId}) or a proposal ({requestId, vendorId}).
+        if (service?.id || bookingTarget?.id || event?.id || rfp?.requestId) {
           handledContextRef.current = true;
           try {
-            const contextType = service?.id ? 'SERVICE' : bookingTarget?.id ? 'BOOKING' : 'EVENT';
-            const contextId = String(service?.id || bookingTarget?.id || event?.id);
+            const contextType = service?.id ? 'SERVICE' : bookingTarget?.id ? 'BOOKING' : event?.id ? 'EVENT' : 'RFP';
+            const contextId = String(service?.id || bookingTarget?.id || event?.id || rfp.requestId);
             const trimmedInitial = typeof initialMessage === 'string' ? initialMessage.trim() : '';
 
             const createdRes = await chatService.createOrOpenConversation({
               contextType,
               contextId,
+              counterpartId: contextType === 'RFP' ? rfp.vendorId : undefined,
               topic: contextType === 'EVENT' ? (topic || 'OTHER') : undefined,
               initialMessage: trimmedInitial
                 ? {

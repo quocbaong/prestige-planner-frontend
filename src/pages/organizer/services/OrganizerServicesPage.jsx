@@ -817,7 +817,7 @@ const OrganizerServicesPage = () => {
 
   const handleChatWithVendorFromProposal = (proposal, request) => {
     const navState = {
-      vendor: { id: proposal.vendorId, name: proposal.vendorName },
+      rfp: { requestId: proposal.requestId || request.id, vendorId: proposal.vendorId },
       initialMessage: `Chào ${proposal.vendorName}, tôi muốn trao đổi chi tiết hơn về báo giá ${formatVND(proposal.proposedPrice)} cho nhu cầu "${request.title}".`
     };
     navigate('/organizer/chat', { state: navState });

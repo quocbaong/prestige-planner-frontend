@@ -222,7 +222,7 @@ const VendorServicesPage = () => {
 
   const handleChatWithOrganizer = (req) => {
     const navState = {
-      organizer: { id: req.organizerId, name: req.organizerName },
+      rfp: { requestId: req.id },
       initialMessage: `Chào ${req.organizerName}, tôi là đại diện của ${user?.fullName || 'Nhà cung cấp'}. Chúng tôi đã xem bài đăng tìm kiếm "${req.title}" cho sự kiện "${req.eventName}" và muốn trao đổi tư vấn giải pháp chi tiết cho sự kiện của bạn.`
     };
     navigate('/vendor/chat', { state: navState });
