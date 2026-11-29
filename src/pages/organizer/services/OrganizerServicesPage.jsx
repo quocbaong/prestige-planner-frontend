@@ -985,9 +985,9 @@ const OrganizerServicesPage = () => {
         <div className="space-y-6">
           {/* Search & Smart Filter Toolbar */}
           <div className="rounded-[28px] border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+            <div className="flex flex-col lg:flex-row lg:items-center gap-3">
               {/* Search */}
-              <div className="sm:col-span-2 lg:col-span-4 relative">
+              <div className="lg:flex-1 min-w-0 relative">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
@@ -998,54 +998,56 @@ const OrganizerServicesPage = () => {
                 />
               </div>
 
-              {/* Category Filter */}
-              <div className="sm:col-span-1 lg:col-span-3 relative">
-                <Layers className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-                >
-                  {SERVICE_CATEGORIES.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-3 shrink-0">
+                {/* Category Filter */}
+                <div className="relative lg:w-[190px]">
+                  <Layers className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <select
+                    value={selectedCategory}
+                    onChange={(e) => setSelectedCategory(e.target.value)}
+                    className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+                  >
+                    {SERVICE_CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                </div>
 
-              {/* Price Range Filter */}
-              <div className="sm:col-span-1 lg:col-span-3 relative">
-                <DollarSign className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <select
-                  value={priceRange}
-                  onChange={(e) => setPriceRange(e.target.value)}
-                  className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-                >
-                  <option value="ALL">Tất cả mức giá</option>
-                  <option value="UNDER_10M">Dưới 10.000.000 ₫</option>
-                  <option value="10M_25M">Từ 10.000.000 ₫ - 25.000.000 ₫</option>
-                  <option value="OVER_25M">Trên 25.000.000 ₫</option>
-                </select>
-                <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-              </div>
+                {/* Price Range Filter */}
+                <div className="relative lg:w-[215px]">
+                  <DollarSign className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <select
+                    value={priceRange}
+                    onChange={(e) => setPriceRange(e.target.value)}
+                    className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+                  >
+                    <option value="ALL">Tất cả mức giá</option>
+                    <option value="UNDER_10M">Dưới 10.000.000 ₫</option>
+                    <option value="10M_25M">Từ 10.000.000 ₫ - 25.000.000 ₫</option>
+                    <option value="OVER_25M">Trên 25.000.000 ₫</option>
+                  </select>
+                  <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                </div>
 
-              {/* Sort By */}
-              <div className="sm:col-span-2 lg:col-span-2 relative">
-                <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-                >
-                  <option value="recommended">Đề xuất uy tín & SLA</option>
-                  <option value="rating">Đánh giá sao cao nhất</option>
-                  <option value="bookings">Đặt nhiều nhất</option>
-                  <option value="price_asc">Giá tăng dần</option>
-                  <option value="price_desc">Giá giảm dần</option>
-                </select>
-                <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                {/* Sort By */}
+                <div className="relative lg:w-[215px]">
+                  <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+                  >
+                    <option value="recommended">Đề xuất uy tín & SLA</option>
+                    <option value="rating">Đánh giá sao cao nhất</option>
+                    <option value="bookings">Đặt nhiều nhất</option>
+                    <option value="price_asc">Giá tăng dần</option>
+                    <option value="price_desc">Giá giảm dần</option>
+                  </select>
+                  <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                </div>
               </div>
             </div>
           </div>

@@ -366,9 +366,9 @@ const AdminServicesPage = () => {
       {/* 3. Filter & Search Toolbar */}
       <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm space-y-4">
         {/* Search, Status, Category & Sorting */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           {/* Search box */}
-          <div className="md:col-span-4 relative">
+          <div className="lg:flex-1 min-w-0 relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
@@ -379,55 +379,57 @@ const AdminServicesPage = () => {
             />
           </div>
 
-          {/* Status Dropdown */}
-          <div className="md:col-span-3 relative">
-            <CheckCircle2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-            >
-              <option value="ALL">Tất cả trạng thái ({stats.total})</option>
-              <option value="PENDING">Chờ duyệt ({stats.pending})</option>
-              <option value="ACTIVE">Đã duyệt &amp; Hoạt động ({stats.active})</option>
-              <option value="REVISION">Cần bổ sung ({stats.revision})</option>
-              <option value="PAUSED">Tạm ngưng ({stats.paused})</option>
-              <option value="REJECTED">Từ chối ({stats.rejected})</option>
-            </select>
-            <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-3 shrink-0">
+            {/* Status Dropdown */}
+            <div className="relative lg:w-[215px]">
+              <CheckCircle2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+              >
+                <option value="ALL">Tất cả trạng thái ({stats.total})</option>
+                <option value="PENDING">Chờ duyệt ({stats.pending})</option>
+                <option value="ACTIVE">Đã duyệt &amp; Hoạt động ({stats.active})</option>
+                <option value="REVISION">Cần bổ sung ({stats.revision})</option>
+                <option value="PAUSED">Tạm ngưng ({stats.paused})</option>
+                <option value="REJECTED">Từ chối ({stats.rejected})</option>
+              </select>
+              <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            </div>
 
-          {/* Category Dropdown */}
-          <div className="md:col-span-3 relative">
-            <Layers className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-            >
-              {SERVICE_CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-          </div>
+            {/* Category Dropdown */}
+            <div className="relative lg:w-[195px]">
+              <Layers className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+              >
+                {SERVICE_CATEGORIES.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            </div>
 
-          {/* Sort By */}
-          <div className="md:col-span-2 relative">
-            <SlidersHorizontal className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-            >
-              <option value="pending_first">Ưu tiên chờ duyệt</option>
-              <option value="price_desc">Giá cao đến thấp</option>
-              <option value="price_asc">Giá thấp đến cao</option>
-              <option value="rating">Đánh giá cao nhất</option>
-            </select>
-            <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            {/* Sort By */}
+            <div className="relative lg:w-[195px]">
+              <SlidersHorizontal className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+              >
+                <option value="pending_first">Ưu tiên chờ duyệt</option>
+                <option value="price_desc">Giá cao đến thấp</option>
+                <option value="price_asc">Giá thấp đến cao</option>
+                <option value="rating">Đánh giá cao nhất</option>
+              </select>
+              <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            </div>
           </div>
         </div>
 
