@@ -1459,17 +1459,6 @@ const VendorServicesPage = () => {
                     className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
-
-                {/* Chính sách hoàn hủy */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">Chính sách hủy & hoàn cọc</label>
-                  <input
-                    type="text"
-                    value={formData.cancellationPolicy}
-                    onChange={(e) => setFormData({ ...formData, cancellationPolicy: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
-                  />
-                </div>
               </div>
 
               {/* Footer Cố định */}
