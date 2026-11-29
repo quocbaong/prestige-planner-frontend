@@ -16,7 +16,7 @@ const escapeHtml = (value) => String(value ?? '')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
+// ─── Report Templates Metadata ────────────────────────────────────────────────
 const templates = [
   {
     id: 1,
@@ -56,29 +56,7 @@ const templates = [
   },
 ];
 
-const recentReports = [
-  {
-    id: 1,
-    name: 'Báo cáo Q3 – Tech Conference 2024',
-    creator: 'Admin',
-    time: '3 giờ trước',
-    status: 'done',
-  },
-  {
-    id: 2,
-    name: 'Danh sách khách mời Gala Dinner',
-    creator: 'Minh Anh',
-    time: 'Hôm qua',
-    status: 'processing',
-  },
-  {
-    id: 3,
-    name: 'Doanh thu sự kiện Music Fest Q2',
-    creator: 'Admin',
-    time: '3 ngày trước',
-    status: 'done',
-  },
-];
+const RECENT_REPORTS_KEY = 'organizer_recent_reports_v1';
 
 const formats = ['PDF', 'EXCEL', 'CSV'];
 const formatIcons = { PDF: 'picture_as_pdf', EXCEL: 'table_chart', CSV: 'description' };
@@ -89,110 +67,36 @@ const formatColors = {
 };
 
 // ─── Generate Report Modal ─────────────────────────────────────────────────────
-const GenerateReportModal = ({ template, onClose }) => {
+const GenerateReportModal = ({ template, onClose, onGenerated }) => {
   const [format, setFormat] = useState('PDF');
   const [dateRange, setDateRange] = useState('30');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [generating, setGenerating] = useState(false);
   const [done, setDone] = useState(false);
+  const [modalError, setModalError] = useState('');
 
-  // Hàm tạo dữ liệu ảo & tải file
-  const generateMockReport = () => {
-    let filename = '';
-    let content = '';
-    let mimeType = '';
-    const today = new Date().toISOString().split('T')[0];
-
-    // Tạo nội dung CSV dựa trên template đang chọn
-    if (template.id === 1) { // Doanh thu
-      filename = `Bao_Cao_Doanh_Thu_${today}`;
-      content = `Ngày,Hạng Vé,Số lượng bán,Đơn giá (VND),Tổng Doanh Thu (VND),Trạng thái\n`;
-      content += `2024-10-01,VIP,45,2000000,90000000,Đã thanh toán\n`;
-      content += `2024-10-01,GA,120,500000,60000000,Đã thanh toán\n`;
-      content += `2024-10-02,VIP,30,2000000,60000000,Đã thanh toán\n`;
-      content += `2024-10-02,GA,200,500000,100000000,Đã thanh toán\n`;
-      content += `2024-10-03,Early Bird,150,350000,52500000,Đã thanh toán\n`;
-    } else if (template.id === 2) { // Tham dự
-      filename = `Thong_Ke_Tham_Du_${today}`;
-      content = `Thời gian check-in,Tên Khách,Hạng Vé,Cổng Check-in,Trạng thái\n`;
-      content += `2024-10-15 08:15,Nguyễn Văn A,VIP,Cổng 1,Thành công\n`;
-      content += `2024-10-15 08:20,Trần Thị B,GA,Cổng 2,Thành công\n`;
-      content += `2024-10-15 08:25,Lê Văn C,GA,Cổng 2,Thành công\n`;
-      content += `2024-10-15 08:30,Phạm D,Early Bird,Cổng 3,Thành công\n`;
-    } else { // Phản hồi
-      filename = `Tong_Hop_Phan_Hoi_${today}`;
-      content = `Ngày,Tên Khách,Đánh giá (Sao),Bình luận,CSAT Score\n`;
-      content += `2024-10-16,Khách ẩn danh,5,"Sự kiện tổ chức rất tuyệt vời!",100\n`;
-      content += `2024-10-16,Nguyễn E,4,"Âm thanh hơi nhỏ nhưng tổng thể tốt",80\n`;
-      content += `2024-10-17,Trần F,5,"Các gian hàng rất thú vị, đồ ăn ngon",100\n`;
-    }
-
-    if (format === 'CSV' || format === 'EXCEL') {
-      // Tải CSV/Excel
-      filename += '.csv';
-      mimeType = 'text/csv;charset=utf-8;';
-      // Thêm chuỗi BOM (\uFEFF) để phần mềm đọc đúng font Tiếng Việt có dấu
-      const blob = new Blob(['\uFEFF' + content], { type: mimeType });
+  const handleGenerate = async () => {
+    setGenerating(true);
+    setModalError('');
+    try {
+      const normalizedFormat = format.toLowerCase();
+      const response = await reportService.exportFinancial(normalizedFormat);
+      const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = filename;
+      link.href = url;
+      link.download = `organizer-${template.id}-${new Date().toISOString().split('T')[0]}.${normalizedFormat === 'excel' ? 'xlsx' : normalizedFormat}`;
       document.body.appendChild(link);
       link.click();
-      document.body.removeChild(link);
-    } else if (format === 'PDF') {
-      // Mô phỏng PDF bằng cách mở tab mới dạng bảng HTML và gọi hàm in của trình duyệt
-      const newWin = window.open('', '_blank');
-      if(newWin) {
-        newWin.document.write(`
-          <html>
-            <head>
-              <title>${filename}.pdf</title>
-              <style>
-                body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 40px; color: #334155; }
-                .header { border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 30px; }
-                h1 { color: #4f46e5; margin: 0 0 10px 0; font-size: 28px; }
-                p { margin: 5px 0; color: #64748b; }
-                table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-                th, td { border: 1px solid #cbd5e1; padding: 12px 16px; text-align: left; font-size: 14px; }
-                th { background-color: #f8fafc; color: #0f172a; font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px; }
-                tr:nth-child(even) { background-color: #f8fafc; }
-              </style>
-            </head>
-            <body>
-              <div class="header">
-                <h1>${template.title}</h1>
-                <p><strong>Ngày xuất báo cáo:</strong> ${today}</p>
-                <p><strong>Nền tảng:</strong> Hệ thống Quản lý Sự kiện 2.0</p>
-                <p><em>Lưu ý: Đây là bản xem trước PDF mô phỏng dựa trên dữ liệu mẫu.</em></p>
-              </div>
-              <table>
-                <thead>
-                  <tr>${content.split('\n')[0].split(',').map(h => `<th>${h}</th>`).join('')}</tr>
-                </thead>
-                <tbody>
-                  ${content.split('\n').slice(1).filter(l => l.trim() !== '').map(row => `<tr>${row.split(',').map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}
-                </tbody>
-              </table>
-              <script>
-                // Đợi load xong style thì gọi in
-                setTimeout(() => window.print(), 500);
-              </script>
-            </body>
-          </html>
-        `);
-        newWin.document.close();
-      }
-    }
-  };
-
-  const handleGenerate = () => {
-    setGenerating(true);
-    setTimeout(() => {
-      setGenerating(false);
+      link.remove();
+      window.URL.revokeObjectURL(url);
       setDone(true);
-      generateMockReport(); // Gọi hàm tự động tải file sau khi chạy xong loading
-    }, 2200);
+      onGenerated?.(`${template.title} (${format})`);
+    } catch (error) {
+      setModalError(error.apiError?.message || error.message || 'Không thể xuất báo cáo từ máy chủ.');
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (
@@ -1000,6 +904,33 @@ const OrganizerReportTemplatesPage = () => {
 
   const [activeEvents, setActiveEvents] = useState([]);
   const [reportTotals, setReportTotals] = useState(emptyOrganizerTotals);
+  const [recentReports, setRecentReports] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RECENT_REPORTS_KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const recordGeneratedReport = (name) => {
+    const entry = {
+      id: Date.now(),
+      name,
+      creator: 'Ban tổ chức',
+      time: new Date().toLocaleString('vi-VN'),
+      status: 'done',
+    };
+    setRecentReports((prev) => {
+      const next = [entry, ...prev].slice(0, 10);
+      try {
+        localStorage.setItem(RECENT_REPORTS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     // Fetch live active events using standard event service for accurate id/title mapping
@@ -1027,6 +958,7 @@ const OrganizerReportTemplatesPage = () => {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
+      recordGeneratedReport(`Báo cáo tài chính (${selectedFormat})`);
     } catch (error) {
       setExportError(error.apiError?.message || error.message || 'Không thể xuất báo cáo tài chính.');
     } finally {
@@ -1162,7 +1094,12 @@ const OrganizerReportTemplatesPage = () => {
               </button>
             </div>
             <div className="space-y-2">
-              {recentReports.map((r, i) => (
+              {recentReports.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">
+                  Chưa có báo cáo nào được xuất gần đây. Hãy chọn mẫu hoặc nhấn Xuất ngay để tạo báo cáo từ dữ liệu thật.
+                </div>
+              ) : (
+                recentReports.map((r, i) => (
                 <Motion.div
                   key={r.id}
                   initial={{ opacity: 0, x: -10 }}
@@ -1185,7 +1122,8 @@ const OrganizerReportTemplatesPage = () => {
                   </span>
                   <span className="material-symbols-outlined text-slate-300 text-[18px] group-hover:text-slate-400 transition-colors">more_horiz</span>
                 </Motion.div>
-              ))}
+                ))
+              )}
             </div>
           </Motion.div>
         </div>
@@ -1312,6 +1250,7 @@ const OrganizerReportTemplatesPage = () => {
           <GenerateReportModal
             template={selectedTemplate}
             onClose={() => setSelectedTemplate(null)}
+            onGenerated={recordGeneratedReport}
           />
         )}
         {showAiModal && (

@@ -6,67 +6,6 @@ import { scheduleService } from '@/services/organizer/scheduleService';
 import toast from 'react-hot-toast';
 import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 
-const DEFAULT_STAGES = [
-  {
-    id: 'sample-1',
-    sortOrder: 1,
-    title: 'Công tác Chuẩn bị & Kỹ thuật',
-    description: 'Kiểm tra kỹ thuật âm thanh, ánh sáng và bố trí không gian sảnh đón khách. Toàn bộ nhân sự vào vị trí trực chiến.',
-    startTime: '07:00',
-    endTime: '08:30',
-    icon: 'inventory_2',
-    speaker: '',
-    location: 'Sảnh chính',
-    personnel: '12 thành viên',
-    checklist: '15 checklist'
-  },
-  {
-    id: 'sample-2',
-    sortOrder: 2,
-    title: 'Check-in & Đón khách',
-    description: 'Mở cổng đón tiếp đại biểu, quét mã QR vé tham dự, phát tài liệu và hướng dẫn khách mời vào khu vực hội trường.',
-    startTime: '08:30',
-    endTime: '09:00',
-    icon: 'how_to_reg',
-    speaker: '',
-    location: 'Cổng A & Cổng B',
-    note: 'Luồng khách VIP đang tập trung cao tại cổng A. Yêu cầu tăng cường lễ tân hướng dẫn.'
-  },
-  {
-    id: 'sample-3',
-    sortOrder: 3,
-    title: 'Khai mạc Sự kiện',
-    description: 'Tiết mục văn nghệ mở màn, phát biểu khai mạc của Ban Giám đốc và nghi thức khởi động chương trình.',
-    startTime: '09:00',
-    endTime: '09:30',
-    icon: 'campaign',
-    speaker: 'Ban Tổ Chức',
-    location: 'Sân khấu chính'
-  },
-  {
-    id: 'sample-4',
-    sortOrder: 4,
-    title: 'Nội dung Trọng tâm & Thảo luận',
-    description: 'Phiên thuyết trình chuyên đề kết hợp tọa đàm bàn tròn, giải đáp thắc mắc và chia sẻ kinh nghiệm thực tiễn.',
-    startTime: '09:30',
-    endTime: '11:00',
-    icon: 'record_voice_over',
-    speaker: 'Diễn giả chuyên môn',
-    location: 'Hội trường lớn'
-  },
-  {
-    id: 'sample-5',
-    sortOrder: 5,
-    title: 'Bế mạc, Vinh danh & Networking',
-    description: 'Tổng kết nội dung sự kiện, vinh danh các cá nhân/tập thể tiêu biểu và tiệc trà giao lưu kết nối đối tác.',
-    startTime: '11:00',
-    endTime: '12:30',
-    icon: 'celebration',
-    speaker: '',
-    location: 'Khu vực tiệc'
-  }
-];
-
 const AVAILABLE_ICONS = [
   { value: 'inventory_2', label: 'Chuẩn bị' },
   { value: 'how_to_reg', label: 'Check-in' },
@@ -291,7 +230,7 @@ const OrganizerTimelinePage = () => {
 
     setIsSubmitting(true);
     try {
-      if (editingItem && editingItem.id && !String(editingItem.id).startsWith('sample-')) {
+      if (editingItem && editingItem.id) {
         await scheduleService.updateSchedule(activeEvent.id, editingItem.id, formData);
         toast.success('Cập nhật mốc lịch trình thành công!');
       } else {
@@ -306,20 +245,8 @@ const OrganizerTimelinePage = () => {
       }
       setIsModalOpen(false);
     } catch (err) {
-      console.warn("Backend API error, updating local state:", err);
-      // Fallback local update if offline or mock DB
-      const newItem = {
-        ...formData,
-        id: editingItem?.id || `local-${Date.now()}`,
-        sortOrder: displaySchedules.length + 1
-      };
-      if (editingItem) {
-        setSchedules(prev => prev.map(s => s.id === editingItem.id ? newItem : s));
-      } else {
-        setSchedules(prev => [...prev, newItem]);
-      }
-      toast.success(editingItem ? 'Đã lưu chỉnh sửa!' : 'Đã thêm mốc lịch trình mới!');
-      setIsModalOpen(false);
+      console.error("Lỗi khi lưu lịch trình:", err);
+      toast.error(err?.response?.data?.message || 'Không thể lưu mốc lịch trình. Vui lòng thử lại.');
     } finally {
       setIsSubmitting(false);
     }
@@ -336,15 +263,12 @@ const OrganizerTimelinePage = () => {
     const id = deleteScheduleId;
     if (!id) return;
     try {
-      if (!String(id).startsWith('sample-') && !String(id).startsWith('local-')) {
-        await scheduleService.deleteSchedule(activeEvent.id, id);
-      }
+      await scheduleService.deleteSchedule(activeEvent.id, id);
       setSchedules(prev => prev.filter(item => item.id !== id));
       toast.success('Đã xóa mốc lịch trình');
     } catch (err) {
       console.error("Lỗi khi xóa lịch trình:", err);
-      setSchedules(prev => prev.filter(item => item.id !== id));
-      toast.success('Đã xóa mốc lịch trình');
+      toast.error(err?.response?.data?.message || 'Không thể xóa mốc lịch trình.');
     } finally {
       setDeleteScheduleId(null);
     }

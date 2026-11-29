@@ -65,7 +65,7 @@ export const feedbackService = {
         if (Array.isArray(res.data.logs)) remoteLogs = res.data.logs;
       }
     } catch {
-      // Backend offline or mock fallback
+      // Backend unavailable; merge with local entries if any
     }
 
     const localFeedbacks = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');

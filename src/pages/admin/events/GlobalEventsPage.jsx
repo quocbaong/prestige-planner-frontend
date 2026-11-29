@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { adminEventService } from '@/services/admin/adminEventService';
 import { eventService } from '@/services/events/eventService';
+import { userService } from '@/services/core/userService';
 import StatCard from '@/components/ui/StatCard';
 import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 import {
@@ -118,7 +119,12 @@ const GlobalEventsPage = () => {
   const fetchEvents = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await adminEventService.list();
+      const [response, usersResponse] = await Promise.all([
+        adminEventService.list(),
+        userService.getUsers().catch(() => ({ data: [] })),
+      ]);
+      const usersList = Array.isArray(usersResponse?.data) ? usersResponse.data : [];
+      const userMap = new Map(usersList.map((u) => [String(u.id), u]));
       const payload = response.data;
       const fetchedEvents = Array.isArray(payload) ? payload : payload?.events || [];
       const fetchedStats = Array.isArray(payload) ? null : payload?.stats;
@@ -145,7 +151,17 @@ const GlobalEventsPage = () => {
                     : 'Đã hoàn tất';
         const joined = Number(event.currentAttendees || 0);
         const total = Number(event.maxAttendees || 0);
-        const orgName = event.organizerName || event.organizer?.name || event.organizer?.organizationName || event.organizer?.fullName || event.organizationName || 'Prestige Events JSC';
+        const owner = event.organizerId ? userMap.get(String(event.organizerId)) : null;
+        const orgName =
+          event.organizerName ||
+          event.organizer?.name ||
+          event.organizer?.organizationName ||
+          event.organizer?.fullName ||
+          event.organizationName ||
+          owner?.companyName ||
+          owner?.fullName ||
+          owner?.email ||
+          'Chưa cập nhật';
         return {
           dbId: event.id,
           id: event.slug || event.id,
@@ -154,8 +170,8 @@ const GlobalEventsPage = () => {
           image: eventService.getEventImageUrl(event) || 'https://images.unsplash.com/photo-1540575861501-7ad05823c9f5?auto=format&fit=crop&q=80&w=200',
           organizer: {
             name: orgName,
-            role: event.organizerRole || 'Verified',
-            avatar: event.organizer?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(orgName)}&background=6366f1&color=fff&size=128`
+            role: event.organizerRole || (owner?.verified ? 'Verified' : 'Organizer'),
+            avatar: event.organizer?.avatar || owner?.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(orgName)}&background=6366f1&color=fff&size=128`
           },
           status: { text: statusText },
           joined: { current: joined, total, percent: total ? Math.round((joined / total) * 100) : 0 },

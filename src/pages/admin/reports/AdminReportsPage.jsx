@@ -104,6 +104,7 @@ const AdminReportsPage = () => {
   const [feedbacks, setFeedbacks] = useState([]);
   const [users, setUsers] = useState([]);
   const [organizerRatings, setOrganizerRatings] = useState({});
+  const [eventRatings, setEventRatings] = useState({});
   const [commissionRatePct, setCommissionRatePct] = useState(15);
   const [loading, setLoading] = useState(true);
 
@@ -117,7 +118,7 @@ const AdminReportsPage = () => {
   const fetchReportData = useCallback(async () => {
     setLoading(true);
     try {
-      const [eventsRes, financeRes, bookingsRes, feedbackRes, usersRes, paymentSettingsRes, ratingsRes] = await Promise.allSettled([
+      const [eventsRes, financeRes, bookingsRes, feedbackRes, usersRes, paymentSettingsRes, ratingsRes, eventRatingsRes] = await Promise.allSettled([
         adminEventService.list().catch(() => eventService.getEvents()),
         financeService.getAdminOverview(),
         marketplaceService.getBookings(),
@@ -125,6 +126,7 @@ const AdminReportsPage = () => {
         userService.getUsers(),
         settingsService.getPayment(),
         adminEventService.organizerRatings(),
+        adminEventService.eventRatings(),
       ]);
 
       if (eventsRes.status === 'fulfilled') {
@@ -165,6 +167,19 @@ const AdminReportsPage = () => {
           }
         });
         setOrganizerRatings(map);
+      }
+      if (eventRatingsRes.status === 'fulfilled') {
+        const list = Array.isArray(eventRatingsRes.value?.data) ? eventRatingsRes.value.data : [];
+        const map = {};
+        list.forEach((item) => {
+          if (item?.eventId) {
+            map[String(item.eventId)] = {
+              averageRating: item.averageRating,
+              reviewCount: Number(item.reviewCount) || 0,
+            };
+          }
+        });
+        setEventRatings(map);
       }
     } catch (err) {
       console.error('Lỗi khi tải dữ liệu báo cáo admin:', err);
@@ -253,12 +268,21 @@ const AdminReportsPage = () => {
   }, [bookings, commissionRatePct]);
 
   // ─── Real Top Organizers Table ─────────────────────────────────────────────
+  const userMap = useMemo(() => {
+    const map = new Map();
+    users.forEach((u) => {
+      if (u?.id) map.set(String(u.id), u);
+    });
+    return map;
+  }, [users]);
+
   const topOrganizers = useMemo(() => {
     const orgMap = {};
 
     events.forEach((e) => {
       const orgId = e.organizerId || 'default-org';
-      const orgName = e.organizerName || 'Prestige Events JSC';
+      const owner = e.organizerId ? userMap.get(String(e.organizerId)) : null;
+      const orgName = e.organizerName || owner?.companyName || owner?.fullName || owner?.email || 'Chưa cập nhật';
       if (!orgMap[orgId]) {
         orgMap[orgId] = {
           id: orgId,
@@ -272,7 +296,8 @@ const AdminReportsPage = () => {
 
     bookings.forEach((b) => {
       const orgId = b.organizerId || 'default-org';
-      const orgName = b.organizerName || 'Prestige Events JSC';
+      const owner = b.organizerId ? userMap.get(String(b.organizerId)) : null;
+      const orgName = b.organizerName || owner?.companyName || owner?.fullName || owner?.email || 'Chưa cập nhật';
       if (!orgMap[orgId]) {
         orgMap[orgId] = {
           id: orgId,
@@ -304,7 +329,7 @@ const AdminReportsPage = () => {
         reviewCount: ratingInfo?.reviewCount || 0,
       };
     });
-  }, [events, bookings, commissionRatePct, organizerRatings]);
+  }, [events, bookings, commissionRatePct, organizerRatings, userMap]);
 
   // ─── Real Ticket Class Distribution ────────────────────────────────────────
   const ticketClassData = useMemo(() => {
@@ -345,17 +370,20 @@ const AdminReportsPage = () => {
           ? `${revenueVal.toLocaleString('vi-VN')}đ`
           : '0đ';
 
+      const ratingInfo = eventRatings[String(e.id)];
+      const hasRating = ratingInfo && ratingInfo.reviewCount > 0 && ratingInfo.averageRating != null;
       return {
         id: e.id,
         name: e.title,
         category: resolveCategoryName(e.category),
         ticketsSold: attendees > 0 ? attendees : max,
         revenue: revenueStr,
-        rating: 4.9,
+        rating: hasRating ? Number(ratingInfo.averageRating).toFixed(1) : null,
+        reviewCount: ratingInfo?.reviewCount || 0,
         status: resolveStatusText(e.status)
       };
     });
-  }, [events, bookings]);
+  }, [events, bookings, eventRatings]);
 
   // ─── Real System Reported & Flagged Events (Moderation Panel) ─────────────
   const reportedEvents = useMemo(() => {
@@ -364,12 +392,13 @@ const AdminReportsPage = () => {
     // 1. Any events suspended, cancelled or pending approval
     events.forEach((e) => {
       if (e.status === 'SUSPENDED' || e.status === 'CANCELLED' || e.isPendingApproval) {
+        const owner = e.organizerId ? userMap.get(String(e.organizerId)) : null;
         list.push({
           id: e.id,
           eventName: e.title,
-          organizer: e.organizerName || 'Prestige Events JSC',
+          organizer: e.organizerName || owner?.companyName || owner?.fullName || owner?.email || 'Chưa cập nhật',
           category: e.isPendingApproval ? 'Chờ kiểm duyệt nội dung' : 'Tạm đình chỉ hoạt động',
-          reporter: 'admin_sys@prestigeplanner.com',
+          reporter: 'Hệ thống kiểm duyệt',
           date: e.startDate ? new Date(e.startDate).toLocaleDateString('vi-VN') : 'Mới đây',
           reportsCount: 1,
           status: e.status === 'SUSPENDED' || e.status === 'CANCELLED' ? 'Đã khóa' : 'Đang xử lý',
@@ -1085,9 +1114,18 @@ const AdminReportsPage = () => {
                               </span>
                             </td>
                             <td className="px-2 py-3 text-center whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1 text-amber-500 font-bold text-xs sm:text-sm">
-                                ★ {evt.rating}
-                              </span>
+                              {evt.rating !== null ? (
+                                <span
+                                  className="inline-flex items-center gap-1 text-amber-500 font-bold text-xs sm:text-sm"
+                                  title={`${evt.reviewCount} lượt đánh giá`}
+                                >
+                                  ★ {evt.rating}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md font-semibold text-[11px]">
+                                  Chưa có
+                                </span>
+                              )}
                             </td>
                             <td className="px-3 py-3 text-center whitespace-nowrap">
                               <span
