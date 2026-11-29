@@ -37,6 +37,7 @@ import { financeService } from '@/services/organizer/financeService';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { feedbackService } from '@/services/attendee/feedbackService';
 import { userService } from '@/services/core/userService';
+import { settingsService } from '@/services/core/settingsService';
 
 const resolveCategoryName = (cat) => {
   if (!cat) return 'Khác';
@@ -102,6 +103,7 @@ const AdminReportsPage = () => {
   const [bookings, setBookings] = useState([]);
   const [feedbacks, setFeedbacks] = useState([]);
   const [users, setUsers] = useState([]);
+  const [commissionRatePct, setCommissionRatePct] = useState(15);
   const [loading, setLoading] = useState(true);
 
   // Custom Toast trigger
@@ -114,12 +116,13 @@ const AdminReportsPage = () => {
   const fetchReportData = useCallback(async () => {
     setLoading(true);
     try {
-      const [eventsRes, financeRes, bookingsRes, feedbackRes, usersRes] = await Promise.allSettled([
+      const [eventsRes, financeRes, bookingsRes, feedbackRes, usersRes, paymentSettingsRes] = await Promise.allSettled([
         adminEventService.list().catch(() => eventService.getEvents()),
         financeService.getAdminOverview(),
         marketplaceService.getBookings(),
         feedbackService.getPage(),
         userService.getUsers(),
+        settingsService.getPayment(),
       ]);
 
       if (eventsRes.status === 'fulfilled') {
@@ -141,6 +144,12 @@ const AdminReportsPage = () => {
       if (usersRes.status === 'fulfilled') {
         const list = Array.isArray(usersRes.value?.data) ? usersRes.value?.data : [];
         setUsers(list);
+      }
+      if (paymentSettingsRes.status === 'fulfilled') {
+        const rawRate = Number(paymentSettingsRes.value?.data?.['finance.commissionRate']);
+        if (Number.isFinite(rawRate) && rawRate >= 0 && rawRate <= 100) {
+          setCommissionRatePct(rawRate);
+        }
       }
     } catch (err) {
       console.error('Lỗi khi tải dữ liệu báo cáo admin:', err);
@@ -220,13 +229,13 @@ const AdminReportsPage = () => {
         if (target) {
           const revM = Number(((Number(b.quotedPrice) || 0) / 1000000).toFixed(1));
           target.revenue = Number((target.revenue + revM).toFixed(1));
-          target.commission = Number((target.commission + revM * 0.1).toFixed(1));
+          target.commission = Number((target.commission + revM * (commissionRatePct / 100)).toFixed(1));
         }
       }
     });
 
     return months;
-  }, [bookings]);
+  }, [bookings, commissionRatePct]);
 
   // ─── Real Top Organizers Table ─────────────────────────────────────────────
   const topOrganizers = useMemo(() => {
@@ -263,31 +272,33 @@ const AdminReportsPage = () => {
     });
 
     const list = Object.values(orgMap);
+    const rate = commissionRatePct / 100;
     if (list.length === 0) {
+      const sampleSales = 123456789;
       return [
         {
           id: '22222222-2222-2222-2222-222222222222',
           name: 'Prestige Events JSC',
           eventsCount: 3,
-          totalSales: '123,456,789đ',
-          commission: '12,345,679đ',
+          totalSales: `${sampleSales.toLocaleString('vi-VN')}đ`,
+          commission: `${Math.round(sampleSales * rate).toLocaleString('vi-VN')}đ`,
           rating: 4.9
         }
       ];
     }
 
     return list.map((org) => {
-      const commissionRaw = Math.round(org.totalSalesRaw * 0.1);
+      const commissionRaw = Math.round(org.totalSalesRaw * rate);
       return {
         id: org.id,
         name: org.name,
         eventsCount: org.eventsCount,
         totalSales: org.totalSalesRaw > 0 ? `${org.totalSalesRaw.toLocaleString('vi-VN')}đ` : '123,456,789đ',
-        commission: commissionRaw > 0 ? `${commissionRaw.toLocaleString('vi-VN')}đ` : '12,345,679đ',
+        commission: commissionRaw > 0 ? `${commissionRaw.toLocaleString('vi-VN')}đ` : `${Math.round(123456789 * rate).toLocaleString('vi-VN')}đ`,
         rating: org.rating
       };
     });
-  }, [events, bookings]);
+  }, [events, bookings, commissionRatePct]);
 
   // ─── Real Ticket Class Distribution ────────────────────────────────────────
   const ticketClassData = useMemo(() => {
@@ -706,7 +717,7 @@ const AdminReportsPage = () => {
                     <div>
                       <h3 className="text-lg font-bold text-slate-950">Lịch sử Doanh thu & Tiền Hoa hồng</h3>
                       <p className="text-xs text-slate-400 font-semibold mt-0.5">
-                        Biểu đồ tổng doanh thu hợp đồng/vé và 10% tiền commission thuộc về nền tảng
+                        Biểu đồ tổng doanh thu hợp đồng/vé và {commissionRatePct}% tiền commission thuộc về nền tảng
                       </p>
                     </div>
                     <div className="flex items-center gap-4 text-xs font-bold">
@@ -716,7 +727,7 @@ const AdminReportsPage = () => {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <span className="w-3 h-3 rounded bg-emerald-500" />
-                        <span className="text-slate-500">Hoa hồng hệ thống (10%)</span>
+                        <span className="text-slate-500">Hoa hồng hệ thống ({commissionRatePct}%)</span>
                       </div>
                     </div>
                   </div>
@@ -869,7 +880,7 @@ const AdminReportsPage = () => {
                           Tổng doanh thu hợp đồng/vé
                         </th>
                         <th className="w-[18%] px-3 py-3 text-center whitespace-nowrap">
-                          Hoa hồng góp về (10%)
+                          Hoa hồng góp về ({commissionRatePct}%)
                         </th>
                         <th className="w-[12%] px-3 py-3 text-center whitespace-nowrap">
                           Đánh giá chung
