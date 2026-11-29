@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { Eye, Pencil } from 'lucide-react';
 import { eventService } from '@/services/events/eventService';
 import { registrationService } from '@/services/attendee/registrationService';
 import { invitationService } from '@/services/organizer/invitationService';
@@ -562,11 +563,11 @@ const OrganizerAttendeesPage = () => {
           <table className="w-full text-left border-collapse table-fixed">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <th className="w-[27%] px-4 py-3.5 text-left whitespace-nowrap">Khách mời</th>
-                <th className="w-[25%] px-3 py-3.5 text-left whitespace-nowrap">Sự kiện</th>
+                <th className="w-[25%] px-4 py-3.5 text-left whitespace-nowrap">Khách mời</th>
+                <th className="w-[29%] px-3 py-3.5 text-left whitespace-nowrap">Sự kiện</th>
                 <th className="w-[11%] px-3 py-3.5 text-center whitespace-nowrap">Loại vé</th>
-                <th className="w-[15%] px-3 py-3.5 text-center whitespace-nowrap">Trạng thái</th>
-                <th className="w-[12%] px-3 py-3.5 text-center whitespace-nowrap">Thời gian</th>
+                <th className="w-[14%] px-3 py-3.5 text-center whitespace-nowrap">Trạng thái</th>
+                <th className="w-[11%] px-3 py-3.5 text-center whitespace-nowrap">Thời gian</th>
                 <th className="w-[10%] px-3 py-3.5 text-center whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
@@ -605,8 +606,8 @@ const OrganizerAttendeesPage = () => {
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-3.5 whitespace-nowrap">
-                    <p className="text-xs sm:text-sm font-semibold text-slate-700 truncate" title={attendee.event}>{attendee.event}</p>
+                  <td className="px-3 py-3.5">
+                    <p className="text-xs sm:text-sm font-semibold text-slate-700 line-clamp-2 leading-snug" title={attendee.event}>{attendee.event}</p>
                   </td>
                   <td className="px-3 py-3.5 whitespace-nowrap text-center">
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap bg-indigo-50 text-indigo-700 border-indigo-200/70">
@@ -637,24 +638,26 @@ const OrganizerAttendeesPage = () => {
                   <td className="px-3 py-3.5 whitespace-nowrap text-center">
                     <div className="flex items-center justify-center gap-1.5">
                       <button
+                        type="button"
                         onClick={() => {
                           setSelectedAttendee(attendee);
                           setIsDetailModalOpen(true);
                         }}
-                        className="w-7 h-7 flex items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-200/70 hover:bg-blue-100 transition active:scale-95 cursor-pointer shadow-2xs"
+                        className="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-50 text-slate-600 border border-slate-200/80 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 transition active:scale-95 cursor-pointer"
                         title="Xem chi tiết"
                       >
-                        <span className="material-symbols-outlined text-[15px]">visibility</span>
+                        <Eye className="w-3.5 h-3.5" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => {
                           setSelectedAttendee(attendee);
                           setIsEditModalOpen(true);
                         }}
-                        className="w-7 h-7 flex items-center justify-center rounded-lg bg-sky-50 text-sky-600 border border-sky-200/70 hover:bg-sky-100 transition active:scale-95 cursor-pointer shadow-2xs"
+                        className="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-50 text-slate-600 border border-slate-200/80 hover:bg-sky-50 hover:text-sky-600 hover:border-sky-200 transition active:scale-95 cursor-pointer"
                         title="Chỉnh sửa thông tin"
                       >
-                        <span className="material-symbols-outlined text-[15px]">edit</span>
+                        <Pencil className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </td>
