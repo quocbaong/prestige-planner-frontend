@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { eventService } from '@/services/events/eventService';
 import { scheduleService } from '@/services/organizer/scheduleService';
 import toast from 'react-hot-toast';
+import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 
 const DEFAULT_STAGES = [
   {
@@ -324,9 +325,16 @@ const OrganizerTimelinePage = () => {
     }
   };
 
+  const [deleteScheduleId, setDeleteScheduleId] = useState(null);
+
   // Delete schedule milestone
-  const handleDeleteSchedule = async (id) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa mốc lịch trình này?')) return;
+  const handleDeleteSchedule = (id) => {
+    setDeleteScheduleId(id);
+  };
+
+  const confirmDeleteSchedule = async () => {
+    const id = deleteScheduleId;
+    if (!id) return;
     try {
       if (!String(id).startsWith('sample-') && !String(id).startsWith('local-')) {
         await scheduleService.deleteSchedule(activeEvent.id, id);
@@ -337,6 +345,8 @@ const OrganizerTimelinePage = () => {
       console.error("Lỗi khi xóa lịch trình:", err);
       setSchedules(prev => prev.filter(item => item.id !== id));
       toast.success('Đã xóa mốc lịch trình');
+    } finally {
+      setDeleteScheduleId(null);
     }
   };
 
@@ -896,6 +906,17 @@ const OrganizerTimelinePage = () => {
         document.body
       )}
 
+      <ConfirmActionModal
+        isOpen={Boolean(deleteScheduleId)}
+        onClose={() => setDeleteScheduleId(null)}
+        onConfirm={confirmDeleteSchedule}
+        actionType="suspend"
+        badgeText="Xác nhận xóa"
+        title="Xóa mốc lịch trình"
+        message="Bạn có chắc chắn muốn xóa mốc lịch trình này?"
+        description="Mốc lịch trình sẽ bị xóa khỏi dòng thời gian của sự kiện."
+        confirmText="Xóa mốc"
+      />
     </div>
   );
 };

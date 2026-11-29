@@ -210,9 +210,16 @@ export const marketplaceService = {
     return response.data;
   },
 
-  // Toggle active / paused status
+  // Toggle active / paused status (Vendor)
   toggleStatus: async (id) => {
     const response = await api.patch(`/marketplace/vendor/services/${id}/toggle-status`);
+    notifyServiceUpdate();
+    return response.data;
+  },
+
+  // Toggle active / paused status (Admin)
+  adminToggleStatus: async (id) => {
+    const response = await api.patch(`/marketplace/admin/services/${id}/toggle-status`);
     notifyServiceUpdate();
     return response.data;
   },

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Store,
@@ -608,25 +609,33 @@ const OrganizerServicesPage = () => {
     navigate(buildBookingCheckoutPath(booking.id, 'shortfall'));
   };
 
+  const [confirmModal, setConfirmModal] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
   // Accept completed work
-  const handleAcceptWork = async (booking) => {
-    if (
-      !window.confirm(
-        'Xác nhận nghiệm thu dịch vụ này? Sau khi nghiệm thu, hệ thống sẽ tiến hành quyết toán cho nhà cung cấp.'
-      )
-    ) {
-      return;
-    }
-    try {
-      setActionBookingId(booking.id);
-      await marketplaceService.acceptWork(booking.id);
-      toast.success('Đã xác nhận nghiệm thu dịch vụ');
-      await loadData();
-    } catch (err) {
-      toast.error(err?.response?.data?.message || err?.message || 'Không thể xác nhận nghiệm thu');
-    } finally {
-      setActionBookingId(null);
-    }
+  const handleAcceptWork = (booking) => {
+    setConfirmModal({
+      actionType: 'approve',
+      badgeText: 'Xác nhận nghiệm thu',
+      title: 'Nghiệm thu dịch vụ',
+      message: 'Xác nhận nghiệm thu dịch vụ này? Sau khi nghiệm thu, hệ thống sẽ tiến hành quyết toán cho nhà cung cấp.',
+      confirmText: 'Xác nhận nghiệm thu',
+      onConfirm: async () => {
+        try {
+          setConfirmLoading(true);
+          setActionBookingId(booking.id);
+          await marketplaceService.acceptWork(booking.id);
+          toast.success('Đã xác nhận nghiệm thu dịch vụ');
+          setConfirmModal(null);
+          await loadData();
+        } catch (err) {
+          toast.error(err?.response?.data?.message || err?.message || 'Không thể xác nhận nghiệm thu');
+        } finally {
+          setActionBookingId(null);
+          setConfirmLoading(false);
+        }
+      }
+    });
   };
 
   const handleOpenDisputeModal = (booking) => {
@@ -657,24 +666,35 @@ const OrganizerServicesPage = () => {
   };
 
   // Cancel booking request
-  const handleCancelBooking = async (booking) => {
+  const handleCancelBooking = (booking) => {
     const hasDeposit = Boolean(
       booking.depositPaidAt || booking.status === 'CONFIRMED' || booking.status === 'IN_PROGRESS'
     );
     const confirmMessage = hasDeposit
       ? 'Bạn có chắc muốn hủy đơn dịch vụ này? Lưu ý: Sau khi đã đặt cọc, tiền cọc sẽ thuộc về nhà cung cấp (Vendor) và không được hoàn lại.'
       : 'Bạn có chắc muốn hủy yêu cầu đặt gói dịch vụ này? Lưu ý: Nếu hủy sau khi đã đặt cọc, tiền cọc sẽ thuộc về nhà cung cấp.';
-    if (!window.confirm(confirmMessage)) return;
-    try {
-      setActionBookingId(booking.id);
-      await marketplaceService.updateBookingStatus(booking.id, 'CANCELLED');
-      toast.success('Đã hủy đơn dịch vụ thành công');
-      await loadData();
-    } catch (err) {
-      toast.error(err?.response?.data?.message || err?.message || 'Có lỗi khi hủy đơn dịch vụ');
-    } finally {
-      setActionBookingId(null);
-    }
+    setConfirmModal({
+      actionType: 'suspend',
+      badgeText: 'Xác nhận hủy đơn',
+      title: 'Hủy đơn dịch vụ',
+      message: confirmMessage,
+      confirmText: 'Xác nhận hủy',
+      onConfirm: async () => {
+        try {
+          setConfirmLoading(true);
+          setActionBookingId(booking.id);
+          await marketplaceService.updateBookingStatus(booking.id, 'CANCELLED');
+          toast.success('Đã hủy đơn dịch vụ thành công');
+          setConfirmModal(null);
+          await loadData();
+        } catch (err) {
+          toast.error(err?.response?.data?.message || err?.message || 'Có lỗi khi hủy đơn dịch vụ');
+        } finally {
+          setActionBookingId(null);
+          setConfirmLoading(false);
+        }
+      }
+    });
   };
 
   const buildChatNavigationState = (target, initialMsg = undefined) => {
@@ -787,32 +807,55 @@ const OrganizerServicesPage = () => {
     }
   };
 
-  const handleAcceptProposal = async (request, proposal) => {
-    if (window.confirm(`Bạn có chắc chắn muốn chọn báo giá từ "${proposal.vendorName}" với mức giá ${formatVND(proposal.proposedPrice)}?`)) {
-      try {
-        await marketplaceService.acceptProposal(request, proposal);
-        toast.success(`🎉 Đã đồng ý báo giá từ ${proposal.vendorName}! Bài đăng đã dừng nhận báo giá mới.`);
-        setViewingRequest(null);
-        await loadData();
-        setActiveTab('my_bookings');
-      } catch (err) {
-        toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi chấp thuận báo giá');
+  const handleAcceptProposal = (request, proposal) => {
+    setConfirmModal({
+      actionType: 'approve',
+      badgeText: 'Xác nhận báo giá',
+      title: 'Chọn báo giá Vendor',
+      message: `Bạn có chắc chắn muốn chọn báo giá từ "${proposal.vendorName}" với mức giá ${formatVND(proposal.proposedPrice)}?`,
+      description: 'Sau khi đồng ý, bài đăng sẽ dừng nhận báo giá mới và tạo đơn đặt dịch vụ với nhà cung cấp này.',
+      confirmText: 'Chọn báo giá',
+      onConfirm: async () => {
+        try {
+          setConfirmLoading(true);
+          await marketplaceService.acceptProposal(request, proposal);
+          toast.success(`🎉 Đã đồng ý báo giá từ ${proposal.vendorName}! Bài đăng đã dừng nhận báo giá mới.`);
+          setConfirmModal(null);
+          setViewingRequest(null);
+          await loadData();
+          setActiveTab('my_bookings');
+        } catch (err) {
+          toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi chấp thuận báo giá');
+        } finally {
+          setConfirmLoading(false);
+        }
       }
-    }
+    });
   };
 
-  const handleRejectProposal = async (request, proposal) => {
-    if (window.confirm(`Bạn có chắc chắn muốn từ chối (không chấp nhận) báo giá từ "${proposal.vendorName}"?`)) {
-      try {
-        await marketplaceService.rejectProposal(proposal.id);
-        toast.success(`Đã từ chối báo giá từ ${proposal.vendorName}.`);
-        const updatedProposals = await marketplaceService.getServiceProposals(request.id);
-        setRequestProposals(Array.isArray(updatedProposals) ? updatedProposals : []);
-        await loadData();
-      } catch (err) {
-        toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi từ chối báo giá');
+  const handleRejectProposal = (request, proposal) => {
+    setConfirmModal({
+      actionType: 'suspend',
+      badgeText: 'Từ chối báo giá',
+      title: 'Từ chối báo giá Vendor',
+      message: `Bạn có chắc chắn muốn từ chối (không chấp nhận) báo giá từ "${proposal.vendorName}"?`,
+      confirmText: 'Từ chối báo giá',
+      onConfirm: async () => {
+        try {
+          setConfirmLoading(true);
+          await marketplaceService.rejectProposal(proposal.id);
+          toast.success(`Đã từ chối báo giá từ ${proposal.vendorName}.`);
+          setConfirmModal(null);
+          const updatedProposals = await marketplaceService.getServiceProposals(request.id);
+          setRequestProposals(Array.isArray(updatedProposals) ? updatedProposals : []);
+          await loadData();
+        } catch (err) {
+          toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi từ chối báo giá');
+        } finally {
+          setConfirmLoading(false);
+        }
       }
-    }
+    });
   };
 
   const handleChatWithVendorFromProposal = (proposal, request) => {
@@ -2672,6 +2715,19 @@ const OrganizerServicesPage = () => {
           }
         }}
         onSubmit={handleSubmitDispute}
+      />
+
+      <ConfirmActionModal
+        isOpen={Boolean(confirmModal)}
+        onClose={() => !confirmLoading && setConfirmModal(null)}
+        onConfirm={confirmModal?.onConfirm}
+        actionType={confirmModal?.actionType || 'warning'}
+        badgeText={confirmModal?.badgeText}
+        title={confirmModal?.title}
+        message={confirmModal?.message}
+        description={confirmModal?.description}
+        confirmText={confirmModal?.confirmText}
+        isLoading={confirmLoading}
       />
     </div>
   );

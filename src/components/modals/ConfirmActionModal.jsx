@@ -13,6 +13,7 @@ const ConfirmActionModal = ({
   description,
   confirmText,
   cancelText = 'Hủy bỏ',
+  badgeText,
   isLoading = false
 }) => {
   if (!isOpen) return null;
@@ -100,7 +101,7 @@ const ConfirmActionModal = ({
                   {title || defaultTitle}
                 </h3>
                 <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border mt-1 ${theme.badge}`}>
-                  {isApprove ? 'Thao tác phê duyệt' : isSuspend ? 'Thao tác đình chỉ' : 'Cảnh báo hệ thống'}
+                  {badgeText || (isApprove ? 'Thao tác phê duyệt' : isSuspend ? 'Thao tác đình chỉ' : 'Cảnh báo hệ thống')}
                 </span>
               </div>
             </div>

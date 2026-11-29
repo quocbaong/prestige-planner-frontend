@@ -237,6 +237,22 @@ const AdminServicesPage = () => {
     }
   };
 
+  // Toggle ACTIVE <-> PAUSED as Admin
+  const handleToggleStatus = async (service) => {
+    const wasActive = service.status === 'ACTIVE';
+    try {
+      await marketplaceService.adminToggleStatus(service.id);
+      toast.success(
+        wasActive
+          ? `Đã tạm ngừng dịch vụ: ${service.name}`
+          : `Đã kích hoạt lại: ${service.name}`
+      );
+      await refreshServices();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Không thể cập nhật trạng thái dịch vụ');
+    }
+  };
+
   // Format currency
   const formatVND = (num) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num || 0);
@@ -673,11 +689,7 @@ const AdminServicesPage = () => {
                       {/* If ACTIVE: allow pausing or reviewing */}
                       {service.status === 'ACTIVE' && (
                         <button
-                          onClick={() => {
-                            marketplaceService.toggleStatus(service.id);
-                            toast.success(`Đã tạm dừng dịch vụ: ${service.name}`);
-                            refreshServices();
-                          }}
+                          onClick={() => handleToggleStatus(service)}
                           className="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-100 transition"
                         >
                           Tạm ngừng
@@ -687,11 +699,7 @@ const AdminServicesPage = () => {
                       {/* If PAUSED: allow reactivating */}
                       {service.status === 'PAUSED' && (
                         <button
-                          onClick={() => {
-                            marketplaceService.toggleStatus(service.id);
-                            toast.success(`Đã kích hoạt lại: ${service.name}`);
-                            refreshServices();
-                          }}
+                          onClick={() => handleToggleStatus(service)}
                           className="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
                         >
                           Kích hoạt lại

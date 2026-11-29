@@ -23,6 +23,7 @@ import {
   QrCode
 } from 'lucide-react';
 import VietQrPaymentPanel from '@/components/payment/VietQrPaymentPanel';
+import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 import { registrationService } from '@/services/attendee/registrationService';
 import { syncOnlineTicketAssignments, isEventOnline } from '@/services/attendee/ticketService';
 import { useAuth } from '@/stores/useAuth';
@@ -432,13 +433,21 @@ const CheckoutPage = () => {
     return () => clearInterval(interval);
   }, [isSuccess, isCancelled, isRefunded, isReview, isConfirmingReturn, timeLeft]);
 
+  const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
+
   // Cancel registration
-  const handleCancel = async () => {
-    if (!registration || !window.confirm('Bạn có chắc chắn muốn hủy đơn hàng này không?')) return;
+  const handleCancel = () => {
+    if (!registration) return;
+    setIsCancelConfirmOpen(true);
+  };
+
+  const confirmCancel = async () => {
+    if (!registration) return;
     try {
       setLoading(true);
       await registrationService.cancelRegistration(registration.eventId, registration.id);
       setIsCancelled(true);
+      setIsCancelConfirmOpen(false);
       sessionStorage.removeItem('pendingRegistrationId');
     } catch (err) {
       console.error('Cancel order error:', err);
@@ -1150,6 +1159,19 @@ const CheckoutPage = () => {
           </p>
         </div>
       </footer>
+
+      <ConfirmActionModal
+        isOpen={isCancelConfirmOpen}
+        onClose={() => !loading && setIsCancelConfirmOpen(false)}
+        onConfirm={confirmCancel}
+        actionType="suspend"
+        badgeText="Xác nhận hủy đơn"
+        title="Hủy đơn hàng"
+        message="Bạn có chắc chắn muốn hủy đơn hàng này không?"
+        description="Thao tác này sẽ hủy đơn thanh toán hiện tại và giải phóng ghế/vé đang giữ."
+        confirmText="Hủy đơn hàng"
+        isLoading={loading}
+      />
     </div>
   );
 };

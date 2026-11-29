@@ -21,6 +21,7 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
 import { liveEventService } from '@/services/events/liveEventService';
+import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 
 const getOrCreateSessionId = () => {
   let sid = sessionStorage.getItem('pp_live_session_id');
@@ -47,6 +48,7 @@ const VirtualWaitingRoomPage = () => {
   const [copiedField, setCopiedField] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
+  const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
 
   // Time remaining state for COUNTDOWN
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0, isTimeUp: false });
@@ -277,12 +279,7 @@ const VirtualWaitingRoomPage = () => {
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
             <button
-              onClick={() => {
-                if (window.confirm('Bạn có chắc chắn muốn rời khỏi phòng họp trực tuyến?')) {
-                  setMeetingSession(null);
-                  fetchAccessStatus();
-                }
-              }}
+              onClick={() => setIsLeaveConfirmOpen(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600/80 hover:bg-rose-600 text-white rounded-lg text-xs font-semibold transition-all"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -374,6 +371,22 @@ const VirtualWaitingRoomPage = () => {
             </aside>
           )}
         </div>
+
+        <ConfirmActionModal
+          isOpen={isLeaveConfirmOpen}
+          onClose={() => setIsLeaveConfirmOpen(false)}
+          onConfirm={() => {
+            setIsLeaveConfirmOpen(false);
+            setMeetingSession(null);
+            fetchAccessStatus();
+          }}
+          actionType="warning"
+          badgeText="Xác nhận rời phòng"
+          title="Rời phòng họp trực tuyến"
+          message="Bạn có chắc chắn muốn rời khỏi phòng họp trực tuyến?"
+          description="Bạn có thể tham gia lại từ phòng chờ bất cứ lúc nào trong thời gian sự kiện diễn ra."
+          confirmText="Rời phòng"
+        />
       </div>
     );
   }
