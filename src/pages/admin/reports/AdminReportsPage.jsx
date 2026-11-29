@@ -103,6 +103,7 @@ const AdminReportsPage = () => {
   const [bookings, setBookings] = useState([]);
   const [feedbacks, setFeedbacks] = useState([]);
   const [users, setUsers] = useState([]);
+  const [organizerRatings, setOrganizerRatings] = useState({});
   const [commissionRatePct, setCommissionRatePct] = useState(15);
   const [loading, setLoading] = useState(true);
 
@@ -116,13 +117,14 @@ const AdminReportsPage = () => {
   const fetchReportData = useCallback(async () => {
     setLoading(true);
     try {
-      const [eventsRes, financeRes, bookingsRes, feedbackRes, usersRes, paymentSettingsRes] = await Promise.allSettled([
+      const [eventsRes, financeRes, bookingsRes, feedbackRes, usersRes, paymentSettingsRes, ratingsRes] = await Promise.allSettled([
         adminEventService.list().catch(() => eventService.getEvents()),
         financeService.getAdminOverview(),
         marketplaceService.getBookings(),
         feedbackService.getPage(),
         userService.getUsers(),
         settingsService.getPayment(),
+        adminEventService.organizerRatings(),
       ]);
 
       if (eventsRes.status === 'fulfilled') {
@@ -150,6 +152,19 @@ const AdminReportsPage = () => {
         if (Number.isFinite(rawRate) && rawRate >= 0 && rawRate <= 100) {
           setCommissionRatePct(rawRate);
         }
+      }
+      if (ratingsRes.status === 'fulfilled') {
+        const list = Array.isArray(ratingsRes.value?.data) ? ratingsRes.value.data : [];
+        const map = {};
+        list.forEach((item) => {
+          if (item?.organizerId) {
+            map[String(item.organizerId)] = {
+              averageRating: item.averageRating,
+              reviewCount: Number(item.reviewCount) || 0,
+            };
+          }
+        });
+        setOrganizerRatings(map);
       }
     } catch (err) {
       console.error('Lỗi khi tải dữ liệu báo cáo admin:', err);
@@ -250,7 +265,6 @@ const AdminReportsPage = () => {
           name: orgName,
           eventsCount: 0,
           totalSalesRaw: 0,
-          rating: 4.9
         };
       }
       orgMap[orgId].eventsCount += 1;
@@ -265,7 +279,6 @@ const AdminReportsPage = () => {
           name: orgName,
           eventsCount: 1,
           totalSalesRaw: 0,
-          rating: 4.9
         };
       }
       orgMap[orgId].totalSalesRaw += Number(b.quotedPrice) || 0;
@@ -274,31 +287,24 @@ const AdminReportsPage = () => {
     const list = Object.values(orgMap);
     const rate = commissionRatePct / 100;
     if (list.length === 0) {
-      const sampleSales = 123456789;
-      return [
-        {
-          id: '22222222-2222-2222-2222-222222222222',
-          name: 'Prestige Events JSC',
-          eventsCount: 3,
-          totalSales: `${sampleSales.toLocaleString('vi-VN')}đ`,
-          commission: `${Math.round(sampleSales * rate).toLocaleString('vi-VN')}đ`,
-          rating: 4.9
-        }
-      ];
+      return [];
     }
 
     return list.map((org) => {
       const commissionRaw = Math.round(org.totalSalesRaw * rate);
+      const ratingInfo = organizerRatings[String(org.id)];
+      const hasRating = ratingInfo && ratingInfo.reviewCount > 0 && ratingInfo.averageRating != null;
       return {
         id: org.id,
         name: org.name,
         eventsCount: org.eventsCount,
-        totalSales: org.totalSalesRaw > 0 ? `${org.totalSalesRaw.toLocaleString('vi-VN')}đ` : '123,456,789đ',
-        commission: commissionRaw > 0 ? `${commissionRaw.toLocaleString('vi-VN')}đ` : `${Math.round(123456789 * rate).toLocaleString('vi-VN')}đ`,
-        rating: org.rating
+        totalSales: `${org.totalSalesRaw.toLocaleString('vi-VN')}đ`,
+        commission: `${commissionRaw.toLocaleString('vi-VN')}đ`,
+        rating: hasRating ? Number(ratingInfo.averageRating).toFixed(1) : null,
+        reviewCount: ratingInfo?.reviewCount || 0,
       };
     });
-  }, [events, bookings, commissionRatePct]);
+  }, [events, bookings, commissionRatePct, organizerRatings]);
 
   // ─── Real Ticket Class Distribution ────────────────────────────────────────
   const ticketClassData = useMemo(() => {
@@ -908,9 +914,18 @@ const AdminReportsPage = () => {
                             {org.commission}
                           </td>
                           <td className="px-3 py-3 text-center whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/60 px-2.5 py-0.5 rounded-md font-bold text-[11px]">
-                              ★ {org.rating}
-                            </span>
+                            {org.rating !== null ? (
+                              <span
+                                className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/60 px-2.5 py-0.5 rounded-md font-bold text-[11px]"
+                                title={`${org.reviewCount} lượt đánh giá`}
+                              >
+                                ★ {org.rating}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center bg-slate-100 text-slate-500 px-2.5 py-0.5 rounded-md font-semibold text-[11px]">
+                                Chưa có
+                              </span>
+                            )}
                           </td>
                         </tr>
                       ))}
