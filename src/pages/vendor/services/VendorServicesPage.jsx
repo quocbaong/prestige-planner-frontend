@@ -430,13 +430,12 @@ const VendorServicesPage = () => {
         leadTime: formData.leadTime,
         capacity: formData.capacity,
         imageUrl: finalImageUrl,
-        description: formData.description || 'Dịch vụ chất lượng cao được cung cấp bởi đối tác uy tín của Prestige Planner.',
+        // Only what the vendor actually entered; marketplace-service takes the vendor's id, name and
+        // email from the token, so nothing is made up to fill an empty profile.
+        description: formData.description?.trim() || undefined,
         includedItems: itemsArray,
         cancellationPolicy: formData.cancellationPolicy,
-        vendorId: user?.id || '44444444-4444-4444-4444-444444444444',
-        vendorName: user?.fullName || 'Đối Tác Cung Cấp Vendor',
-        vendorEmail: user?.email || 'vendor@prestigeplanner.com',
-        vendorPhone: user?.phone || '0901 234 567',
+        vendorPhone: user?.phone?.trim() || undefined,
         status: 'DRAFT',
       });
 
