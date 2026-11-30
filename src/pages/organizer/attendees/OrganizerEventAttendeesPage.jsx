@@ -2,6 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { eventService } from '@/services/events/eventService';
+import {
+  VERSION_CONFLICT_MESSAGE,
+  buildUpdatePayload,
+  isVersionConflict,
+} from '@/services/events/eventVersion';
 import { registrationService } from '@/services/attendee/registrationService';
 import { invitationService } from '@/services/organizer/invitationService';
 import { dashboardService } from '@/services/admin/dashboardService';
@@ -94,6 +99,7 @@ const SendHistoryTab = ({ allAttendees }) => {
 const EventSettingsTab = ({ event, setEvent, showToast }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [conflict, setConflict] = useState(null);
   const [settings, setSettings] = useState({
     name: event.name,
     date: event.date,
@@ -116,27 +122,100 @@ const EventSettingsTab = ({ event, setEvent, showToast }) => {
         maxAttendees: event.maxAttendees || 500,
       }));
     }
-  }, [event]);
+  }, [event.id, event.name, event.date, event.location, event.description, event.maxAttendees]);
+
+  const handleReloadConflict = async () => {
+    if (!event?.id) return;
+    setConflict(prev => ({
+      message: prev?.message || VERSION_CONFLICT_MESSAGE,
+      fetchedEvent: prev?.fetchedEvent || null,
+      reloading: true,
+    }));
+    try {
+      const res = await eventService.getEvent(event.id);
+      setConflict({
+        message: VERSION_CONFLICT_MESSAGE,
+        fetchedEvent: res.data,
+        reloading: false,
+      });
+    } catch {
+      setConflict(prev => (prev ? { ...prev, reloading: false } : null));
+      showToast('Không thể tải lại thông tin sự kiện mới nhất', 'error');
+    }
+  };
+
+  const handleConfirmReload = () => {
+    const fetched = conflict?.fetchedEvent;
+    if (!fetched) return;
+    const nextName = fetched.title || 'Sự kiện không tên';
+    const nextDate = fetched.startDate ? new Date(fetched.startDate).toLocaleString('vi-VN') : '--';
+    const nextLocation = fetched.venue || '--';
+    const nextDescription = fetched.description || '';
+    const nextMaxAttendees = fetched.maxAttendees || 500;
+    setEvent(prev => ({
+      ...prev,
+      name: nextName,
+      date: nextDate,
+      location: nextLocation,
+      description: nextDescription,
+      maxAttendees: nextMaxAttendees,
+      version: fetched.version ?? null,
+    }));
+    setSettings(prev => ({
+      ...prev,
+      name: nextName,
+      date: nextDate,
+      location: nextLocation,
+      description: nextDescription,
+      maxAttendees: nextMaxAttendees,
+    }));
+    setConflict(null);
+  };
 
   const handleSave = async () => {
-    setIsSaving(true);
-    try {
-      await eventService.updateEvent(event.id, {
+    if (event.version === null || event.version === undefined) {
+      showToast('Không thể lưu khi chưa tải được phiên bản sự kiện mới nhất', 'error');
+      return;
+    }
+    const payload = buildUpdatePayload(
+      {
         title: settings.name,
         venue: settings.location,
         description: settings.description,
-        maxAttendees: settings.maxAttendees
-      });
+        maxAttendees: settings.maxAttendees,
+      },
+      event.version,
+      { clearableFields: ['description'] }
+    );
+    if (payload.expectedVersion === null || payload.expectedVersion === undefined) {
+      showToast('Không thể lưu khi thiếu phiên bản sự kiện', 'error');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const res = await eventService.updateEvent(event.id, payload);
+      const updated = res?.data;
+      setConflict(null);
       setEvent(prev => ({
         ...prev,
         name: settings.name,
         location: settings.location,
         description: settings.description,
-        maxAttendees: settings.maxAttendees
+        maxAttendees: settings.maxAttendees,
+        version: updated?.version ?? (prev.version != null ? prev.version + 1 : null),
       }));
       showToast('Đã lưu cài đặt sự kiện thành công!');
     } catch (error) {
-      showToast(error.response?.data?.error || 'Có lỗi xảy ra khi lưu cài đặt', 'error');
+      if (isVersionConflict(error)) {
+        setConflict(prev => ({
+          message: VERSION_CONFLICT_MESSAGE,
+          fetchedEvent: prev?.fetchedEvent || null,
+          reloading: false,
+        }));
+        showToast(VERSION_CONFLICT_MESSAGE, 'error');
+      } else {
+        showToast(error.response?.data?.error || error.response?.data?.message || 'Có lỗi xảy ra khi lưu cài đặt', 'error');
+      }
     } finally {
       setIsSaving(false);
     }
@@ -146,9 +225,28 @@ const EventSettingsTab = ({ event, setEvent, showToast }) => {
     try {
       const res = await eventService.toggleSales(event.id);
       const updatedEvent = res.data;
+      let nextVersion = updatedEvent?.version;
+      if (nextVersion === null || nextVersion === undefined) {
+        try {
+          const freshRes = await eventService.getEvent(event.id);
+          nextVersion = freshRes?.data?.version;
+        } catch {
+          // Keep existing version if fallback refetch fails
+        }
+      }
+      const parsedNextVersion =
+        nextVersion !== null && nextVersion !== undefined ? Number(nextVersion) : null;
+      const canAdoptVersion =
+        event.version !== null &&
+        event.version !== undefined &&
+        parsedNextVersion !== null &&
+        Number.isFinite(parsedNextVersion) &&
+        parsedNextVersion === Number(event.version) + 1;
+
       setEvent(prev => ({
         ...prev,
-        isSalesActive: updatedEvent.isSalesActive
+        isSalesActive: updatedEvent.isSalesActive,
+        ...(canAdoptVersion ? { version: parsedNextVersion } : {}),
       }));
       showToast(
         updatedEvent.isSalesActive
@@ -164,6 +262,42 @@ const EventSettingsTab = ({ event, setEvent, showToast }) => {
 
   return (
     <div className="p-8 space-y-8 max-w-4xl relative">
+      {conflict && (
+        <div role="alert" className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm font-bold">{conflict.message}</p>
+            <button
+              type="button"
+              disabled={conflict.reloading}
+              onClick={handleReloadConflict}
+              className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition disabled:opacity-50"
+            >
+              {conflict.reloading ? 'Đang tải lại...' : 'Tải lại'}
+            </button>
+          </div>
+          {conflict.fetchedEvent && (
+            <div className="p-3 rounded-xl bg-white border border-amber-200/80 space-y-2 text-xs text-slate-700">
+              <p className="font-bold text-slate-900">
+                Dữ liệu mới trên hệ thống (phiên bản {conflict.fetchedEvent.version ?? 0}):
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                <p><span className="font-bold">Tên:</span> {conflict.fetchedEvent.title || '—'}</p>
+                <p><span className="font-bold">Địa điểm:</span> {conflict.fetchedEvent.venue || '—'}</p>
+              </div>
+              <p className="text-[11px] text-amber-800 font-semibold">
+                Nội dung bạn đang nhập vẫn được giữ nguyên. Xác nhận nếu muốn thay thế bằng dữ liệu mới:
+              </p>
+              <button
+                type="button"
+                onClick={handleConfirmReload}
+                className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
+              >
+                Xác nhận tải lại
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {/* ── Section: Thông tin chung ── */}
       <section className="space-y-6">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
@@ -274,7 +408,7 @@ const EventSettingsTab = ({ event, setEvent, showToast }) => {
       )}
 
       <div className="flex justify-end pt-4">
-        <button onClick={handleSave} disabled={isSaving} className="px-10 py-4 bg-slate-900 text-white text-sm font-black rounded-2xl hover:bg-slate-800 transition-all shadow-xl shadow-slate-200 disabled:opacity-70 flex items-center gap-3">
+        <button onClick={handleSave} disabled={isSaving || event.version == null} className="px-10 py-4 bg-slate-900 text-white text-sm font-black rounded-2xl hover:bg-slate-800 transition-all shadow-xl shadow-slate-200 disabled:opacity-70 flex items-center gap-3">
           {isSaving && (<svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>)}
           {isSaving ? 'Đang lưu...' : 'Lưu tất cả thay đổi'}
         </button>
@@ -479,7 +613,7 @@ const OrganizerEventAttendeesPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  const [event, setEvent] = useState({ id, name: 'Đang tải...', date: '--', location: '--', status: 'Unknown' });
+  const [event, setEvent] = useState({ id, name: 'Đang tải...', date: '--', location: '--', status: 'Unknown', version: null });
   const [allAttendees, setAllAttendees] = useState([]);
   const [invitations, setInvitations] = useState([]);
   const [ticketMetrics, setTicketMetrics] = useState(() => sumTicketMetrics([]));
@@ -511,7 +645,8 @@ const OrganizerEventAttendeesPage = () => {
           statusRaw: ev.status,
           isSalesActive: ev.isSalesActive,
           description: ev.description || '',
-          maxAttendees: ev.maxAttendees || 500
+          maxAttendees: ev.maxAttendees || 500,
+          version: ev.version ?? null,
         });
 
         const mappedTicketRows = buildAttendeeRows(
