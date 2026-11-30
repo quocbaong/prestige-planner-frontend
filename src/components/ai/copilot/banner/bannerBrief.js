@@ -1,0 +1,127 @@
+/**
+ * Pure helper to build BANNER generation brief and constraints from CreateEventPage form state.
+ *
+ * Decision 30a: There is NO prompt/brief input for banners. The brief is built
+ * automatically from existing Event form fields and trimmed to 8,000 chars.
+ * Constraints only use fields from the BANNER allowlist:
+ * audience, eventFormat, city, tone, existingContent (string).
+ */
+
+export const BANNER_BRIEF_MAX_CHARS = 8000;
+export const BANNER_MISSING_TITLE_HINT = 'Nhập tên sự kiện trước';
+
+const CATEGORY_LABELS = Object.freeze({
+  MUSIC: 'Âm nhạc',
+  TECH: 'Công nghệ',
+  FOOD: 'Ẩm thực',
+  ART: 'Nghệ thuật',
+  BUSINESS: 'Doanh nghiệp',
+  SPORTS: 'Thể thao',
+  EDUCATION: 'Giáo dục',
+  ENTERTAINMENT: 'Giải trí',
+  OTHER: 'Khác',
+});
+
+function cleanText(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function formatBriefDate(value) {
+  const raw = cleanText(value);
+  if (!raw) return '';
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  try {
+    return new Intl.DateTimeFormat('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(parsed);
+  } catch {
+    return parsed.toISOString();
+  }
+}
+
+export function canGenerateBanner(form) {
+  return cleanText(form?.title).length > 0;
+}
+
+export function buildBannerBrief(form = {}) {
+  const title = cleanText(form?.title);
+  if (!title) {
+    return '';
+  }
+
+  const parts = [`Tên sự kiện: ${title}`];
+
+  const category = cleanText(form?.category).toUpperCase();
+  if (category) {
+    const categoryLabel = CATEGORY_LABELS[category] || category;
+    parts.push(`Hạng mục: ${categoryLabel}`);
+  }
+
+  const eventFormat = cleanText(form?.eventFormat).toUpperCase();
+  if (eventFormat === 'ONLINE') {
+    parts.push('Hình thức: Trực tuyến (Online)');
+    const platform = cleanText(form?.onlinePlatform);
+    if (platform) {
+      parts.push(`Nền tảng: ${platform}`);
+    }
+  } else if (eventFormat === 'OFFLINE') {
+    parts.push('Hình thức: Trực tiếp (Offline)');
+    const venue = cleanText(form?.venue);
+    const city = cleanText(form?.city);
+    if (venue && city) {
+      parts.push(`Địa điểm: ${venue}, ${city}`);
+    } else if (venue) {
+      parts.push(`Địa điểm: ${venue}`);
+    } else if (city) {
+      parts.push(`Thành phố: ${city}`);
+    }
+  }
+
+  const startFormatted = formatBriefDate(form?.startDate);
+  const endFormatted = formatBriefDate(form?.endDate);
+  if (startFormatted && endFormatted) {
+    parts.push(`Thời gian: ${startFormatted} - ${endFormatted}`);
+  } else if (startFormatted) {
+    parts.push(`Thời gian bắt đầu: ${startFormatted}`);
+  }
+
+  const maxAttendees = parseInt(form?.maxAttendees, 10);
+  if (Number.isInteger(maxAttendees) && maxAttendees > 0) {
+    parts.push(`Quy mô dự kiến: ${maxAttendees} người tham dự`);
+  }
+
+  const description = cleanText(form?.description);
+  if (description) {
+    parts.push(`Mô tả: ${description}`);
+  }
+
+  return parts.join('\n').slice(0, BANNER_BRIEF_MAX_CHARS).trim();
+}
+
+export function buildBannerConstraints(form = {}) {
+  const constraints = {};
+
+  const eventFormat = cleanText(form?.eventFormat).toUpperCase();
+  if (eventFormat === 'ONLINE' || eventFormat === 'OFFLINE') {
+    constraints.eventFormat = eventFormat;
+  }
+
+  if (eventFormat !== 'ONLINE') {
+    const city = cleanText(form?.city);
+    if (city) {
+      constraints.city = city;
+    }
+  }
+
+  const existingParts = [cleanText(form?.title), cleanText(form?.description)].filter(Boolean);
+  if (existingParts.length > 0) {
+    constraints.existingContent = existingParts.join('\n\n').slice(0, BANNER_BRIEF_MAX_CHARS);
+  }
+
+  return Object.keys(constraints).length > 0 ? constraints : undefined;
+}
