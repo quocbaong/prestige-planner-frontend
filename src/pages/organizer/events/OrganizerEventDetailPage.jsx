@@ -26,6 +26,9 @@ import { eventService } from '@/services/events/eventService';
 import { scheduleService } from '@/services/organizer/scheduleService';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { getBookingStatusMeta } from '@/services/vendor/bookingStatus';
+import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
+import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
+import MarketingPanel from '@/components/ai/copilot/marketing/MarketingPanel.jsx';
 
 const CATEGORY_LABELS = {
   MUSIC: 'Âm nhạc',
@@ -84,6 +87,11 @@ const getOrganizerStatusBadge = (event) => {
 const OrganizerEventDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+
+  const aiBuildEnabled = isAiBuildEnabled(import.meta.env);
+  const { loading: capabilitiesLoading, states: aiStates, pollingOptions } = useAiCapabilities();
+  const copilotEnabled =
+    aiBuildEnabled && !capabilitiesLoading && aiStates?.copilot?.enabled === true;
 
   const [event, setEvent] = useState(null);
   const [schedules, setSchedules] = useState([]);
@@ -502,6 +510,15 @@ const OrganizerEventDetailPage = () => {
               </div>
             )}
           </section>
+
+          {/* Marketing Copilot (Copy-only, Send disabled) */}
+          {copilotEnabled && (
+            <MarketingPanel
+              eventId={event.id != null ? String(event.id) : undefined}
+              eventTitle={event.title || ''}
+              pollingOptions={pollingOptions}
+            />
+          )}
         </div>
 
         {/* Right Column: Vendor Bookings, Timeline, Online Info */}
