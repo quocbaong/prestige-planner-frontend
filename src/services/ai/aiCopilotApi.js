@@ -7,6 +7,7 @@
  */
 
 import { mapAiError } from './aiErrors.js';
+import { VN_TIMEZONE } from '../../lib/vnTime.js';
 
 export const COPILOT_BRIEF_MIN_CHARS = 1;
 export const COPILOT_BRIEF_MAX_CHARS = 8000;
@@ -129,11 +130,7 @@ function requireIdempotencyKey(key) {
 }
 
 function defaultTimezone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
-  } catch {
-    return 'Asia/Ho_Chi_Minh';
-  }
+  return VN_TIMEZONE;
 }
 
 /**

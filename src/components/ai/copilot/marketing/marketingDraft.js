@@ -1,3 +1,4 @@
+import { vnParts } from '../../../../lib/vnTime.js';
 /**
  * Pure helpers for Organizer Copilot marketing draft generation and plain-text copy formatting.
  *
@@ -150,25 +151,15 @@ export function appendContactBlock(draft, contactBlock) {
   return { ...draft, bodyText: `${draft.bodyText.trimEnd()}\n\n${contactBlock}` };
 }
 
-function pad2(value) {
-  return String(value).padStart(2, '0');
-}
-
-function factDate(value) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
+// Event facts read in Vietnam time whatever timezone the browser is in.
 function factTime(value) {
-  const date = factDate(value);
-  if (!date) return '';
-  return `${pad2(date.getHours())}:${pad2(date.getMinutes())} ngày ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
+  const p = value ? vnParts(value) : null;
+  return p ? `${p.hour}:${p.minute} ngày ${p.day}/${p.month}/${p.year}` : '';
 }
 
 function clockTime(value) {
-  const date = factDate(value);
-  return date ? `${pad2(date.getHours())}:${pad2(date.getMinutes())}` : '';
+  const p = value ? vnParts(value) : null;
+  return p ? `${p.hour}:${p.minute}` : '';
 }
 
 /**

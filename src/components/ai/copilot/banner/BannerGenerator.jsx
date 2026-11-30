@@ -44,6 +44,7 @@ import {
   mapBannerError,
   reconcileImageFetchResults,
 } from './bannerState.js';
+import { VN_TIMEZONE } from '../../../../lib/vnTime.js';
 
 const ACTIVE_STATUSES = new Set(['QUEUED', 'RUNNING']);
 
@@ -342,7 +343,7 @@ const BannerGenerator = ({
     const brief = buildBannerBrief(form);
     const constraints = buildBannerConstraints(form);
     const revision = computeFormRevision({ form, schedules, timelines, checklistItems });
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
+    const timezone = VN_TIMEZONE;
 
     const body = buildCreateGenerationBody({
       type: 'BANNER',

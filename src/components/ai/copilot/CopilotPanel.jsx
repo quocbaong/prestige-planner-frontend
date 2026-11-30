@@ -40,6 +40,7 @@ import {
   resolveCreateFailure,
   resolveTerminalPollGeneration,
 } from './copilotRequestState.js';
+import { VN_TIMEZONE } from '../../../lib/vnTime.js';
 
 const TYPE_OPTIONS = [
   { value: 'EVENT_DRAFT', label: 'Bản nháp sự kiện (Toàn bộ)' },
@@ -78,6 +79,7 @@ function formatIsoPreview(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString('vi-VN', {
+    timeZone: VN_TIMEZONE,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -387,7 +389,7 @@ const CopilotPanel = ({
 
     const revision = computeFormRevision(currentState);
     const snapshot = { ...form };
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
+    const timezone = VN_TIMEZONE;
     const constraints = buildConstraintsForType(effectiveType, form);
     const body = buildCreateGenerationBody({
       type: effectiveType,

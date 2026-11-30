@@ -1,3 +1,4 @@
+import { vnToday, vnWallTimeToIso, vnWallTimeToMs } from '../../lib/vnTime.js';
 /**
  * Pure planner and executor for idempotent CreateEventPage draft saving.
  *
@@ -58,24 +59,19 @@ export function buildItemIdempotencyKey(kind, sessionId, clientItemId) {
 }
 
 function toIsoOrUndefined(value) {
-  if (typeof value !== 'string' || !value.trim()) return undefined;
-  const parsed = new Date(value.trim());
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return parsed.toISOString();
+  return vnWallTimeToIso(value);
 }
 
 function resolveScheduleWindow(item, eventDateStr) {
-  const fallbackDate = eventDateStr || new Date().toISOString().split('T')[0];
+  const fallbackDate = eventDateStr || vnToday();
 
   const parseEndpoint = (raw, defaultTime) => {
     if (typeof raw === 'string' && raw.includes('T')) {
-      const d = new Date(raw);
-      if (!Number.isNaN(d.getTime())) return d.toISOString();
+      const ms = vnWallTimeToMs(raw);
+      if (ms !== null) return new Date(ms).toISOString();
     }
     const timePart = typeof raw === 'string' && raw.trim() ? raw.trim() : defaultTime;
-    const d = new Date(`${fallbackDate}T${timePart}:00`);
-    if (!Number.isNaN(d.getTime())) return d.toISOString();
-    return new Date(`${fallbackDate}T${defaultTime}:00`).toISOString();
+    return vnWallTimeToIso(`${fallbackDate}T${timePart}`) || vnWallTimeToIso(`${fallbackDate}T${defaultTime}`);
   };
 
   const startIso = parseEndpoint(item?.startTime, '08:00');

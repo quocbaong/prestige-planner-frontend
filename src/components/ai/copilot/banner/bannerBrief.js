@@ -1,3 +1,4 @@
+import { VN_TIMEZONE, vnWallTimeToMs } from '../../../../lib/vnTime.js';
 /**
  * Pure helper to build BANNER generation brief and constraints from CreateEventPage form state.
  *
@@ -29,10 +30,12 @@ function cleanText(value) {
 function formatBriefDate(value) {
   const raw = cleanText(value);
   if (!raw) return '';
-  const parsed = new Date(raw);
-  if (Number.isNaN(parsed.getTime())) return raw;
+  const ms = vnWallTimeToMs(raw);
+  if (ms === null) return raw;
+  const parsed = new Date(ms);
   try {
     return new Intl.DateTimeFormat('vi-VN', {
+      timeZone: VN_TIMEZONE,
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',

@@ -1,3 +1,4 @@
+import { toVnWallTime, vnWallTimeToMs } from '../../../lib/vnTime.js';
 /**
  * Pure preview, validation, form-revision hashing, and merge helpers for Organizer Copilot.
  *
@@ -45,10 +46,6 @@ const FIELD_ORDER = Object.freeze([
   'endDate',
 ]);
 
-function pad2(num) {
-  return String(num).padStart(2, '0');
-}
-
 /**
  * Parses a date string into epoch milliseconds, or returns null if missing/invalid.
  */
@@ -56,8 +53,7 @@ export function parseDateMs(value) {
   if (typeof value !== 'string' || !value.trim()) {
     return null;
   }
-  const ms = Date.parse(value.trim());
-  return Number.isNaN(ms) ? null : ms;
+  return vnWallTimeToMs(value);
 }
 
 /**
@@ -72,11 +68,7 @@ export function toDatetimeLocalValue(value) {
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)) {
     return trimmed;
   }
-  const date = new Date(trimmed);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  return toVnWallTime(trimmed);
 }
 
 /**

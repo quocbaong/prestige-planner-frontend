@@ -221,3 +221,12 @@ test('invented links are dropped and only the real registration page survives', 
     'Đăng ký ngay.\n\nXem tại https://x.vn/events/e1.\nTrân trọng'
   );
 });
+
+test('event times are Vietnam wall-clock times whatever the browser timezone', async () => {
+  const t = await import('../../../../lib/vnTime.js');
+  assert.equal(t.vnWallTimeToIso('2026-12-12T08:00'), '2026-12-12T01:00:00.000Z');
+  assert.equal(t.toVnWallTime('2026-12-12T01:00:00Z'), '2026-12-12T08:00');
+  assert.equal(t.vnToday(Date.parse('2026-11-30T17:30:00Z')), '2026-12-01');
+  const { buildEventFacts } = await import('./marketingDraft.js');
+  assert.match(buildEventFacts({ title: 'W', startDate: '2026-12-12T01:00:00Z' }), /08:00 ngày 12\/12\/2026/);
+});

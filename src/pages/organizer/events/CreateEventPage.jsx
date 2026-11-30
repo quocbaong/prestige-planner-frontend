@@ -52,6 +52,7 @@ import {
   AI_GENERATED_LABEL,
   buildBannerUploadFile,
 } from '@/components/ai/copilot/banner/bannerState.js';
+import { VN_TIMEZONE, vnToday, vnWallTimeToIso, vnWallTimeToMs } from '@/lib/vnTime';
 
 const CATEGORIES = [
   { value: 'MUSIC', label: 'Âm nhạc', icon: Music, color: 'from-pink-500 to-rose-500', bg: 'bg-rose-50 dark:bg-rose-950/20', text: 'text-rose-600' },
@@ -310,14 +311,14 @@ const CreateEventPage = () => {
       if (!form.startDate) return setError('Vui lòng nhập thời gian bắt đầu');
       if (!form.endDate) return setError('Vui lòng nhập thời gian kết thúc');
 
-      const start = new Date(form.startDate);
-      const end = new Date(form.endDate);
+      const start = vnWallTimeToMs(form.startDate);
+      const end = vnWallTimeToMs(form.endDate);
       if (start >= end) {
         return setError('Thời gian bắt đầu phải trước thời gian kết thúc');
       }
 
       if (form.registrationDeadline) {
-        const deadline = new Date(form.registrationDeadline);
+        const deadline = vnWallTimeToMs(form.registrationDeadline);
         if (deadline >= start) {
           return setError('Hạn chót đăng ký phải trước thời gian bắt đầu');
         }
@@ -371,15 +372,15 @@ const CreateEventPage = () => {
       venue: venueValue,
       address: addressValue,
       city: cityValue,
-      startDate: new Date(form.startDate).toISOString(),
-      endDate: new Date(form.endDate).toISOString(),
-      registrationDeadline: form.registrationDeadline ? new Date(form.registrationDeadline).toISOString() : undefined,
+      startDate: vnWallTimeToIso(form.startDate),
+      endDate: vnWallTimeToIso(form.endDate),
+      registrationDeadline: form.registrationDeadline ? vnWallTimeToIso(form.registrationDeadline) : undefined,
       maxAttendees: form.maxAttendees ? parseInt(form.maxAttendees) : undefined,
       thumbnailUrl: uploadedThumbnailUrl || uploadedAiBannerUrl,
       // Ưu tiên banner AI đã áp dụng; nếu không có thì dùng chung ảnh thumbnail vừa upload.
       bannerUrl: uploadedAiBannerUrl || uploadedThumbnailUrl,
-      // Múi giờ của máy organizer; backend tự quy về "UTC" nếu trống (EventRepositoryCustomImpl.timezone).
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      // Giờ trên form luôn là giờ Việt Nam, bất kể máy organizer đặt múi giờ nào.
+      timezone: VN_TIMEZONE,
       tags: tags,
       onlineConfig: onlineConfig
     };
@@ -504,7 +505,7 @@ const CreateEventPage = () => {
     try {
       const eventDateStr = form.startDate
         ? form.startDate.split('T')[0]
-        : new Date().toISOString().split('T')[0];
+        : vnToday();
 
       const activeSession = prepareSaveSession({
         currentSession: saveSessionRef.current,
@@ -1798,7 +1799,7 @@ const CreateEventPage = () => {
                           <div className="p-2.5 rounded-xl bg-white border border-slate-100">
                             <span className="text-slate-400 block mb-0.5 font-medium">Thời gian bắt đầu:</span>
                             <p className="font-bold text-slate-900">
-                              {form.startDate ? new Date(form.startDate).toLocaleString('vi-VN') : '—'}
+                              {form.startDate ? new Date(vnWallTimeToMs(form.startDate)).toLocaleString('vi-VN', { timeZone: VN_TIMEZONE }) : '—'}
                             </p>
                           </div>
 
@@ -1959,7 +1960,8 @@ const CreateEventPage = () => {
                         <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                         <span className="font-semibold truncate">
                           {form.startDate
-                            ? new Date(form.startDate).toLocaleString('vi-VN', {
+                            ? new Date(vnWallTimeToMs(form.startDate)).toLocaleString('vi-VN', {
+                                timeZone: VN_TIMEZONE,
                                 weekday: 'short',
                                 day: '2-digit',
                                 month: '2-digit',
