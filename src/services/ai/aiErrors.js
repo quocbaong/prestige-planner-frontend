@@ -45,6 +45,36 @@ export const AI_ERROR_ACTIONS = Object.freeze({
   NONE: 'none',
 });
 
+export const AI_QUOTA_REASONS = Object.freeze({
+  BANNER_DAILY_LIMIT: 'BANNER_DAILY_LIMIT',
+  IMAGE_SYSTEM_QUOTA: 'IMAGE_SYSTEM_QUOTA',
+});
+
+/**
+ * Formats an ISO-8601 resetAt timestamp in the user's local timezone.
+ * Returns null when missing or invalid so raw server strings are never echoed.
+ */
+export function formatResetAtLocal(resetAt) {
+  if (typeof resetAt !== 'string' || !resetAt.trim()) {
+    return null;
+  }
+  const parsed = new Date(resetAt.trim());
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  try {
+    return new Intl.DateTimeFormat('vi-VN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(parsed);
+  } catch {
+    return parsed.toLocaleString('vi-VN');
+  }
+}
+
 export const AI_ERROR_UX_STATES = Object.freeze({
   AUTH_REQUIRED: 'auth-required',
   FORBIDDEN: 'forbidden',
@@ -495,18 +525,63 @@ export function mapAiError(errorOrCode) {
     (candidateCode && AI_ERROR_CATALOGUE[candidateCode]?.httpStatus) ||
     null;
 
+  let userMessageKey = entry.userMessageKey;
+  let userMessage = entry.userMessage;
+  let quotaReason = null;
+  let resetAt = null;
+  let resetAtLocal = null;
+
+  if (entry.code === AI_ERROR_CODES.AI_QUOTA_EXCEEDED) {
+    const quotaDetail = extractedDetails.find(
+      (detail) =>
+        detail &&
+        typeof detail === 'object' &&
+        (detail.reason === AI_QUOTA_REASONS.BANNER_DAILY_LIMIT ||
+          detail.reason === AI_QUOTA_REASONS.IMAGE_SYSTEM_QUOTA)
+    );
+
+    if (quotaDetail) {
+      quotaReason = quotaDetail.reason;
+      const rawResetAt =
+        quotaDetail.resetAt ??
+        (errorOrCode && typeof errorOrCode === 'object'
+          ? errorOrCode.apiError?.resetAt ?? errorOrCode.response?.data?.resetAt ?? errorOrCode.resetAt
+          : null);
+      const formatted = formatResetAtLocal(rawResetAt);
+      if (formatted) {
+        resetAt = rawResetAt.trim();
+        resetAtLocal = formatted;
+      }
+
+      if (quotaReason === AI_QUOTA_REASONS.BANNER_DAILY_LIMIT) {
+        userMessageKey = 'ai.error.banner_daily_limit';
+        userMessage = resetAtLocal
+          ? `Bạn đã hết lượt tạo banner trong ngày. Hạn mức sẽ đặt lại lúc ${resetAtLocal}.`
+          : 'Bạn đã hết lượt tạo banner trong ngày. Vui lòng thử lại sau khi hạn mức được đặt lại.';
+      } else if (quotaReason === AI_QUOTA_REASONS.IMAGE_SYSTEM_QUOTA) {
+        userMessageKey = 'ai.error.image_system_quota';
+        userMessage = resetAtLocal
+          ? `Hệ thống tạo ảnh AI đã đạt giới hạn trong ngày. Hạn mức sẽ đặt lại lúc ${resetAtLocal}.`
+          : 'Hệ thống tạo ảnh AI đã đạt giới hạn trong ngày. Vui lòng thử lại sau khi hạn mức được đặt lại.';
+      }
+    }
+  }
+
   return {
     code: entry.code,
     httpStatus: resolvedHttpStatus,
     uxState: entry.uxState,
-    userMessageKey: entry.userMessageKey,
-    userMessage: entry.userMessage,
-    message: entry.userMessage,
+    userMessageKey,
+    userMessage,
+    message: userMessage,
     keepDraft: entry.keepDraft,
     autoRetry: false,
     action: entry.action,
     retryAfter,
     details: extractedDetails,
+    quotaReason,
+    resetAt,
+    resetAtLocal,
   };
 }
 
