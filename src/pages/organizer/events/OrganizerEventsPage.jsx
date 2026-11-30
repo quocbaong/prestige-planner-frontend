@@ -12,7 +12,6 @@ import {
 import { ticketTypeService } from '@/services/organizer/ticketTypeService';
 import { scheduleService } from '@/services/organizer/scheduleService';
 import { apiErrorMessage } from '@/lib/errorMessages';
-import CopilotPanel from '@/components/ai/copilot/CopilotPanel';
 import { EVENT_IMAGE_PLACEHOLDER, MISSING_COVER_MESSAGE } from '@/lib/eventImage';
 
 const STATUS_MAP = {
@@ -579,14 +578,6 @@ const OrganizerEventsPage = () => {
     closeModal();
   };
 
-  const handleApplyEditCopilot = (applied) => {
-    if (!applied?.form) return;
-    setEditForm((prev) => ({
-      ...prev,
-      ...applied.form,
-    }));
-  };
-
   const handleReloadConflictEvent = async () => {
     const event = modalConfig.event;
     if (!event?.id) return;
@@ -1123,15 +1114,6 @@ const OrganizerEventsPage = () => {
                 {/* EDIT Modal */}
                 {modalConfig.type === 'edit' && editTab === 'info' && (
                   <div className="space-y-6">
-                    {!editLoading && editVersion !== null && !editLoadError && (
-                      <CopilotPanel
-                        eventId={modalConfig.event?.id}
-                        allowedTypes={['EVENT_DRAFT', 'DESCRIPTION']}
-                        form={editForm}
-                        onApply={handleApplyEditCopilot}
-                      />
-                    )}
-
                     {editLoading && (
                       <div className="px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-500">
                         Đang đồng bộ dữ liệu sự kiện mới nhất...
