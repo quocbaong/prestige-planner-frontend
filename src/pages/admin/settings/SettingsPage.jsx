@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   CreditCard,
   Code2,
@@ -26,6 +26,12 @@ import {
 import { settingsService } from '@/services/core/settingsService';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { useAuth } from '@/stores/useAuth';
+import {
+  extractBannerDailyLimit,
+  saveAiSettingWithKey,
+  shouldSaveAiSetting,
+  validateBannerDailyLimit,
+} from './aiSettingsValidation';
 
 const navItems = [
   { id: 'organizerProfile', label: 'Hồ sơ Nhà tổ chức', icon: Building2, desc: 'Tên công ty, website, MST, địa chỉ' },
@@ -38,6 +44,7 @@ const navItems = [
 
 const SettingsPage = () => {
   const { user, updateUser } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
   const [activeTab, setActiveTab] = useState(user?.role === 'ORGANIZER' ? 'organizerProfile' : 'finance');
   const [loading, setLoading] = useState(true);
   // An organizer's fullName is the company name; the person is stored as representative.
@@ -75,6 +82,10 @@ const SettingsPage = () => {
   const [currency, setCurrency] = useState('VNĐ - Việt Nam Đồng');
   const [commissionRate, setCommissionRate] = useState('15');
   const [acceptanceWindowHours, setAcceptanceWindowHours] = useState('');
+  const [bannerDailyLimit, setBannerDailyLimit] = useState('');
+  const [bannerDailyLimitError, setBannerDailyLimitError] = useState('');
+  const [aiSettingUnavailable, setAiSettingUnavailable] = useState(false);
+  const pendingAiSaveRef = useRef(null);
   const [subscriptionPlan, setSubscriptionPlan] = useState('NÂNG CAO');
   const [stripeActive, setStripeActive] = useState(true);
   const [sendGridActive, setSendGridActive] = useState(false);
@@ -123,6 +134,7 @@ const SettingsPage = () => {
         brandingResponse,
         notificationResponse,
         marketplaceSettings,
+        aiResponse,
       ] = await Promise.all([
         settingsService.getEvent(),
         settingsService.getPayment(),
@@ -130,6 +142,7 @@ const SettingsPage = () => {
         settingsService.getBranding(),
         settingsService.getNotification(),
         marketplaceService.getMarketplaceSettings(),
+        isAdmin ? settingsService.getAi().catch(() => null) : Promise.resolve(null),
       ]);
       const data = paymentResponse.data || {};
       const read = (key, fallback) => data[key] ?? fallback;
@@ -139,6 +152,19 @@ const SettingsPage = () => {
       setSubscriptionPlan((current) => read('finance.subscriptionPlan', current));
       setStripeActive((current) => read('api.stripeActive', String(current)) === 'true');
       setAcceptanceWindowHours(marketplaceSettings?.['marketplace.acceptanceWindowHours'] ?? '');
+      if (isAdmin) {
+        const loadedAiLimit = extractBannerDailyLimit(aiResponse);
+        const aiUnavailable =
+          !aiResponse ||
+          loadedAiLimit === '' ||
+          loadedAiLimit === null ||
+          loadedAiLimit === undefined;
+        setAiSettingUnavailable(aiUnavailable);
+        setBannerDailyLimit(aiUnavailable ? '' : String(loadedAiLimit));
+        setBannerDailyLimitError('');
+      } else {
+        setAiSettingUnavailable(false);
+      }
 
       const security = securityResponse.data || {};
       setTwoFactorEnabled((current) => (security['security.twoFactorEnabled'] ?? String(current)) === 'true');
@@ -162,7 +188,7 @@ const SettingsPage = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     fetchSettings();
@@ -203,6 +229,17 @@ const SettingsPage = () => {
           setSaving(false);
           return;
         }
+        const saveAiEnabled = shouldSaveAiSetting({ isAdmin, aiSettingUnavailable });
+        let aiValidation = null;
+        if (saveAiEnabled) {
+          aiValidation = validateBannerDailyLimit(bannerDailyLimit);
+          if (!aiValidation.valid) {
+            setBannerDailyLimitError(aiValidation.error);
+            setSaving(false);
+            return;
+          }
+          setBannerDailyLimitError('');
+        }
         const saved = await settingsService.savePayment({
           'finance.currency': currency,
           'finance.commissionRate': String(commissionRate),
@@ -221,6 +258,46 @@ const SettingsPage = () => {
         setAcceptanceWindowHours(
           savedMarketplace?.['marketplace.acceptanceWindowHours'] ?? String(windowHours)
         );
+
+        if (saveAiEnabled) {
+          const aiResult = await saveAiSettingWithKey({
+            value: aiValidation.value,
+            pendingState: pendingAiSaveRef.current,
+            saveAi: settingsService.saveAi,
+            getAi: settingsService.getAi,
+          });
+          pendingAiSaveRef.current = aiResult.nextPendingState;
+          if (!aiResult.ok) {
+            const err = aiResult.error;
+            const status = err?.response?.status ?? err?.apiError?.status ?? err?.status;
+            const code = err?.apiError?.code ?? err?.response?.data?.code;
+            const message =
+              err?.apiError?.message ||
+              err?.response?.data?.message ||
+              err?.response?.data?.error;
+            if (status === 422 || code === 'AI_INPUT_INVALID') {
+              setBannerDailyLimitError(
+                message || 'Số lượt tạo banner mỗi Organizer/ngày phải là số nguyên từ 1 đến 10.'
+              );
+            } else if (status === 403 || code === 'AI_FEATURE_FORBIDDEN') {
+              showToast('Bạn không có quyền thay đổi cấu hình AI.', 'error');
+            } else if (status === 409 || code === 'IDEMPOTENCY_CONFLICT') {
+              showToast(
+                message || 'Xung đột yêu cầu lưu cấu hình AI. Vui lòng thử lại.',
+                'error'
+              );
+            } else {
+              showToast(message || 'Lưu cấu hình AI thất bại! Vui lòng thử lại.', 'error');
+            }
+            setSaving(false);
+            return;
+          }
+          const storedAiValue = extractBannerDailyLimit(aiResult.refreshed);
+          if (storedAiValue) {
+            setBannerDailyLimit(storedAiValue);
+          }
+          setBannerDailyLimitError('');
+        }
       } else if (activeTab === 'api') {
         await settingsService.saveNotification({
           'api.sendGridActive': String(sendGridActive),
@@ -245,7 +322,14 @@ const SettingsPage = () => {
         setLogoUrl(saved.data?.['branding.logoUrl'] ?? logoUrl);
       }
       applyThemeToDOM(primaryColor, fontFamily);
-      showToast('Đã lưu và áp dụng cấu hình hệ thống thành công!', 'success');
+      if (activeTab === 'finance' && isAdmin && aiSettingUnavailable) {
+        showToast(
+          'Đã lưu cấu hình tài chính và nghiệm thu (cấu hình AI hiện không khả dụng).',
+          'success'
+        );
+      } else {
+        showToast('Đã lưu và áp dụng cấu hình hệ thống thành công!', 'success');
+      }
     } catch (err) {
       const apiMessage =
         err?.response?.data?.message ||
@@ -722,6 +806,55 @@ const SettingsPage = () => {
                       Thay đổi không áp dụng cho các đơn đã có hạn nghiệm thu
                     </p>
                   </div>
+
+                  {isAdmin && (
+                    <div className="w-72">
+                      <label
+                        htmlFor="bannerDailyGenerationsPerOrganizer"
+                        className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5 whitespace-nowrap"
+                      >
+                        Số lượt tạo banner mỗi Organizer/ngày
+                      </label>
+                      <div className="relative w-40">
+                        <input
+                          id="bannerDailyGenerationsPerOrganizer"
+                          type="number"
+                          min="1"
+                          max="10"
+                          step="1"
+                          disabled={aiSettingUnavailable}
+                          value={bannerDailyLimit}
+                          onChange={(e) => {
+                            setBannerDailyLimit(e.target.value);
+                            if (bannerDailyLimitError) setBannerDailyLimitError('');
+                          }}
+                          className={`w-full rounded-[8px] border px-3.5 pr-12 py-2 text-sm font-semibold font-mono focus:ring-2 focus:outline-none transition shadow-2xs ${
+                            aiSettingUnavailable
+                              ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                              : bannerDailyLimitError
+                                ? 'border-rose-400 bg-white text-slate-800 focus:border-rose-500 focus:ring-rose-500/10'
+                                : 'border-slate-200 bg-white text-slate-800 focus:border-primary focus:ring-primary/10 hover:border-slate-300'
+                          }`}
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">
+                          lượt
+                        </span>
+                      </div>
+                      {aiSettingUnavailable ? (
+                        <p role="status" className="mt-1.5 text-xs font-medium text-amber-600">
+                          Không thể tải cấu hình AI từ máy chủ. Các cấu hình tài chính khác vẫn có thể lưu bình thường.
+                        </p>
+                      ) : bannerDailyLimitError ? (
+                        <p role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
+                          {bannerDailyLimitError}
+                        </p>
+                      ) : (
+                        <p className="mt-1.5 text-xs text-slate-500">
+                          Giới hạn số lần tạo banner AI mỗi ngày cho mỗi Organizer (1–10)
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Gateway Integration Card */}
