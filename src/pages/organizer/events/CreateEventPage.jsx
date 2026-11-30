@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
@@ -28,10 +28,30 @@ import {
   Video,
   Building2,
   Link as LinkIcon,
-  Lock
+  Lock,
+  RotateCcw
 } from 'lucide-react';
 import { eventService } from '@/services/events/eventService';
 import { scheduleService } from '@/services/organizer/scheduleService';
+import { timelineService } from '@/services/organizer/timelineService';
+import { checklistService } from '@/services/organizer/checklistService';
+import {
+  prepareSaveSession,
+  canRekeySaveSession,
+  isSessionLocked,
+  executeDraftSave,
+  countPendingItems,
+  getPartialSaveMessage,
+  retryBannerUpload,
+  resolvePostSaveBannerState,
+  applyBannerRetrySuccess,
+} from '@/services/organizer/draftSave';
+import CopilotPanel from '@/components/ai/copilot/CopilotPanel.jsx';
+import BannerGenerator from '@/components/ai/copilot/banner/BannerGenerator.jsx';
+import {
+  AI_GENERATED_LABEL,
+  buildBannerUploadFile,
+} from '@/components/ai/copilot/banner/bannerState.js';
 
 const CATEGORIES = [
   { value: 'MUSIC', label: 'Âm nhạc', icon: Music, color: 'from-pink-500 to-rose-500', bg: 'bg-rose-50 dark:bg-rose-950/20', text: 'text-rose-600' },
@@ -66,6 +86,7 @@ const CreateEventPage = () => {
     description: '',
     category: 'TECH',
     eventFormat: 'OFFLINE', // 'OFFLINE' | 'ONLINE'
+    tags: [],
     // Offline location fields
     venue: '',
     address: '',
@@ -83,8 +104,10 @@ const CreateEventPage = () => {
     maxAttendees: '',
   });
 
-  // Schedules state
+  // Schedules, timelines & checklist local states
   const [schedules, setSchedules] = useState([]);
+  const [timelines, setTimelines] = useState([]);
+  const [checklistItems, setChecklistItems] = useState([]);
   const [newSchedule, setNewSchedule] = useState({
     startTime: '08:00',
     endTime: '09:00',
@@ -98,6 +121,34 @@ const CreateEventPage = () => {
   // Image preview state
   const [thumbnailFile, setThumbnailFile] = useState(null);
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState('');
+  const [uploadedThumbnail, setUploadedThumbnail] = useState({ file: null, url: '' });
+
+  // AI Banner state (AC-65, Decision 33: Apply stores only selected image; upload happens on Save)
+  const [appliedBanner, setAppliedBanner] = useState(null);
+  const [appliedBannerPreviewUrl, setAppliedBannerPreviewUrl] = useState('');
+  const [uploadedBannerUrl, setUploadedBannerUrl] = useState('');
+  const [bannerUploadPending, setBannerUploadPending] = useState(false);
+  const [bannerUploadError, setBannerUploadError] = useState('');
+  const [retryingBannerUpload, setRetryingBannerUpload] = useState(false);
+
+  // Idempotent draft save session (kept in state + ref so retries reuse eventId, keys & payload without stale closures)
+  const [saveSession, setSaveSession] = useState(null);
+  const saveSessionRef = useRef(null);
+  const saveActionInFlightRef = useRef(false);
+  const updateSaveSession = (nextOrUpdater) => {
+    const next =
+      typeof nextOrUpdater === 'function'
+        ? nextOrUpdater(saveSessionRef.current)
+        : nextOrUpdater;
+    saveSessionRef.current = next;
+    setSaveSession(next);
+    return next;
+  };
+  const isEventCreated = Boolean(saveSession?.eventId);
+  const isCreateOutcomeUnknown =
+    !isEventCreated &&
+    (saveSession?.createOutcome === 'unknown' || saveSession?.createOutcome === 'conflict');
+  const isSaveLocked = isSessionLocked(saveSession);
 
   const selectedCategoryObj = CATEGORIES.find(c => c.value === form.category);
 
@@ -105,14 +156,28 @@ const CreateEventPage = () => {
     if (thumbnailPreviewUrl) URL.revokeObjectURL(thumbnailPreviewUrl);
   }, [thumbnailPreviewUrl]);
 
+  useEffect(() => () => {
+    if (appliedBannerPreviewUrl) URL.revokeObjectURL(appliedBannerPreviewUrl);
+  }, [appliedBannerPreviewUrl]);
+
+  const resetRekeyableSession = () => {
+    const current = saveSessionRef.current;
+    if (current && canRekeySaveSession(current)) {
+      updateSaveSession(null);
+    }
+  };
+
   const handleInputChange = (e) => {
+    if (isSaveLocked || loading) return;
     const { name, value } = e.target;
     setForm(prev => ({ ...prev, [name]: value }));
+    resetRekeyableSession();
   };
 
   const handleThumbnailChange = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
+    if (isSaveLocked || loading) return;
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setError('Thumbnail phải là một tệp hình ảnh');
@@ -125,10 +190,12 @@ const CreateEventPage = () => {
     setError('');
     setThumbnailFile(file);
     setThumbnailPreviewUrl(URL.createObjectURL(file));
+    resetRekeyableSession();
   };
 
   // Add schedule item to local list
   const handleAddScheduleItem = () => {
+    if (isSaveLocked || loading) return;
     if (!newSchedule.title.trim()) {
       setError('Vui lòng nhập tiêu đề mục làm việc');
       return;
@@ -154,10 +221,60 @@ const CreateEventPage = () => {
       location: '',
       icon: 'schedule'
     });
+    resetRekeyableSession();
+  };
+
+  const handleClearSchedules = () => {
+    if (loading || isSaveLocked) return;
+    setSchedules([]);
+    resetRekeyableSession();
   };
 
   const handleRemoveScheduleItem = (id) => {
+    if (loading || isSaveLocked) return;
     setSchedules(prev => prev.filter(s => s.id !== id));
+    resetRekeyableSession();
+  };
+
+  const handleRemoveTimelineItem = (clientItemId) => {
+    if (loading || isSaveLocked) return;
+    setTimelines(prev => prev.filter((t, idx) => String(t.clientItemId || t.id || `tl-${idx}`) !== String(clientItemId)));
+    resetRekeyableSession();
+  };
+
+  const handleRemoveChecklistItem = (clientItemId) => {
+    if (loading || isSaveLocked) return;
+    setChecklistItems(prev => prev.filter((c, idx) => String(c.clientItemId || c.id || `chk-${idx}`) !== String(clientItemId)));
+    resetRekeyableSession();
+  };
+
+  const handleApplyCopilot = (applied) => {
+    if (loading || isSaveLocked || !applied) return;
+    if (applied.form) setForm(applied.form);
+    if (Array.isArray(applied.schedules)) setSchedules(applied.schedules);
+    if (Array.isArray(applied.timelines)) setTimelines(applied.timelines);
+    if (Array.isArray(applied.checklistItems)) setChecklistItems(applied.checklistItems);
+    resetRekeyableSession();
+  };
+
+  const handleApplyBanner = (applied) => {
+    if (loading || isSaveLocked || !applied?.imageBlob) return;
+    setAppliedBanner(applied);
+    setAppliedBannerPreviewUrl(URL.createObjectURL(applied.imageBlob));
+    setUploadedBannerUrl('');
+    setBannerUploadPending(false);
+    setBannerUploadError('');
+    resetRekeyableSession();
+  };
+
+  const handleClearAppliedBanner = () => {
+    if (loading || isSaveLocked) return;
+    setAppliedBanner(null);
+    setAppliedBannerPreviewUrl('');
+    setUploadedBannerUrl('');
+    setBannerUploadPending(false);
+    setBannerUploadError('');
+    resetRekeyableSession();
   };
 
   const handleStepNext = () => {
@@ -221,120 +338,264 @@ const CreateEventPage = () => {
     setStep(prev => prev - 1);
   };
 
+  const buildEventPayload = (uploadedThumbnailUrl, uploadedAiBannerUrl) => {
+    const isOnline = form.eventFormat === 'ONLINE';
+    const platformObj = ONLINE_PLATFORMS.find(p => p.value === form.onlinePlatform) || ONLINE_PLATFORMS[0];
+    const platformLabel = platformObj.label;
+
+    const venueValue = isOnline ? `Trực tuyến (${platformLabel})` : form.venue;
+    const addressValue = isOnline
+      ? 'Phòng chờ trực tuyến Prestige Planner (Bảo mật link tham dự)'
+      : form.address;
+    const cityValue = isOnline ? 'Online' : form.city;
+
+    const baseTags = isOnline ? ['ONLINE', 'VIRTUAL', form.onlinePlatform] : ['OFFLINE', 'IN_PERSON'];
+    const tags = Array.from(new Set([...baseTags, ...(Array.isArray(form.tags) ? form.tags : [])]));
+
+    // BẢO MẬT GATED VIRTUAL VENUE: Không nối link Zoom/passcode vào description public!
+    const fullDescription = form.description;
+
+    const onlineConfig = isOnline ? {
+      platform: form.onlinePlatform || 'ZOOM',
+      meetingUrl: form.meetingUrl?.trim() || '',
+      meetingId: form.meetingId?.trim() || '',
+      passcode: form.meetingPassword?.trim() || '',
+      accessInstructions: form.accessInstructions?.trim() || '',
+      opensMinutesBefore: 30
+    } : null;
+
+    return {
+      title: form.title,
+      description: fullDescription,
+      category: form.category,
+      venue: venueValue,
+      address: addressValue,
+      city: cityValue,
+      startDate: new Date(form.startDate).toISOString(),
+      endDate: new Date(form.endDate).toISOString(),
+      registrationDeadline: form.registrationDeadline ? new Date(form.registrationDeadline).toISOString() : undefined,
+      maxAttendees: form.maxAttendees ? parseInt(form.maxAttendees) : undefined,
+      thumbnailUrl: uploadedThumbnailUrl || uploadedAiBannerUrl,
+      // Ưu tiên banner AI đã áp dụng; nếu không có thì dùng chung ảnh thumbnail vừa upload.
+      bannerUrl: uploadedAiBannerUrl || uploadedThumbnailUrl,
+      // Múi giờ của máy organizer; backend tự quy về "UTC" nếu trống (EventRepositoryCustomImpl.timezone).
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      tags: tags,
+      onlineConfig: onlineConfig
+    };
+  };
+
+  const draftSaveServices = {
+    eventService,
+    scheduleService,
+    timelineService,
+    checklistService,
+  };
+
+  const handleRetryMissingItems = async () => {
+    const currentSession = saveSessionRef.current;
+    if (!currentSession?.eventId || saveActionInFlightRef.current || loading || retryingBannerUpload) {
+      return;
+    }
+    saveActionInFlightRef.current = true;
+    setLoading(true);
+    setError('');
+    try {
+      const result = await executeDraftSave({
+        session: currentSession,
+        eventPayload: null,
+        services: draftSaveServices,
+      });
+      updateSaveSession(result.session);
+      const { shouldOfferBannerRetry } = resolvePostSaveBannerState({
+        session: result.session,
+        hasAppliedBanner: Boolean(appliedBanner?.imageBlob),
+      });
+      setBannerUploadPending(shouldOfferBannerRetry);
+      if (result.status === 'completed' && !shouldOfferBannerRetry) {
+        setSuccess(true);
+        setTimeout(() => {
+          navigate(redirectPath);
+        }, 2000);
+      } else if (result.error?.message) {
+        setError(result.error.message);
+      }
+    } catch (err) {
+      const errMsg = err.response?.data?.error || err.message || 'Không thể thử lại các mục còn thiếu';
+      setError(errMsg);
+    } finally {
+      saveActionInFlightRef.current = false;
+      setLoading(false);
+    }
+  };
+
+  const handleRetryBannerUpload = async () => {
+    const currentSession = saveSessionRef.current;
+    if (
+      !currentSession?.eventId ||
+      !appliedBanner?.imageBlob ||
+      saveActionInFlightRef.current ||
+      loading ||
+      retryingBannerUpload
+    ) {
+      return;
+    }
+    saveActionInFlightRef.current = true;
+    setRetryingBannerUpload(true);
+    setBannerUploadError('');
+    try {
+      const bannerFile = buildBannerUploadFile(
+        appliedBanner.imageBlob,
+        appliedBanner.imageId
+      );
+      const res = await retryBannerUpload({
+        eventId: currentSession.eventId,
+        expectedVersion: currentSession.eventVersion ?? 0,
+        bannerFile,
+        includeThumbnail: !thumbnailFile,
+        services: draftSaveServices,
+      });
+      if (res.ok) {
+        const retryOutcome = applyBannerRetrySuccess(saveSessionRef.current, {
+          eventVersion: res.eventVersion,
+        });
+        updateSaveSession(retryOutcome.session);
+        setUploadedBannerUrl(res.bannerUrl);
+        setBannerUploadPending(false);
+        setBannerUploadError('');
+        if (retryOutcome.isCompleted) {
+          setSuccess(true);
+          setTimeout(() => {
+            navigate(redirectPath);
+          }, 2000);
+        }
+      } else {
+        setBannerUploadError(
+          res.error?.message || 'Không thể tải banner lên. Vui lòng thử lại.'
+        );
+      }
+    } catch (err) {
+      setBannerUploadError(
+        err.response?.data?.error || err.message || 'Không thể tải banner lên. Vui lòng thử lại.'
+      );
+    } finally {
+      saveActionInFlightRef.current = false;
+      setRetryingBannerUpload(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (step < 4) {
       handleStepNext();
       return;
     }
+    if (saveActionInFlightRef.current || loading || retryingBannerUpload) {
+      return;
+    }
+    if (saveSessionRef.current?.eventId) {
+      await handleRetryMissingItems();
+      return;
+    }
+    saveActionInFlightRef.current = true;
     setLoading(true);
     setError('');
 
     try {
-      let uploadedThumbnailUrl;
-      if (thumbnailFile) {
-        const uploadResponse = await eventService.uploadEventMedia(thumbnailFile);
-        uploadedThumbnailUrl = eventService.resolveMediaUrl(uploadResponse.data.url);
-      }
+      const eventDateStr = form.startDate
+        ? form.startDate.split('T')[0]
+        : new Date().toISOString().split('T')[0];
 
-      const isOnline = form.eventFormat === 'ONLINE';
-      const platformObj = ONLINE_PLATFORMS.find(p => p.value === form.onlinePlatform) || ONLINE_PLATFORMS[0];
-      const platformLabel = platformObj.label;
+      const activeSession = prepareSaveSession({
+        currentSession: saveSessionRef.current,
+        schedules,
+        timelines,
+        checklistItems,
+        eventDateStr,
+      });
+      updateSaveSession(activeSession);
 
-      const venueValue = isOnline ? `Trực tuyến (${platformLabel})` : form.venue;
-      const addressValue = isOnline
-        ? 'Phòng chờ trực tuyến Prestige Planner (Bảo mật link tham dự)'
-        : form.address;
-      const cityValue = isOnline ? 'Online' : form.city;
+      let payload = activeSession.eventPayload;
+      let bannerMissing = Boolean(activeSession.bannerMissing);
 
-      const tags = isOnline ? ['ONLINE', 'VIRTUAL', form.onlinePlatform] : ['OFFLINE', 'IN_PERSON'];
-
-      // BẢO MẬT GATED VIRTUAL VENUE: Không nối link Zoom/passcode vào description public!
-      const fullDescription = form.description;
-
-      const onlineConfig = isOnline ? {
-        platform: form.onlinePlatform || 'ZOOM',
-        meetingUrl: form.meetingUrl?.trim() || '',
-        meetingId: form.meetingId?.trim() || '',
-        passcode: form.meetingPassword?.trim() || '',
-        accessInstructions: form.accessInstructions?.trim() || '',
-        opensMinutesBefore: 30
-      } : null;
-
-      const payload = {
-        title: form.title,
-        description: fullDescription,
-        category: form.category,
-        venue: venueValue,
-        address: addressValue,
-        city: cityValue,
-        startDate: new Date(form.startDate).toISOString(),
-        endDate: new Date(form.endDate).toISOString(),
-        registrationDeadline: form.registrationDeadline ? new Date(form.registrationDeadline).toISOString() : undefined,
-        maxAttendees: form.maxAttendees ? parseInt(form.maxAttendees) : undefined,
-        thumbnailUrl: uploadedThumbnailUrl,
-        // Banner dùng chung ảnh vừa upload — FE luôn ưu tiên thumbnailUrl khi hiển thị (lib/eventImage.js).
-        bannerUrl: uploadedThumbnailUrl,
-        // Múi giờ của máy organizer; backend tự quy về "UTC" nếu trống (EventRepositoryCustomImpl.timezone).
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        tags: tags,
-        onlineConfig: onlineConfig
-      };
-
-      const res = await eventService.createEvent(payload);
-      const createdEventId = res?.data?.id;
-
-      // Persist all configured schedules for the created event
-      if (createdEventId && schedules.length > 0) {
-        const eventDateStr = form.startDate ? form.startDate.split('T')[0] : new Date().toISOString().split('T')[0];
-
-        for (let i = 0; i < schedules.length; i++) {
-          const s = schedules[i];
-          if (!s.title?.trim()) continue;
-
-          let startIso, endIso;
-          if (s.startTime && s.startTime.includes('T')) {
-            startIso = new Date(s.startTime).toISOString();
+      if (!payload) {
+        let uploadedThumbnailUrl;
+        if (thumbnailFile) {
+          if (uploadedThumbnail.file === thumbnailFile && uploadedThumbnail.url) {
+            uploadedThumbnailUrl = uploadedThumbnail.url;
           } else {
-            startIso = new Date(`${eventDateStr}T${s.startTime || '08:00'}:00`).toISOString();
-          }
-
-          if (s.endTime && s.endTime.includes('T')) {
-            endIso = new Date(s.endTime).toISOString();
-          } else {
-            endIso = new Date(`${eventDateStr}T${s.endTime || '09:00'}:00`).toISOString();
-          }
-
-          // Ensure start_time is before end_time
-          if (new Date(startIso) >= new Date(endIso)) {
-            endIso = new Date(new Date(startIso).getTime() + 60 * 60 * 1000).toISOString();
-          }
-
-          try {
-            await scheduleService.createSchedule(createdEventId, {
-              title: s.title.trim(),
-              description: s.description?.trim() || undefined,
-              speaker: s.speaker?.trim() || undefined,
-              location: s.location?.trim() || undefined,
-              icon: s.icon || 'schedule',
-              startTime: startIso,
-              endTime: endIso,
-              sortOrder: i
-            });
-          } catch (schErr) {
-            console.warn('Lỗi lưu mục lịch trình:', schErr);
+            const uploadResponse = await eventService.uploadEventMedia(thumbnailFile);
+            uploadedThumbnailUrl = eventService.resolveMediaUrl(uploadResponse.data.url);
+            setUploadedThumbnail({ file: thumbnailFile, url: uploadedThumbnailUrl });
           }
         }
+
+        let resolvedAiBannerUrl = uploadedBannerUrl || undefined;
+        if (appliedBanner?.imageBlob && !resolvedAiBannerUrl) {
+          try {
+            const bannerFile = buildBannerUploadFile(
+              appliedBanner.imageBlob,
+              appliedBanner.imageId
+            );
+            const bannerUploadResponse = await eventService.uploadEventMedia(bannerFile);
+            resolvedAiBannerUrl = eventService.resolveMediaUrl(bannerUploadResponse.data.url);
+            setUploadedBannerUrl(resolvedAiBannerUrl);
+            setBannerUploadPending(false);
+            setBannerUploadError('');
+          } catch {
+            resolvedAiBannerUrl = undefined;
+            setBannerUploadPending(true);
+            setBannerUploadError(
+              'Sự kiện đã được lưu, nhưng tải banner lên thất bại. Bạn có thể thử tải banner lại.'
+            );
+          }
+        }
+
+        bannerMissing = Boolean(appliedBanner?.imageBlob) && !resolvedAiBannerUrl;
+        payload = buildEventPayload(uploadedThumbnailUrl, resolvedAiBannerUrl);
       }
 
-      setSuccess(true);
-      setTimeout(() => {
-        navigate(redirectPath);
-      }, 2000);
+      const result = await executeDraftSave({
+        session: activeSession,
+        eventPayload: payload,
+        services: draftSaveServices,
+        bannerMissing,
+      });
+      updateSaveSession(result.session);
+
+      const { shouldOfferBannerRetry } = resolvePostSaveBannerState({
+        session: result.session,
+        hasAppliedBanner: Boolean(appliedBanner?.imageBlob),
+      });
+
+      setBannerUploadPending(shouldOfferBannerRetry);
+      if (shouldOfferBannerRetry) {
+        setBannerUploadError(
+          (prev) =>
+            prev ||
+            'Sự kiện đã được lưu, nhưng tải banner lên thất bại. Bạn có thể thử tải banner lại.'
+        );
+      }
+
+      if (result.status === 'completed') {
+        if (!shouldOfferBannerRetry) {
+          setSuccess(true);
+          setTimeout(() => {
+            navigate(redirectPath);
+          }, 2000);
+        }
+      } else if (result.status === 'partial') {
+        if (result.error?.message) {
+          setError(result.error.message);
+        }
+      } else if (result.status === 'failed') {
+        setError(result.error?.message || 'Không thể tạo sự kiện');
+      }
     } catch (err) {
       const errMsg = err.response?.data?.error || err.message || 'Không thể tạo sự kiện';
       setError(errMsg);
     } finally {
+      saveActionInFlightRef.current = false;
       setLoading(false);
     }
   };
@@ -441,6 +702,122 @@ const CreateEventPage = () => {
             </Motion.div>
           )}
 
+          {isEventCreated && !success && countPendingItems(saveSession) > 0 && (
+            <Motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="bg-amber-50 border border-amber-200 text-amber-900 p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+            >
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="text-xs sm:text-sm font-bold">
+                    {getPartialSaveMessage(countPendingItems(saveSession))}
+                  </p>
+                  <p className="text-[11px] text-amber-700">
+                    Sự kiện đã được tạo trên hệ thống. Biểu mẫu và danh sách đã được khóa để tránh sai lệch; bấm thử lại để chỉ gửi các mục còn thiếu (mọi chỉnh sửa thêm thực hiện ở trang chỉnh sửa sự kiện).
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={loading || retryingBannerUpload}
+                  onClick={handleRetryMissingItems}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Thử lại mục còn thiếu</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={loading || retryingBannerUpload}
+                  onClick={() => navigate(redirectPath)}
+                  className="px-3.5 py-2 rounded-xl border border-amber-300 bg-white hover:bg-amber-100/60 text-amber-900 text-xs font-bold transition cursor-pointer"
+                >
+                  Về danh sách
+                </button>
+              </div>
+            </Motion.div>
+          )}
+
+          {isEventCreated && !success && (bannerUploadPending || saveSession?.bannerMissing) && (
+            <Motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="bg-amber-50 border border-amber-200 text-amber-900 p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+            >
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="text-xs sm:text-sm font-bold">
+                    {bannerUploadError || 'Sự kiện đã được lưu, nhưng không thể tải banner lên.'}
+                  </p>
+                  <p className="text-[11px] text-amber-700">
+                    Sự kiện của bạn đã được tạo an toàn trên hệ thống. Bấm Thử tải banner lại để tải ảnh banner và gắn vào sự kiện.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={retryingBannerUpload || loading}
+                  onClick={handleRetryBannerUpload}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{retryingBannerUpload ? 'Đang tải banner...' : 'Thử tải banner lại'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={retryingBannerUpload || loading}
+                  onClick={() => navigate(redirectPath)}
+                  className="px-3.5 py-2 rounded-xl border border-amber-300 bg-white hover:bg-amber-100/60 text-amber-900 text-xs font-bold transition cursor-pointer"
+                >
+                  Về danh sách
+                </button>
+              </div>
+            </Motion.div>
+          )}
+
+          {isCreateOutcomeUnknown && !success && (
+            <Motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="bg-amber-50 border border-amber-200 text-amber-900 p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+            >
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="text-xs sm:text-sm font-bold">
+                    {saveSession?.createOutcome === 'conflict'
+                      ? 'Xung đột khóa idempotency khi tạo sự kiện (409)'
+                      : 'Chưa xác định được kết quả tạo sự kiện'}
+                  </p>
+                  <p className="text-[11px] text-amber-700">
+                    {saveSession?.createOutcome === 'conflict'
+                      ? 'Yêu cầu trước đó với cùng khóa đã được xử lý cho dữ liệu khác. Biểu mẫu được khóa và không tự tạo khóa mới.'
+                      : 'Kết nối bị gián đoạn hoặc hết thời gian chờ. Biểu mẫu đã được khóa để giữ nguyên dữ liệu và khóa idempotency, tránh tạo trùng sự kiện.'}
+                  </p>
+                </div>
+              </div>
+              {saveSession?.createOutcome === 'unknown' && (
+                <button
+                  type="button"
+                  disabled={loading || retryingBannerUpload}
+                  onClick={handleSubmit}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Thử lại tạo sự kiện</span>
+                </button>
+              )}
+            </Motion.div>
+          )}
+
           {success && (
             <Motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -460,7 +837,112 @@ const CreateEventPage = () => {
 
         {/* Form Wizard & Live Preview Split Layout */}
         {!success && (
-          <form onSubmit={handleSubmit}>
+          <div className="space-y-6">
+            {!isSaveLocked && (
+              <CopilotPanel
+                form={form}
+                schedules={schedules}
+                timelines={timelines}
+                checklistItems={checklistItems}
+                onApply={handleApplyCopilot}
+              />
+            )}
+
+            {(timelines.length > 0 || checklistItems.length > 0) && (
+              <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900">
+                      Mốc chuẩn bị &amp; Công việc đã áp dụng từ Copilot
+                    </h3>
+                    <p className="text-xs text-amber-700 font-medium mt-0.5">
+                      Chưa lưu lên hệ thống — các mục này chỉ được lưu khi bạn bấm Tạo sự kiện.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {timelines.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-slate-700">
+                        Timeline chuẩn bị ({timelines.length})
+                      </p>
+                      <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                        {timelines.map((t, idx) => {
+                          const itemId = t.clientItemId || t.id || `tl-${idx}`;
+                          const dueStr = t.endTime || t.startTime;
+                          return (
+                            <li
+                              key={itemId}
+                              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-bold text-slate-800 truncate">{t.title}</p>
+                                {dueStr && (
+                                  <p className="text-[11px] text-slate-500">
+                                    Hạn: {new Date(dueStr).toLocaleString('vi-VN')}
+                                  </p>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                disabled={loading || isSaveLocked}
+                                onClick={() => handleRemoveTimelineItem(itemId)}
+                                aria-label={`Xóa mốc timeline ${t.title}`}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition disabled:opacity-40 cursor-pointer shrink-0"
+                                title="Xóa khỏi danh sách trước khi lưu"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+
+                  {checklistItems.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-slate-700">
+                        Danh sách công việc ({checklistItems.length})
+                      </p>
+                      <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                        {checklistItems.map((c, idx) => {
+                          const itemId = c.clientItemId || c.id || `chk-${idx}`;
+                          return (
+                            <li
+                              key={itemId}
+                              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-bold text-slate-800 truncate">{c.title}</p>
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  {[c.category, c.dueAt ? new Date(c.dueAt).toLocaleString('vi-VN') : null]
+                                    .filter(Boolean)
+                                    .join(' · ') || 'Chưa đặt hạn'}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={loading || isSaveLocked}
+                                onClick={() => handleRemoveChecklistItem(itemId)}
+                                aria-label={`Xóa công việc ${c.title}`}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition disabled:opacity-40 cursor-pointer shrink-0"
+                                title="Xóa khỏi danh sách trước khi lưu"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit}>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Form Input Area (8 Columns) */}
               <div className="lg:col-span-7 xl:col-span-8 space-y-6">
@@ -499,11 +981,12 @@ const CreateEventPage = () => {
                           type="text"
                           required
                           maxLength={100}
+                          disabled={isSaveLocked || loading}
                           name="title"
                           value={form.title}
                           onChange={handleInputChange}
                           placeholder="Ví dụ: Hội thảo Phát triển Kỹ năng AI 2026"
-                          className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-bold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs"
+                          className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-bold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                         />
                       </div>
 
@@ -518,11 +1001,12 @@ const CreateEventPage = () => {
                         <textarea
                           required
                           rows={5}
+                          disabled={isSaveLocked || loading}
                           name="description"
                           value={form.description}
                           onChange={handleInputChange}
                           placeholder="Mô tả cụ thể về nội dung sự kiện, các diễn giả, lợi ích khi tham gia,..."
-                          className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-medium text-slate-800 placeholder-slate-400 resize-none leading-relaxed bg-white shadow-2xs"
+                          className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-medium text-slate-800 placeholder-slate-400 resize-none leading-relaxed bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                         />
                         <p className="text-[11px] text-slate-400 font-medium ml-1">
                           Khách mời sẽ đọc thông tin mô tả này trực tiếp trên trang chi tiết sự kiện và trang bán vé.
@@ -541,8 +1025,14 @@ const CreateEventPage = () => {
                             return (
                               <div
                                 key={cat.value}
-                                onClick={() => setForm(p => ({ ...p, category: cat.value }))}
-                                className={`p-3.5 rounded-2xl border-2 cursor-pointer flex flex-col justify-between h-24 transition-all hover:-translate-y-0.5 ${
+                                onClick={() => {
+                                  if (isSaveLocked || loading) return;
+                                  setForm(p => ({ ...p, category: cat.value }));
+                                  resetRekeyableSession();
+                                }}
+                                className={`p-3.5 rounded-2xl border-2 flex flex-col justify-between h-24 transition-all ${
+                                  isSaveLocked || loading ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:-translate-y-0.5'
+                                } ${
                                   isSelected
                                     ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20'
                                     : 'border-slate-100 bg-white hover:border-slate-200 shadow-2xs'
@@ -581,8 +1071,14 @@ const CreateEventPage = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           {/* OFFLINE CARD */}
                           <div
-                            onClick={() => setForm(p => ({ ...p, eventFormat: 'OFFLINE' }))}
-                            className={`p-4 sm:p-5 rounded-2xl border-2 cursor-pointer flex items-start gap-3.5 transition-all ${
+                            onClick={() => {
+                              if (isSaveLocked || loading) return;
+                              setForm(p => ({ ...p, eventFormat: 'OFFLINE' }));
+                              resetRekeyableSession();
+                            }}
+                            className={`p-4 sm:p-5 rounded-2xl border-2 flex items-start gap-3.5 transition-all ${
+                              isSaveLocked || loading ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                            } ${
                               form.eventFormat === 'OFFLINE'
                                 ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20'
                                 : 'border-slate-100 bg-white hover:border-slate-200 shadow-2xs'
@@ -610,8 +1106,14 @@ const CreateEventPage = () => {
 
                           {/* ONLINE CARD */}
                           <div
-                            onClick={() => setForm(p => ({ ...p, eventFormat: 'ONLINE' }))}
-                            className={`p-4 sm:p-5 rounded-2xl border-2 cursor-pointer flex items-start gap-3.5 transition-all ${
+                            onClick={() => {
+                              if (isSaveLocked || loading) return;
+                              setForm(p => ({ ...p, eventFormat: 'ONLINE' }));
+                              resetRekeyableSession();
+                            }}
+                            className={`p-4 sm:p-5 rounded-2xl border-2 flex items-start gap-3.5 transition-all ${
+                              isSaveLocked || loading ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                            } ${
                               form.eventFormat === 'ONLINE'
                                 ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20'
                                 : 'border-slate-100 bg-white hover:border-slate-200 shadow-2xs'
@@ -680,11 +1182,12 @@ const CreateEventPage = () => {
                             <input
                               type="text"
                               required
+                              disabled={isSaveLocked || loading}
                               name="venue"
                               value={form.venue}
                               onChange={handleInputChange}
                               placeholder="Ví dụ: Trung tâm Hội nghị Quốc gia"
-                              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs"
+                              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
 
@@ -696,11 +1199,12 @@ const CreateEventPage = () => {
                             <input
                               type="text"
                               required
+                              disabled={isSaveLocked || loading}
                               name="city"
                               value={form.city}
                               onChange={handleInputChange}
                               placeholder="Ví dụ: Hà Nội hoặc TP. Hồ Chí Minh"
-                              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs"
+                              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
 
@@ -712,11 +1216,12 @@ const CreateEventPage = () => {
                             <input
                               type="text"
                               required
+                              disabled={isSaveLocked || loading}
                               name="address"
                               value={form.address}
                               onChange={handleInputChange}
                               placeholder="Ví dụ: Số 57 Phạm Hùng, Mễ Trì, Nam Từ Liêm"
-                              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs"
+                              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
                         </div>
@@ -736,8 +1241,13 @@ const CreateEventPage = () => {
                                   <button
                                     key={plat.value}
                                     type="button"
-                                    onClick={() => setForm(p => ({ ...p, onlinePlatform: plat.value }))}
-                                    className={`p-3.5 rounded-2xl border-2 flex items-center justify-center gap-2.5 transition-all cursor-pointer ${
+                                    disabled={isSaveLocked || loading}
+                                    onClick={() => {
+                                      if (isSaveLocked || loading) return;
+                                      setForm(p => ({ ...p, onlinePlatform: plat.value }));
+                                      resetRekeyableSession();
+                                    }}
+                                    className={`p-3.5 rounded-2xl border-2 flex items-center justify-center gap-2.5 transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                                       isSelected
                                         ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20'
                                         : 'border-slate-100 bg-white hover:border-slate-200 shadow-2xs'
@@ -768,6 +1278,7 @@ const CreateEventPage = () => {
                             </div>
                             <input
                               type="url"
+                              disabled={isSaveLocked || loading}
                               name="meetingUrl"
                               value={form.meetingUrl}
                               onChange={handleInputChange}
@@ -778,7 +1289,7 @@ const CreateEventPage = () => {
                                   ? 'Ví dụ: https://meet.google.com/abc-defg-hij (Tùy chọn)'
                                   : 'Ví dụ: https://teams.microsoft.com/l/meetup-join/... (Tùy chọn)'
                               }
-                              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs"
+                              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                             <p className="text-[11px] text-slate-400 font-medium ml-1">
                               Bạn có thể để trống và bổ sung link này sau khi tạo sự kiện. Hệ thống sẽ tự gửi cho người tham dự sau khi đăng ký hoặc mua vé thành công.
@@ -793,11 +1304,12 @@ const CreateEventPage = () => {
                               </label>
                               <input
                                 type="text"
+                                disabled={isSaveLocked || loading}
                                 name="meetingId"
                                 value={form.meetingId}
                                 onChange={handleInputChange}
                                 placeholder="Ví dụ: 890 1234 5678 (Tùy chọn)"
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs"
+                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                               />
                             </div>
 
@@ -808,11 +1320,12 @@ const CreateEventPage = () => {
                               </label>
                               <input
                                 type="text"
+                                disabled={isSaveLocked || loading}
                                 name="meetingPassword"
                                 value={form.meetingPassword}
                                 onChange={handleInputChange}
                                 placeholder="Ví dụ: 123456 (Tùy chọn)"
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs"
+                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                               />
                             </div>
                           </div>
@@ -824,11 +1337,12 @@ const CreateEventPage = () => {
                             </label>
                             <textarea
                               rows={3}
+                              disabled={isSaveLocked || loading}
                               name="accessInstructions"
                               value={form.accessInstructions}
                               onChange={handleInputChange}
                               placeholder="Ví dụ: Vui lòng vào phòng trước 10 phút để kiểm tra âm thanh, đặt tên hiển thị đúng với thông tin đăng ký..."
-                              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-xs font-medium text-slate-800 placeholder-slate-400 resize-none bg-white shadow-2xs leading-relaxed"
+                              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-xs font-medium text-slate-800 placeholder-slate-400 resize-none bg-white shadow-2xs leading-relaxed disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
                         </div>
@@ -843,12 +1357,13 @@ const CreateEventPage = () => {
                         <input
                           type="number"
                           required
+                          disabled={isSaveLocked || loading}
                           name="maxAttendees"
                           value={form.maxAttendees}
                           onChange={handleInputChange}
                           placeholder="Ví dụ: 100"
                           min="1"
-                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs"
+                          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                         />
                       </div>
 
@@ -863,10 +1378,11 @@ const CreateEventPage = () => {
                           <input
                             type="datetime-local"
                             required
+                            disabled={isSaveLocked || loading}
                             name="startDate"
                             value={form.startDate}
                             onChange={handleInputChange}
-                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 bg-white shadow-2xs"
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                           />
                         </div>
 
@@ -879,10 +1395,11 @@ const CreateEventPage = () => {
                           <input
                             type="datetime-local"
                             required
+                            disabled={isSaveLocked || loading}
                             name="endDate"
                             value={form.endDate}
                             onChange={handleInputChange}
-                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 bg-white shadow-2xs"
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                           />
                         </div>
 
@@ -894,10 +1411,11 @@ const CreateEventPage = () => {
                           </label>
                           <input
                             type="datetime-local"
+                            disabled={isSaveLocked || loading}
                             name="registrationDeadline"
                             value={form.registrationDeadline}
                             onChange={handleInputChange}
-                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 bg-white shadow-2xs"
+                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                           />
                         </div>
                       </div>
@@ -936,11 +1454,12 @@ const CreateEventPage = () => {
                           <label className="text-xs font-bold text-slate-700 ml-0.5">
                             Danh sách mục hoạt động ({schedules.length})
                           </label>
-                          {schedules.length > 0 && (
+                          {schedules.length > 0 && !isSaveLocked && (
                             <button
                               type="button"
-                              onClick={() => setSchedules([])}
-                              className="text-xs font-semibold text-rose-500 hover:text-rose-700 cursor-pointer"
+                              disabled={loading || isSaveLocked}
+                              onClick={handleClearSchedules}
+                              className="text-xs font-semibold text-rose-500 hover:text-rose-700 disabled:opacity-40 cursor-pointer"
                             >
                               Xóa tất cả
                             </button>
@@ -968,10 +1487,16 @@ const CreateEventPage = () => {
                                   </div>
                                   <div className="min-w-0 space-y-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">
-                                        <Clock className="w-3 h-3" />
-                                        {item.startTime} - {item.endTime}
-                                      </span>
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">
+                                          <Clock className="w-3 h-3" />
+                                          {item.startTime?.includes('T')
+                                            ? new Date(item.startTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+                                            : item.startTime}
+                                          {' - '}
+                                          {item.endTime?.includes('T')
+                                            ? new Date(item.endTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+                                            : item.endTime}
+                                        </span>
                                       {item.location && (
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-medium">
                                           <MapPin className="w-3 h-3 text-slate-400" />
@@ -994,8 +1519,9 @@ const CreateEventPage = () => {
 
                                 <button
                                   type="button"
+                                  disabled={loading || isSaveLocked}
                                   onClick={() => handleRemoveScheduleItem(item.id)}
-                                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer shrink-0"
+                                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition disabled:opacity-40 cursor-pointer shrink-0"
                                   title="Xóa mốc lịch trình"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -1021,9 +1547,10 @@ const CreateEventPage = () => {
                             </label>
                             <input
                               type="time"
+                              disabled={isSaveLocked || loading}
                               value={newSchedule.startTime}
                               onChange={(e) => setNewSchedule(prev => ({ ...prev, startTime: e.target.value }))}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
 
@@ -1034,9 +1561,10 @@ const CreateEventPage = () => {
                             </label>
                             <input
                               type="time"
+                              disabled={isSaveLocked || loading}
                               value={newSchedule.endTime}
                               onChange={(e) => setNewSchedule(prev => ({ ...prev, endTime: e.target.value }))}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
 
@@ -1047,10 +1575,11 @@ const CreateEventPage = () => {
                             </label>
                             <input
                               type="text"
+                              disabled={isSaveLocked || loading}
                               placeholder="Ví dụ: Lễ Khai mạc & Giới thiệu đại biểu"
                               value={newSchedule.title}
                               onChange={(e) => setNewSchedule(prev => ({ ...prev, title: e.target.value }))}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
 
@@ -1061,10 +1590,11 @@ const CreateEventPage = () => {
                             </label>
                             <input
                               type="text"
+                              disabled={isSaveLocked || loading}
                               placeholder="Ví dụ: TS. Nguyễn Văn A hoặc BTC"
                               value={newSchedule.speaker}
                               onChange={(e) => setNewSchedule(prev => ({ ...prev, speaker: e.target.value }))}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
 
@@ -1075,10 +1605,11 @@ const CreateEventPage = () => {
                             </label>
                             <input
                               type="text"
+                              disabled={isSaveLocked || loading}
                               placeholder="Ví dụ: Hội trường chính hoặc Sảnh A"
                               value={newSchedule.location}
                               onChange={(e) => setNewSchedule(prev => ({ ...prev, location: e.target.value }))}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
 
@@ -1089,10 +1620,11 @@ const CreateEventPage = () => {
                             </label>
                             <textarea
                               rows={2}
+                              disabled={isSaveLocked || loading}
                               placeholder="Mô tả cụ thể về nội dung diễn ra trong khoảng thời gian này..."
                               value={newSchedule.description}
                               onChange={(e) => setNewSchedule(prev => ({ ...prev, description: e.target.value }))}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-medium text-slate-800 resize-none shadow-2xs"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-medium text-slate-800 resize-none shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
                         </div>
@@ -1100,8 +1632,9 @@ const CreateEventPage = () => {
                         <div className="flex justify-end pt-1">
                           <button
                             type="button"
+                            disabled={isSaveLocked || loading}
                             onClick={handleAddScheduleItem}
-                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/25 transition active:scale-95 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/25 transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 cursor-pointer"
                           >
                             <Plus className="w-4 h-4" />
                             <span>Thêm vào lịch trình</span>
@@ -1149,7 +1682,7 @@ const CreateEventPage = () => {
                             type="file"
                             name="thumbnailFile"
                             accept="image/*"
-                            disabled={loading}
+                            disabled={loading || isSaveLocked}
                             aria-describedby="thumbnail-help"
                             onChange={handleThumbnailChange}
                             className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
@@ -1178,19 +1711,42 @@ const CreateEventPage = () => {
                             </div>
                             <button
                               type="button"
-                              disabled={loading}
+                              disabled={loading || isSaveLocked}
                               onClick={() => {
+                                if (loading || isSaveLocked) return;
                                 setThumbnailFile(null);
                                 setThumbnailPreviewUrl('');
                                 setError('');
+                                resetRekeyableSession();
                               }}
-                              className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                              className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
                             >
                               Bỏ ảnh
                             </button>
                           </div>
                         )}
                       </div>
+
+                      {appliedBanner && (
+                        <div className="flex items-center justify-between gap-4 rounded-xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-3">
+                          <div className="min-w-0" aria-live="polite">
+                            <p className="truncate text-xs font-bold text-indigo-950">
+                              Banner AI đã áp dụng ({AI_GENERATED_LABEL})
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-indigo-700">
+                              Chưa tải lên — banner sẽ được tải lên khi bạn bấm Lưu sự kiện.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={loading || retryingBannerUpload || isSaveLocked}
+                            onClick={handleClearAppliedBanner}
+                            className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                          >
+                            Bỏ banner AI
+                          </button>
+                        </div>
+                      )}
 
                       {/* Summary Overview Card */}
                       <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
@@ -1258,11 +1814,27 @@ const CreateEventPage = () => {
                   )}
                 </AnimatePresence>
 
+                {/* Keep BannerGenerator mounted across steps so leaving & returning to step 4 preserves Idempotency-Key, generation & loaded images */}
+                <div
+                  className={step === 4 ? 'bg-white p-6 sm:p-7 rounded-3xl border border-slate-200/80 shadow-xs' : 'hidden'}
+                  aria-hidden={step !== 4}
+                >
+                  <BannerGenerator
+                    form={form}
+                    schedules={schedules}
+                    timelines={timelines}
+                    checklistItems={checklistItems}
+                    appliedBanner={appliedBanner}
+                    disabled={loading || retryingBannerUpload || isSaveLocked}
+                    onApply={handleApplyBanner}
+                  />
+                </div>
+
                 {/* Stepper Navigation Buttons */}
                 <div className="flex justify-between items-center bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
                   <button
                     type="button"
-                    disabled={step === 1 || loading}
+                    disabled={step === 1 || loading || retryingBannerUpload}
                     onClick={handleStepBack}
                     className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-xs sm:text-sm text-slate-700 disabled:opacity-30 disabled:pointer-events-none transition active:scale-95 cursor-pointer shadow-2xs"
                   >
@@ -1287,7 +1859,7 @@ const CreateEventPage = () => {
                     <button
                       key="create-event"
                       type="submit"
-                      disabled={loading}
+                      disabled={loading || retryingBannerUpload}
                       className="flex items-center gap-2 px-8 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-bold text-xs sm:text-sm transition shadow-md shadow-indigo-600/25 disabled:opacity-50 disabled:pointer-events-none active:scale-95 cursor-pointer"
                     >
                       {loading ? (
@@ -1297,7 +1869,13 @@ const CreateEventPage = () => {
                         </>
                       ) : (
                         <>
-                          <span>Tạo sự kiện & Lưu lịch trình</span>
+                          <span>
+                            {isEventCreated
+                              ? 'Thử lại mục còn thiếu'
+                              : isCreateOutcomeUnknown
+                              ? 'Thử lại tạo sự kiện'
+                              : 'Tạo sự kiện & Lưu lịch trình'}
+                          </span>
                           <CheckCircle className="w-4 h-4" />
                         </>
                       )}
@@ -1321,12 +1899,19 @@ const CreateEventPage = () => {
                 <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden transition hover:shadow-md">
                   {/* Thumbnail / Header Media */}
                   <div className="h-44 bg-gradient-to-tr from-slate-900 via-indigo-950 to-blue-900 relative overflow-hidden flex items-center justify-center">
-                    {thumbnailPreviewUrl ? (
-                      <img
-                        src={thumbnailPreviewUrl}
-                        alt="Preview Thumbnail"
-                        className="w-full h-full object-cover"
-                      />
+                    {appliedBannerPreviewUrl || thumbnailPreviewUrl ? (
+                      <>
+                        <img
+                          src={appliedBannerPreviewUrl || thumbnailPreviewUrl}
+                          alt="Preview Thumbnail"
+                          className="w-full h-full object-cover"
+                        />
+                        {appliedBannerPreviewUrl && (
+                          <span className="absolute bottom-2.5 left-3 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900/80 text-white backdrop-blur-xs">
+                            {AI_GENERATED_LABEL}
+                          </span>
+                        )}
+                      </>
                     ) : (
                       <div className="text-center p-6 text-white/40 space-y-1.5">
                         <ImageIcon className="w-9 h-9 mx-auto text-white/30" />
@@ -1418,6 +2003,11 @@ const CreateEventPage = () => {
                     {/* Progress tip badge */}
                     <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
                       <span>Lịch trình: <strong className="text-slate-700">{schedules.length}</strong> mốc</span>
+                      {(timelines.length > 0 || checklistItems.length > 0) && (
+                        <span>
+                          Timeline: <strong className="text-slate-700">{timelines.length}</strong> · Checklist: <strong className="text-slate-700">{checklistItems.length}</strong>
+                        </span>
+                      )}
                       <span className="text-indigo-600 font-bold">Bước {step}/4</span>
                     </div>
                   </div>
@@ -1425,6 +2015,7 @@ const CreateEventPage = () => {
               </div>
             </div>
           </form>
+          </div>
         )}
       </div>
     </div>
