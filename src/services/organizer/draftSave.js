@@ -193,9 +193,24 @@ export function createSaveSession({
       buildItemIdempotencyKey('checklist', normalizedSessionId, clientItemId),
       usedKeys
     );
-    const dueDate = toIsoOrUndefined(c.dueAt ?? c.dueDate);
-    const rawNote = c.category ?? c.note;
-    const note = typeof rawNote === 'string' && rawNote.trim() ? rawNote.trim() : undefined;
+    const dueDate = toIsoOrUndefined(c.dueAt || c.dueDate);
+    const noteParts = [];
+    if (typeof c.note === 'string' && c.note.trim()) {
+      noteParts.push(c.note.trim());
+    }
+    const assignee =
+      typeof c.assigneeSuggestion === 'string' && c.assigneeSuggestion.trim()
+        ? c.assigneeSuggestion.trim()
+        : typeof c.assignee === 'string' && c.assignee.trim()
+        ? c.assignee.trim()
+        : '';
+    if (assignee) {
+      noteParts.push(`Phụ trách: ${assignee}`);
+    }
+    if (typeof c.category === 'string' && c.category.trim()) {
+      noteParts.push(`Nhóm: ${c.category.trim()}`);
+    }
+    const note = noteParts.length > 0 ? noteParts.join(' · ') : undefined;
     const payload = {
       title: c.title.trim(),
     };

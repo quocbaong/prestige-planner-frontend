@@ -151,13 +151,45 @@ export function appendContactBlock(draft, contactBlock) {
   return { ...draft, bodyText: `${draft.bodyText.trimEnd()}\n\n${contactBlock}` };
 }
 
+const PLACEHOLDER_USER_NAMES = new Set([
+  'Prestige Events JSC',
+  'Đối Tác Cung Cấp Vendor',
+  'Quản Trị Viên Hệ Thống',
+  'Khách Hàng Tham Gia',
+]);
+
+/**
+ * Resolves the organizer display name for marketing facts and contact blocks,
+ * ignoring the fallback placeholder names that AuthContext.sanitizeUser assigns.
+ */
+export function resolveOrganizerName(user, event) {
+  const candidates = [
+    user?.companyName,
+    user?.businessName,
+    event?.organizerName,
+    user?.fullName,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue;
+    const trimmed = candidate.trim();
+    if (trimmed && !PLACEHOLDER_USER_NAMES.has(trimmed)) {
+      return trimmed;
+    }
+  }
+  return '';
+}
+
 // Event facts read in Vietnam time whatever timezone the browser is in.
-function factTime(value) {
+export function formatVnFactTime(value) {
   const p = value ? vnParts(value) : null;
   return p ? `${p.hour}:${p.minute} ngày ${p.day}/${p.month}/${p.year}` : '';
 }
 
-function clockTime(value) {
+export function formatVnClockTime(value) {
+  if (typeof value === 'string') {
+    const m = value.trim().match(/^(\d{2}:\d{2})(?::\d{2})?$/);
+    if (m) return m[1];
+  }
   const p = value ? vnParts(value) : null;
   return p ? `${p.hour}:${p.minute}` : '';
 }
@@ -175,8 +207,8 @@ export function buildEventFacts(event, schedules = [], { registrationUrl = '', o
   };
   add('Tên sự kiện', event.title);
   add('Ban tổ chức', organizerName);
-  const start = factTime(event.startDate);
-  const end = factTime(event.endDate);
+  const start = formatVnFactTime(event.startDate);
+  const end = formatVnFactTime(event.endDate);
   add('Thời gian', start && end ? `từ ${start} đến ${end}` : start);
   add('Hình thức', event.isOnline
     ? `Trực tuyến${event.onlinePlatform ? ` (${event.onlinePlatform})` : ''}`
@@ -185,14 +217,14 @@ export function buildEventFacts(event, schedules = [], { registrationUrl = '', o
     add('Địa điểm', [event.venue, event.address, event.city].filter(Boolean).join(', '));
   }
   if (Number(event.maxAttendees) > 0) add('Số chỗ', `tối đa ${event.maxAttendees} người`);
-  add('Hạn đăng ký', factTime(event.registrationDeadline));
+  add('Hạn đăng ký', formatVnFactTime(event.registrationDeadline));
   add('Trang đăng ký', registrationUrl);
   add('Mô tả', stripContactData(event.description));
   const agenda = (Array.isArray(schedules) ? schedules : [])
     .filter((item) => item && typeof item.title === 'string' && item.title.trim())
     .map((item) => {
-      const from = clockTime(item.startTime);
-      const to = clockTime(item.endTime);
+      const from = formatVnClockTime(item.startTime);
+      const to = formatVnClockTime(item.endTime);
       const time = from && to ? `${from}–${to} ` : from ? `${from} ` : '';
       const speaker = typeof item.speaker === 'string' && item.speaker.trim()
         ? ` (Diễn giả: ${item.speaker.trim()})` : '';

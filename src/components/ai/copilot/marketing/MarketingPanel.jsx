@@ -38,6 +38,11 @@ import {
   resolveTerminalPollGeneration,
 } from '../copilotRequestState.js';
 import {
+  formatAssumption,
+  formatCopilotWarning,
+  formatMissingField,
+} from '../copilotPreview.js';
+import {
   MARKETING_CHANNEL_LIST,
   MARKETING_TONE_OPTIONS,
   MARKETING_SEND_DISABLED_TOOLTIP,
@@ -46,7 +51,6 @@ import {
   dropUnknownLinks,
   createEditableDraftFromArtifact,
   formatMarketingCopyText,
-  formatMarketingWarning,
   resolveMarketingChannel,
 } from './marketingDraft.js';
 
@@ -656,9 +660,11 @@ export function MarketingPanel({
                 Thông tin còn thiếu
               </p>
               <ul className="list-disc list-inside text-slate-600 space-y-0.5">
-                {state.missingFields.map((item, idx) => (
-                  <li key={idx}>{typeof item === 'string' ? item : String(item?.field || item)}</li>
-                ))}
+                {[...new Set(state.missingFields.map((item) => formatMissingField(item)).filter(Boolean))].map(
+                  (label, idx) => (
+                    <li key={idx}>{label}</li>
+                  )
+                )}
               </ul>
             </div>
           )}
@@ -670,9 +676,11 @@ export function MarketingPanel({
                 Giả định cần kiểm tra lại
               </p>
               <ul className="list-disc list-inside text-sky-800 space-y-0.5">
-                {state.assumptions.map((item, idx) => (
-                  <li key={idx}>{item}</li>
-                ))}
+                {[...new Set(state.assumptions.map((item) => formatAssumption(item)).filter(Boolean))].map(
+                  (text, idx) => (
+                    <li key={idx}>{text}</li>
+                  )
+                )}
               </ul>
             </div>
           )}
@@ -684,9 +692,11 @@ export function MarketingPanel({
                 Cảnh báo
               </p>
               <ul className="list-disc list-inside text-amber-800 space-y-0.5">
-                {state.warnings.map((item, idx) => (
-                  <li key={idx}>{formatMarketingWarning(item)}</li>
-                ))}
+                {[...new Set(state.warnings.map((item) => formatCopilotWarning(item)).filter(Boolean))].map(
+                  (text, idx) => (
+                    <li key={idx}>{text}</li>
+                  )
+                )}
               </ul>
             </div>
           )}

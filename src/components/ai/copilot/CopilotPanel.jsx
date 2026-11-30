@@ -25,10 +25,13 @@ import { mapAiError } from '@/services/ai/aiErrors.js';
 import {
   COPILOT_FORM_TYPES,
   applyCopilotPreview,
+  buildConstraintsForType,
   buildCopilotPreview,
   computeFormRevision,
   detectFormDiff,
-  parseDateMs,
+  formatAssumption,
+  formatCopilotWarning,
+  formatMissingField,
   rebaseBaselineAfterApply,
 } from './copilotPreview.js';
 import {
@@ -59,19 +62,6 @@ const INVALID_REASON_LABELS = {
   TITLE_TOO_LONG: 'Tên sự kiện vượt quá 100 ký tự',
 };
 
-const MISSING_FIELD_LABELS = {
-  title: 'Tên sự kiện',
-  description: 'Mô tả sự kiện',
-  shortDesc: 'Mô tả ngắn',
-  category: 'Hạng mục',
-  venue: 'Địa điểm tổ chức',
-  address: 'Địa chỉ chi tiết',
-  city: 'Thành phố',
-  startDate: 'Thời gian bắt đầu',
-  endDate: 'Thời gian kết thúc',
-  maxAttendees: 'Số người tham gia tối đa',
-};
-
 const ACTIVE_STATUSES = new Set(['QUEUED', 'RUNNING']);
 
 function formatIsoPreview(value) {
@@ -88,71 +78,15 @@ function formatIsoPreview(value) {
   });
 }
 
-function buildConstraintsForType(type, form) {
-  const constraints = {};
-  const startMs = parseDateMs(form?.startDate);
-  const endMs = parseDateMs(form?.endDate);
-  const hasValidRange = startMs !== null && endMs !== null && endMs > startMs;
-
-  const existingParts = [form?.title, form?.description]
-    .map((v) => (typeof v === 'string' ? v.trim() : ''))
-    .filter(Boolean);
-  const existingContent = existingParts.join('\n\n');
-
-  const maxAtt = parseInt(form?.maxAttendees, 10);
-  const hasValidAttendees = Number.isInteger(maxAtt) && maxAtt >= 1;
-
-  if (type === 'EVENT_DRAFT') {
-    if (form?.eventFormat === 'OFFLINE' || form?.eventFormat === 'ONLINE') {
-      constraints.eventFormat = form.eventFormat;
-    }
-    if (form?.eventFormat === 'OFFLINE') {
-      if (form.venue?.trim()) constraints.venue = form.venue.trim();
-      if (form.address?.trim()) constraints.address = form.address.trim();
-      if (form.city?.trim()) constraints.city = form.city.trim();
-    }
-    if (hasValidRange) {
-      constraints.startDate = new Date(startMs).toISOString();
-      constraints.endDate = new Date(endMs).toISOString();
-    }
-    if (hasValidAttendees) {
-      constraints.maxAttendees = maxAtt;
-    }
-    if (existingContent) constraints.existingContent = existingContent;
-  } else if (type === 'DESCRIPTION') {
-    if (form?.eventFormat === 'OFFLINE' || form?.eventFormat === 'ONLINE') {
-      constraints.eventFormat = form.eventFormat;
-    }
-    if (existingContent) constraints.existingContent = existingContent;
-  } else if (type === 'SCHEDULE') {
-    if (form?.eventFormat === 'OFFLINE' || form?.eventFormat === 'ONLINE') {
-      constraints.eventFormat = form.eventFormat;
-    }
-    if (hasValidRange) {
-      constraints.startDate = new Date(startMs).toISOString();
-      constraints.endDate = new Date(endMs).toISOString();
-    }
-    if (existingContent) constraints.existingContent = existingContent;
-  } else if (type === 'TIMELINE') {
-    if (hasValidRange) {
-      constraints.startDate = new Date(startMs).toISOString();
-      constraints.endDate = new Date(endMs).toISOString();
-    }
-    if (existingContent) constraints.existingContent = existingContent;
-  } else if (type === 'CHECKLIST') {
-    if (form?.eventFormat === 'OFFLINE' || form?.eventFormat === 'ONLINE') {
-      constraints.eventFormat = form.eventFormat;
-    }
-    if (startMs !== null) {
-      constraints.startDate = new Date(startMs).toISOString();
-    }
-    if (hasValidAttendees) {
-      constraints.maxAttendees = maxAtt;
-    }
-    if (existingContent) constraints.existingContent = existingContent;
+function dedupeMessages(list) {
+  const seen = new Set();
+  const out = [];
+  for (const msg of list) {
+    if (!msg || seen.has(msg)) continue;
+    seen.add(msg);
+    out.push(msg);
   }
-
-  return Object.keys(constraints).length > 0 ? constraints : undefined;
+  return out;
 }
 
 const CopilotPanel = ({
@@ -390,7 +324,7 @@ const CopilotPanel = ({
     const revision = computeFormRevision(currentState);
     const snapshot = { ...form };
     const timezone = VN_TIMEZONE;
-    const constraints = buildConstraintsForType(effectiveType, form);
+    const constraints = buildConstraintsForType(effectiveType, form, schedules);
     const body = buildCreateGenerationBody({
       type: effectiveType,
       brief,
@@ -549,9 +483,7 @@ const CopilotPanel = ({
     const hasApplied = result.appliedFieldKeys.length > 0 || result.appliedItemIds.length > 0;
 
     if (hasExcluded) {
-      const excludedLabels = result.excludedInvalidKeys.map(
-        (key) => MISSING_FIELD_LABELS[key] || key
-      );
+      const excludedLabels = result.excludedInvalidKeys.map((key) => formatMissingField(key));
       const excludedParts = [];
       if (excludedLabels.length > 0) {
         excludedParts.push(`trường không hợp lệ (${excludedLabels.join(', ')})`);
@@ -607,11 +539,21 @@ const CopilotPanel = ({
     errorInfo,
   });
 
+  const formattedMissingFields = preview
+    ? dedupeMessages(preview.missingFields.map((f) => formatMissingField(f, preview.items)))
+    : [];
+  const formattedAssumptions = preview
+    ? dedupeMessages(preview.assumptions.map((a) => formatAssumption(a)))
+    : [];
+  const formattedWarnings = preview
+    ? dedupeMessages(preview.warnings.map((w) => formatCopilotWarning(w, preview.items)))
+    : [];
+
   const hasAuxiliaryBox =
     preview &&
-    (preview.missingFields.length > 0 ||
-      preview.assumptions.length > 0 ||
-      preview.warnings.length > 0);
+    (formattedMissingFields.length > 0 ||
+      formattedAssumptions.length > 0 ||
+      formattedWarnings.length > 0);
 
   return (
     <section
@@ -940,38 +882,34 @@ const CopilotPanel = ({
                 <span>Cần bạn bổ sung / Giả định</span>
               </div>
 
-              {preview.missingFields.length > 0 && (
+              {formattedMissingFields.length > 0 && (
                 <div className="space-y-1">
                   <p className="font-bold text-amber-900">Thông tin còn thiếu:</p>
                   <ul className="list-disc list-inside text-amber-800 space-y-0.5">
-                    {preview.missingFields.map((fieldKey) => (
-                      <li key={fieldKey}>{MISSING_FIELD_LABELS[fieldKey] || fieldKey}</li>
+                    {formattedMissingFields.map((label, idx) => (
+                      <li key={idx}>{label}</li>
                     ))}
                   </ul>
                 </div>
               )}
 
-              {preview.assumptions.length > 0 && (
+              {formattedAssumptions.length > 0 && (
                 <div className="space-y-1">
                   <p className="font-bold text-amber-900">Giả định của AI (chưa xác minh):</p>
                   <ul className="list-disc list-inside text-amber-800 space-y-0.5">
-                    {preview.assumptions.map((text, idx) => (
+                    {formattedAssumptions.map((text, idx) => (
                       <li key={idx}>{text}</li>
                     ))}
                   </ul>
                 </div>
               )}
 
-              {preview.warnings.length > 0 && (
+              {formattedWarnings.length > 0 && (
                 <div className="space-y-1">
                   <p className="font-bold text-amber-900">Cảnh báo:</p>
                   <ul className="list-disc list-inside text-amber-800 space-y-0.5">
-                    {preview.warnings.map((w, idx) => (
-                      <li key={idx}>
-                        {w?.code === 'SCHEDULE_OVERLAP'
-                          ? `Có các mục lịch trình trùng khung giờ (${(w.clientItemIds || []).join(', ')}). Nếu sự kiện có nhiều phòng song song, bạn vẫn có thể áp dụng và lưu bình thường.`
-                          : w?.message || w?.code || String(w)}
-                      </li>
+                    {formattedWarnings.map((text, idx) => (
+                      <li key={idx}>{text}</li>
                     ))}
                   </ul>
                 </div>

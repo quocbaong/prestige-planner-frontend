@@ -2,12 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  COPILOT_FORM_TYPES,
+  GENERIC_MISSING_MESSAGE,
   computeFormRevision,
+  buildConstraintsForType,
   buildCopilotPreview,
+  buildFormFacts,
   detectFormDiff,
   applyCopilotPreview,
+  formatAssumption,
+  formatCopilotWarning,
+  formatMissingField,
+  isTechnicalString,
   rebaseBaselineAfterApply,
 } from './copilotPreview.js';
+import { EVENT_FACTS_MAX_CHARS } from './marketing/marketingDraft.js';
+import { buildCreateGenerationBody } from '../../../services/ai/aiCopilotApi.js';
 
 function makeBaseState() {
   return {
@@ -749,4 +759,175 @@ test('registrationDeadline equal to startDate is valid in preview and apply (dea
   assert.deepEqual(res.excludedInvalidKeys, []);
   assert.equal(res.form.startDate, '2026-12-06T09:00');
   assert.equal(res.form.endDate, '2026-12-06T16:00');
+});
+
+test('Decision 35d-1: buildFormFacts & buildConstraintsForType send plain-text form facts with stripped contact data for all 5 types', () => {
+  const form = {
+    title: 'Hội thảo AI Thực Chiến',
+    description: 'Liên hệ btc@example.vn hoặc 0912 345 678 để biết thêm. Nội dung thực hành.',
+    eventFormat: 'OFFLINE',
+    venue: 'Hội trường A',
+    address: '268 Lý Thường Kiệt',
+    city: 'TP.HCM',
+    startDate: '2026-12-12T08:00',
+    endDate: '2026-12-12T17:00',
+    registrationDeadline: '2026-12-10T23:59',
+    maxAttendees: '200',
+  };
+  const schedules = [
+    { title: 'Đón khách', startTime: '08:00', endTime: '08:30' },
+    { title: 'Phiên chính', startTime: '2026-12-12T02:00:00Z', endTime: '2026-12-12T04:00:00Z' },
+  ];
+
+  const facts = buildFormFacts(form, schedules);
+  assert.match(facts, /^Tên sự kiện: Hội thảo AI Thực Chiến$/m);
+  assert.match(facts, /^Mô tả: Liên hệ hoặc để biết thêm\. Nội dung thực hành\.$/m);
+  assert.doesNotMatch(facts, /btc@example\.vn|0912/);
+  assert.match(facts, /^Hình thức: Trực tiếp$/m);
+  assert.match(facts, /^Địa điểm: Hội trường A, 268 Lý Thường Kiệt, TP\.HCM$/m);
+  assert.match(facts, /^Thời gian: từ 08:00 ngày 12\/12\/2026 đến 17:00 ngày 12\/12\/2026$/m);
+  assert.match(facts, /^Số người tối đa: 200$/m);
+  assert.match(facts, /^Hạn đăng ký: 23:59 ngày 10\/12\/2026$/m);
+  assert.match(facts, /Lịch trình hiện có:\n- 08:00–08:30 Đón khách\n- 09:00–11:00 Phiên chính/);
+
+  // Online event includes platform and omits offline location
+  const onlineFacts = buildFormFacts({
+    title: 'Webinar',
+    eventFormat: 'ONLINE',
+    onlinePlatform: 'ZOOM',
+    venue: 'Should be omitted',
+  });
+  assert.match(onlineFacts, /^Hình thức: Trực tuyến \(ZOOM\)$/m);
+  assert.doesNotMatch(onlineFacts, /Địa điểm:/);
+  assert.doesNotMatch(onlineFacts, /Hạn đăng ký:/);
+
+  // Length is capped at EVENT_FACTS_MAX_CHARS
+  const longFacts = buildFormFacts({ title: 'T', description: 'A'.repeat(EVENT_FACTS_MAX_CHARS + 500) });
+  assert.equal(longFacts.length, EVENT_FACTS_MAX_CHARS);
+
+  // All 5 types include existingContent AND keep structured constraints, and pass API contract validation
+  for (const type of COPILOT_FORM_TYPES) {
+    const constraints = buildConstraintsForType(type, form, schedules);
+    assert.equal(constraints.existingContent, facts);
+    const body = buildCreateGenerationBody({
+      type,
+      brief: 'Gợi ý nội dung sự kiện',
+      constraints,
+    });
+    assert.equal(body.constraints.existingContent, facts);
+  }
+  const draftConstraints = buildConstraintsForType('EVENT_DRAFT', form, schedules);
+  assert.equal(draftConstraints.venue, 'Hội trường A');
+  assert.equal(draftConstraints.maxAttendees, 200);
+  assert.equal(draftConstraints.startDate, '2026-12-12T01:00:00.000Z');
+  assert.equal(draftConstraints.endDate, '2026-12-12T10:00:00.000Z');
+});
+
+test('Decision 35b: preview never lists tags and applying an artifact with tags never writes form.tags', () => {
+  const state = makeBaseState();
+  state.form.tags = ['existing-tag'];
+
+  const draftGen = {
+    id: 'gen-no-tags',
+    type: 'EVENT_DRAFT',
+    status: 'SUCCEEDED',
+    artifact: {
+      title: 'Hội thảo Thiết kế',
+      tags: ['design', 'uiux'],
+    },
+    missingFields: [],
+    assumptions: [],
+    warnings: [],
+  };
+
+  const preview = buildCopilotPreview(draftGen, { form: state.form });
+  assert.equal(preview.fields.some((f) => f.key === 'tags'), false);
+
+  const applied = applyCopilotPreview({
+    preview,
+    selectedFieldKeys: ['title', 'tags'],
+    currentState: state,
+  });
+  assert.deepEqual(applied.form.tags, ['existing-tag']);
+  assert.equal(applied.appliedFieldKeys.includes('tags'), false);
+  assert.equal(applied.form.title, 'Hội thảo Thiết kế');
+});
+
+test('Decision 35d-3: missingFields, assumptions and warnings translate paths to Vietnamese and never leak technical strings', () => {
+  const items = [
+    { clientItemId: 'sch-1', item: { clientItemId: 'sch-1', title: 'Khai mạc' } },
+    { clientItemId: 'chk-2', item: { clientItemId: 'chk-2', title: 'Đặt tiệc trà' } },
+  ];
+
+  // Top-level field labels
+  assert.equal(formatMissingField('maxAttendees', items), 'Số người tham gia tối đa');
+  assert.equal(formatMissingField('venue', items), 'Địa điểm');
+
+  // Item path translations
+  assert.equal(
+    formatMissingField('items[clientItemId=sch-1].startTime', items),
+    "Mục 'Khai mạc': giờ bắt đầu"
+  );
+  assert.equal(
+    formatMissingField('items[1].dueAt', items),
+    "Mục 'Đặt tiệc trà': hạn hoàn thành"
+  );
+
+  // Technical strings fall back to generic Vietnamese message
+  for (const raw of [
+    'items[0].resourceRef',
+    'artifact.unknownField',
+    'Thời gian cần theo chuẩn UTC',
+    'Định dạng RFC3339 không hợp lệ',
+    'Thiếu resourceRef cho hạng mục',
+    'Trùng clientItemId trong danh sách',
+    '请补充活动地址',
+    'unknownCamelCase',
+  ]) {
+    assert.equal(isTechnicalString(raw), true, `Expected technical: ${raw}`);
+    assert.equal(formatMissingField(raw, items), GENERIC_MISSING_MESSAGE);
+    assert.equal(formatAssumption(raw), GENERIC_MISSING_MESSAGE);
+    assert.equal(formatCopilotWarning({ code: 'RAW', message: raw }, items), GENERIC_MISSING_MESSAGE);
+  }
+
+  // Normal Vietnamese messages pass through
+  assert.equal(formatAssumption('Giả định sự kiện diễn ra tại TP.HCM.'), 'Giả định sự kiện diễn ra tại TP.HCM.');
+
+  // SCHEDULE_OVERLAP uses item titles instead of raw clientItemIds
+  const overlapMsg = formatCopilotWarning(
+    { code: 'SCHEDULE_OVERLAP', clientItemIds: ['sch-1', 'chk-2'] },
+    items
+  );
+  assert.match(overlapMsg, /Khai mạc, Đặt tiệc trà/);
+  assert.doesNotMatch(overlapMsg, /sch-1|chk-2/);
+});
+
+test('Decision 35d-5: applyCopilotPreview normalizes checklist dueAt via vnTime and keeps assigneeSuggestion and category', () => {
+  const state = makeBaseState();
+  const checklistGen = {
+    id: 'gen-chk-35d5',
+    type: 'CHECKLIST',
+    status: 'SUCCEEDED',
+    artifact: {
+      items: [
+        {
+          clientItemId: 'chk-a',
+          title: 'Chuẩn bị âm thanh',
+          dueAt: '2026-12-04T09:00',
+          assigneeSuggestion: 'Đội kỹ thuật',
+          category: 'Kỹ thuật',
+        },
+      ],
+    },
+    missingFields: [],
+    assumptions: [],
+    warnings: [],
+  };
+
+  const preview = buildCopilotPreview(checklistGen);
+  const applied = applyCopilotPreview({ preview, currentState: state });
+  assert.equal(applied.checklistItems.length, 1);
+  assert.equal(applied.checklistItems[0].dueAt, '2026-12-04T02:00:00.000Z');
+  assert.equal(applied.checklistItems[0].assigneeSuggestion, 'Đội kỹ thuật');
+  assert.equal(applied.checklistItems[0].category, 'Kỹ thuật');
 });

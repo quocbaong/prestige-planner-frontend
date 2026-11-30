@@ -230,3 +230,53 @@ test('event times are Vietnam wall-clock times whatever the browser timezone', a
   const { buildEventFacts } = await import('./marketingDraft.js');
   assert.match(buildEventFacts({ title: 'W', startDate: '2026-12-12T01:00:00Z' }), /08:00 ngày 12\/12\/2026/);
 });
+
+test('Decision 35d-7: resolveOrganizerName follows priority order and treats AuthContext placeholder names as empty', async () => {
+  const { resolveOrganizerName } = await import('./marketingDraft.js');
+
+  assert.equal(
+    resolveOrganizerName(
+      { companyName: 'Công ty A', businessName: 'Hộ KD B', fullName: 'Nguyễn Văn C' },
+      { organizerName: 'BTC Sự kiện' }
+    ),
+    'Công ty A'
+  );
+  assert.equal(
+    resolveOrganizerName(
+      { companyName: '   ', businessName: 'Hộ KD B', fullName: 'Nguyễn Văn C' },
+      { organizerName: 'BTC Sự kiện' }
+    ),
+    'Hộ KD B'
+  );
+  assert.equal(
+    resolveOrganizerName(
+      { fullName: 'Nguyễn Văn C' },
+      { organizerName: 'BTC Sự kiện' }
+    ),
+    'BTC Sự kiện'
+  );
+  assert.equal(
+    resolveOrganizerName(
+      { fullName: 'Nguyễn Văn C' },
+      {}
+    ),
+    'Nguyễn Văn C'
+  );
+
+  for (const fakeName of [
+    'Prestige Events JSC',
+    'Đối Tác Cung Cấp Vendor',
+    'Quản Trị Viên Hệ Thống',
+    'Khách Hàng Tham Gia',
+  ]) {
+    assert.equal(resolveOrganizerName({ fullName: fakeName }, {}), '');
+    assert.equal(
+      resolveOrganizerName({ companyName: fakeName, fullName: 'Tên thật' }, {}),
+      'Tên thật'
+    );
+    assert.equal(
+      resolveOrganizerName({ fullName: fakeName }, { organizerName: fakeName }),
+      ''
+    );
+  }
+});

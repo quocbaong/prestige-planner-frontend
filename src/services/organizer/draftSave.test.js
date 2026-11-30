@@ -85,7 +85,41 @@ test('createSaveSession builds deterministic keys per session and maps schedule/
   assert.deepEqual(session.items[2].payload, {
     title: 'Kiểm tra âm thanh',
     dueDate: '2026-12-04T08:00:00.000Z',
-    note: 'Kỹ thuật',
+    note: 'Nhóm: Kỹ thuật',
+  });
+});
+
+test('Decision 35d-5: createSaveSession preserves checklist assigneeSuggestion, category, note and converts dueAt via vnTime', () => {
+  const session = createSaveSession({
+    sessionId: 'chk35d5',
+    checklistItems: [
+      {
+        clientItemId: 'chk-full',
+        title: 'Kiểm tra micro',
+        dueAt: '2026-12-04T09:00',
+        assigneeSuggestion: 'Nguyễn Văn A',
+        category: 'Âm thanh',
+        note: 'Chuẩn bị 4 micro không dây',
+      },
+      {
+        clientItemId: 'chk-due-fallback',
+        title: 'In thẻ khách mời',
+        dueAt: '',
+        dueDate: '2026-12-03T17:30',
+        assigneeSuggestion: 'Ban lễ tân',
+      },
+    ],
+  });
+
+  assert.deepEqual(session.items[0].payload, {
+    title: 'Kiểm tra micro',
+    dueDate: '2026-12-04T02:00:00.000Z',
+    note: 'Chuẩn bị 4 micro không dây · Phụ trách: Nguyễn Văn A · Nhóm: Âm thanh',
+  });
+  assert.deepEqual(session.items[1].payload, {
+    title: 'In thẻ khách mời',
+    dueDate: '2026-12-03T10:30:00.000Z',
+    note: 'Phụ trách: Ban lễ tân',
   });
 });
 

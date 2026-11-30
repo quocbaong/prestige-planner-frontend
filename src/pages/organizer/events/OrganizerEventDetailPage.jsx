@@ -33,6 +33,7 @@ import {
   buildContactBlock,
   buildEventFacts,
   eventRegistrationUrl,
+  resolveOrganizerName,
 } from '@/components/ai/copilot/marketing/marketingDraft.js';
 import { useAuth } from '@/stores/useAuth';
 import { EVENT_IMAGE_PLACEHOLDER, MISSING_COVER_MESSAGE } from '@/lib/eventImage';
@@ -233,7 +234,7 @@ const OrganizerEventDetailPage = () => {
     EVENT_IMAGE_PLACEHOLDER;
   // Contact details come from the signed-in organizer's profile; the page owner is that organizer.
   const organizerProfile = {
-    name: user?.companyName || user?.businessName || event.organizerName || '',
+    name: resolveOrganizerName(user, event),
     email: user?.email || event.organizerEmail || '',
     phone: user?.phone || '',
     website: user?.website || '',

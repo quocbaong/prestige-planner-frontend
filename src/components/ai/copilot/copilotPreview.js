@@ -1,4 +1,10 @@
-import { toVnWallTime, vnWallTimeToMs } from '../../../lib/vnTime.js';
+import { toVnWallTime, vnWallTimeToIso, vnWallTimeToMs } from '../../../lib/vnTime.js';
+import {
+  EVENT_FACTS_MAX_CHARS,
+  formatVnClockTime,
+  formatVnFactTime,
+  stripContactData,
+} from './marketing/marketingDraft.js';
 /**
  * Pure preview, validation, form-revision hashing, and merge helpers for Organizer Copilot.
  *
@@ -20,31 +26,314 @@ export const COPILOT_FORM_TYPES = Object.freeze([
 ]);
 
 export const EVENT_TITLE_MAX_LENGTH = 100;
+export const GENERIC_MISSING_MESSAGE = 'Một số thông tin còn thiếu';
 
-const FIELD_LABELS = Object.freeze({
+export const FIELD_LABELS = Object.freeze({
   title: 'Tên sự kiện',
   description: 'Mô tả chi tiết',
+  shortDesc: 'Mô tả ngắn',
   category: 'Hạng mục',
   tags: 'Thẻ (Tags)',
+  eventFormat: 'Hình thức tổ chức',
   venue: 'Địa điểm',
   address: 'Địa chỉ',
   city: 'Thành phố',
+  onlinePlatform: 'Nền tảng trực tuyến',
+  meetingUrl: 'Đường dẫn tham gia',
   startDate: 'Thời gian bắt đầu',
   endDate: 'Thời gian kết thúc',
+  registrationDeadline: 'Hạn đăng ký',
+  maxAttendees: 'Số người tham gia tối đa',
   timezone: 'Múi giờ',
+});
+
+const ITEM_FIELD_LABELS = Object.freeze({
+  title: 'tiêu đề',
+  description: 'mô tả',
+  startTime: 'giờ bắt đầu',
+  endTime: 'giờ kết thúc',
+  dueAt: 'hạn hoàn thành',
+  dueDate: 'hạn hoàn thành',
+  speaker: 'diễn giả',
+  location: 'phòng/khu vực',
+  category: 'nhóm công việc',
+  assigneeSuggestion: 'người phụ trách',
+  assignee: 'người phụ trách',
+  note: 'ghi chú',
 });
 
 const FIELD_ORDER = Object.freeze([
   'title',
   'description',
   'category',
-  'tags',
   'venue',
   'address',
   'city',
   'startDate',
   'endDate',
 ]);
+
+const TECHNICAL_PATTERNS = [
+  /[A-Za-z_]\w*\[[^\]]+\]/,
+  /\b[a-z][A-Za-z0-9_]+\.[a-z][A-Za-z0-9_]+\b/,
+  /\bUTC\b/i,
+  /\bRFC\s*3339\b/i,
+  /\bISO\s*8601\b/i,
+  /\bresourceRef\b/i,
+  /\bclientItemId\b/i,
+  /\bformRevision\b/i,
+  /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/,
+  /^[A-Z][A-Z0-9_]{2,}$/,
+  /^[a-z]+[A-Z][A-Za-z0-9]*$/,
+  /^[a-z]+_[a-z0-9_]+$/,
+];
+
+/**
+ * Returns true if text looks like a technical path, format spec, internal identifier, or CJK leak.
+ */
+export function isTechnicalString(value) {
+  if (typeof value !== 'string') return true;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return TECHNICAL_PATTERNS.some((pattern) => pattern.test(trimmed));
+}
+
+function getItemTitle(entry) {
+  const title = entry?.item?.title ?? entry?.title;
+  return typeof title === 'string' && title.trim() ? title.trim() : '';
+}
+
+function findItemTitleById(items, clientItemId) {
+  if (!Array.isArray(items) || !clientItemId) return '';
+  const match = items.find(
+    (entry) =>
+      entry?.clientItemId === clientItemId || entry?.item?.clientItemId === clientItemId
+  );
+  return getItemTitle(match);
+}
+
+/**
+ * Translates a raw missingFields entry into user-facing Vietnamese,
+ * falling back to GENERIC_MISSING_MESSAGE if it still looks technical.
+ */
+export function formatMissingField(raw, items = []) {
+  const text =
+    typeof raw === 'string'
+      ? raw.trim()
+      : raw && typeof raw === 'object' && typeof raw.field === 'string'
+      ? raw.field.trim()
+      : '';
+  if (!text) return '';
+
+  const topKey = text.startsWith('artifact.') ? text.slice('artifact.'.length) : text;
+  if (Object.prototype.hasOwnProperty.call(FIELD_LABELS, topKey)) {
+    return FIELD_LABELS[topKey];
+  }
+
+  const byIdMatch = text.match(
+    /^(?:artifact\.)?items\[clientItemId=['"]?([^'"\]]+)['"]?\](?:\.([A-Za-z0-9_]+))?$/
+  );
+  if (byIdMatch) {
+    const [, itemId, subField] = byIdMatch;
+    const itemTitle = findItemTitleById(items, itemId);
+    if (subField) {
+      const subLabel = ITEM_FIELD_LABELS[subField];
+      if (!subLabel) return GENERIC_MISSING_MESSAGE;
+      return itemTitle ? `Mục '${itemTitle}': ${subLabel}` : `Mục trong danh sách: ${subLabel}`;
+    }
+    return itemTitle ? `Mục '${itemTitle}'` : GENERIC_MISSING_MESSAGE;
+  }
+
+  const byIdxMatch = text.match(/^(?:artifact\.)?items\[(\d+)\](?:\.([A-Za-z0-9_]+))?$/);
+  if (byIdxMatch) {
+    const idx = Number(byIdxMatch[1]);
+    const subField = byIdxMatch[2];
+    const itemTitle = Array.isArray(items) ? getItemTitle(items[idx]) : '';
+    if (subField) {
+      const subLabel = ITEM_FIELD_LABELS[subField];
+      if (!subLabel) return GENERIC_MISSING_MESSAGE;
+      return itemTitle ? `Mục '${itemTitle}': ${subLabel}` : `Mục #${idx + 1}: ${subLabel}`;
+    }
+    return itemTitle ? `Mục '${itemTitle}'` : GENERIC_MISSING_MESSAGE;
+  }
+
+  return isTechnicalString(text) ? GENERIC_MISSING_MESSAGE : text;
+}
+
+/**
+ * Formats an assumption string for display; hides technical leaks behind GENERIC_MISSING_MESSAGE.
+ */
+export function formatAssumption(raw) {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return '';
+  return isTechnicalString(text) ? GENERIC_MISSING_MESSAGE : text;
+}
+
+/**
+ * Formats a Copilot warning object or string into user-facing Vietnamese,
+ * mapping schedule item IDs to item titles and hiding technical strings.
+ */
+export function formatCopilotWarning(warning, items = []) {
+  if (warning && typeof warning === 'object') {
+    const code = typeof warning.code === 'string' ? warning.code.trim() : '';
+    if (code === 'SCHEDULE_OVERLAP') {
+      const titles = (Array.isArray(warning.clientItemIds) ? warning.clientItemIds : [])
+        .map((id) => findItemTitleById(items, typeof id === 'string' ? id.trim() : ''))
+        .filter(Boolean);
+      const suffix = titles.length > 0 ? ` (${titles.join(', ')})` : '';
+      return `Có các mục lịch trình trùng khung giờ${suffix}. Nếu sự kiện có nhiều phòng song song, bạn vẫn có thể áp dụng và lưu bình thường.`;
+    }
+    if (code === 'SAFETY_FILTERED') {
+      return 'Một phần nội dung đã được bộ lọc an toàn điều chỉnh hoặc lược bỏ.';
+    }
+    const rawMsg =
+      typeof warning.message === 'string' && warning.message.trim()
+        ? warning.message.trim()
+        : code;
+    if (!rawMsg) return GENERIC_MISSING_MESSAGE;
+    return isTechnicalString(rawMsg) ? GENERIC_MISSING_MESSAGE : rawMsg;
+  }
+
+  if (typeof warning === 'string') {
+    const trimmed = warning.trim();
+    if (!trimmed) return '';
+    return isTechnicalString(trimmed) ? GENERIC_MISSING_MESSAGE : trimmed;
+  }
+
+  return warning == null ? '' : GENERIC_MISSING_MESSAGE;
+}
+
+/**
+ * Builds plain-text facts from the create/edit event form and current schedules,
+ * sent as constraints.existingContent for the 5 Copilot form types.
+ */
+export function buildFormFacts(form, schedules = []) {
+  const lines = [];
+  const add = (label, value) => {
+    const text = typeof value === 'string' ? value.trim() : value;
+    if (text !== undefined && text !== null && text !== '') {
+      lines.push(`${label}: ${text}`);
+    }
+  };
+
+  if (form && typeof form === 'object') {
+    add('Tên sự kiện', form.title);
+    add('Mô tả', stripContactData(form.description));
+
+    const isOnline = form.eventFormat === 'ONLINE';
+    const isOffline = form.eventFormat === 'OFFLINE';
+    if (isOnline) {
+      const platform =
+        typeof form.onlinePlatform === 'string' && form.onlinePlatform.trim()
+          ? ` (${form.onlinePlatform.trim()})`
+          : '';
+      add('Hình thức', `Trực tuyến${platform}`);
+    } else if (isOffline) {
+      add('Hình thức', 'Trực tiếp');
+    }
+
+    if (!isOnline) {
+      const location = [form.venue, form.address, form.city]
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter(Boolean)
+        .join(', ');
+      add('Địa điểm', location);
+    }
+
+    const start = formatVnFactTime(form.startDate);
+    const end = formatVnFactTime(form.endDate);
+    add('Thời gian', start && end ? `từ ${start} đến ${end}` : start);
+
+    const maxAtt = parseInt(form.maxAttendees, 10);
+    if (Number.isInteger(maxAtt) && maxAtt >= 1) {
+      add('Số người tối đa', maxAtt);
+    }
+
+    add('Hạn đăng ký', formatVnFactTime(form.registrationDeadline));
+  }
+
+  const agenda = (Array.isArray(schedules) ? schedules : [])
+    .filter((item) => item && typeof item.title === 'string' && item.title.trim())
+    .map((item) => {
+      const from = formatVnClockTime(item.startTime);
+      const to = formatVnClockTime(item.endTime);
+      const time = from && to ? `${from}–${to} ` : from ? `${from} ` : '';
+      return `- ${time}${item.title.trim()}`;
+    });
+  if (agenda.length > 0) {
+    lines.push(`Lịch trình hiện có:\n${agenda.join('\n')}`);
+  }
+
+  return lines.join('\n').slice(0, EVENT_FACTS_MAX_CHARS);
+}
+
+/**
+ * Builds the Contract §6 constraints object for each of the 5 Copilot form types,
+ * keeping existing structured constraints and populating existingContent with form facts.
+ */
+export function buildConstraintsForType(type, form, schedules = []) {
+  const constraints = {};
+  const startMs = parseDateMs(form?.startDate);
+  const endMs = parseDateMs(form?.endDate);
+  const hasValidRange = startMs !== null && endMs !== null && endMs > startMs;
+
+  const existingContent = buildFormFacts(form, schedules);
+
+  const maxAtt = parseInt(form?.maxAttendees, 10);
+  const hasValidAttendees = Number.isInteger(maxAtt) && maxAtt >= 1;
+
+  if (type === 'EVENT_DRAFT') {
+    if (form?.eventFormat === 'OFFLINE' || form?.eventFormat === 'ONLINE') {
+      constraints.eventFormat = form.eventFormat;
+    }
+    if (form?.eventFormat === 'OFFLINE') {
+      if (form.venue?.trim()) constraints.venue = form.venue.trim();
+      if (form.address?.trim()) constraints.address = form.address.trim();
+      if (form.city?.trim()) constraints.city = form.city.trim();
+    }
+    if (hasValidRange) {
+      constraints.startDate = new Date(startMs).toISOString();
+      constraints.endDate = new Date(endMs).toISOString();
+    }
+    if (hasValidAttendees) {
+      constraints.maxAttendees = maxAtt;
+    }
+    if (existingContent) constraints.existingContent = existingContent;
+  } else if (type === 'DESCRIPTION') {
+    if (form?.eventFormat === 'OFFLINE' || form?.eventFormat === 'ONLINE') {
+      constraints.eventFormat = form.eventFormat;
+    }
+    if (existingContent) constraints.existingContent = existingContent;
+  } else if (type === 'SCHEDULE') {
+    if (form?.eventFormat === 'OFFLINE' || form?.eventFormat === 'ONLINE') {
+      constraints.eventFormat = form.eventFormat;
+    }
+    if (hasValidRange) {
+      constraints.startDate = new Date(startMs).toISOString();
+      constraints.endDate = new Date(endMs).toISOString();
+    }
+    if (existingContent) constraints.existingContent = existingContent;
+  } else if (type === 'TIMELINE') {
+    if (hasValidRange) {
+      constraints.startDate = new Date(startMs).toISOString();
+      constraints.endDate = new Date(endMs).toISOString();
+    }
+    if (existingContent) constraints.existingContent = existingContent;
+  } else if (type === 'CHECKLIST') {
+    if (form?.eventFormat === 'OFFLINE' || form?.eventFormat === 'ONLINE') {
+      constraints.eventFormat = form.eventFormat;
+    }
+    if (startMs !== null) {
+      constraints.startDate = new Date(startMs).toISOString();
+    }
+    if (hasValidAttendees) {
+      constraints.maxAttendees = maxAtt;
+    }
+    if (existingContent) constraints.existingContent = existingContent;
+  }
+
+  return Object.keys(constraints).length > 0 ? constraints : undefined;
+}
 
 /**
  * Parses a date string into epoch milliseconds, or returns null if missing/invalid.
@@ -604,7 +893,7 @@ export function applyCopilotPreview({
   let appliedEndFromAi = false;
 
   for (const field of preview.fields || []) {
-    if (field.key === 'shortDesc') continue;
+    if (field.key === 'shortDesc' || field.key === 'tags') continue;
     if (!selectedFieldSet.has(field.key)) continue;
     if (!field.valid) {
       excludedInvalidKeys.push(field.key);
@@ -632,8 +921,6 @@ export function applyCopilotPreview({
       if (field.key === 'endDate') appliedEndFromAi = true;
     } else if (field.key === 'category') {
       baseForm.category = String(field.value).trim().toUpperCase();
-    } else if (field.key === 'tags') {
-      baseForm.tags = Array.isArray(field.value) ? [...field.value] : [];
     } else {
       baseForm[field.key] = field.value;
     }
@@ -733,9 +1020,10 @@ export function applyCopilotPreview({
       sourceClientItemId: it.clientItemId,
       generationId: preview.generationId ?? null,
       title: it.title,
-      dueAt: it.dueAt ?? null,
+      dueAt: it.dueAt ? (vnWallTimeToIso(it.dueAt) ?? it.dueAt) : null,
       assigneeSuggestion: it.assigneeSuggestion ?? null,
-      category: it.category,
+      category: it.category ?? null,
+      ...(it.note ? { note: it.note } : {}),
     }));
     nextChecklistItems = mergeByClientItemId(baseChecklistItems, mapped);
   }
