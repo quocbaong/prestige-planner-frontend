@@ -90,12 +90,134 @@ export function getGenerationTypeForChannel(channel) {
  * Only forwards allowlisted CopyConstraints ({ tone?, audience?, existingContent? })
  * and never attaches attendee lists or contact data (AC-26).
  */
+export const EVENT_FACTS_MAX_CHARS = 6000;
+// Statuses whose public event page accepts registrations, so its link can go into the copy.
+export const PUBLIC_EVENT_STATUSES = Object.freeze(['PUBLISHED', 'ON_SALE', 'ONGOING']);
+
+const CONTACT_EMAIL = /[^\s@<>()]+@[^\s@<>().]+(?:\.[^\s@<>().]+)+/g;
+// Vietnamese phone numbers: 0 or +84 followed by 8-10 digits with optional spaces, dots or dashes.
+const CONTACT_PHONE = /(?<![\d/])(?:\+84|\b0)(?:[\s.-]?\d){8,10}(?![\d/])/g;
+
+/** ai-service refuses any email or phone number, so they are removed before sending. */
+export function stripContactData(text) {
+  if (typeof text !== 'string') return '';
+  return text.replace(CONTACT_EMAIL, '').replace(CONTACT_PHONE, '').replace(/[ \t]{2,}/g, ' ').trim();
+}
+
+export function eventRegistrationUrl(event, origin) {
+  const status = String(event?.status || '').toUpperCase();
+  if (!event?.id || !origin || !PUBLIC_EVENT_STATUSES.includes(status)) return '';
+  return `${origin}/events/${event.id}${event.slug ? `/${event.slug}` : ''}`;
+}
+
+/** Contact lines added by the page after generation; they never reach the model. */
+export function buildContactBlock({ name, email, phone, website } = {}) {
+  const lines = [
+    ['Ban tổ chức', name],
+    ['Email', email],
+    ['Điện thoại', phone],
+    ['Website', website],
+  ]
+    .filter(([, value]) => typeof value === 'string' && value.trim())
+    .map(([label, value]) => `${label}: ${value.trim()}`);
+  return lines.length > 0 ? `Thông tin liên hệ\n${lines.join('\n')}` : '';
+}
+
+/** The model may invent links; only the real registration page survives. */
+export function dropUnknownLinks(draft, allowedUrl = '') {
+  if (!draft) return draft;
+  const keep = (url) => {
+    const trail = url.match(/[.,;:!?]+$/)?.[0] || '';
+    return allowedUrl && url.slice(0, url.length - trail.length) === allowedUrl ? url : trail;
+  };
+  const clean = (text) => {
+    if (typeof text !== 'string') return text;
+    return text
+      .split('\n')
+      .flatMap((line) => {
+        const cleaned = line.replace(/https?:\/\/[^\s)>\]]+/g, keep);
+        // A line that held only an invented link disappears; real blank lines stay.
+        return cleaned.trim() === '' && line.trim() !== '' ? [] : [cleaned];
+      })
+      .join('\n');
+  };
+  return Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, clean(value)]));
+}
+
+export function appendContactBlock(draft, contactBlock) {
+  if (!draft || !contactBlock || typeof draft.bodyText !== 'string') return draft;
+  if (draft.bodyText.includes(contactBlock)) return draft;
+  return { ...draft, bodyText: `${draft.bodyText.trimEnd()}\n\n${contactBlock}` };
+}
+
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+function factDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function factTime(value) {
+  const date = factDate(value);
+  if (!date) return '';
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())} ngày ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+function clockTime(value) {
+  const date = factDate(value);
+  return date ? `${pad2(date.getHours())}:${pad2(date.getMinutes())}` : '';
+}
+
+/**
+ * Plain-text facts of the organizer's saved event, sent as constraints.existingContent so the
+ * marketing copy names the real event, time and place instead of asking for them.
+ */
+export function buildEventFacts(event, schedules = [], { registrationUrl = '', organizerName = '' } = {}) {
+  if (!event) return '';
+  const lines = [];
+  const add = (label, value) => {
+    const text = typeof value === 'string' ? value.trim() : value;
+    if (text !== undefined && text !== null && text !== '') lines.push(`${label}: ${text}`);
+  };
+  add('Tên sự kiện', event.title);
+  add('Ban tổ chức', organizerName);
+  const start = factTime(event.startDate);
+  const end = factTime(event.endDate);
+  add('Thời gian', start && end ? `từ ${start} đến ${end}` : start);
+  add('Hình thức', event.isOnline
+    ? `Trực tuyến${event.onlinePlatform ? ` (${event.onlinePlatform})` : ''}`
+    : 'Trực tiếp');
+  if (!event.isOnline) {
+    add('Địa điểm', [event.venue, event.address, event.city].filter(Boolean).join(', '));
+  }
+  if (Number(event.maxAttendees) > 0) add('Số chỗ', `tối đa ${event.maxAttendees} người`);
+  add('Hạn đăng ký', factTime(event.registrationDeadline));
+  add('Trang đăng ký', registrationUrl);
+  add('Mô tả', stripContactData(event.description));
+  const agenda = (Array.isArray(schedules) ? schedules : [])
+    .filter((item) => item && typeof item.title === 'string' && item.title.trim())
+    .map((item) => {
+      const from = clockTime(item.startTime);
+      const to = clockTime(item.endTime);
+      const time = from && to ? `${from}–${to} ` : from ? `${from} ` : '';
+      const speaker = typeof item.speaker === 'string' && item.speaker.trim()
+        ? ` (Diễn giả: ${item.speaker.trim()})` : '';
+      return `- ${time}${item.title.trim()}${speaker}`;
+    });
+  if (agenda.length > 0) lines.push(`Lịch trình:\n${agenda.join('\n')}`);
+  return lines.join('\n').slice(0, EVENT_FACTS_MAX_CHARS);
+}
+
 export function buildMarketingGenerationInput({
   channel,
   brief,
   tone,
   audience,
   eventId,
+  eventFacts,
   locale = 'vi-VN',
   timezone,
 } = {}) {
@@ -110,6 +232,9 @@ export function buildMarketingGenerationInput({
   }
   if (typeof audience === 'string' && audience.trim().length > 0) {
     constraints.audience = audience.trim();
+  }
+  if (typeof eventFacts === 'string' && eventFacts.trim().length > 0) {
+    constraints.existingContent = eventFacts.trim();
   }
 
   const input = {

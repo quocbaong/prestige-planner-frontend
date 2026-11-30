@@ -637,14 +637,9 @@ const BannerGenerator = ({
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                     />
                   </div>
-                  <div className="px-2 py-1.5 bg-white flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-bold text-slate-700 truncate">
-                      {AI_GENERATED_LABEL}
-                    </span>
-                    {isSelected && (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                    )}
-                  </div>
+                  {isSelected && (
+                    <CheckCircle2 className="absolute top-1.5 right-1.5 w-5 h-5 text-white bg-indigo-600 rounded-full shadow" />
+                  )}
                 </button>
               );
             })}

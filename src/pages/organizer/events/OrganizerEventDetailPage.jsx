@@ -29,6 +29,12 @@ import { getBookingStatusMeta } from '@/services/vendor/bookingStatus';
 import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
 import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
 import MarketingPanel from '@/components/ai/copilot/marketing/MarketingPanel.jsx';
+import {
+  buildContactBlock,
+  buildEventFacts,
+  eventRegistrationUrl,
+} from '@/components/ai/copilot/marketing/marketingDraft.js';
+import { useAuth } from '@/stores/useAuth';
 
 const CATEGORY_LABELS = {
   MUSIC: 'Âm nhạc',
@@ -93,6 +99,7 @@ const OrganizerEventDetailPage = () => {
   const copilotEnabled =
     aiBuildEnabled && !capabilitiesLoading && aiStates?.copilot?.enabled === true;
 
+  const { user } = useAuth();
   const [event, setEvent] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [timelines, setTimelines] = useState([]);
@@ -219,6 +226,14 @@ const OrganizerEventDetailPage = () => {
   const imageUrl =
     eventService.getEventImageUrl(event) ||
     'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1400&q=80';
+  // Contact details come from the signed-in organizer's profile; the page owner is that organizer.
+  const organizerProfile = {
+    name: user?.companyName || user?.businessName || event.organizerName || '',
+    email: user?.email || event.organizerEmail || '',
+    phone: user?.phone || '',
+    website: user?.website || '',
+  };
+  const registrationUrl = eventRegistrationUrl(event, window.location.origin);
   const locationText = event.isOnline
     ? `Trực tuyến (${event.onlinePlatform || 'Online'})`
     : [event.venue, event.address, event.city].filter(Boolean).join(', ') || 'Chưa cập nhật địa điểm';
@@ -516,6 +531,12 @@ const OrganizerEventDetailPage = () => {
             <MarketingPanel
               eventId={event.id != null ? String(event.id) : undefined}
               eventTitle={event.title || ''}
+              eventFacts={buildEventFacts(event, schedules, {
+                registrationUrl,
+                organizerName: organizerProfile.name,
+              })}
+              contactBlock={buildContactBlock(organizerProfile)}
+              registrationUrl={registrationUrl}
               pollingOptions={pollingOptions}
             />
           )}

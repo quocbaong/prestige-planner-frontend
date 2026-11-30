@@ -42,6 +42,8 @@ import {
   MARKETING_TONE_OPTIONS,
   MARKETING_SEND_DISABLED_TOOLTIP,
   buildMarketingGenerationInput,
+  appendContactBlock,
+  dropUnknownLinks,
   createEditableDraftFromArtifact,
   formatMarketingCopyText,
   formatMarketingWarning,
@@ -58,7 +60,14 @@ function getBrowserOnline() {
   return navigator.onLine !== false;
 }
 
-export function MarketingPanel({ eventId, eventTitle = '', pollingOptions = {} }) {
+export function MarketingPanel({
+  eventId,
+  eventTitle = '',
+  eventFacts = '',
+  contactBlock = '',
+  registrationUrl = '',
+  pollingOptions = {},
+}) {
   const copilotApi = useMemo(
     () => createAiCopilotApi(api, { aiEnabled: isAiBuildEnabled(import.meta.env) }),
     []
@@ -101,9 +110,10 @@ export function MarketingPanel({ eventId, eventTitle = '', pollingOptions = {} }
     }
     lastPopulatedGenerationIdRef.current = gen.id;
     const resolvedChannel = resolveMarketingChannel(gen.type) || 'EMAIL';
-    setDraftFields(createEditableDraftFromArtifact(resolvedChannel, gen.artifact));
+    const draft = dropUnknownLinks(createEditableDraftFromArtifact(resolvedChannel, gen.artifact), registrationUrl);
+    setDraftFields(appendContactBlock(draft, contactBlock));
     setCopied(false);
-  }, []);
+  }, [contactBlock, registrationUrl]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
@@ -261,6 +271,7 @@ export function MarketingPanel({ eventId, eventTitle = '', pollingOptions = {} }
       tone,
       audience,
       eventId,
+      eventFacts,
     });
 
     const { request } = prepareCreateAttempt({
@@ -404,6 +415,11 @@ export function MarketingPanel({ eventId, eventTitle = '', pollingOptions = {} }
           <p className="text-xs text-slate-500 mt-1">
             Tạo, chỉnh sửa và sao chép nội dung quảng bá{eventTitle ? ` cho "${eventTitle}"` : ''}. Không tự động gửi tới người tham dự.
           </p>
+          {!registrationUrl && (
+            <p className="text-xs text-amber-700 mt-1">
+              Sự kiện chưa được duyệt và xuất bản nên nội dung chưa có đường dẫn đăng ký.
+            </p>
+          )}
         </div>
       </div>
 

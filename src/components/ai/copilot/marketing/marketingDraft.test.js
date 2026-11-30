@@ -160,3 +160,64 @@ test('formatMarketingWarning formats GenerationWarning objects and strings as pl
   assert.equal(formatMarketingWarning('  Cảnh báo dạng chuỗi  '), 'Cảnh báo dạng chuỗi');
   assert.equal(formatMarketingWarning(null), '');
 });
+
+test('event facts from the saved event reach constraints.existingContent (live test 2026-11-30)', async () => {
+  const { buildEventFacts, buildMarketingGenerationInput: build } = await import('./marketingDraft.js');
+  const facts = buildEventFacts(
+    {
+      title: 'Workshop AI',
+      startDate: '2026-12-12T08:00',
+      endDate: '2026-12-12T12:00',
+      isOnline: false,
+      venue: 'Hội trường A',
+      address: '268 Lý Thường Kiệt',
+      city: 'TP.HCM',
+      maxAttendees: 200,
+      description: 'Thực hành nhóm.',
+    },
+    [{ title: 'Khai mạc', startTime: '2026-12-12T08:30', endTime: '2026-12-12T09:00' }]
+  );
+  assert.match(facts, /Tên sự kiện: Workshop AI/);
+  assert.match(facts, /Thời gian: từ 08:00 ngày 12\/12\/2026 đến 12:00 ngày 12\/12\/2026/);
+  assert.match(facts, /Địa điểm: Hội trường A, 268 Lý Thường Kiệt, TP.HCM/);
+  assert.match(facts, /Số chỗ: tối đa 200 người/);
+  assert.match(facts, /- 08:30–09:00 Khai mạc/);
+  const input = build({ channel: 'EMAIL', brief: 'Mời đăng ký', tone: 'Chuyên nghiệp', eventId: 'e1', eventFacts: facts });
+  assert.equal(input.constraints.existingContent, facts);
+  assert.equal(build({ channel: 'EMAIL', brief: 'x' }).constraints.existingContent, undefined);
+  assert.equal(buildEventFacts(null), '');
+});
+
+test('contact data stays out of the model input and is appended to the draft instead', async () => {
+  const m = await import('./marketingDraft.js');
+  const stripped = m.stripContactData('Hotline 0912 345 678 hoặc +84 912.345.678, email bt@example.vn. Ngày 12/12/2026, vé 150.000đ.');
+  assert.doesNotMatch(stripped, /0912|912\.345|@/);
+  assert.match(stripped, /12\/12\/2026/);
+  assert.match(stripped, /150\.000đ/);
+  assert.equal(m.eventRegistrationUrl({ id: 'e1', status: 'DRAFT' }, 'https://x.vn'), '');
+  assert.equal(m.eventRegistrationUrl({ id: 'e1', slug: 'ws', status: 'PUBLISHED' }, 'https://x.vn'), 'https://x.vn/events/e1/ws');
+  const facts = m.buildEventFacts(
+    { title: 'W', description: 'Gọi 0912345678.', status: 'PUBLISHED' },
+    [],
+    { registrationUrl: 'https://x.vn/events/e1', organizerName: 'Công ty K1' }
+  );
+  assert.match(facts, /Ban tổ chức: Công ty K1/);
+  assert.match(facts, /Trang đăng ký: https:\/\/x\.vn\/events\/e1/);
+  assert.doesNotMatch(facts, /0912345678/);
+  const block = m.buildContactBlock({ name: 'Công ty K1', email: 'bt@example.vn', phone: '0912345678', website: '' });
+  assert.equal(block, 'Thông tin liên hệ\nBan tổ chức: Công ty K1\nEmail: bt@example.vn\nĐiện thoại: 0912345678');
+  const draft = m.appendContactBlock({ subject: 's', bodyText: 'Nội dung' }, block);
+  assert.equal(draft.bodyText, `Nội dung\n\n${block}`);
+  assert.equal(m.appendContactBlock(draft, block).bodyText, draft.bodyText);
+  assert.equal(m.buildContactBlock({}), '');
+});
+
+test('invented links are dropped and only the real registration page survives', async () => {
+  const { dropUnknownLinks } = await import('./marketingDraft.js');
+  const body = 'Đăng ký ngay.\nhttps://example.com/register\n\nXem tại https://x.vn/events/e1.\nTrân trọng';
+  assert.equal(dropUnknownLinks({ bodyText: body }, '').bodyText, 'Đăng ký ngay.\n\nXem tại .\nTrân trọng');
+  assert.equal(
+    dropUnknownLinks({ bodyText: body }, 'https://x.vn/events/e1').bodyText,
+    'Đăng ký ngay.\n\nXem tại https://x.vn/events/e1.\nTrân trọng'
+  );
+});
