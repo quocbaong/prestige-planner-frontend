@@ -8,6 +8,7 @@ import { scheduleService } from '@/services/organizer/scheduleService';
 import { financeService } from '@/services/organizer/financeService';
 import { useAuth } from '@/stores/useAuth';
 import StatCard from '@/components/ui/StatCard';
+import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const getDatesInRange = (fromStr, toStr) => {
   const dates = [];
@@ -188,7 +189,7 @@ const OrganizerDashboardPage = () => {
              status: e.status === 'PUBLISHED' || e.status === 'ON_SALE' ? 'Đang bán vé' : e.status === 'DRAFT' ? 'Sắp diễn ra' : e.status === 'CANCELLED' ? 'Đã huỷ' : 'Hoàn thành',
              statusColor: e.status === 'PUBLISHED' || e.status === 'ON_SALE' ? 'emerald' : e.status === 'DRAFT' ? 'amber' : e.status === 'CANCELLED' ? 'rose' : 'slate',
              income: (e.revenue || eventRevenues[e.id]) ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(e.revenue || eventRevenues[e.id]) : '0 ₫',
-             img: e.bannerUrl || e.thumbnailUrl || 'https://images.unsplash.com/photo-1540575861501-7ad05823c9f5?auto=format&fit=crop&q=80&w=200'
+             img: e.bannerUrl || e.thumbnailUrl || EVENT_IMAGE_PLACEHOLDER
           }));
         setRecentEvents(sortedEvents);
 

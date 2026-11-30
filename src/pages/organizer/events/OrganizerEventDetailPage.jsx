@@ -35,6 +35,7 @@ import {
   eventRegistrationUrl,
 } from '@/components/ai/copilot/marketing/marketingDraft.js';
 import { useAuth } from '@/stores/useAuth';
+import { EVENT_IMAGE_PLACEHOLDER, MISSING_COVER_MESSAGE } from '@/lib/eventImage';
 
 const CATEGORY_LABELS = {
   MUSIC: 'Âm nhạc',
@@ -153,6 +154,10 @@ const OrganizerEventDetailPage = () => {
 
   const handleSubmitApproval = async () => {
     if (!event) return;
+    if (!eventService.getEventImageUrl(event)) {
+      toast.error(MISSING_COVER_MESSAGE);
+      return;
+    }
     try {
       setActionLoading(true);
       await eventService.submitApproval(event.id);
@@ -225,7 +230,7 @@ const OrganizerEventDetailPage = () => {
   const fillPercent = event.maxAttendees ? Math.round(((event.currentAttendees || 0) / event.maxAttendees) * 100) : 0;
   const imageUrl =
     eventService.getEventImageUrl(event) ||
-    'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1400&q=80';
+    EVENT_IMAGE_PLACEHOLDER;
   // Contact details come from the signed-in organizer's profile; the page owner is that organizer.
   const organizerProfile = {
     name: user?.companyName || user?.businessName || event.organizerName || '',

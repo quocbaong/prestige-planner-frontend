@@ -13,6 +13,7 @@ import { ticketTypeService } from '@/services/organizer/ticketTypeService';
 import { scheduleService } from '@/services/organizer/scheduleService';
 import { apiErrorMessage } from '@/lib/errorMessages';
 import CopilotPanel from '@/components/ai/copilot/CopilotPanel';
+import { EVENT_IMAGE_PLACEHOLDER, MISSING_COVER_MESSAGE } from '@/lib/eventImage';
 
 const STATUS_MAP = {
   DRAFT: { label: 'Draft', color: 'slate', pulse: false },
@@ -96,7 +97,8 @@ const mapEventFromApi = (event) => {
     revenue: event.revenue !== undefined && event.revenue !== null
       ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(event.revenue)
       : '—',
-    image: eventService.getEventImageUrl(event) || 'https://images.unsplash.com/photo-1540575861501-7cf05a4b125a?w=400',
+    image: eventService.getEventImageUrl(event) || EVENT_IMAGE_PLACEHOLDER,
+    hasCoverImage: Boolean(eventService.getEventImageUrl(event)),
     attendees: [],
     description: event.description,
     category: event.category,
@@ -539,6 +541,10 @@ const OrganizerEventsPage = () => {
   };
 
   const handleSubmitApproval = async (event) => {
+    if (event.hasCoverImage === false) {
+      showNotification(MISSING_COVER_MESSAGE, 'error');
+      return;
+    }
     try {
       const res = await eventService.submitApproval(event.id);
       setEvents(prev => prev.map(ev => ev.id === event.id ? mapEventFromApi(res.data) : ev));
