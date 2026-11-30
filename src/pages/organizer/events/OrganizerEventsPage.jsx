@@ -1363,14 +1363,6 @@ const OrganizerEventsPage = () => {
                         <div className="py-10 text-center bg-slate-50/80 rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 text-xs font-bold flex flex-col items-center gap-2">
                           <span className="material-symbols-outlined text-3xl text-slate-300">calendar_today</span>
                           Chưa có mốc lịch trình nào được thiết lập cho sự kiện này.
-                          <button
-                            type="button"
-                            onClick={handleApplyScheduleTemplate}
-                            className="mt-2 text-primary font-bold hover:underline inline-flex items-center gap-1 text-xs"
-                          >
-                            <span className="material-symbols-outlined text-sm">add_circle</span>
-                            Áp dụng ngay lịch trình 5 bước chuẩn
-                          </button>
                         </div>
                       ) : (
                         <div className="space-y-3 max-h-[280px] overflow-y-auto pr-1">
