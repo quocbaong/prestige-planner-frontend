@@ -2245,6 +2245,16 @@ const OrganizerEventsPage = () => {
                         >
                           <span className="material-symbols-outlined text-[15px]">analytics</span>
                         </button>
+                        {/* event-service deletes only DRAFT or CANCELLED events */}
+                        {['DRAFT', 'CANCELLED'].includes(event.rawStatus) && (
+                          <button
+                            onClick={() => handleDelete(event)}
+                            className="w-7 h-7 flex items-center justify-center bg-rose-50 text-rose-600 border border-rose-200/70 hover:bg-rose-100 rounded-lg transition active:scale-95 cursor-pointer shadow-2xs"
+                            title="Xóa sự kiện"
+                          >
+                            <span className="material-symbols-outlined text-[15px]">delete</span>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
