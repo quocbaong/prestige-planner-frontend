@@ -20,6 +20,7 @@ import {
   CalendarClock,
   Tag,
   AlertCircle,
+  X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { eventService } from '@/services/events/eventService';
@@ -84,13 +85,20 @@ const getOrganizerStatusBadge = (event) => {
     return { label: 'Đang diễn ra', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
   }
   if (status === 'COMPLETED') {
-    return { label: 'Đã hoàn thành', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+    return { label: 'Đã hoàn thành', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
   }
   if (status === 'CANCELLED' || status === 'SUSPENDED') {
     return { label: 'Đã hủy / Đình chỉ', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
   }
   return { label: status, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
 };
+
+const ACTIVE_RENTED_BOOKING_STATUSES = new Set([
+  'CONFIRMED',
+  'IN_PROGRESS',
+  'COMPLETED',
+  'WORK_ACCEPTED',
+]);
 
 const OrganizerEventDetailPage = () => {
   const { id } = useParams();
@@ -106,6 +114,7 @@ const OrganizerEventDetailPage = () => {
   const [schedules, setSchedules] = useState([]);
   const [timelines, setTimelines] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [isServicesModalOpen, setIsServicesModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
@@ -152,6 +161,15 @@ const OrganizerEventDetailPage = () => {
   useEffect(() => {
     loadDetail();
   }, [loadDetail]);
+
+  useEffect(() => {
+    if (!isServicesModalOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsServicesModalOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isServicesModalOpen]);
 
   const handleSubmitApproval = async () => {
     if (!event) return;
@@ -225,6 +243,9 @@ const OrganizerEventDetailPage = () => {
   }
 
   const statusBadge = getOrganizerStatusBadge(event);
+  const activeBookings = bookings.filter((b) =>
+    ACTIVE_RENTED_BOOKING_STATUSES.has((b?.status || '').toUpperCase())
+  );
   const ticketTypes = Array.isArray(event.ticketTypes) ? event.ticketTypes : [];
   const totalTicketCapacity = ticketTypes.reduce((sum, t) => sum + (Number(t.totalQuantity) || 0), 0);
   const totalTicketSold = ticketTypes.reduce((sum, t) => sum + (Number(t.soldQuantity) || 0), 0);
@@ -344,7 +365,8 @@ const OrganizerEventDetailPage = () => {
                   {CATEGORY_LABELS[event.category] || event.category || 'Sự kiện'}
                 </span>
                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${statusBadge.cls}`}>
-                  {event.isPendingApproval ? <Hourglass className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                  {(event.status || '').toUpperCase() !== 'COMPLETED' &&
+                    (event.isPendingApproval ? <Hourglass className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />)}
                   {statusBadge.label}
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold inline-flex items-center gap-1">
@@ -354,23 +376,30 @@ const OrganizerEventDetailPage = () => {
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight">{event.title}</h1>
-              {event.shortDesc && <p className="text-sm text-slate-600 leading-relaxed">{event.shortDesc}</p>}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs text-slate-600">
-              <div className="flex items-start gap-2">
-                <Calendar className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
+              <div className="flex items-start gap-2.5">
+                <Calendar className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="block text-[11px] text-slate-400 font-semibold">Thời gian diễn ra</span>
-                  <strong className="text-slate-800">{formatDateTime(event.startDate)}</strong>
-                  {event.endDate && <span className="block text-slate-500">Đến: {formatDateTime(event.endDate)}</span>}
+                  <span className="block text-xs sm:text-sm text-slate-500 font-semibold mb-1">Thời gian diễn ra</span>
+                  <p className="text-[13px] sm:text-[15px] font-bold text-slate-800 leading-snug">
+                    <span className="font-normal">Từ: </span>
+                    {formatDateTime(event.startDate)}
+                  </p>
+                  {event.endDate && (
+                    <p className="text-[13px] sm:text-[15px] font-bold text-slate-800 leading-snug">
+                      <span className="font-normal">Đến: </span>
+                      {formatDateTime(event.endDate)}
+                    </p>
+                  )}
                 </div>
               </div>
-              <div className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2.5">
+                <MapPin className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
                 <div>
-                  <span className="block text-[11px] text-slate-400 font-semibold">Địa điểm tổ chức</span>
-                  <strong className="text-slate-800">{locationText}</strong>
+                  <span className="block text-xs sm:text-sm text-slate-500 font-semibold mb-1">Địa điểm tổ chức</span>
+                  <p className="text-[13px] sm:text-[15px] font-bold text-slate-800 leading-snug">{locationText}</p>
                 </div>
               </div>
             </div>
@@ -415,14 +444,18 @@ const OrganizerEventDetailPage = () => {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setIsServicesModalOpen(true)}
+          className="w-full text-left rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-purple-300 hover:shadow-md transition cursor-pointer group"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Dịch vụ thuê ngoài</span>
+            <span className="text-xs font-bold text-slate-500 group-hover:text-purple-700 transition-colors">Dịch vụ</span>
             <Store className="w-4 h-4 text-purple-600" />
           </div>
-          <p className="mt-2 text-2xl font-black text-slate-900">{bookings.length} gói</p>
-          <p className="mt-1 text-[11px] text-slate-500">Từ Chợ dịch vụ Vendor</p>
-        </div>
+          <p className="mt-2 text-2xl font-black text-slate-900">{activeBookings.length} gói</p>
+          <p className="mt-1 text-[11px] text-slate-500">Bấm để xem dịch vụ đang thuê</p>
+        </button>
       </div>
 
       {/* Main Content Grid */}
@@ -576,47 +609,6 @@ const OrganizerEventDetailPage = () => {
             </section>
           )}
 
-          {/* Booked Vendor Services */}
-          <section className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
-                <Store className="w-4 h-4 text-purple-600" />
-                Dịch vụ đã thuê ({bookings.length})
-              </h2>
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(`/organizer/services?eventId=${event.id}&eventName=${encodeURIComponent(event.title || '')}`)
-                }
-                className="text-xs font-bold text-indigo-600 hover:underline cursor-pointer"
-              >
-                + Thuê thêm
-              </button>
-            </div>
-
-            {bookings.length === 0 ? (
-              <p className="text-xs text-slate-400 italic">Chưa thuê gói dịch vụ nào cho sự kiện này.</p>
-            ) : (
-              <div className="space-y-3">
-                {bookings.map((b) => {
-                  const meta = getBookingStatusMeta(b);
-                  return (
-                    <div key={b.id} className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 truncate">{b.serviceName}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${meta.badgeClass}`}>
-                          {meta.label}
-                        </span>
-                      </div>
-                      <p className="text-slate-500">Nhà cung cấp: <strong className="text-slate-700">{b.vendorName}</strong></p>
-                      <p className="font-bold text-emerald-600">{formatVND(b.quotedPrice)}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
           {/* Timelines */}
           <section className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-xs space-y-4">
             <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
@@ -646,6 +638,73 @@ const OrganizerEventDetailPage = () => {
           </section>
         </div>
       </div>
+
+      {/* Modal Dịch vụ đang thuê */}
+      {isServicesModalOpen && (
+        <div
+          onClick={() => setIsServicesModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[85vh] flex flex-col bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-purple-50 text-purple-600">
+                  <Store className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-900">Dịch vụ</h3>
+                  <p className="text-xs text-slate-500">Danh sách gói dịch vụ đang được thuê cho sự kiện này</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsServicesModalOpen(false)}
+                aria-label="Đóng"
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto">
+              {activeBookings.length === 0 ? (
+                <div className="py-12 text-center space-y-2">
+                  <Store className="w-10 h-10 text-slate-300 mx-auto" />
+                  <p className="text-sm font-semibold text-slate-500">Chưa có dịch vụ nào đang thuê cho sự kiện này.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {activeBookings.map((b) => {
+                    const meta = getBookingStatusMeta(b);
+                    return (
+                      <div
+                        key={b.id}
+                        className="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/80 space-y-2 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="text-sm font-black text-slate-900 leading-snug">{b.serviceName}</span>
+                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${meta.badge}`}>
+                            {meta.label}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <p className="text-slate-500">
+                            Nhà cung cấp: <strong className="text-slate-700">{b.vendorName}</strong>
+                          </p>
+                          <p className="text-sm font-black text-emerald-600 tabular-nums">{formatVND(b.quotedPrice)}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
