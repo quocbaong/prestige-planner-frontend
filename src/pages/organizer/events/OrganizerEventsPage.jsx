@@ -629,6 +629,14 @@ const OrganizerEventsPage = () => {
     if (!event?.id || editSubmitting || editLoading || editVersion === null || editVersion === undefined || editLoadError) {
       return;
     }
+    if (
+      editForm.registrationDeadline &&
+      editForm.startDate &&
+      new Date(editForm.registrationDeadline).getTime() > new Date(editForm.startDate).getTime()
+    ) {
+      showNotification('Hạn đăng ký phải trước hoặc bằng thời gian bắt đầu sự kiện', 'error');
+      return;
+    }
     setEditSubmitting(true);
     try {
       const payload = buildUpdatePayload(editForm, editVersion, {
@@ -669,6 +677,14 @@ const OrganizerEventsPage = () => {
 
   const saveCreate = async (e) => {
     e.preventDefault();
+    if (
+      createForm.registrationDeadline &&
+      createForm.startDate &&
+      new Date(createForm.registrationDeadline).getTime() > new Date(createForm.startDate).getTime()
+    ) {
+      showNotification('Hạn đăng ký phải trước hoặc bằng thời gian bắt đầu sự kiện', 'error');
+      return;
+    }
     // Keep the legacy modal from bypassing the shared three-step creation flow.
     navigate('/organizer/events/create');
     return;

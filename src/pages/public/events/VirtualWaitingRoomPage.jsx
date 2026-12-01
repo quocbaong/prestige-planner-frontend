@@ -38,7 +38,7 @@ const VirtualWaitingRoomPage = () => {
   const { id: eventId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, sessionError, retrySession } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [accessData, setAccessData] = useState(null);
@@ -58,15 +58,6 @@ const VirtualWaitingRoomPage = () => {
   const countdownTimerRef = useRef(null);
 
   const sessionId = useMemo(() => getOrCreateSessionId(), []);
-
-  // 1. Kiểm tra xác thực (Smart Login Redirect)
-  if (!authLoading && !user) {
-    const queryEmail = new URLSearchParams(location.search).get('email') || '';
-    const redirectUrl = `/login?redirect=${encodeURIComponent(location.pathname + location.search)}${
-      queryEmail ? `&email=${encodeURIComponent(queryEmail)}` : ''
-    }`;
-    return <Navigate to={redirectUrl} replace state={{ from: location.pathname + location.search }} />;
-  }
 
   // 2. Tải và kiểm tra quyền truy cập (Access Check)
   const fetchAccessStatus = async (forceKick = false) => {
@@ -94,10 +85,10 @@ const VirtualWaitingRoomPage = () => {
   };
 
   useEffect(() => {
-    if (!authLoading && user && eventId) {
+    if (!authLoading && !sessionError && user && eventId) {
       fetchAccessStatus();
     }
-  }, [authLoading, user, eventId]);
+  }, [authLoading, sessionError, user, eventId]);
 
   // 3. Đồng hồ đếm ngược (Countdown Timer) khi trạng thái là COUNTDOWN
   useEffect(() => {
@@ -188,6 +179,30 @@ const VirtualWaitingRoomPage = () => {
       setIsFullscreen(false);
     }
   };
+
+  if (sessionError) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <p role="alert" className="text-slate-700">{sessionError}</p>
+        <button
+          type="button"
+          onClick={retrySession}
+          className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+        >
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+
+  // 1. Kiểm tra xác thực (Smart Login Redirect)
+  if (!authLoading && !user && !sessionError) {
+    const queryEmail = new URLSearchParams(location.search).get('email') || '';
+    const redirectUrl = `/login?redirect=${encodeURIComponent(location.pathname + location.search)}${
+      queryEmail ? `&email=${encodeURIComponent(queryEmail)}` : ''
+    }`;
+    return <Navigate to={redirectUrl} replace state={{ from: location.pathname + location.search }} />;
+  }
 
   // Trạng thái đang tải xác thực ban đầu
   if (authLoading || (loading && !accessData && !error)) {

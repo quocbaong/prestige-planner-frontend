@@ -74,7 +74,7 @@ const CheckoutPage = () => {
   const { registrationId: paramRegId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, sessionError, retrySession } = useAuth();
 
   const registrationId = paramRegId || sessionStorage.getItem('pendingRegistrationId');
   const payosReturn = location.state?.payosReturn;
@@ -250,7 +250,7 @@ const CheckoutPage = () => {
 
   // Initial load
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || sessionError) return;
     if (!user) {
       navigate(`/login?redirect=/checkout/${registrationId}`, { replace: true });
       return;
@@ -369,7 +369,7 @@ const CheckoutPage = () => {
       cancelled = true;
       stopPolling();
     };
-  }, [user, authLoading, registrationId, payosReturn, navigate, loadPaymentLink, startPolling, stopPolling]);
+  }, [user, authLoading, sessionError, registrationId, payosReturn, navigate, loadPaymentLink, startPolling, stopPolling]);
 
   // Refresh payment link
   const handleRefreshPaymentLink = async () => {
@@ -467,6 +467,21 @@ const CheckoutPage = () => {
     registration?.orderNumber ||
     (registration?.id ? `#${String(registration.id).substring(0, 8).toUpperCase()}` : '--');
   const isUrgentTimer = timeLeft > 0 && timeLeft < 300;
+
+  if (sessionError) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <p role="alert" className="text-slate-700">{sessionError}</p>
+        <button
+          type="button"
+          onClick={retrySession}
+          className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+        >
+          Thử lại
+        </button>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

@@ -119,6 +119,29 @@ const getScheduleStageStatus = (item) => {
   return 'UPCOMING';
 };
 
+const getTicketSalesStatusLabel = (event, ticketTypes) => {
+  if (!Array.isArray(ticketTypes) || ticketTypes.length === 0) {
+    return 'Chưa có loại vé';
+  }
+  const status = (event?.status || '').toUpperCase();
+  if (status === 'DRAFT') {
+    return 'Chưa mở bán (sự kiện chưa công bố)';
+  }
+  if (status === 'CANCELLED') {
+    return 'Đã hủy - không bán vé';
+  }
+  if (status === 'COMPLETED') {
+    return 'Đã kết thúc bán vé';
+  }
+  if (status === 'SOLD_OUT') {
+    return 'Đã bán hết vé';
+  }
+  if (status === 'PUBLISHED' || status === 'ON_SALE') {
+    return event?.isSalesActive ? 'Đang mở bán vé' : 'Đang tạm ngưng bán vé';
+  }
+  return 'Chưa mở bán';
+};
+
 const ACTIVE_RENTED_BOOKING_STATUSES = new Set([
   'CONFIRMED',
   'IN_PROGRESS',
@@ -468,9 +491,7 @@ const OrganizerEventDetailPage = () => {
           </div>
           <p className="mt-2 text-2xl font-black text-slate-900">{ticketTypes.length} loại vé</p>
           <p className="mt-1 text-[11px] font-semibold text-slate-500">
-            {ticketTypes.length === 0
-              ? 'Chưa có loại vé'
-              : event.isSalesActive ? 'Đang mở bán vé' : 'Chưa mở / Đang tắt bán vé'}
+            {getTicketSalesStatusLabel(event, ticketTypes)}
           </p>
         </div>
 
