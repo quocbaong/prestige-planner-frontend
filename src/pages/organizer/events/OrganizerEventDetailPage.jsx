@@ -142,6 +142,25 @@ const getTicketSalesStatusLabel = (event, ticketTypes) => {
   return 'Chưa mở bán';
 };
 
+// A ticket type is only "on sale" when the event itself is selling; its own isActive flag alone
+// says nothing about a DRAFT, cancelled or paused event.
+const getTicketTypeRowStatus = (event, tt, now = Date.now()) => {
+  if (tt?.isActive === false) return { label: 'Đã tắt', selling: false };
+  const total = Number(tt?.totalQuantity) || 0;
+  if (total > 0 && (Number(tt?.soldQuantity) || 0) >= total) return { label: 'Hết vé', selling: false };
+  const status = (event?.status || '').toUpperCase();
+  if (status === 'CANCELLED') return { label: 'Đã hủy', selling: false };
+  if (status === 'COMPLETED') return { label: 'Đã kết thúc', selling: false };
+  if (status === 'SOLD_OUT') return { label: 'Hết vé', selling: false };
+  if (!['PUBLISHED', 'ON_SALE'].includes(status)) return { label: 'Chưa mở bán', selling: false };
+  if (!event?.isSalesActive) return { label: 'Tạm ngưng', selling: false };
+  const saleStart = tt?.saleStartDate ? Date.parse(tt.saleStartDate) : NaN;
+  if (Number.isFinite(saleStart) && now < saleStart) return { label: 'Chưa đến giờ bán', selling: false };
+  const saleEnd = tt?.saleEndDate ? Date.parse(tt.saleEndDate) : NaN;
+  if (Number.isFinite(saleEnd) && now > saleEnd) return { label: 'Hết hạn bán', selling: false };
+  return { label: 'Đang mở', selling: true };
+};
+
 const ACTIVE_RENTED_BOOKING_STATUSES = new Set([
   'CONFIRMED',
   'IN_PROGRESS',
@@ -567,15 +586,20 @@ const OrganizerEventDetailPage = () => {
                           {tt.soldQuantity || 0} / {tt.totalQuantity || 0}
                         </td>
                         <td className="py-3 pl-3 text-center">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                              tt.isActive !== false
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-slate-100 text-slate-500'
-                            }`}
-                          >
-                            {tt.isActive !== false ? 'Đang mở' : 'Đã tắt'}
-                          </span>
+                          {(() => {
+                            const rowStatus = getTicketTypeRowStatus(event, tt);
+                            return (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                  rowStatus.selling
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                {rowStatus.label}
+                              </span>
+                            );
+                          })()}
                         </td>
                       </tr>
                     ))}
