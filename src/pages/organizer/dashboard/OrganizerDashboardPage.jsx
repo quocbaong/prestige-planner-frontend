@@ -4,7 +4,6 @@ import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Users, DollarSign, Calendar, CalendarCheck, Plus } from 'lucide-react';
 import { dashboardService } from '@/services/admin/dashboardService';
 import { eventService } from '@/services/events/eventService';
-import { scheduleService } from '@/services/organizer/scheduleService';
 import { financeService } from '@/services/organizer/financeService';
 import { useAuth } from '@/stores/useAuth';
 import StatCard from '@/components/ui/StatCard';
@@ -64,7 +63,6 @@ const OrganizerDashboardPage = () => {
   const [overview, setOverview] = useState({ totalAttendees: 0, totalRevenue: 0, upcomingEvents: 0, totalEvents: 0 });
   const [revenueData, setRevenueData] = useState([]);
   const [recentEvents, setRecentEvents] = useState([]);
-  const [upcomingTasks, setUpcomingTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
 
@@ -193,26 +191,6 @@ const OrganizerDashboardPage = () => {
              img: e.bannerUrl || e.thumbnailUrl || EVENT_IMAGE_PLACEHOLDER
           }));
         setRecentEvents(sortedEvents);
-
-        // Fetch real schedule tasks for the active event
-        let tasksList = [];
-        const activeEvent = rawEvents.find(e => ['PUBLISHED', 'ON_SALE', 'ONGOING', 'DRAFT'].includes(e.status)) || rawEvents[0];
-        if (activeEvent?.id) {
-          try {
-            const schedRes = await scheduleService.getSchedules(activeEvent.id);
-            const schedList = Array.isArray(schedRes?.data) ? schedRes.data : [];
-            tasksList = schedList.slice(0, 5).map((s, idx) => ({
-              time: s.startTime ? `${s.startTime}${s.endTime ? ' - ' + s.endTime : ''}` : '--:--',
-              title: s.title || 'Mốc hoạt động',
-              subtitle: activeEvent.title,
-              color: idx % 3 === 0 ? 'indigo' : idx % 3 === 1 ? 'purple' : 'orange',
-              dotColor: idx % 3 === 0 ? 'bg-indigo-500' : idx % 3 === 1 ? 'bg-purple-500' : 'bg-orange-500'
-            }));
-          } catch (err) {
-            console.warn("Could not load schedules for dashboard:", err);
-          }
-        }
-        setUpcomingTasks(tasksList);
       } catch (error) {
         console.error("Failed to fetch dashboard data:", error);
       } finally {
@@ -471,55 +449,6 @@ const OrganizerDashboardPage = () => {
                 </Link>
               ))}
             </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-slate-100/80">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-black font-headline text-slate-900 tracking-tight">Việc cần làm</h3>
-              <Link to="/organizer/schedule/timeline" className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition">
-                Xem lịch trình
-              </Link>
-            </div>
-            {upcomingTasks.length > 0 ? (
-              <div className="relative space-y-1">
-                {/* Refined Timeline Line */}
-                <div className="absolute left-[7px] top-2 bottom-2 w-[2px] bg-gradient-to-b from-indigo-500 via-purple-500 to-slate-100 rounded-full"></div>
-
-                {upcomingTasks.map((task, i) => (
-                  <div key={i} className="relative pl-10 py-3 rounded-2xl transition-all duration-300 hover:bg-slate-50/80 group cursor-pointer">
-                    {/* Glowing Dot */}
-                    <div className={`absolute left-0 top-[18px] w-[16px] h-[16px] rounded-full border-4 border-white shadow-lg z-10 transition-all duration-500 group-hover:scale-125 ${task.dotColor} ${task.color === 'indigo' ? 'shadow-indigo-200' : task.color === 'purple' ? 'shadow-purple-200' : 'shadow-orange-200'}`}>
-                      <div className={`absolute inset-0 rounded-full animate-ping opacity-20 ${task.dotColor}`}></div>
-                    </div>
-
-                    <div className="flex flex-col">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">{task.time}</span>
-                        <div className="h-[1px] w-4 bg-slate-100"></div>
-                      </div>
-                      <h4 className="text-sm font-black text-slate-800 leading-tight group-hover:text-indigo-600 transition-colors">{task.title}</h4>
-                      {task.subtitle && (
-                        <p className="text-xs text-slate-400 font-bold mt-1 opacity-70 group-hover:opacity-100 transition-opacity italic">{task.subtitle}</p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-8 text-center text-slate-400">
-                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-2 text-slate-400">
-                  <span className="material-symbols-outlined text-lg">event_available</span>
-                </div>
-                <p className="text-xs font-semibold text-slate-500">Chưa có mốc lịch trình nào cần xử lý</p>
-                <Link
-                  to="/organizer/schedule/timeline"
-                  className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-1.5 rounded-xl transition"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Thêm lịch trình sự kiện
-                </Link>
-              </div>
-            )}
           </div>
         </div>
       </div>
