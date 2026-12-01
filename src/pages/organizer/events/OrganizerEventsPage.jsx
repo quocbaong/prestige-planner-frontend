@@ -1274,6 +1274,17 @@ const OrganizerEventsPage = () => {
                           />
                         </div>
                         <div className="space-y-2">
+                          <label htmlFor="edit-registration-deadline" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Hạn chót đăng ký vé (Không bắt buộc)</label>
+                          <input
+                            id="edit-registration-deadline"
+                            name="registrationDeadline"
+                            type="datetime-local"
+                            value={editForm.registrationDeadline}
+                            onChange={(e) => setEditForm((p) => ({ ...p, registrationDeadline: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          />
+                        </div>
+                        <div className="space-y-2">
                           <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">URL Banner</label>
                           <input
                             name="bannerUrl"
