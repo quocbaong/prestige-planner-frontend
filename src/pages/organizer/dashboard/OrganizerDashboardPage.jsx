@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { Users, DollarSign, Calendar, CalendarCheck, Plus } from 'lucide-react';
+import { Users, DollarSign, Calendar, CalendarCheck, Plus, X, Eye } from 'lucide-react';
 import { dashboardService } from '@/services/admin/dashboardService';
 import { eventService } from '@/services/events/eventService';
 import { financeService } from '@/services/organizer/financeService';
@@ -55,6 +55,13 @@ const getDefaultDateRange = () => {
   };
 };
 
+const STATUS_BADGE_CLASSES = {
+  emerald: 'bg-emerald-50 text-emerald-700 border border-emerald-200/70',
+  amber: 'bg-amber-50 text-amber-700 border border-amber-200/70',
+  rose: 'bg-rose-50 text-rose-700 border border-rose-200/70',
+  slate: 'bg-white text-slate-600 border border-slate-200/80',
+};
+
 const OrganizerDashboardPage = () => {
   const [period, setPeriod] = useState('month');
   const [selectedYear, setSelectedYear] = useState(() => String(new Date().getFullYear()));
@@ -63,8 +70,18 @@ const OrganizerDashboardPage = () => {
   const [overview, setOverview] = useState({ totalAttendees: 0, totalRevenue: 0, upcomingEvents: 0, totalEvents: 0 });
   const [revenueData, setRevenueData] = useState([]);
   const [recentEvents, setRecentEvents] = useState([]);
+  const [isRecentEventsModalOpen, setIsRecentEventsModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
+
+  useEffect(() => {
+    if (!isRecentEventsModalOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsRecentEventsModalOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isRecentEventsModalOpen]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -181,6 +198,8 @@ const OrganizerDashboardPage = () => {
           .sort((a, b) => new Date(b.createdAt || b.startDate) - new Date(a.createdAt || a.startDate))
           .slice(0, 5)
           .map(e => ({
+             id: e.id,
+             detailPath: `/organizer/events/${e.id}${e.slug ? `/${e.slug}` : ''}`,
              name: e.title,
              type: e.category || 'Sự kiện',
              date: e.startDate ? new Date(e.startDate).toLocaleDateString('vi-VN') : '--',
@@ -373,85 +392,169 @@ const OrganizerDashboardPage = () => {
               </AnimatePresence>
             </div>
           </div>
-
-          <div className="bg-white p-6 rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-slate-100/80">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-black font-headline text-slate-900 tracking-tight">Sự kiện gần đây</h3>
-              <Link to="/organizer/events" className="text-indigo-600 text-sm font-black hover:text-indigo-800 transition-colors bg-indigo-50 px-5 py-2 rounded-xl">Xem tất cả</Link>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="text-slate-400 text-[11px] font-black border-b border-slate-50 uppercase tracking-[0.2em]">
-                    <th className="pb-6 font-label">Tên sự kiện</th>
-                    <th className="pb-6 font-label">Ngày tổ chức</th>
-                    <th className="pb-6 font-label">Trạng thái</th>
-                    <th className="pb-6 font-label text-right">Thu nhập</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {recentEvents.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="py-12 text-center text-slate-400 text-sm font-medium">
-                        Chưa có sự kiện nào gần đây.
-                      </td>
-                    </tr>
-                  ) : (
-                    recentEvents.map((event, i) => (
-                      <tr key={i} className="hover:bg-slate-50/50 transition-all duration-300 group">
-                        <td className="py-6">
-                          <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-2xl overflow-hidden bg-slate-100 border border-slate-100 shadow-sm transition-transform group-hover:scale-105 duration-500">
-                              <img alt={event.name} className="w-full h-full object-cover" src={event.img} />
-                            </div>
-                            <div>
-                              <p className="text-sm font-black text-slate-900 tracking-tight">{event.name}</p>
-                              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">{event.type}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-6 text-xs text-slate-500 font-bold">{event.date}</td>
-                        <td className="py-6">
-                          <span className={`px-4 py-1.5 bg-${event.statusColor}-50 text-${event.statusColor}-600 text-[9px] font-black rounded-full uppercase tracking-widest shadow-sm`}>{event.status}</span>
-                        </td>
-                        <td className="py-6 text-sm font-black text-slate-900 text-right tabular-nums">{event.income}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </div>
 
-        <div className="space-y-10">
+        <div className="space-y-6">
           <div className="bg-white p-6 rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-slate-100/80 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-20 h-20 bg-indigo-50/50 rounded-full -mr-10 -mt-10"></div>
-            <h3 className="text-lg font-black font-headline text-slate-900 mb-5 relative z-10 tracking-tight">Thao tác nhanh</h3>
-            <div className="space-y-3 relative z-10">
-              {[
-                { icon: 'confirmation_number', label: 'Quản lý vé & Sự kiện', color: 'indigo', link: '/organizer/events' },
-                { icon: 'person_add', label: 'Danh sách khách mời', color: 'purple', link: '/organizer/attendees' },
-                { icon: 'timeline', label: 'Lịch trình sự kiện', color: 'blue', link: '/organizer/schedule/timeline' },
-              ].map((action, i) => (
-                <Link
-                  key={i}
-                  to={action.link}
-                  className="w-full flex items-center justify-between p-3.5 bg-slate-50/50 hover:bg-white hover:shadow-xl hover:shadow-slate-200/50 border border-transparent hover:border-slate-100 rounded-[1.5rem] transition-all duration-500 group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className={`p-2 bg-${action.color}-50 rounded-xl group-hover:bg-${action.color}-100 transition-colors duration-300`}>
-                      <span className={`material-symbols-outlined text-${action.color}-600 text-base`}>{action.icon}</span>
+            <div className="flex items-center justify-between gap-3 mb-4 relative z-10">
+              <div>
+                <h3 className="text-lg font-black font-headline text-slate-900 tracking-tight">Sự kiện gần đây</h3>
+                <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
+                  {loading ? 'Đang tải...' : `${Math.min(recentEvents.length, 4)} sự kiện mới nhất`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRecentEventsModalOpen(true)}
+                className="inline-flex items-center gap-1.5 text-indigo-600 text-xs font-black hover:text-indigo-800 transition-colors bg-indigo-50 hover:bg-indigo-100 px-4 py-2 rounded-xl cursor-pointer shrink-0"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                Xem
+              </button>
+            </div>
+
+            <div className="space-y-2.5 relative z-10">
+              {recentEvents.length === 0 ? (
+                <div className="py-6 text-center text-slate-400 text-xs font-medium bg-slate-50/50 rounded-2xl">
+                  Chưa có sự kiện nào gần đây.
+                </div>
+              ) : (
+                recentEvents.slice(0, 4).map((event, i) => (
+                  <Link
+                    key={event.id || i}
+                    to={event.detailPath}
+                    className="w-full h-[84px] text-left flex items-stretch bg-slate-100/80 hover:bg-indigo-50/60 hover:shadow-md hover:shadow-indigo-100/50 border border-slate-200/80 hover:border-indigo-200 rounded-2xl overflow-hidden transition-all duration-300 group cursor-pointer"
+                  >
+                    <div className="w-24 shrink-0 bg-slate-200 overflow-hidden">
+                      <img
+                        alt={event.name}
+                        className="w-full h-full object-cover rounded-none"
+                        src={event.img}
+                      />
                     </div>
-                    <span className="text-xs font-black text-slate-800 tracking-tight">{action.label}</span>
-                  </div>
-                  <span className="material-symbols-outlined text-slate-300 text-base group-hover:translate-x-1 transition-transform duration-300">chevron_right</span>
-                </Link>
-              ))}
+                    <div className="flex-1 min-w-0 flex items-center justify-between gap-3 px-3 py-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-black text-slate-900 leading-snug break-words group-hover:text-indigo-600 transition-colors">
+                          {event.name}
+                        </p>
+                        <p className="text-[10px] text-slate-500 font-bold mt-0.5">{event.date}</p>
+                      </div>
+                      <span className={`px-2.5 py-1 ${STATUS_BADGE_CLASSES[event.statusColor] || STATUS_BADGE_CLASSES.slate} text-[9px] font-black rounded-full uppercase tracking-wider shrink-0`}>
+                        {event.status}
+                      </span>
+                    </div>
+                  </Link>
+                ))
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      {/* Modal Danh sách sự kiện gần đây */}
+      <AnimatePresence>
+        {isRecentEventsModalOpen && (
+          <Motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsRecentEventsModalOpen(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+          >
+            <Motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-4xl max-h-[85vh] flex flex-col bg-white rounded-[2rem] shadow-2xl border border-slate-100 overflow-hidden"
+            >
+              <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
+                <div>
+                  <h3 className="text-xl font-black font-headline text-slate-900 tracking-tight">Sự kiện gần đây</h3>
+                  <p className="text-xs text-slate-400 font-semibold mt-0.5">Danh sách các sự kiện mới nhất của bạn</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Link
+                    to="/organizer/events"
+                    onClick={() => setIsRecentEventsModalOpen(false)}
+                    className="text-indigo-600 text-xs font-black hover:text-indigo-800 transition-colors bg-indigo-50 hover:bg-indigo-100 px-4 py-2 rounded-xl"
+                  >
+                    Xem tất cả
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setIsRecentEventsModalOpen(false)}
+                    aria-label="Đóng"
+                    className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-6 overflow-y-auto">
+                {recentEvents.length === 0 ? (
+                  <div className="py-12 text-center text-slate-400 text-sm font-medium bg-slate-50 rounded-2xl">
+                    Chưa có sự kiện nào gần đây.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="hidden sm:flex items-center text-slate-400 text-[11px] font-black uppercase tracking-[0.15em] pb-1">
+                      <div className="w-32 shrink-0" />
+                      <div className="flex-1 grid grid-cols-12 gap-3 px-4">
+                        <span className="col-span-5">Tên sự kiện</span>
+                        <span className="col-span-2">Ngày tổ chức</span>
+                        <span className="col-span-3">Trạng thái</span>
+                        <span className="col-span-2 text-right">Thu nhập</span>
+                      </div>
+                    </div>
+
+                    {recentEvents.map((event, i) => (
+                      <Link
+                        key={event.id || i}
+                        to={event.detailPath}
+                        onClick={() => setIsRecentEventsModalOpen(false)}
+                        className="w-full min-h-[84px] flex items-stretch bg-slate-100/80 hover:bg-indigo-50/60 border border-slate-200/80 hover:border-indigo-200 rounded-2xl overflow-hidden transition-all duration-200 group cursor-pointer"
+                      >
+                        <div className="w-24 sm:w-32 shrink-0 bg-slate-200 overflow-hidden">
+                          <img
+                            alt={event.name}
+                            className="w-full h-full object-cover rounded-none"
+                            src={event.img}
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 px-4 py-3">
+                          <div className="sm:col-span-5 min-w-0">
+                            <p className="text-sm font-black text-slate-900 leading-snug break-words group-hover:text-indigo-600 transition-colors">
+                              {event.name}
+                            </p>
+                            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-0.5">
+                              {event.type}
+                            </p>
+                          </div>
+                          <div className="sm:col-span-2 text-xs text-slate-600 font-bold whitespace-nowrap">
+                            {event.date}
+                          </div>
+                          <div className="sm:col-span-3 whitespace-nowrap">
+                            <span className={`px-3 py-1 ${STATUS_BADGE_CLASSES[event.statusColor] || STATUS_BADGE_CLASSES.slate} text-[9px] font-black rounded-full uppercase tracking-wider`}>
+                              {event.status}
+                            </span>
+                          </div>
+                          <div className="sm:col-span-2 text-sm font-black text-slate-900 sm:text-right tabular-nums whitespace-nowrap">
+                            {event.income}
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Motion.div>
+          </Motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
