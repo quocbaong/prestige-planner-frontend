@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authService, clearSession } from '@/services/core/authService';
 import { userService } from '@/services/core/userService';
 import { refreshAccessToken, setAccessToken } from '@/lib/axios';
@@ -38,6 +38,13 @@ const profileFromAccessToken = (token) => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState(null);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const retrySession = useCallback(() => {
+    setLoading(true);
+    setSessionError(null);
+    setRestoreAttempt((attempt) => attempt + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,7 +61,7 @@ export const AuthProvider = ({ children }) => {
       } catch {
         // Corrupt cache. Worth removing, but not worth signing anyone out over: the refresh below is
         // the only thing that knows whether the session is real.
-        localStorage.removeItem('user');
+        try { localStorage.removeItem('user'); } catch { /* Storage may be blocked. */ }
       }
 
       // The access token only ever lives in memory now, so a reload has to mint a fresh one from the
@@ -71,21 +78,23 @@ export const AuthProvider = ({ children }) => {
 
         const profile = sanitizeUser(cached || profileFromAccessToken(response.data.accessToken));
         if (!profile) {
-          setUser(null);
-          return;
+          throw new Error('Không thể đọc thông tin phiên đăng nhập.');
         }
         // Written on every boot rather than only when sanitizing changed something: this is also what
         // puts the cache back after a browser, a cleaner or a person removed it.
-        localStorage.setItem('user', JSON.stringify(profile));
+        try { localStorage.setItem('user', JSON.stringify(profile)); } catch { /* Display cache is optional. */ }
+        setSessionError(null);
         setUser(profile);
       } catch (e) {
-        // Only a definitive 401 says the cookie is unusable, and then the cached profile goes with it:
-        // keeping it would render a signed-in shell that every single request 401s out of. A request
-        // that never reached Auth -- a gateway still starting, a timeout -- says nothing about the
-        // cookie, and dropping the profile on one of those turns a healthy session into a forced
-        // login. The state still ends signed out either way; only what survives on disk differs.
-        if (e.apiError?.status === 401) clearSession();
-        if (!cancelled) setUser(null);
+        if (cancelled) return;
+        // A temporary failure leaves authentication unresolved; never authorize using cached data.
+        if ((e.apiError?.status ?? e.response?.status) === 401) {
+          clearSession();
+          setSessionError(null);
+          setUser(null);
+        } else {
+          setSessionError('Chưa thể khôi phục phiên đăng nhập. Vui lòng kiểm tra kết nối và thử lại.');
+        }
       }
     };
 
@@ -94,7 +103,13 @@ export const AuthProvider = ({ children }) => {
     });
 
     return () => { cancelled = true; };
-  }, []);
+  }, [restoreAttempt]);
+
+  useEffect(() => {
+    if (!sessionError || loading) return undefined;
+    window.addEventListener('online', retrySession);
+    return () => window.removeEventListener('online', retrySession);
+  }, [sessionError, loading, retrySession]);
 
   const login = async (email, password, rememberMe = false) => {
     try {
@@ -107,6 +122,7 @@ export const AuthProvider = ({ children }) => {
       setAccessToken(accessToken);
       localStorage.setItem('user', JSON.stringify(cleanedUser));
 
+      setSessionError(null);
       setUser(cleanedUser);
       return cleanedUser;
     } catch (error) {
@@ -130,6 +146,7 @@ export const AuthProvider = ({ children }) => {
       setAccessToken(accessToken);
       localStorage.setItem('user', JSON.stringify(cleanedUser));
 
+      setSessionError(null);
       setUser(cleanedUser);
       return cleanedUser;
     } catch (error) {
@@ -152,6 +169,7 @@ export const AuthProvider = ({ children }) => {
       console.error('Logout error:', error);
     } finally {
       clearSession();
+      setSessionError(null);
       setUser(null);
     }
   };
@@ -167,7 +185,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, loginWithGoogle, register, logout, loading, updateUser }}>
+    <AuthContext.Provider value={{ user, login, loginWithGoogle, register, logout, loading, sessionError, retrySession, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

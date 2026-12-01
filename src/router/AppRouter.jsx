@@ -97,12 +97,23 @@ const NotificationPage = lazyPage(() => import('@/pages/shared/NotificationPage'
 const SupportPage = lazyPage(() => import('@/pages/shared/SupportPage'));
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionError, retrySession } = useAuth();
 
   if (loading) {
     return (
       <div className="h-screen w-full flex items-center justify-center">
         <div className="w-12 h-12 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  if (sessionError) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <p role="alert" className="text-slate-700">{sessionError}</p>
+        <button type="button" onClick={retrySession} className="rounded-xl bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-700">
+          Thử lại
+        </button>
       </div>
     );
   }
