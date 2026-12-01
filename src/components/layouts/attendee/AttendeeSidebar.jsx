@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, createElement } from 'react';
+import React, { createElement } from 'react';
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -13,7 +13,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '@/stores/useAuth';
-import { chatService } from '@/services/core/chatService';
+import { useChatUnreadCount } from '@/hooks/useChatUnreadCount';
 
 const SidebarItem = ({ icon, label, active = false, isCollapsed = false, badgeCount = 0, onClick }) => (
   <div className="relative group/attendeeitem">
@@ -72,26 +72,7 @@ const AttendeeSidebar = ({ isCollapsed = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const [chatUnreadCount, setChatUnreadCount] = useState(0);
-
-  const fetchChatUnread = useCallback(async () => {
-    if (!user?.id) return;
-    try {
-      const count = await chatService.getUnreadCount();
-      setChatUnreadCount(count);
-    } catch {
-      // Ignore if chat-service is temporarily unreachable
-    }
-  }, [user?.id]);
-
-  useEffect(() => {
-    const initialTimer = setTimeout(fetchChatUnread, 0);
-    window.addEventListener('chat:unread-updated', fetchChatUnread);
-    return () => {
-      clearTimeout(initialTimer);
-      window.removeEventListener('chat:unread-updated', fetchChatUnread);
-    };
-  }, [fetchChatUnread]);
+  const chatUnreadCount = useChatUnreadCount(user?.id);
 
   const menuItems = [
     { icon: LayoutDashboard, label: 'Tổng quan', path: '/attendee/dashboard' },

@@ -29,7 +29,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '@/stores/useAuth';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { notificationService } from '@/services/core/notificationService';
-import { chatService } from '@/services/core/chatService';
+import { useChatUnreadCount } from '@/hooks/useChatUnreadCount';
 import { chatSocket } from '@/services/core/chatSocket';
 
 const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
@@ -39,10 +39,10 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout, updateUser } = useAuth();
+  const chatUnreadCount = useChatUnreadCount(user?.id);
 
   const fetchNotifications = async () => {
     try {
@@ -53,34 +53,20 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     }
   };
 
-  const fetchChatUnreadCount = async () => {
-    try {
-      const count = await chatService.getUnreadCount();
-      setChatUnreadCount(count);
-    } catch {
-      // Ignore if chat service is unreachable
-    }
-  };
-
   useEffect(() => {
     const initialLoad = setTimeout(() => {
       fetchNotifications();
-      fetchChatUnreadCount();
     }, 0);
     const handleNotificationState = () => fetchNotifications();
     window.addEventListener('notification_state_changed', handleNotificationState);
     window.addEventListener('storage', handleNotificationState);
-    const handleChatUnreadUpdated = () => fetchChatUnreadCount();
-    window.addEventListener('chat:unread-updated', handleChatUnreadUpdated);
     const interval = setInterval(() => {
       fetchNotifications();
-      fetchChatUnreadCount();
     }, 30000);
     return () => {
       clearTimeout(initialLoad);
       window.removeEventListener('notification_state_changed', handleNotificationState);
       window.removeEventListener('storage', handleNotificationState);
-      window.removeEventListener('chat:unread-updated', handleChatUnreadUpdated);
       clearInterval(interval);
     };
   }, []);
@@ -236,7 +222,7 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               <NotificationDropdown
                 isOpen={isNotifOpen}
                 onClose={() => setIsNotifOpen(false)}
-                onNotificationStateChanged={fetchNotifications}
+
               />
             </div>
           </div>

@@ -119,7 +119,7 @@ const Header = ({ onToggleSidebar, isSidebarOpen = true }) => {
               )}
             </button>
 
-            <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} onNotificationStateChanged={fetchNotifications} />
+            <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
 
 
           </div>

@@ -15,6 +15,7 @@ import {
 } from '@/services/organizer/checklistState';
 import toast from 'react-hot-toast';
 import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
+import { vnWallTimeToIso, vnWallTimeToMs, toVnWallTime, vnParts } from '@/lib/vnTime';
 import OrganizerSchedulePage from './OrganizerSchedulePage';
 
 const AVAILABLE_ICONS = [
@@ -34,6 +35,7 @@ const OrganizerTimelinePage = () => {
   const [schedules, setSchedules] = useState([]);
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [loadingSchedules, setLoadingSchedules] = useState(false);
+  const [schedulesError, setSchedulesError] = useState('');
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -42,12 +44,14 @@ const OrganizerTimelinePage = () => {
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    startTime: '08:00',
-    endTime: '09:00',
+    startTime: '',
+    endTime: '',
     speaker: '',
     location: '',
     icon: 'inventory_2'
   });
+  const scheduleIdempotencyKeyRef = useRef(null);
+  const schedulesRequestIdRef = useRef(0);
 
   // Checklist state (loaded from backend per selectedEventId)
   const [checklistItems, setChecklistItems] = useState([]);
@@ -112,32 +116,51 @@ const OrganizerTimelinePage = () => {
     fetchEvents();
   }, []);
 
-  // Fetch schedules whenever selectedEventId changes
-  useEffect(() => {
-    if (!selectedEventId) {
+  const fetchSchedules = useCallback(async (eventId, { afterSave = false } = {}) => {
+    if (selectedEventIdRef.current !== eventId) return;
+    if (!eventId) {
+      schedulesRequestIdRef.current += 1;
       setSchedules([]);
+      setSchedulesError('');
+      setLoadingSchedules(false);
       return;
     }
 
-    const fetchSchedules = async () => {
-      try {
-        setLoadingSchedules(true);
-        const res = await scheduleService.getSchedules(selectedEventId);
-        if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
-          setSchedules(res.data);
-        } else {
-          setSchedules([]);
-        }
-      } catch (err) {
-        // If endpoint returns 404 or empty, fallback gracefully
-        setSchedules([]);
-      } finally {
+    const requestId = ++schedulesRequestIdRef.current;
+    const isCurrentRequest = () =>
+      schedulesRequestIdRef.current === requestId && selectedEventIdRef.current === eventId;
+    setLoadingSchedules(true);
+    setSchedulesError('');
+    try {
+      const res = await scheduleService.getSchedules(eventId);
+      if (!isCurrentRequest()) return;
+      const data = Array.isArray(res?.data) ? res.data : [];
+      setSchedules(data);
+    } catch (err) {
+      if (!isCurrentRequest()) return;
+      console.error('Lỗi khi tải lịch trình:', err);
+      setSchedules([]);
+      if (afterSave) {
+        const message = 'Đã lưu mốc lịch trình nhưng không tải lại được danh sách. Vui lòng thử lại.';
+        toast.error(message);
+        setSchedulesError(message);
+      } else {
+        setSchedulesError(
+          err?.userMessage || err?.response?.data?.message || 'Vui lòng kiểm tra kết nối và thử lại.'
+        );
+      }
+    } finally {
+      if (isCurrentRequest()) {
         setLoadingSchedules(false);
       }
-    };
+    }
+  }, []);
 
-    fetchSchedules();
-  }, [selectedEventId]);
+  // Fetch schedules whenever selectedEventId changes
+  useEffect(() => {
+    fetchSchedules(selectedEventId);
+    return () => { schedulesRequestIdRef.current += 1; };
+  }, [selectedEventId, fetchSchedules]);
 
   const fetchChecklist = useCallback(async (eventId) => {
     if (!eventId) {
@@ -177,30 +200,26 @@ const OrganizerTimelinePage = () => {
 
   // Find currently active event
   const activeEvent = useMemo(() => {
-    return events.find(e => String(e.id) === String(selectedEventId)) || events[0] || {
-      id: null,
-      title: 'Chưa có sự kiện',
-      venue: 'Địa điểm chưa cập nhật',
-      city: '',
-      startDate: '',
-      endDate: '',
-      currentAttendees: 0,
-      maxAttendees: 500,
-      status: 'DRAFT'
-    };
+    return events.find(e => String(e.id) === String(selectedEventId)) || events[0] || null;
   }, [events, selectedEventId]);
 
-  // Real schedules from backend (no mock/sample fallback)
-  const isRealData = schedules.length > 0;
-  const displaySchedules = schedules;
-
-  // Attendees & check-in metrics
-  const currentCount = activeEvent.currentAttendees || 0;
-  const maxCount = activeEvent.maxAttendees || 200;
-  const checkInPercent = maxCount > 0 ? Math.min(100, Math.round((currentCount / maxCount) * 100)) : 0;
+  // Attendees & check-in metrics (only compute % when real counts exist)
+  const rawCurrent = activeEvent?.currentAttendees;
+  const rawMax = activeEvent?.maxAttendees;
+  const parsedCurrent = rawCurrent !== null && rawCurrent !== undefined && rawCurrent !== '' ? Number(rawCurrent) : NaN;
+  const parsedMax = rawMax !== null && rawMax !== undefined && rawMax !== '' ? Number(rawMax) : NaN;
+  const hasCurrentCount = Number.isFinite(parsedCurrent) && parsedCurrent >= 0;
+  const hasMaxCount = Number.isFinite(parsedMax) && parsedMax > 0;
+  const currentCount = hasCurrentCount ? parsedCurrent : null;
+  const maxCount = hasMaxCount ? parsedMax : null;
+  const checkInPercent =
+    hasCurrentCount && hasMaxCount
+      ? Math.min(100, Math.round((currentCount / maxCount) * 100))
+      : null;
+  const hasCheckInPercent = checkInPercent !== null;
 
   // Format date helper
-  const formattedEventDate = activeEvent.startDate
+  const formattedEventDate = activeEvent?.startDate
     ? new Date(activeEvent.startDate).toLocaleDateString('vi-VN', {
         weekday: 'long',
         year: 'numeric',
@@ -209,14 +228,14 @@ const OrganizerTimelinePage = () => {
       })
     : 'Chưa xác định ngày';
 
-  // Format time range helper
+  // Format time range helper (Vietnam wall-clock HH:mm)
   const formatTimeRange = (item) => {
     if (!item.startTime && !item.endTime) return 'Chưa định giờ';
     const formatTime = (t) => {
       if (!t) return '';
       if (typeof t === 'string' && t.includes(':') && !t.includes('T') && !t.includes('-')) return t;
-      const d = new Date(t);
-      return isNaN(d.getTime()) ? t : d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      const p = vnParts(t);
+      return p ? `${p.hour}:${p.minute}` : t;
     };
     const start = formatTime(item.startTime);
     const end = formatTime(item.endTime);
@@ -225,7 +244,7 @@ const OrganizerTimelinePage = () => {
   };
 
   // Determine stage status
-  const getStageStatus = (item, idx) => {
+  const getStageStatus = (item) => {
     if (item.status) return item.status;
     const now = new Date();
     const start = item.startTime ? new Date(item.startTime) : null;
@@ -233,7 +252,6 @@ const OrganizerTimelinePage = () => {
 
     if (end && !isNaN(end.getTime()) && end < now) return 'COMPLETED';
     if (start && end && !isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= now && now <= end) return 'IN_PROGRESS';
-    if (idx === 0) return 'IN_PROGRESS';
     return 'UPCOMING';
   };
 
@@ -262,29 +280,41 @@ const OrganizerTimelinePage = () => {
   // Open modal for create or edit
   const handleOpenModal = (item = null) => {
     if (item) {
+      scheduleIdempotencyKeyRef.current = null;
       setEditingItem(item);
       setFormData({
         title: item.title || '',
         description: item.description || '',
-        startTime: item.startTime || '08:00',
-        endTime: item.endTime || '09:00',
+        startTime: toVnWallTime(item.startTime),
+        endTime: toVnWallTime(item.endTime),
         speaker: item.speaker || '',
         location: item.location || '',
         icon: item.icon || 'inventory_2'
       });
     } else {
+      scheduleIdempotencyKeyRef.current =
+        globalThis.crypto?.randomUUID?.() ?? createIdempotencyKey();
+      const defaultStart = activeEvent?.startDate ? toVnWallTime(activeEvent.startDate) : '';
+      const defaultStartMs = defaultStart ? vnWallTimeToMs(defaultStart) : null;
+      const defaultEnd =
+        defaultStartMs !== null ? toVnWallTime(defaultStartMs + 60 * 60 * 1000) : '';
       setEditingItem(null);
       setFormData({
         title: '',
         description: '',
-        startTime: '08:00',
-        endTime: '09:00',
+        startTime: defaultStart,
+        endTime: defaultEnd,
         speaker: '',
-        location: activeEvent.venue || '',
+        location: activeEvent?.venue || '',
         icon: 'inventory_2'
       });
     }
     setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    scheduleIdempotencyKeyRef.current = null;
+    setIsModalOpen(false);
   };
 
   // Submit Schedule Form
@@ -294,33 +324,65 @@ const OrganizerTimelinePage = () => {
       toast.error('Vui lòng nhập tiêu đề mốc lịch trình');
       return;
     }
-    if (!activeEvent.id) {
+    if (!activeEvent?.id) {
       toast.error('Vui lòng chọn sự kiện trước khi thêm lịch trình');
       return;
     }
 
+    const startIso = vnWallTimeToIso(formData.startTime);
+    const endIso = vnWallTimeToIso(formData.endTime);
+    if (!startIso || !endIso) {
+      toast.error('Vui lòng chọn đầy đủ thời gian bắt đầu và kết thúc');
+      return;
+    }
+
+    const startMs = vnWallTimeToMs(formData.startTime);
+    const endMs = vnWallTimeToMs(formData.endTime);
+    if (startMs === null || endMs === null || endMs <= startMs) {
+      toast.error('Thời gian kết thúc phải sau thời gian bắt đầu');
+      return;
+    }
+
+    const payload = {
+      title: formData.title.trim(),
+      description: formData.description.trim(),
+      speaker: formData.speaker.trim(),
+      location: formData.location.trim(),
+      icon: formData.icon || 'inventory_2',
+      startTime: startIso,
+      endTime: endIso,
+      sortOrder: editingItem ? (editingItem.sortOrder ?? 0) : schedules.length,
+    };
+
     setIsSubmitting(true);
+    let saved = false;
     try {
       if (editingItem && editingItem.id) {
-        await scheduleService.updateSchedule(activeEvent.id, editingItem.id, formData);
+        await scheduleService.updateSchedule(activeEvent.id, editingItem.id, payload);
         toast.success('Cập nhật mốc lịch trình thành công!');
       } else {
-        await scheduleService.createSchedule(activeEvent.id, formData);
+        if (!scheduleIdempotencyKeyRef.current) {
+          scheduleIdempotencyKeyRef.current =
+            globalThis.crypto?.randomUUID?.() ?? createIdempotencyKey();
+        }
+        await scheduleService.createSchedule(
+          activeEvent.id,
+          payload,
+          scheduleIdempotencyKeyRef.current
+        );
+        scheduleIdempotencyKeyRef.current = null;
         toast.success('Thêm mốc lịch trình thành công!');
       }
-
-      // Re-fetch real schedules from backend
-      const res = await scheduleService.getSchedules(activeEvent.id);
-      if (res?.data && Array.isArray(res.data)) {
-        setSchedules(res.data);
-      }
+      saved = true;
       setIsModalOpen(false);
     } catch (err) {
       console.error("Lỗi khi lưu lịch trình:", err);
-      toast.error(err?.response?.data?.message || 'Không thể lưu mốc lịch trình. Vui lòng thử lại.');
+      toast.error(err?.userMessage || err?.response?.data?.message || 'Không thể lưu mốc lịch trình. Vui lòng thử lại.');
     } finally {
       setIsSubmitting(false);
     }
+
+    if (saved) await fetchSchedules(activeEvent.id, { afterSave: true });
   };
 
   const [deleteScheduleId, setDeleteScheduleId] = useState(null);
@@ -332,7 +394,7 @@ const OrganizerTimelinePage = () => {
 
   const confirmDeleteSchedule = async () => {
     const id = deleteScheduleId;
-    if (!id) return;
+    if (!id || !activeEvent?.id) return;
     try {
       await scheduleService.deleteSchedule(activeEvent.id, id);
       setSchedules(prev => prev.filter(item => item.id !== id));
@@ -555,21 +617,21 @@ const OrganizerTimelinePage = () => {
         <div className="min-w-0 max-w-3xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold mb-3 border border-indigo-100/60">
             <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
-            Sự kiện {getEventStatusText(activeEvent)}
+            {activeEvent ? `Sự kiện ${getEventStatusText(activeEvent)}` : 'Chưa có sự kiện'}
           </div>
 
           <h2
             className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 font-headline tracking-tight mb-3 break-all break-words line-clamp-2"
-            title={activeEvent.title}
+            title={activeEvent?.title || 'Chưa có sự kiện'}
           >
-            {activeEvent.title}
+            {activeEvent?.title || 'Chưa có sự kiện'}
           </h2>
 
           <p className="text-slate-500 font-medium text-xs sm:text-sm flex flex-wrap items-center gap-2">
             <span>Hành trình trải nghiệm từ chuẩn bị đến bế mạc</span>
             <span>•</span>
             <span className="font-bold text-slate-700">{formattedEventDate}</span>
-            {activeEvent.venue && (
+            {activeEvent?.venue && (
               <>
                 <span>•</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
@@ -592,56 +654,51 @@ const OrganizerTimelinePage = () => {
         </div>
       </div>
 
-      {/* Informative alert if displaying default template */}
-      {!isRealData && activeEvent.id && (
-        <div className="mb-8 p-4 rounded-2xl bg-amber-50/70 border border-amber-200/60 flex items-start sm:items-center justify-between gap-4 text-amber-800 text-xs sm:text-sm">
-          <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-amber-600 text-[20px] shrink-0">lightbulb</span>
-            <span>
-              Sự kiện này đang áp dụng khung lịch trình chuẩn mẫu. Bạn có thể nhấn <strong>"Thêm mốc lịch trình"</strong> để tùy chỉnh chi tiết các giai đoạn.
-            </span>
-          </div>
-          <button
-            onClick={() => handleOpenModal()}
-            className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 transition-colors shadow-xs"
-          >
-            Tạo mốc ngay
-          </button>
-        </div>
-      )}
-
       {/* ======================================================== */}
       {/* TIMELINE CONTENT & RIGHT SIDEBAR */}
       {/* ======================================================== */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 lg:gap-10">
 
         {/* Main Timeline Column */}
-        <div className="xl:col-span-2 relative pl-2 lg:pl-0">
+        <div className="xl:col-span-2 pl-2 lg:pl-0">
+          {loadingSchedules ? (
+            <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
+              <div className="w-10 h-10 border-4 border-indigo-200 border-t-primary rounded-full animate-spin mx-auto mb-3" />
+              <p className="text-sm font-bold text-slate-500">Đang tải lịch trình sự kiện...</p>
+            </div>
+          ) : schedulesError ? (
+            <div className="p-12 text-center bg-red-50/70 rounded-3xl border border-red-200 shadow-xs">
+              <span className="material-symbols-outlined text-red-500 text-5xl mb-3">error_outline</span>
+              <h4 className="text-base font-bold text-red-700 mb-1">Không tải được lịch trình</h4>
+              <p className="text-xs text-red-600 mb-4">{schedulesError}</p>
+              <button
+                type="button"
+                onClick={() => fetchSchedules(selectedEventId)}
+                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all cursor-pointer"
+              >
+                Thử lại
+              </button>
+            </div>
+          ) : schedules.length === 0 ? (
+            <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
+              <span className="material-symbols-outlined text-slate-300 text-5xl mb-3">event_busy</span>
+              <h4 className="text-base font-bold text-slate-700 mb-1">Chưa có mốc lịch trình nào</h4>
+              <p className="text-xs text-slate-500 mb-4">Hãy thêm các giai đoạn hoạt động cho sự kiện này.</p>
+              <button
+                onClick={() => handleOpenModal()}
+                className="px-5 py-2.5 bg-primary text-white font-bold text-xs rounded-xl shadow-sm hover:bg-primary/90 transition-all"
+              >
+                Thêm mốc đầu tiên
+              </button>
+            </div>
+          ) : (
+            <div className="relative">
+              {/* Continuous Vertical Line */}
+              <div className="absolute left-6 sm:left-8 top-6 bottom-6 w-0.5 bg-indigo-100 z-0"></div>
 
-          {/* Continuous Vertical Line */}
-          <div className="absolute left-6 lg:left-8 top-6 bottom-6 w-0.5 bg-indigo-100 z-0"></div>
-
-          <div className="space-y-6 sm:space-y-8 relative z-10">
-            {loadingSchedules ? (
-              <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
-                <div className="w-10 h-10 border-4 border-indigo-200 border-t-primary rounded-full animate-spin mx-auto mb-3" />
-                <p className="text-sm font-bold text-slate-500">Đang tải lịch trình sự kiện...</p>
-              </div>
-            ) : displaySchedules.length === 0 ? (
-              <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
-                <span className="material-symbols-outlined text-slate-300 text-5xl mb-3">event_busy</span>
-                <h4 className="text-base font-bold text-slate-700 mb-1">Chưa có mốc lịch trình nào</h4>
-                <p className="text-xs text-slate-500 mb-4">Hãy thêm các giai đoạn hoạt động cho sự kiện này.</p>
-                <button
-                  onClick={() => handleOpenModal()}
-                  className="px-5 py-2.5 bg-primary text-white font-bold text-xs rounded-xl shadow-sm hover:bg-primary/90 transition-all"
-                >
-                  + Thêm mốc đầu tiên
-                </button>
-              </div>
-            ) : (
-              displaySchedules.map((item, idx) => {
-                const stageStatus = getStageStatus(item, idx);
+              <div className="space-y-6 sm:space-y-8 relative z-10">
+                {schedules.map((item, idx) => {
+                const stageStatus = getStageStatus(item);
                 const isCompleted = stageStatus === 'COMPLETED';
                 const isInProgress = stageStatus === 'IN_PROGRESS';
 
@@ -771,20 +828,24 @@ const OrganizerTimelinePage = () => {
                       )}
 
                       {/* Progress bar for check-in stage */}
-                      {item.title.toLowerCase().includes('check-in') && (
+                      {item.title.toLowerCase().includes('check-in') && (hasCheckInPercent || hasCurrentCount) && (
                         <div className="mb-4 relative z-10 bg-slate-50/60 p-3.5 rounded-2xl border border-slate-100">
-                          <div className="flex justify-between items-end mb-2">
+                          <div className={`flex justify-between items-end ${hasCheckInPercent ? 'mb-2' : ''}`}>
                             <span className="text-xs font-bold text-slate-500">Tiến độ check-in khách mời</span>
                             <span className="text-xs font-black text-slate-900">
-                              {currentCount} / {maxCount} khách ({checkInPercent}%)
+                              {hasCheckInPercent
+                                ? `${currentCount} / ${maxCount} khách (${checkInPercent}%)`
+                                : `${currentCount} khách`}
                             </span>
                           </div>
-                          <div className="w-full h-2.5 bg-slate-200/60 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-indigo-600 rounded-full transition-all duration-1000"
-                              style={{ width: `${checkInPercent}%` }}
-                            />
-                          </div>
+                          {hasCheckInPercent && (
+                            <div className="w-full h-2.5 bg-slate-200/60 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-indigo-600 rounded-full transition-all duration-1000"
+                                style={{ width: `${checkInPercent}%` }}
+                              />
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -800,9 +861,10 @@ const OrganizerTimelinePage = () => {
                     </div>
                   </Motion.div>
                 );
-              })
-            )}
-          </div>
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ======================================================== */}
@@ -815,14 +877,14 @@ const OrganizerTimelinePage = () => {
             <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
             <h3 className="text-base sm:text-lg font-bold mb-6 relative z-10">Tổng quan thời gian</h3>
 
-            <div className="space-y-5 relative z-10 mb-6">
+            <div className="space-y-5 relative z-10">
               <div className="flex items-center gap-4">
                 <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md shrink-0">
                   <span className="material-symbols-outlined text-white text-[20px]">schedule</span>
                 </div>
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-widest text-indigo-100 mb-0.5">Tổng số giai đoạn</p>
-                  <p className="font-bold text-sm sm:text-base">{displaySchedules.length} mốc lịch trình</p>
+                  <p className="font-bold text-sm sm:text-base">{schedules.length} mốc lịch trình</p>
                 </div>
               </div>
 
@@ -832,17 +894,18 @@ const OrganizerTimelinePage = () => {
                 </div>
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-widest text-indigo-100 mb-0.5">Khách tham dự</p>
-                  <p className="font-bold text-sm sm:text-base">{currentCount} / {maxCount} ({checkInPercent}%)</p>
+                  <p className="font-bold text-sm sm:text-base">
+                    {hasCheckInPercent
+                      ? `${currentCount} / ${maxCount} (${checkInPercent}%)`
+                      : hasCurrentCount
+                      ? `${currentCount} khách`
+                      : hasMaxCount
+                      ? `Tối đa ${maxCount} khách`
+                      : 'Chưa có dữ liệu'}
+                  </p>
                 </div>
               </div>
             </div>
-
-            <button
-              onClick={() => handleOpenModal()}
-              className="w-full py-3 bg-white text-indigo-600 rounded-full font-bold text-xs sm:text-sm hover:bg-indigo-50 transition-colors shadow-sm"
-            >
-              + Quản lý mốc lịch trình
-            </button>
           </div>
 
           {/* Checklist Card */}
@@ -878,7 +941,7 @@ const OrganizerTimelinePage = () => {
                     disabled={addingChecklist || !newChecklistTitle.trim()}
                     className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shrink-0 transition-all disabled:opacity-50 cursor-pointer"
                   >
-                    {addingChecklist ? 'Đang lưu...' : '+ Thêm'}
+                    {addingChecklist ? 'Đang lưu...' : 'Thêm'}
                   </button>
                 </div>
 
@@ -983,13 +1046,13 @@ const OrganizerTimelinePage = () => {
             <div className="relative rounded-2xl overflow-hidden group bg-slate-100 shadow-inner">
               <iframe
                 title="Event Location"
-                src={`https://maps.google.com/maps?q=${encodeURIComponent(activeEvent.venue || activeEvent.city || 'Việt Nam')}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
+                src={`https://maps.google.com/maps?q=${encodeURIComponent(activeEvent?.venue || activeEvent?.city || 'Việt Nam')}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
                 className="w-full h-44 border-0 grayscale-[20%] contrast-125"
                 allowFullScreen=""
                 loading="lazy"
               />
               <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur-md text-[11px] font-bold px-3 py-1.5 rounded-xl text-slate-800 shadow-sm border border-slate-100 truncate">
-                {activeEvent.venue || activeEvent.city || 'Chưa cập nhật địa điểm'}
+                {activeEvent?.venue || activeEvent?.city || 'Chưa cập nhật địa điểm'}
               </div>
             </div>
           </div>
@@ -1017,13 +1080,13 @@ const OrganizerTimelinePage = () => {
                 <h3 className="text-lg font-black text-slate-900 font-headline">
                   {editingItem ? 'Chỉnh sửa mốc lịch trình' : 'Thêm mốc lịch trình mới'}
                 </h3>
-                <p className="text-xs text-slate-500 truncate max-w-xs" title={activeEvent.title}>
-                  Sự kiện: <strong>{activeEvent.title}</strong>
+                <p className="text-xs text-slate-500 truncate max-w-xs" title={activeEvent?.title || 'Chưa có sự kiện'}>
+                  Sự kiện: <strong>{activeEvent?.title || 'Chưa có sự kiện'}</strong>
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
+                onClick={handleCloseModal}
                 className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
               >
                 <span className="material-symbols-outlined text-[18px]">close</span>
@@ -1052,10 +1115,9 @@ const OrganizerTimelinePage = () => {
                     Giờ bắt đầu
                   </label>
                   <input
-                    type="text"
+                    type="datetime-local"
                     value={formData.startTime}
                     onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                    placeholder="08:00"
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                   />
                 </div>
@@ -1064,10 +1126,9 @@ const OrganizerTimelinePage = () => {
                     Giờ kết thúc
                   </label>
                   <input
-                    type="text"
+                    type="datetime-local"
                     value={formData.endTime}
                     onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
-                    placeholder="09:30"
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                   />
                 </div>
@@ -1139,7 +1200,7 @@ const OrganizerTimelinePage = () => {
               <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={handleCloseModal}
                   className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 transition-colors"
                 >
                   Hủy bỏ

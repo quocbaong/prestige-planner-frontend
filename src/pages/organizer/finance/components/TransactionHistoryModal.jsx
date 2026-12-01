@@ -9,8 +9,6 @@ import {
   ArrowUpRight,
   Receipt,
   RotateCcw,
-  CheckCircle2,
-  Clock,
   AlertCircle
 } from 'lucide-react';
 
@@ -61,10 +59,10 @@ const renderTypeBadge = (type) => {
 };
 
 const formatCurrency = (value) => {
-  if (value === undefined || value === null) return '0 đ';
+  if (value === undefined || value === null) return '0 VND';
   const num = Number(value) || 0;
   const sign = num > 0 ? '+' : num < 0 ? '-' : '';
-  return `${sign}${Math.abs(num).toLocaleString('vi-VN')} đ`;
+  return `${sign}${Math.abs(num).toLocaleString('vi-VN')} VND`;
 };
 
 const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError, onRetry }) => {
@@ -120,7 +118,7 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col font-sans">
+      <div className="relative w-full max-w-4xl h-[640px] max-h-[90vh] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col font-sans">
         {/* 1. Header */}
         <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
           <div className="flex items-center gap-3">
@@ -253,11 +251,7 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError
                     <td className="py-3.5 px-3 text-right whitespace-nowrap">
                       <div
                         className={`font-bold font-mono text-xs sm:text-sm ${
-                          trx.amount > 0
-                            ? 'text-emerald-600'
-                            : trx.amount < 0
-                            ? 'text-rose-600'
-                            : 'text-slate-700'
+                          trx.amount < 0 ? 'text-rose-600' : 'text-slate-900'
                         }`}
                       >
                         {formatCurrency(trx.amount)}
@@ -267,13 +261,8 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError
                     {/* Trạng thái */}
                     <td className="py-3.5 px-3 text-center whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-full border ${status.badge}`}
+                        className={`inline-flex items-center px-2.5 py-1 text-[11px] font-bold rounded-full border ${status.badge}`}
                       >
-                        {trx.paymentStatus === 'SUCCESS' ? (
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        ) : trx.paymentStatus === 'PENDING' ? (
-                          <Clock className="w-3 h-3 text-amber-600" />
-                        ) : null}
                         {status.label}
                       </span>
                     </td>
@@ -300,7 +289,7 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError
         <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between shrink-0">
           <div className="text-xs font-bold text-slate-500">
             Tổng cộng:{' '}
-            <span className="font-extrabold text-slate-900 bg-white px-2 py-0.5 rounded-md border border-slate-200">
+            <span className="font-extrabold text-slate-900">
               {filteredTransactions.length} giao dịch
             </span>
           </div>

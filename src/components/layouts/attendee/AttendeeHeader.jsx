@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { Search, Bell, MessageSquare, User as UserIcon, Settings, LogOut, Check, Menu, ChevronRight } from 'lucide-react';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { useAuth } from '@/stores/useAuth';
 import UserProfileModal from '../../modals/UserProfileModal';
 import { notificationService } from '@/services/core/notificationService';
-import { chatService } from '@/services/core/chatService';
+import { useChatUnreadCount } from '@/hooks/useChatUnreadCount';
 import { chatSocket } from '@/services/core/chatSocket';
 
 const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
@@ -13,33 +13,16 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [chatUnreadCount, setChatUnreadCount] = useState(0);
 
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-
-  const fetchChatUnread = useCallback(async () => {
-    if (!user?.id) return;
-    try {
-      const count = await chatService.getUnreadCount();
-      setChatUnreadCount(count);
-    } catch {
-      // Ignore if chat-service is temporarily unreachable
-    }
-  }, [user?.id]);
+  const chatUnreadCount = useChatUnreadCount(user?.id);
 
   useEffect(() => {
     if (!user?.id) return undefined;
-    const releaseSocket = chatSocket.acquire(user.id);
-    const initialTimer = setTimeout(fetchChatUnread, 0);
-    window.addEventListener('chat:unread-updated', fetchChatUnread);
-    return () => {
-      clearTimeout(initialTimer);
-      window.removeEventListener('chat:unread-updated', fetchChatUnread);
-      releaseSocket();
-    };
-  }, [user?.id, fetchChatUnread]);
+    return chatSocket.acquire(user.id);
+  }, [user?.id]);
 
   const fetchNotifications = async () => {
     try {
@@ -176,7 +159,7 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                   </span>
                 )}
               </button>
-              <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} onNotificationStateChanged={fetchNotifications} />
+              <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
             </div>
 
             {/* User Profile Capsule Trigger and Dropdown */}

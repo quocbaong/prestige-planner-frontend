@@ -26,6 +26,7 @@ import {
 import { settingsService } from '@/services/core/settingsService';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { useAuth } from '@/stores/useAuth';
+import { clearValidation, localizeValidation } from './formValidation';
 import {
   extractBannerDailyLimit,
   saveAiSettingWithKey,
@@ -390,7 +391,12 @@ const SettingsPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/50 pb-20 pt-2">
+    <div
+      className="min-h-screen bg-slate-50/50 pb-20 pt-2"
+      onInvalidCapture={localizeValidation}
+      onInputCapture={clearValidation}
+      onChangeCapture={clearValidation}
+    >
       {/* Toast Alert */}
       {toast && (
         <div className={`fixed top-6 right-10 z-[100] px-5 py-3 rounded-2xl shadow-xl border flex items-center gap-3 animate-fade-in ${

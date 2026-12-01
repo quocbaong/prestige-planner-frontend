@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer
 } from 'recharts';
@@ -8,9 +8,20 @@ import TransactionHistoryModal from './components/TransactionHistoryModal';
 import { eventService } from '@/services/events/eventService';
 import { financeService } from '@/services/organizer/financeService';
 
+const EVENT_STATUS_BADGE = {
+  'Hoàn thành': 'bg-emerald-100/80 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800',
+  'Đang mở bán': 'bg-indigo-100/80 text-indigo-700 border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-400 dark:border-indigo-800',
+  'Đang diễn ra': 'bg-sky-100/80 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-400 dark:border-sky-800',
+  'Sắp diễn ra': 'bg-amber-100/80 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
+  'Đã huỷ': 'bg-rose-100/80 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800',
+};
+
 const OrganizerEventFinancePage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const backTarget = location.state?.from || '/organizer/finance';
+  const backLabel = location.state?.backLabel || 'Quay lại';
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [event, setEvent] = useState({ name: 'Đang tải...', date: '---', status: '---', revenue: 0, ticketsSold: 0, maxTickets: 0 });
   const [ticketSales, setTicketSales] = useState([]);
@@ -73,10 +84,22 @@ const OrganizerEventFinancePage = () => {
           ? Number(orderMetrics.ticketQuantity)
           : (totalSold || ev.currentAttendees || 0);
 
+        const normalizedStatus = (ev.status || '').toUpperCase();
+        const statusLabel =
+          normalizedStatus === 'PUBLISHED' || normalizedStatus === 'ON_SALE'
+            ? 'Đang mở bán'
+            : normalizedStatus === 'ONGOING'
+            ? 'Đang diễn ra'
+            : normalizedStatus === 'DRAFT'
+            ? 'Sắp diễn ra'
+            : normalizedStatus === 'CANCELLED' || normalizedStatus === 'SUSPENDED'
+            ? 'Đã huỷ'
+            : 'Hoàn thành';
+
         setEvent({
           name: ev.title || 'Sự kiện không xác định',
           date: ev.startDate ? new Date(ev.startDate).toLocaleDateString('vi-VN') : '--/--/----',
-          status: ev.status === 'PUBLISHED' || ev.status === 'ON_SALE' ? 'Đang mở bán' : ev.status === 'DRAFT' ? 'Sắp diễn ra' : 'Hoàn thành',
+          status: statusLabel,
           revenue: actualRevenue,
           ticketsSold: actualTicketsSold,
           maxTickets: totalMax || ev.maxAttendees || 0
@@ -117,11 +140,11 @@ const OrganizerEventFinancePage = () => {
     fetchEventFinance();
   }, [id]);
 
-  const formatCurrency = (value) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-  };
+  const formatNumber = (value) => new Intl.NumberFormat('vi-VN').format(Number(value) || 0);
 
-  const soldPercent = event.maxTickets > 0 ? Math.min(100, Math.round((event.ticketsSold / event.maxTickets) * 100)) : 0;
+  const formatCurrency = (value) => {
+    return `${formatNumber(value)} VND`;
+  };
 
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8 animate-fade-in pb-24">
@@ -129,20 +152,19 @@ const OrganizerEventFinancePage = () => {
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
         <div>
           <button 
-            onClick={() => navigate('/organizer/finance')}
-            className="flex items-center gap-2 text-slate-500 hover:text-indigo-600 transition-colors mb-4 font-medium text-sm"
+            type="button"
+            onClick={() => navigate(backTarget)}
+            className="flex items-center gap-2 text-slate-500 hover:text-indigo-600 transition-colors mb-4 font-medium text-sm cursor-pointer"
           >
             <span className="material-symbols-outlined text-sm">arrow_back</span>
-            Trở lại Tổng quan
+            {backLabel}
           </button>
           <div className="flex items-center gap-3 mb-2">
             <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               {event.name}
             </h1>
-            <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-              event.status === 'Hoàn thành' ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-              : event.status === 'Đang mở bán' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-              : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+            <span className={`px-3 py-1 rounded-full text-xs font-bold border ${
+              EVENT_STATUS_BADGE[event.status] || 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400'
             }`}>
               {event.status}
             </span>
@@ -153,6 +175,7 @@ const OrganizerEventFinancePage = () => {
         </div>
         <div className="flex gap-3">
           <button
+            type="button"
             onClick={async () => {
               try {
                 const res = await financeService.exportFinancialReport('excel');
@@ -170,10 +193,10 @@ const OrganizerEventFinancePage = () => {
                 toast.error('Không thể tải xuất tệp báo cáo tài chính.');
               }
             }}
-            className="px-5 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-medium transition-all shadow-sm flex items-center gap-2 text-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-[10px] font-bold transition-all shadow-sm hover:shadow active:scale-95 text-sm cursor-pointer"
           >
-            <span className="material-symbols-outlined text-xl">download</span>
-            Xuất báo cáo Excel
+            <span className="material-symbols-outlined text-[18px]">download</span>
+            Xuất báo cáo
           </button>
         </div>
       </div>
@@ -181,41 +204,33 @@ const OrganizerEventFinancePage = () => {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl p-2.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
-              <span className="material-symbols-outlined text-lg">payments</span>
-            </div>
+          <div className="flex items-center gap-2.5">
+            <span className="material-symbols-outlined text-xl text-indigo-600 dark:text-indigo-400 shrink-0">payments</span>
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Doanh thu sự kiện</p>
-          </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
-              {formatCurrency(event.revenue)}
-            </h3>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl p-2.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
-              <span className="material-symbols-outlined text-lg">local_activity</span>
-            </div>
-            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Số vé đã bán</p>
           </div>
           <div className="mt-4 flex items-baseline justify-between gap-2">
             <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
-              {event.ticketsSold?.toLocaleString()} <span className="text-xs font-normal text-slate-400">/ {event.maxTickets?.toLocaleString()}</span>
+              {formatNumber(event.revenue)}
             </h3>
-            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70">
-              {soldPercent}%
-            </span>
+            <span className="text-xs sm:text-sm font-semibold text-slate-400 shrink-0">VND</span>
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl p-2.5 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-              <span className="material-symbols-outlined text-lg">visibility</span>
-            </div>
+          <div className="flex items-center gap-2.5">
+            <span className="material-symbols-outlined text-xl text-indigo-600 dark:text-indigo-400 shrink-0">local_activity</span>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Số vé đã bán</p>
+          </div>
+          <div className="mt-4 flex items-baseline gap-2">
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+              {event.ticketsSold?.toLocaleString()} <span className="text-xs font-normal text-slate-400">/ {event.maxTickets?.toLocaleString()}</span>
+            </h3>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="material-symbols-outlined text-xl text-emerald-600 dark:text-emerald-400 shrink-0">visibility</span>
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Lượt xem trang</p>
           </div>
           <div className="mt-4 flex items-baseline justify-between gap-2">
@@ -231,16 +246,15 @@ const OrganizerEventFinancePage = () => {
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl p-2.5 bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
-              <span className="material-symbols-outlined text-lg">currency_exchange</span>
-            </div>
+          <div className="flex items-center gap-2.5">
+            <span className="material-symbols-outlined text-xl text-rose-600 dark:text-rose-400 shrink-0">currency_exchange</span>
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Hoàn tiền</p>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
+          <div className="mt-4 flex items-baseline justify-between gap-2">
             <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
-              {formatCurrency(transactions.filter(t => t.status === 'Hoàn tiền').reduce((sum, t) => sum + Math.abs(t.amount), 0))}
+              {formatNumber(transactions.filter(t => t.status === 'Hoàn tiền').reduce((sum, t) => sum + Math.abs(t.amount), 0))}
             </h3>
+            <span className="text-xs sm:text-sm font-semibold text-slate-400 shrink-0">VND</span>
           </div>
         </div>
       </div>

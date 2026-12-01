@@ -629,6 +629,14 @@ const OrganizerEventsPage = () => {
     if (!event?.id || editSubmitting || editLoading || editVersion === null || editVersion === undefined || editLoadError) {
       return;
     }
+    if (
+      editForm.registrationDeadline &&
+      editForm.startDate &&
+      new Date(editForm.registrationDeadline).getTime() > new Date(editForm.startDate).getTime()
+    ) {
+      showNotification('Hạn đăng ký phải trước hoặc bằng thời gian bắt đầu sự kiện', 'error');
+      return;
+    }
     setEditSubmitting(true);
     try {
       const payload = buildUpdatePayload(editForm, editVersion, {
@@ -669,6 +677,14 @@ const OrganizerEventsPage = () => {
 
   const saveCreate = async (e) => {
     e.preventDefault();
+    if (
+      createForm.registrationDeadline &&
+      createForm.startDate &&
+      new Date(createForm.registrationDeadline).getTime() > new Date(createForm.startDate).getTime()
+    ) {
+      showNotification('Hạn đăng ký phải trước hoặc bằng thời gian bắt đầu sự kiện', 'error');
+      return;
+    }
     // Keep the legacy modal from bypassing the shared three-step creation flow.
     navigate('/organizer/events/create');
     return;
@@ -1270,6 +1286,17 @@ const OrganizerEventsPage = () => {
                             type="datetime-local"
                             value={editForm.endDate}
                             onChange={(e) => setEditForm((p) => ({ ...p, endDate: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label htmlFor="edit-registration-deadline" className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Hạn chót đăng ký vé (Không bắt buộc)</label>
+                          <input
+                            id="edit-registration-deadline"
+                            name="registrationDeadline"
+                            type="datetime-local"
+                            value={editForm.registrationDeadline}
+                            onChange={(e) => setEditForm((p) => ({ ...p, registrationDeadline: e.target.value }))}
                             className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
                           />
                         </div>
@@ -2217,6 +2244,16 @@ const OrganizerEventsPage = () => {
                         >
                           <span className="material-symbols-outlined text-[15px]">analytics</span>
                         </button>
+                        {/* event-service deletes only DRAFT or CANCELLED events */}
+                        {['DRAFT', 'CANCELLED'].includes(event.rawStatus) && (
+                          <button
+                            onClick={() => handleDelete(event)}
+                            className="w-7 h-7 flex items-center justify-center bg-rose-50 text-rose-600 border border-rose-200/70 hover:bg-rose-100 rounded-lg transition active:scale-95 cursor-pointer shadow-2xs"
+                            title="Xóa sự kiện"
+                          >
+                            <span className="material-symbols-outlined text-[15px]">delete</span>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

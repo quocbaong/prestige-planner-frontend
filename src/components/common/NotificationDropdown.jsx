@@ -21,7 +21,7 @@ import {
   Laptop
 } from 'lucide-react';
 
-const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) => {
+const NotificationDropdown = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const dropdownRef = useRef(null);
@@ -107,7 +107,6 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
       try {
         await notificationService.markRead(notif.id);
         setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, unread: false, isNew: false } : n));
-        onNotificationStateChanged?.();
       } catch (error) {
         console.error('Lỗi khi đánh dấu đã đọc:', error);
       }
@@ -119,7 +118,6 @@ const NotificationDropdown = ({ isOpen, onClose, onNotificationStateChanged }) =
     try {
       await notificationService.markAllRead();
       setNotifications(prev => prev.map(notification => ({ ...notification, unread: false, isNew: false })));
-      onNotificationStateChanged?.();
     } catch (error) {
       console.error('Lỗi khi đánh dấu tất cả đã đọc:', error);
     }
