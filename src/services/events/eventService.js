@@ -12,7 +12,12 @@ export const eventService = {
 
   getEvent: (id) => api.get(`/organizer/events/${id}`),
 
-  createEvent: (data) => api.post('/organizer/events', data),
+  createEvent: (data, idempotencyKey) =>
+    api.post(
+      '/organizer/events',
+      data,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
+    ),
 
   uploadEventMedia: (file) => {
     const formData = new FormData();

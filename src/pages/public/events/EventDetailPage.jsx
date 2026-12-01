@@ -18,6 +18,7 @@ import { bookingAvailability } from '@/lib/booking';
 import { eventPath, attendeeEventPath } from '@/lib/eventPath';
 import { apiErrorMessage } from '@/lib/errorMessages';
 import SeatSelectionModal from './components/SeatSelectionModal';
+import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const categoryMap = {
   MUSIC: { label: 'ÂM NHẠC', icon: 'music_note' },
@@ -839,7 +840,7 @@ const EventDetailPage = () => {
         <div className={isAppSpace ? "mb-12" : "max-w-[1400px] mx-auto px-6 mb-12"}>
           <div className="relative rounded-[40px] overflow-hidden h-[400px] lg:h-[500px] shadow-2xl">
             <img
-              src={eventService.getEventImageUrl(event) || "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1600"}
+              src={eventService.getEventImageUrl(event) || EVENT_IMAGE_PLACEHOLDER}
               alt={event.title}
               className="w-full h-full object-cover"
             />

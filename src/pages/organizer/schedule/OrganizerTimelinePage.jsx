@@ -1,8 +1,17 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { eventService } from '@/services/events/eventService';
 import { scheduleService } from '@/services/organizer/scheduleService';
+import { checklistService } from '@/services/organizer/checklistService';
+import {
+  reconcileChecklistItem,
+  removeChecklistItem,
+  rollbackChecklistItemToggle,
+  sortChecklistItems,
+  toggleChecklistItemOptimistic,
+  upsertChecklistItem,
+} from '@/services/organizer/checklistState';
 import toast from 'react-hot-toast';
 
 const DEFAULT_STAGES = [
@@ -16,8 +25,7 @@ const DEFAULT_STAGES = [
     icon: 'inventory_2',
     speaker: '',
     location: 'Sảnh chính',
-    personnel: '12 thành viên',
-    checklist: '15 checklist'
+    personnel: '12 thành viên'
   },
   {
     id: 'sample-2',
@@ -98,13 +106,24 @@ const OrganizerTimelinePage = () => {
     icon: 'inventory_2'
   });
 
-  // Task checklist state
-  const [tasks, setTasks] = useState([
-    { id: 1, text: "Kiểm tra Micro diễn giả & màn hình LED", completed: true },
-    { id: 2, text: "Bật nhạc nền sảnh chính & phát thông báo", completed: true },
-    { id: 3, text: "Chuẩn bị quà tặng VIP & kỷ niệm chương", completed: false },
-    { id: 4, text: "Sắp xếp khu vực Tea break & Teatime", completed: false },
-  ]);
+  // Checklist state (loaded from backend per selectedEventId)
+  const [checklistItems, setChecklistItems] = useState([]);
+  const [loadingChecklist, setLoadingChecklist] = useState(false);
+  const [checklistError, setChecklistError] = useState('');
+  const [newChecklistTitle, setNewChecklistTitle] = useState('');
+  const [addingChecklist, setAddingChecklist] = useState(false);
+  const [addChecklistError, setAddChecklistError] = useState('');
+  const [togglingIds, setTogglingIds] = useState({});
+  const [deletingIds, setDeletingIds] = useState({});
+  const pendingAddRef = useRef(null);
+  const checklistRequestIdRef = useRef(0);
+  const selectedEventIdRef = useRef(selectedEventId);
+  selectedEventIdRef.current = selectedEventId;
+
+  const createIdempotencyKey = () =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
   // Fetch all organizer events on mount
   useEffect(() => {
@@ -163,6 +182,42 @@ const OrganizerTimelinePage = () => {
 
     fetchSchedules();
   }, [selectedEventId]);
+
+  const fetchChecklist = useCallback(async (eventId) => {
+    if (!eventId) {
+      setChecklistItems([]);
+      setChecklistError('');
+      setLoadingChecklist(false);
+      return;
+    }
+
+    const requestId = ++checklistRequestIdRef.current;
+    setLoadingChecklist(true);
+    setChecklistError('');
+    try {
+      const res = await checklistService.getChecklistItems(eventId);
+      if (checklistRequestIdRef.current !== requestId) return;
+      const data = Array.isArray(res?.data) ? res.data : [];
+      setChecklistItems(sortChecklistItems(data));
+    } catch (err) {
+      if (checklistRequestIdRef.current !== requestId) return;
+      console.error('Lỗi khi tải danh sách công việc:', err);
+      setChecklistItems([]);
+      setChecklistError(err?.userMessage || 'Không thể tải danh sách công việc');
+    } finally {
+      if (checklistRequestIdRef.current === requestId) {
+        setLoadingChecklist(false);
+      }
+    }
+  }, []);
+
+  // Fetch checklist items whenever selectedEventId changes
+  useEffect(() => {
+    pendingAddRef.current = null;
+    setNewChecklistTitle('');
+    setAddChecklistError('');
+    fetchChecklist(selectedEventId);
+  }, [selectedEventId, fetchChecklist]);
 
   // Find currently active event
   const activeEvent = useMemo(() => {
@@ -340,9 +395,111 @@ const OrganizerTimelinePage = () => {
     }
   };
 
-  // Toggle tasks
-  const handleToggleTask = (taskId) => {
-    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, completed: !t.completed } : t));
+  // Add checklist item (reuses Idempotency-Key and frozen payload across retries of the same submit)
+  const handleAddChecklistItem = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    const eventId = selectedEventId;
+    const trimmedTitle = newChecklistTitle.trim();
+    if (!trimmedTitle || !eventId || addingChecklist) return;
+
+    if (
+      !pendingAddRef.current ||
+      String(pendingAddRef.current.eventId) !== String(eventId) ||
+      pendingAddRef.current.title !== trimmedTitle
+    ) {
+      pendingAddRef.current = {
+        eventId,
+        title: trimmedTitle,
+        key: createIdempotencyKey(),
+        payload: {
+          title: trimmedTitle,
+          sortOrder: checklistItems.length,
+        },
+      };
+    }
+
+    const { key, payload } = pendingAddRef.current;
+    setAddingChecklist(true);
+    setAddChecklistError('');
+
+    try {
+      const res = await checklistService.createChecklistItem(eventId, payload, key);
+      if (String(selectedEventIdRef.current) !== String(eventId)) return;
+      if (res?.data) {
+        setChecklistItems((prev) => upsertChecklistItem(prev, res.data));
+      } else {
+        await fetchChecklist(eventId);
+      }
+      if (String(selectedEventIdRef.current) !== String(eventId)) return;
+      pendingAddRef.current = null;
+      setNewChecklistTitle('');
+      toast.success('Đã thêm công việc');
+    } catch (err) {
+      console.error('Lỗi khi thêm công việc:', err);
+      if (String(selectedEventIdRef.current) !== String(eventId)) return;
+      const message = err?.userMessage || 'Không thể thêm công việc. Vui lòng thử lại.';
+      setAddChecklistError(message);
+      toast.error(message);
+    } finally {
+      setAddingChecklist(false);
+    }
+  };
+
+  // Optimistic toggle checklist item with rollback on failure
+  const handleToggleChecklistItem = async (taskId) => {
+    const eventId = selectedEventId;
+    if (!eventId || togglingIds[taskId]) return;
+    const optimistic = toggleChecklistItemOptimistic(checklistItems, taskId);
+    if (!optimistic.found) return;
+
+    setChecklistItems(optimistic.items);
+    setTogglingIds((prev) => ({ ...prev, [taskId]: true }));
+
+    try {
+      const res = await checklistService.updateChecklistItem(eventId, taskId, {
+        completed: optimistic.nextCompleted,
+      });
+      if (String(selectedEventIdRef.current) !== String(eventId)) return;
+      if (res?.data) {
+        setChecklistItems((prev) => reconcileChecklistItem(prev, res.data));
+      }
+    } catch (err) {
+      console.error('Lỗi khi cập nhật công việc:', err);
+      if (String(selectedEventIdRef.current) !== String(eventId)) return;
+      setChecklistItems((prev) =>
+        rollbackChecklistItemToggle(prev, taskId, optimistic.previousCompleted)
+      );
+      toast.error(err?.userMessage || 'Không thể cập nhật trạng thái công việc');
+    } finally {
+      setTogglingIds((prev) => {
+        const next = { ...prev };
+        delete next[taskId];
+        return next;
+      });
+    }
+  };
+
+  // Delete checklist item
+  const handleDeleteChecklistItem = async (taskId) => {
+    const eventId = selectedEventId;
+    if (!eventId || deletingIds[taskId]) return;
+    setDeletingIds((prev) => ({ ...prev, [taskId]: true }));
+    try {
+      await checklistService.deleteChecklistItem(eventId, taskId);
+      if (String(selectedEventIdRef.current) !== String(eventId)) return;
+      setChecklistItems((prev) => removeChecklistItem(prev, taskId));
+      toast.success('Đã xóa công việc');
+    } catch (err) {
+      console.error('Lỗi khi xóa công việc:', err);
+      if (String(selectedEventIdRef.current) !== String(eventId)) return;
+      toast.error(err?.userMessage || 'Không thể xóa công việc');
+    } finally {
+      setDeletingIds((prev) => {
+        const next = { ...prev };
+        delete next[taskId];
+        return next;
+      });
+    }
   };
 
   return (
@@ -689,32 +846,136 @@ const OrganizerTimelinePage = () => {
             </button>
           </div>
 
-          {/* Upcoming Tasks Card */}
+          {/* Checklist Card */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100">
-            <div className="flex items-center gap-3 mb-5">
-              <span className="material-symbols-outlined text-indigo-600" style={{ fontVariationSettings: "'FILL' 1" }}>list_alt</span>
-              <h3 className="font-bold text-slate-900 text-sm sm:text-base">Nhiệm vụ trọng tâm</h3>
+            <div className="flex items-center justify-between gap-3 mb-5">
+              <div className="flex items-center gap-3">
+                <span className="material-symbols-outlined text-indigo-600" style={{ fontVariationSettings: "'FILL' 1" }}>list_alt</span>
+                <h3 className="font-bold text-slate-900 text-sm sm:text-base">Nhiệm vụ trọng tâm</h3>
+              </div>
+              {checklistItems.length > 0 && (
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                  {checklistItems.filter((item) => item.completed).length}/{checklistItems.length}
+                </span>
+              )}
             </div>
 
-            <div className="space-y-2.5">
-              {tasks.map(task => (
-                <label
-                  key={task.id}
-                  onClick={() => handleToggleTask(task.id)}
-                  className="flex items-center gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100/70 transition-colors"
-                >
+            {selectedEventId && (
+              <form onSubmit={handleAddChecklistItem} className="mb-4">
+                <div className="flex items-center gap-2">
                   <input
-                    type="checkbox"
-                    checked={task.completed}
-                    onChange={() => {}}
-                    className="w-4 h-4 rounded text-primary focus:ring-primary border-slate-300 cursor-pointer"
+                    type="text"
+                    value={newChecklistTitle}
+                    onChange={(e) => {
+                      setNewChecklistTitle(e.target.value);
+                      if (addChecklistError) setAddChecklistError('');
+                    }}
+                    disabled={addingChecklist}
+                    placeholder="Thêm công việc cần chuẩn bị..."
+                    className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:opacity-60"
                   />
-                  <span className={`text-xs font-semibold ${task.completed ? 'line-through text-slate-400' : 'text-slate-700'}`}>
-                    {task.text}
-                  </span>
-                </label>
-              ))}
-            </div>
+                  <button
+                    type="submit"
+                    disabled={addingChecklist || !newChecklistTitle.trim()}
+                    className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shrink-0 transition-all disabled:opacity-50 cursor-pointer"
+                  >
+                    {addingChecklist ? 'Đang lưu...' : '+ Thêm'}
+                  </button>
+                </div>
+
+                {addChecklistError && (
+                  <div className="mt-2 p-2.5 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between gap-2 text-xs text-red-700">
+                    <span className="font-medium truncate">{addChecklistError}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleAddChecklistItem()}
+                      disabled={addingChecklist}
+                      className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] shrink-0 transition-colors cursor-pointer"
+                    >
+                      Thử lại
+                    </button>
+                  </div>
+                )}
+              </form>
+            )}
+
+            {loadingChecklist ? (
+              <div className="py-8 text-center">
+                <div className="w-7 h-7 border-3 border-indigo-200 border-t-primary rounded-full animate-spin mx-auto mb-2" />
+                <p className="text-xs font-semibold text-slate-500">Đang tải danh sách công việc...</p>
+              </div>
+            ) : checklistError ? (
+              <div className="p-4 rounded-2xl bg-red-50/70 border border-red-200 text-center">
+                <span className="material-symbols-outlined text-red-500 text-2xl mb-1">error_outline</span>
+                <p className="text-xs font-semibold text-red-700 mb-3">{checklistError}</p>
+                <button
+                  type="button"
+                  onClick={() => fetchChecklist(selectedEventId)}
+                  className="px-4 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs transition-colors cursor-pointer"
+                >
+                  Thử lại
+                </button>
+              </div>
+            ) : !selectedEventId ? (
+              <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                Chọn một sự kiện để xem danh sách công việc.
+              </div>
+            ) : checklistItems.length === 0 ? (
+              <div className="py-8 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 px-4">
+                <span className="material-symbols-outlined text-slate-300 text-3xl mb-1.5">checklist</span>
+                <p className="text-xs font-bold text-slate-600 mb-1">Chưa có công việc nào</p>
+                <p className="text-[11px] text-slate-400">
+                  Thêm các đầu việc cần chuẩn bị cho sự kiện này.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {checklistItems.map((task) => {
+                  const isToggling = Boolean(togglingIds[task.id]);
+                  const isDeleting = Boolean(deletingIds[task.id]);
+                  return (
+                    <div
+                      key={task.id}
+                      className="flex items-start justify-between gap-2.5 p-3 bg-slate-50 rounded-2xl border border-slate-100 hover:bg-slate-100/70 transition-colors group"
+                    >
+                      <label className="flex items-start gap-3 flex-1 min-w-0 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(task.completed)}
+                          disabled={isToggling || isDeleting}
+                          onChange={() => handleToggleChecklistItem(task.id)}
+                          className="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary border-slate-300 cursor-pointer shrink-0 disabled:opacity-60"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <span
+                            className={`block text-xs font-semibold break-words ${
+                              task.completed ? 'line-through text-slate-400' : 'text-slate-700'
+                            }`}
+                          >
+                            {task.title}
+                          </span>
+                          {task.note && (
+                            <span className="block text-[11px] text-slate-400 mt-0.5 break-words">
+                              {task.note}
+                            </span>
+                          )}
+                        </div>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteChecklistItem(task.id)}
+                        disabled={isDeleting || isToggling}
+                        title="Xóa công việc"
+                        aria-label={`Xóa ${task.title}`}
+                        className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">delete</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Map Card */}

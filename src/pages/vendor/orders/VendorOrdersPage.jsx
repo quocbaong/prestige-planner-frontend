@@ -32,6 +32,7 @@ import {
   formatBookingDateTime
 } from '@/services/vendor/bookingStatus';
 import { useAuth } from '@/stores/useAuth';
+import { SERVICE_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const VENDOR_STATUS_TABS = [
   ['ALL', { label: 'Tất cả đơn' }],
@@ -119,8 +120,7 @@ const mapBookingToOrder = (b, servicesMap = {}) => {
         : 'Đơn đã hủy theo chính sách Sàn';
   }
 
-  const fallbackImage =
-    'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=400&q=80';
+  const fallbackImage = SERVICE_IMAGE_PLACEHOLDER;
 
     const notesText = b.notes || '';
     const setupMatch = notesText.match(/\[BÀN GIAO MẶT BẰNG & SETUP:\s*(.*?)\]/i);
