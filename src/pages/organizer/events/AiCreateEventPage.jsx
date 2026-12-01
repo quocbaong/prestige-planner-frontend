@@ -8,8 +8,11 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  Clock,
+  FileText,
   Image as ImageIcon,
   Info,
+  Lightbulb,
   Loader2,
   RotateCcw,
   Sparkles,
@@ -64,12 +67,12 @@ import { VN_TIMEZONE } from '@/lib/vnTime.js';
 
 const ACTIVE_STATUSES = new Set(['QUEUED', 'RUNNING']);
 
+const MANUAL_AI_TYPES = ['EVENT_DRAFT', 'SCHEDULE', 'BANNER'];
+
 const TYPE_META = [
-  { type: 'EVENT_DRAFT', label: 'Thông tin sự kiện', desc: 'Tên sự kiện, mô tả, hạng mục và thông tin cơ bản' },
-  { type: 'SCHEDULE', label: 'Lịch trình', desc: 'Các phiên và khung giờ diễn ra trong sự kiện' },
-  { type: 'TIMELINE', label: 'Mốc chuẩn bị', desc: 'Các mốc công việc cần hoàn tất trước ngày diễn ra' },
-  { type: 'CHECKLIST', label: 'Checklist', desc: 'Danh sách đầu việc chi tiết cho ban tổ chức' },
-  { type: 'BANNER', label: 'Banner', desc: '4 phương án ảnh bìa sự kiện (chọn 1 ảnh)' },
+  { type: 'EVENT_DRAFT', label: 'Thông tin sự kiện', desc: 'Tên sự kiện, mô tả, hạng mục, địa điểm & thời gian', icon: FileText },
+  { type: 'SCHEDULE', label: 'Lịch trình', desc: 'Các phiên và khung giờ diễn ra trong sự kiện', icon: Clock },
+  { type: 'BANNER', label: 'Banner', desc: '4 phương án ảnh bìa sự kiện (chọn 1 ảnh)', icon: ImageIcon },
 ];
 
 const INVALID_REASON_LABELS = {
@@ -138,8 +141,8 @@ export default function AiCreateEventPage() {
   );
   const [validationError, setValidationError] = useState('');
 
-  // 5 checkboxes, all ON by default (3b)
-  const [selectedTypes, setSelectedTypes] = useState(() => new Set(AI_CREATE_TYPES));
+  // 3 checkboxes matching manual event creation, all ON by default
+  const [selectedTypes, setSelectedTypes] = useState(() => new Set(MANUAL_AI_TYPES));
 
   // Per-type generation state: { generation, status, errorInfo }
   const [byType, setByType] = useState({});
@@ -606,9 +609,9 @@ export default function AiCreateEventPage() {
     [byType, bannerImages]
   );
 
-  const handleUseDraft = () => {
+  const buildDraftPayload = (overrideInputs = formInputs) => {
     const generationsByType = {};
-    for (const type of AI_CREATE_TYPES) {
+    for (const type of MANUAL_AI_TYPES) {
       if (byType[type]?.generation) {
         generationsByType[type] = byType[type].generation;
       }
@@ -622,14 +625,12 @@ export default function AiCreateEventPage() {
       : undefined;
 
     const selectedItemIdsByType = {};
-    for (const listType of ['SCHEDULE', 'TIMELINE', 'CHECKLIST']) {
-      const p = previews[listType];
-      if (p) {
-        const excluded = deselectedItemsByType[listType] || new Set();
-        selectedItemIdsByType[listType] = p.items
-          .filter((it) => it.valid && !excluded.has(it.clientItemId))
-          .map((it) => it.clientItemId);
-      }
+    const schedPreview = previews.SCHEDULE;
+    if (schedPreview) {
+      const excluded = deselectedItemsByType.SCHEDULE || new Set();
+      selectedItemIdsByType.SCHEDULE = schedPreview.items
+        .filter((it) => it.valid && !excluded.has(it.clientItemId))
+        .map((it) => it.clientItemId);
     }
 
     let chosenBanner = null;
@@ -638,16 +639,18 @@ export default function AiCreateEventPage() {
       chosenBanner = bannerSelectionFromGeneration(byType.BANNER.generation, selectedImg);
     }
 
-    const aiDraft = buildAiHandoffDraft({
-      baseForm: formInputs,
+    return buildAiHandoffDraft({
+      baseForm: overrideInputs,
       generationsByType,
       selectedFieldKeys,
       selectedItemIdsByType,
       chosenBanner,
       brief,
     });
+  };
 
-    const ids = AI_CREATE_TYPES.map((t) => byType[t]?.generation?.id).filter(Boolean);
+  const navigateWithDraft = (aiDraft) => {
+    const ids = MANUAL_AI_TYPES.map((t) => byType[t]?.generation?.id).filter(Boolean);
     const params = new URLSearchParams();
     const encoded = encodeGenerationIdsParam(ids);
     if (encoded) {
@@ -669,39 +672,55 @@ export default function AiCreateEventPage() {
     });
   };
 
+  const handleUseDraft = () => {
+    const aiDraft = buildDraftPayload(formInputs);
+    navigateWithDraft(aiDraft);
+  };
+
   if (!aiBuildEnabled || (!capabilitiesLoading && !copilotEnabled)) {
     return <Navigate to="/organizer/events/create" replace />;
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/70 pb-24">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-slate-50/80 to-indigo-50/20 pb-24">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+        {/* Header Card */}
+        <div className="relative overflow-hidden rounded-3xl bg-white border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-indigo-50/80 blur-2xl pointer-events-none" />
+
+          <div className="relative flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
             <button
               type="button"
               onClick={() => navigate('/organizer/events')}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-indigo-600 transition cursor-pointer mb-1.5"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100/80 hover:bg-indigo-50 text-xs font-bold text-slate-600 hover:text-indigo-700 transition whitespace-nowrap cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span>Quay lại Danh sách Sự kiện</span>
             </button>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-6 h-6 text-indigo-600" />
-              <span>Tạo bản nháp sự kiện bằng AI</span>
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-              AI tạo đề xuất theo từng phần để bạn xem trước và chọn lọc. Hệ thống không tự lưu hay xuất bản.
-            </p>
+
+            <button
+              type="button"
+              onClick={() => navigate('/organizer/events/create')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-indigo-200 hover:text-indigo-700 text-xs font-bold text-slate-700 transition shadow-2xs whitespace-nowrap cursor-pointer shrink-0"
+            >
+              <span>Chuyển sang tạo thủ công</span>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => navigate('/organizer/events/create')}
-            className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition cursor-pointer"
-          >
-            Chuyển sang tạo thủ công
-          </button>
+
+          <div className="relative flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                Tạo bản nháp sự kiện bằng AI
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+                AI tạo đề xuất theo từng phần để bạn xem trước và chọn lọc. Hệ thống không tự lưu hay xuất bản.
+              </p>
+            </div>
+          </div>
         </div>
 
         {hydratingFromUrl && (
@@ -711,24 +730,27 @@ export default function AiCreateEventPage() {
           </div>
         )}
 
-        {/* Input Form (3a + 3b) */}
-        <form
-          onSubmit={handleGenerateAll}
-          className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-5"
-        >
-          {/* Brief */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <label htmlFor="ai-create-brief" className="font-bold text-slate-800">
-                Mô tả ý tưởng sự kiện <span className="text-rose-500">*</span>
-              </label>
-              <span className="font-mono text-[11px] text-slate-400">
+        {/* Input Form: Prompt-only + 3 manual-equivalent sections */}
+        <form onSubmit={handleGenerateAll} className="space-y-5">
+          {/* Step 1: Event Idea Brief */}
+          <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                  1
+                </span>
+                <label htmlFor="ai-create-brief" className="text-sm font-black text-slate-900">
+                  Mô tả ý tưởng sự kiện <span className="text-rose-500">*</span>
+                </label>
+              </div>
+              <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">
                 {brief.length}/{COPILOT_BRIEF_MAX_CHARS}
               </span>
             </div>
+
             <textarea
               id="ai-create-brief"
-              rows={3}
+              rows={4}
               maxLength={COPILOT_BRIEF_MAX_CHARS}
               value={brief}
               disabled={runningAll}
@@ -737,166 +759,47 @@ export default function AiCreateEventPage() {
                 if (validationError) setValidationError('');
               }}
               placeholder="Ví dụ: Tổ chức workshop thực hành AI cho 80 sinh viên thiết kế tại TP.HCM, kéo dài 1 buổi sáng gồm 3 phiên thực hành..."
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-sm text-slate-800 placeholder-slate-400 resize-y disabled:bg-slate-50"
+              className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-sm text-slate-800 placeholder-slate-400 resize-y transition disabled:bg-slate-100"
             />
+
+            <div className="flex items-start gap-2 pt-1 text-[11px] text-slate-500">
+              <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+              <span>
+                <strong className="text-slate-700">Gợi ý để AI tạo chuẩn hơn:</strong> Nêu chủ đề, ngày giờ dự kiến, hình thức (Trực tiếp/Trực tuyến), địa điểm và số lượng khách (nếu thiếu, hệ thống sẽ hỏi lại ở bước xác nhận).
+              </span>
+            </div>
           </div>
 
-          {/* Optional structured constraints */}
-          <div className="space-y-4 pt-2 border-t border-slate-100">
-            <p className="text-xs font-bold text-slate-700">
-              Thông tin đã biết (tuỳ chọn — giúp AI bám sát thực tế)
-            </p>
-
-            {/* Dates */}
-            <div className="space-y-1.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label htmlFor="ai-start-date" className="block text-xs font-semibold text-slate-600">
-                    Thời gian bắt đầu
-                  </label>
-                  <input
-                    id="ai-start-date"
-                    type="datetime-local"
-                    disabled={runningAll}
-                    value={formInputs.startDate}
-                    onChange={(e) => setFormInputs((p) => ({ ...p, startDate: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:border-indigo-500 outline-none disabled:bg-slate-50"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="ai-end-date" className="block text-xs font-semibold text-slate-600">
-                    Thời gian kết thúc
-                  </label>
-                  <input
-                    id="ai-end-date"
-                    type="datetime-local"
-                    disabled={runningAll}
-                    value={formInputs.endDate}
-                    onChange={(e) => setFormInputs((p) => ({ ...p, endDate: e.target.value }))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:border-indigo-500 outline-none disabled:bg-slate-50"
-                  />
+          {/* Step 2: 3 Checkboxes matching Manual Creation + Daily Quota + Banner Prompt */}
+          <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-black flex items-center justify-center shrink-0">
+                  2
+                </span>
+                <div>
+                  <h2 className="text-sm font-black text-slate-900">Phần nội dung muốn AI tạo</h2>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Khớp với các bước tạo sự kiện thủ công (Thông tin sự kiện, Lịch trình &amp; Banner)
+                  </p>
                 </div>
               </div>
-              <p className="text-[11px] text-amber-700 font-medium">
-                Lưu ý: Nếu chưa nhập ngày giờ, AI sẽ không thể xếp lịch trình và mốc chuẩn bị vào ngày cụ thể.
-              </p>
-            </div>
-
-            {/* Format + Max Attendees */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <span className="block text-xs font-semibold text-slate-600">Hình thức</span>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { value: 'OFFLINE', label: 'Trực tiếp' },
-                    { value: 'ONLINE', label: 'Trực tuyến' },
-                  ].map(({ value, label }) => {
-                    const active = formInputs.eventFormat === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        disabled={runningAll}
-                        onClick={() => setFormInputs((p) => ({ ...p, eventFormat: value }))}
-                        className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                          active
-                            ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        {value === 'ONLINE' ? (
-                          <Video className="w-3.5 h-3.5" />
-                        ) : (
-                          <Building2 className="w-3.5 h-3.5" />
-                        )}
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="ai-max-attendees" className="block text-xs font-semibold text-slate-600">
-                  Số người tham gia tối đa
-                </label>
-                <input
-                  id="ai-max-attendees"
-                  type="number"
-                  min="1"
-                  disabled={runningAll}
-                  value={formInputs.maxAttendees}
-                  onChange={(e) => setFormInputs((p) => ({ ...p, maxAttendees: e.target.value }))}
-                  placeholder="Ví dụ: 100"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:border-indigo-500 outline-none disabled:bg-slate-50"
-                />
-              </div>
-            </div>
-
-            {/* Offline venue/address/city OR Online platform */}
-            {formInputs.eventFormat === 'OFFLINE' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  disabled={runningAll}
-                  value={formInputs.venue}
-                  onChange={(e) => setFormInputs((p) => ({ ...p, venue: e.target.value }))}
-                  placeholder="Tên địa điểm (tuỳ chọn)"
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:border-indigo-500 outline-none disabled:bg-slate-50"
-                />
-                <input
-                  type="text"
-                  disabled={runningAll}
-                  value={formInputs.address}
-                  onChange={(e) => setFormInputs((p) => ({ ...p, address: e.target.value }))}
-                  placeholder="Địa chỉ (tuỳ chọn)"
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:border-indigo-500 outline-none disabled:bg-slate-50"
-                />
-                <input
-                  type="text"
-                  disabled={runningAll}
-                  value={formInputs.city}
-                  onChange={(e) => setFormInputs((p) => ({ ...p, city: e.target.value }))}
-                  placeholder="Thành phố (tuỳ chọn)"
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:border-indigo-500 outline-none disabled:bg-slate-50"
-                />
-              </div>
-            ) : (
-              <div className="max-w-xs">
-                <select
-                  disabled={runningAll}
-                  value={formInputs.onlinePlatform}
-                  onChange={(e) => setFormInputs((p) => ({ ...p, onlinePlatform: e.target.value }))}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:border-indigo-500 outline-none"
-                >
-                  <option value="ZOOM">Zoom Meetings</option>
-                  <option value="GOOGLE_MEET">Google Meet</option>
-                  <option value="TEAMS">Microsoft Teams</option>
-                </select>
-              </div>
-            )}
-          </div>
-
-          {/* 5 Checkboxes + Daily Quota Uses Counter (3b) */}
-          <div className="space-y-3 pt-3 border-t border-slate-100">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-800">Phần nội dung muốn AI tạo</span>
-              <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-100">
+              <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-full border border-indigo-200/70">
                 Sẽ dùng: {usesCount.textUses}/{usesCount.textDailyLimit} lượt văn bản/ngày ·{' '}
                 {usesCount.bannerUses}/{usesCount.bannerDailyLimit} lượt banner/ngày
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {TYPE_META.map(({ type, label, desc }) => {
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {TYPE_META.map(({ type, label, desc, icon: TypeIcon }) => {
                 const checked = selectedTypes.has(type);
                 return (
                   <label
                     key={type}
-                    className={`flex items-start gap-2.5 p-3 rounded-2xl border transition cursor-pointer ${
+                    className={`flex items-start gap-3 p-3.5 rounded-2xl border transition cursor-pointer ${
                       checked
-                        ? 'border-indigo-300 bg-indigo-50/40'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        ? 'border-indigo-300 bg-indigo-50/40 shadow-2xs'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
                     }`}
                   >
                     <input
@@ -904,70 +807,78 @@ export default function AiCreateEventPage() {
                       checked={checked}
                       disabled={runningAll}
                       onChange={() => toggleTypeCheckbox(type)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                     />
-                    <span className="min-w-0">
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                        checked ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      <TypeIcon className="w-4 h-4" />
+                    </div>
+                    <span className="min-w-0 flex-1">
                       <span className="block text-xs font-bold text-slate-900">{label}</span>
-                      <span className="block text-[11px] text-slate-500 leading-snug">{desc}</span>
+                      <span className="block text-[11px] text-slate-500 leading-snug mt-0.5">{desc}</span>
                     </span>
                   </label>
                 );
               })}
             </div>
-          </div>
 
-          {/* Optional Banner Image Prompt (3e) */}
-          {selectedTypes.has('BANNER') && (
-            <div className="space-y-1.5 pt-2 border-t border-slate-100">
-              <div className="flex items-center justify-between text-xs">
-                <label htmlFor="ai-banner-prompt" className="font-bold text-slate-700">
-                  Mô tả hình ảnh mong muốn (tuỳ chọn cho Banner)
-                </label>
-                <span className="font-mono text-[11px] text-slate-400">
-                  {bannerImagePrompt.length}/{BANNER_IMAGE_PROMPT_MAX_CHARS}
-                </span>
+            {/* Optional Banner Image Prompt (3e) */}
+            {selectedTypes.has('BANNER') && (
+              <div className="space-y-1.5 pt-3 border-t border-slate-100">
+                <div className="flex items-center justify-between text-xs">
+                  <label htmlFor="ai-banner-prompt" className="font-bold text-slate-700 flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Mô tả hình ảnh mong muốn (tuỳ chọn cho Banner)</span>
+                  </label>
+                  <span className="font-mono text-[11px] text-slate-400">
+                    {bannerImagePrompt.length}/{BANNER_IMAGE_PROMPT_MAX_CHARS}
+                  </span>
+                </div>
+                <textarea
+                  id="ai-banner-prompt"
+                  rows={2}
+                  maxLength={BANNER_IMAGE_PROMPT_MAX_CHARS}
+                  disabled={runningAll}
+                  value={bannerImagePrompt}
+                  onChange={(e) => setBannerImagePrompt(e.target.value)}
+                  placeholder="Ví dụ: Phong cách tối giản, tông màu xanh dương đậm và ánh sáng neon hiện đại..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none resize-none transition disabled:bg-slate-100"
+                />
               </div>
-              <textarea
-                id="ai-banner-prompt"
-                rows={2}
-                maxLength={BANNER_IMAGE_PROMPT_MAX_CHARS}
-                disabled={runningAll}
-                value={bannerImagePrompt}
-                onChange={(e) => setBannerImagePrompt(e.target.value)}
-                placeholder="Ví dụ: Phong cách tối giản, tông màu xanh dương đậm và ánh sáng neon hiện đại..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 outline-none resize-none disabled:bg-slate-50"
-              />
-            </div>
-          )}
+            )}
 
-          {validationError && (
-            <div className="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{validationError}</span>
-            </div>
-          )}
+            {validationError && (
+              <div className="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{validationError}</span>
+              </div>
+            )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="text-[11px] text-slate-500">
-              Chạy tuần tự từng đợt (tối đa 2 yêu cầu văn bản song song), có thể tải lại trang mà không tốn lượt.
-            </span>
-            <button
-              type="submit"
-              disabled={runningAll || !brief.trim() || selectedTypes.size === 0}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
-            >
-              {runningAll ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang tạo bản nháp...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  <span>Tạo bản nháp AI</span>
-                </>
-              )}
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+              <span className="text-[11px] text-slate-500">
+                Chạy tuần tự từng đợt (tối đa 2 yêu cầu văn bản song song), có thể tải lại trang mà không tốn lượt.
+              </span>
+              <button
+                type="submit"
+                disabled={runningAll || !brief.trim() || selectedTypes.size === 0}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-indigo-600/20 transition disabled:opacity-50 disabled:pointer-events-none cursor-pointer active:scale-95"
+              >
+                {runningAll ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Đang tạo bản nháp...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    <span>Tạo bản nháp AI</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </form>
 

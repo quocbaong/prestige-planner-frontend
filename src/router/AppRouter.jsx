@@ -68,7 +68,6 @@ const OrganizerEventDetailPage = lazyPage(() => import('@/pages/organizer/events
 const OrganizerCheckinPage = lazyPage(() => import('@/pages/organizer/checkin/OrganizerCheckinPage'));
 const OrganizerAttendeesPage = lazyPage(() => import('@/pages/organizer/attendees/OrganizerAttendeesPage'));
 const OrganizerEventAttendeesPage = lazyPage(() => import('@/pages/organizer/attendees/OrganizerEventAttendeesPage'));
-const OrganizerSchedulePage = lazyPage(() => import('@/pages/organizer/schedule/OrganizerSchedulePage'));
 const OrganizerTimelinePage = lazyPage(() => import('@/pages/organizer/schedule/OrganizerTimelinePage'));
 const OrganizerReportPage = lazyPage(() => import('@/pages/organizer/reports/OrganizerReportPage'));
 const OrganizerReportAnalyticsPage = lazyPage(() => import('@/pages/organizer/reports/OrganizerReportAnalyticsPage'));
@@ -199,7 +198,7 @@ const AppRouter = () => {
           <Route path="services/booking-payment-result" element={<BookingPaymentResultPage />} />
           <Route path="attendees" element={<OrganizerAttendeesPage />} />
           <Route path="events/:id/attendees" element={<OrganizerEventAttendeesPage />} />
-          <Route path="schedule" element={<OrganizerSchedulePage />} />
+          <Route path="schedule" element={<OrganizerTimelinePage />} />
           <Route path="timeline" element={<OrganizerTimelinePage />} />
           <Route path="reports" element={<OrganizerReportPage />} />
           <Route path="reports/analytics" element={<OrganizerReportAnalyticsPage />} />

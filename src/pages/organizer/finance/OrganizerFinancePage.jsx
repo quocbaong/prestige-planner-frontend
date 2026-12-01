@@ -336,7 +336,6 @@ const OrganizerFinancePage = () => {
           icon={CheckCircle2}
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
-          valueColor="text-emerald-600"
         />
         <StatCard
           title="Tổng doanh thu bán vé"
@@ -355,7 +354,6 @@ const OrganizerFinancePage = () => {
           icon={Clock}
           iconBg="bg-amber-50"
           iconColor="text-amber-600"
-          valueColor={Number(overview.pendingWithdrawals) > 0 ? "text-amber-600" : undefined}
         />
         <StatCard
           title="Tổng vé bán ra"

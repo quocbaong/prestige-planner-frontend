@@ -74,7 +74,7 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
       { path: "/organizer/services", label: "Chợ Dịch Vụ Sự Kiện" },
       { path: "/organizer/chat", label: "Hộp thư & Trao đổi" },
       { path: "/organizer/attendees", label: "Danh sách Khách mời" },
-      { path: "/organizer/schedule", label: "Quản lý Dòng thời gian" },
+      { path: "/organizer/schedule", label: "Quản lý Lịch trình" },
       { path: "/organizer/timeline", label: "Quản lý Lịch trình" },
       { path: "/organizer/finance", label: "Quản lý tài chính" },
       { path: "/organizer/knowledge", label: "Nguồn tri thức AI" },

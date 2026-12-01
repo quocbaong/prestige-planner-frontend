@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { eventService } from '@/services/events/eventService';
@@ -15,6 +16,7 @@ import {
 import toast from 'react-hot-toast';
 import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 import { vnWallTimeToIso, vnWallTimeToMs, toVnWallTime, vnParts } from '@/lib/vnTime';
+import OrganizerSchedulePage from './OrganizerSchedulePage';
 
 const AVAILABLE_ICONS = [
   { value: 'inventory_2', label: 'Chuẩn bị' },
@@ -58,12 +60,25 @@ const OrganizerTimelinePage = () => {
   const [newChecklistTitle, setNewChecklistTitle] = useState('');
   const [addingChecklist, setAddingChecklist] = useState(false);
   const [addChecklistError, setAddChecklistError] = useState('');
+  const location = useLocation();
   const [togglingIds, setTogglingIds] = useState({});
   const [deletingIds, setDeletingIds] = useState({});
+  const [activeTab, setActiveTab] = useState(() => {
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    if (params?.get('eventId')) return 'timeline';
+    return location.pathname.startsWith('/organizer/schedule') ? 'calendar' : 'timeline';
+  });
   const pendingAddRef = useRef(null);
   const checklistRequestIdRef = useRef(0);
   const selectedEventIdRef = useRef(selectedEventId);
   selectedEventIdRef.current = selectedEventId;
+
+  const handleSelectEventFromCalendar = useCallback((eventId) => {
+    if (!eventId) return;
+    setSelectedEventId(String(eventId));
+    setActiveTab('timeline');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const createIdempotencyKey = () =>
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -500,8 +515,57 @@ const OrganizerTimelinePage = () => {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-10 max-w-[1600px] mx-auto animate-in fade-in duration-500 bg-[#f8fafc] min-h-[calc(100vh-80px)]">
+    <div className="px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-8 max-w-[1600px] mx-auto animate-in fade-in duration-500 bg-[#f8fafc] min-h-[calc(100vh-80px)]">
 
+      {/* ======================================================== */}
+      {/* 2-TAB SWITCHER: DÒNG THỜI GIAN & LỊCH TRÌNH */}
+      {/* ======================================================== */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+        <div className="inline-flex items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-xs w-fit">
+          <button
+            type="button"
+            onClick={() => setActiveTab('calendar')}
+            className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeTab === 'calendar'
+                ? 'bg-primary text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">calendar_month</span>
+            <span>Dòng thời gian</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('timeline')}
+            className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeTab === 'timeline'
+                ? 'bg-primary text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">event_note</span>
+            <span>Lịch trình & Checklist</span>
+          </button>
+        </div>
+
+        <p className="text-xs text-slate-500 font-medium">
+          {activeTab === 'calendar'
+            ? 'Xem tổng quan các sự kiện trên lịch và bấm vào sự kiện để mở lịch trình chi tiết'
+            : 'Quản lý các mốc lịch trình chạy chương trình và danh sách công việc theo sự kiện'}
+        </p>
+      </div>
+
+      {activeTab === 'calendar' && (
+        <OrganizerSchedulePage
+          embedded
+          events={events}
+          selectedEventId={selectedEventId}
+          onSelectEvent={handleSelectEventFromCalendar}
+        />
+      )}
+
+      {activeTab === 'timeline' && (
+        <>
       {/* ======================================================== */}
       {/* EVENT SWITCHER BAR (BỘ CHỌN SỰ KIỆN) */}
       {/* ======================================================== */}
@@ -996,6 +1060,8 @@ const OrganizerTimelinePage = () => {
         </div>
 
       </div>
+        </>
+      )}
 
       {/* ======================================================== */}
       {/* MODAL: THÊM / SỬA MỐC LỊCH TRÌNH */}

@@ -259,7 +259,6 @@ const OrganizerDashboardPage = () => {
           icon={DollarSign}
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
-          valueColor="text-emerald-600"
         />
         <StatCard
           title="Tổng số sự kiện"
