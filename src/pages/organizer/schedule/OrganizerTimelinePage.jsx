@@ -175,10 +175,6 @@ const OrganizerTimelinePage = () => {
     };
   }, [events, selectedEventId]);
 
-  // Real schedules from backend (no mock/sample fallback)
-  const isRealData = schedules.length > 0;
-  const displaySchedules = schedules;
-
   // Attendees & check-in metrics
   const currentCount = activeEvent.currentAttendees || 0;
   const maxCount = activeEvent.maxAttendees || 200;
@@ -528,24 +524,6 @@ const OrganizerTimelinePage = () => {
         </div>
       </div>
 
-      {/* Informative alert if displaying default template */}
-      {!isRealData && activeEvent.id && (
-        <div className="mb-8 p-4 rounded-2xl bg-amber-50/70 border border-amber-200/60 flex items-start sm:items-center justify-between gap-4 text-amber-800 text-xs sm:text-sm">
-          <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-amber-600 text-[20px] shrink-0">lightbulb</span>
-            <span>
-              Sự kiện này đang áp dụng khung lịch trình chuẩn mẫu. Bạn có thể nhấn <strong>"Thêm mốc lịch trình"</strong> để tùy chỉnh chi tiết các giai đoạn.
-            </span>
-          </div>
-          <button
-            onClick={() => handleOpenModal()}
-            className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 transition-colors shadow-xs"
-          >
-            Tạo mốc ngay
-          </button>
-        </div>
-      )}
-
       {/* ======================================================== */}
       {/* TIMELINE CONTENT & RIGHT SIDEBAR */}
       {/* ======================================================== */}
@@ -563,7 +541,7 @@ const OrganizerTimelinePage = () => {
                 <div className="w-10 h-10 border-4 border-indigo-200 border-t-primary rounded-full animate-spin mx-auto mb-3" />
                 <p className="text-sm font-bold text-slate-500">Đang tải lịch trình sự kiện...</p>
               </div>
-            ) : displaySchedules.length === 0 ? (
+            ) : schedules.length === 0 ? (
               <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
                 <span className="material-symbols-outlined text-slate-300 text-5xl mb-3">event_busy</span>
                 <h4 className="text-base font-bold text-slate-700 mb-1">Chưa có mốc lịch trình nào</h4>
@@ -576,7 +554,7 @@ const OrganizerTimelinePage = () => {
                 </button>
               </div>
             ) : (
-              displaySchedules.map((item, idx) => {
+              schedules.map((item, idx) => {
                 const stageStatus = getStageStatus(item, idx);
                 const isCompleted = stageStatus === 'COMPLETED';
                 const isInProgress = stageStatus === 'IN_PROGRESS';
@@ -758,7 +736,7 @@ const OrganizerTimelinePage = () => {
                 </div>
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-widest text-indigo-100 mb-0.5">Tổng số giai đoạn</p>
-                  <p className="font-bold text-sm sm:text-base">{displaySchedules.length} mốc lịch trình</p>
+                  <p className="font-bold text-sm sm:text-base">{schedules.length} mốc lịch trình</p>
                 </div>
               </div>
 
