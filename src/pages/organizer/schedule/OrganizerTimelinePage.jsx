@@ -453,12 +453,12 @@ const OrganizerTimelinePage = () => {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-10 max-w-[1600px] mx-auto animate-in fade-in duration-500 bg-[#f8fafc] min-h-[calc(100vh-80px)]">
+    <div className="px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-8 max-w-[1600px] mx-auto animate-in fade-in duration-500 bg-[#f8fafc] min-h-[calc(100vh-80px)]">
 
       {/* ======================================================== */}
       {/* 2-TAB SWITCHER: DÒNG THỜI GIAN & LỊCH TRÌNH */}
       {/* ======================================================== */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
         <div className="inline-flex items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-xs w-fit">
           <button
             type="button"
