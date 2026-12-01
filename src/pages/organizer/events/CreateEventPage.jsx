@@ -1088,13 +1088,13 @@ const CreateEventPage = () => {
                         </label>
                         <textarea
                           required
-                          rows={5}
+                          rows={7}
                           disabled={isSaveLocked || loading}
                           name="description"
                           value={form.description}
                           onChange={handleInputChange}
                           placeholder="Mô tả cụ thể về nội dung sự kiện, các diễn giả, lợi ích khi tham gia,..."
-                          className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-medium text-slate-800 placeholder-slate-400 resize-none leading-relaxed bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
+                          className="w-full px-4 py-3 rounded-[12px] border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-medium text-slate-800 placeholder-slate-400 resize-y leading-relaxed bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                         />
                         <p className="text-[11px] text-slate-400 font-medium ml-1">
                           Khách mời sẽ đọc thông tin mô tả này trực tiếp trên trang chi tiết sự kiện và trang bán vé.

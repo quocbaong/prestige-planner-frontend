@@ -474,7 +474,6 @@ const VendorReportsPage = () => {
           icon={TrendingUp}
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
-          valueColor="text-emerald-600"
         />
         <StatCard
           title="Đơn đã phục vụ"

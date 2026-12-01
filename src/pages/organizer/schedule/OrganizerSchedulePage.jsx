@@ -4,15 +4,25 @@ import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { eventService } from '@/services/events/eventService';
 import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
-const OrganizerSchedulePage = () => {
+const OrganizerSchedulePage = ({
+  embedded = false,
+  events: externalEvents = null,
+  selectedEventId = null,
+  onSelectEvent = null,
+}) => {
   const navigate = useNavigate();
   const [viewMode, setViewMode] = useState('month');
   const [currentDate, setCurrentDate] = useState(new Date()); // Ngày hiện tại thực tế
   const [selectedDay, setSelectedDay] = useState(null); // for modal
-  const [realEvents, setRealEvents] = useState([]);
-  const [, setLoading] = useState(true);
+  const [realEvents, setRealEvents] = useState(externalEvents || []);
+  const [, setLoading] = useState(!externalEvents);
 
   useEffect(() => {
+    if (Array.isArray(externalEvents)) {
+      setRealEvents(externalEvents);
+      setLoading(false);
+      return;
+    }
     const fetchEvents = async () => {
       try {
         const res = await eventService.getEvents();
@@ -24,7 +34,7 @@ const OrganizerSchedulePage = () => {
       }
     };
     fetchEvents();
-  }, []);
+  }, [externalEvents]);
 
   const generateDays = (month, year) => {
     const firstDay = new Date(year, month, 1);
@@ -162,7 +172,7 @@ const OrganizerSchedulePage = () => {
   }).length;
 
   return (
-    <div className="p-4 lg:p-6 max-w-[1600px] mx-auto animate-in fade-in duration-700 bg-[#f8fafc] min-h-screen">
+    <div className={embedded ? "mb-10" : "p-4 lg:p-6 max-w-[1600px] mx-auto animate-in fade-in duration-700 bg-[#f8fafc] min-h-screen"}>
       {/* Header */}
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-4 gap-4">
         <div>
@@ -701,13 +711,25 @@ const OrganizerSchedulePage = () => {
                 </div>
 
                 <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
-                  {selectedDay.events.map((event, idx) => (
+                  {selectedDay.events.map((event, idx) => {
+                    const isSelected = selectedEventId && String(event.id) === String(selectedEventId);
+                    const handlePickEvent = () => {
+                      if (!event.id) return;
+                      setSelectedDay(null);
+                      if (onSelectEvent) {
+                        onSelectEvent(event.id);
+                      } else {
+                        navigate(`/organizer/timeline?eventId=${event.id}`);
+                      }
+                    };
+                    return (
                     <Motion.div
                       key={idx}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: idx * 0.1 }}
-                      className="relative group"
+                      onClick={handlePickEvent}
+                      className="relative group cursor-pointer"
                     >
                       {/* Side Accent Bar */}
                       <div className={`absolute left-0 top-3 bottom-3 w-1.5 rounded-r-full z-10 ${event.style.includes('bg-primary') ? 'bg-primary' :
@@ -716,7 +738,7 @@ const OrganizerSchedulePage = () => {
                               'bg-slate-400'
                         }`} />
 
-                      <div className="bg-white rounded-2xl py-3.5 px-5 pl-7 border border-slate-200/60 shadow-sm group-hover:shadow-xl group-hover:shadow-indigo-500/10 transition-all duration-300 min-w-0">
+                      <div className={`bg-white rounded-2xl py-3.5 px-5 pl-7 border shadow-sm group-hover:shadow-xl group-hover:shadow-indigo-500/10 transition-all duration-300 min-w-0 ${isSelected ? 'border-primary ring-2 ring-primary/15' : 'border-slate-200/60'}`}>
                         <div className="flex justify-between items-start mb-1.5 min-w-0">
                           <h5 className="font-black text-slate-800 text-sm leading-snug group-hover:text-primary transition-colors pr-2 line-clamp-2 break-all break-words min-w-0 flex-1" title={event.title}>{event.title}</h5>
                           {event.time && (
@@ -726,18 +748,26 @@ const OrganizerSchedulePage = () => {
                           )}
                         </div>
 
-                        <div className="flex flex-wrap gap-x-5 gap-y-2 min-w-0">
-                          {event.location && (
-                            <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
-                              <span className="material-symbols-outlined text-[16px] text-primary shrink-0">location_on</span>
-                              <span className="text-xs font-bold truncate max-w-[200px]" title={event.location}>{event.location}</span>
-                            </div>
-                          )}
-                          {event.time && (
-                            <div className="flex items-center gap-1.5 text-slate-500">
-                              <span className="material-symbols-outlined text-[16px] text-primary">schedule</span>
-                              <span className="text-xs font-bold">{event.time}</span>
-                            </div>
+                        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 min-w-0">
+                          <div className="flex flex-wrap gap-x-5 gap-y-2 min-w-0">
+                            {event.location && (
+                              <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
+                                <span className="material-symbols-outlined text-[16px] text-primary shrink-0">location_on</span>
+                                <span className="text-xs font-bold truncate max-w-[200px]" title={event.location}>{event.location}</span>
+                              </div>
+                            )}
+                            {event.time && (
+                              <div className="flex items-center gap-1.5 text-slate-500">
+                                <span className="material-symbols-outlined text-[16px] text-primary">schedule</span>
+                                <span className="text-xs font-bold">{event.time}</span>
+                              </div>
+                            )}
+                          </div>
+                          {event.id && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary opacity-80 group-hover:opacity-100">
+                              {isSelected ? 'Đang xem' : 'Xem lịch trình'}
+                              <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                            </span>
                           )}
                         </div>
 
@@ -754,7 +784,8 @@ const OrganizerSchedulePage = () => {
                         )}
                       </div>
                     </Motion.div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </Motion.div>

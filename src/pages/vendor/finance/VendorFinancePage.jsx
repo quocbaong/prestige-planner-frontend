@@ -395,7 +395,6 @@ export const VendorFinancePage = () => {
               icon={CheckCircle2}
               iconBg="bg-emerald-50"
               iconColor="text-emerald-600"
-              valueColor="text-emerald-600"
             />
 
             <StatCard
@@ -426,7 +425,6 @@ export const VendorFinancePage = () => {
               icon={Clock}
               iconBg="bg-sky-50"
               iconColor="text-sky-600"
-              valueColor={(Number(overview?.pendingWithdrawals) || 0) > 0 ? 'text-amber-600' : undefined}
             />
           </div>
 

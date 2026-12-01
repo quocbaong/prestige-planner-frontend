@@ -192,7 +192,6 @@ const ChatPage = ({ role: propRole }) => {
       { id: 'services', label: 'Chợ dịch vụ', path: '/organizer/services', icon: Store },
       { id: 'chat', label: 'Tin nhắn', path: '/organizer/chat', icon: MessageSquare },
       { id: 'attendees', label: 'Khách mời', path: '/organizer/attendees', icon: Users },
-      { id: 'timeline', label: 'Dòng thời gian', path: '/organizer/schedule', icon: Milestone },
       { id: 'schedule', label: 'Lịch trình', path: '/organizer/timeline', icon: CalendarCheck },
       { id: 'reports', label: 'Báo cáo', path: '/organizer/reports', icon: BarChart3 },
       { id: 'finance', label: 'Tài chính', path: '/organizer/finance', icon: Wallet },
