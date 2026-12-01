@@ -162,26 +162,26 @@ const OrganizerTimelinePage = () => {
 
   // Find currently active event
   const activeEvent = useMemo(() => {
-    return events.find(e => String(e.id) === String(selectedEventId)) || events[0] || {
-      id: null,
-      title: 'Chưa có sự kiện',
-      venue: 'Địa điểm chưa cập nhật',
-      city: '',
-      startDate: '',
-      endDate: '',
-      currentAttendees: 0,
-      maxAttendees: 500,
-      status: 'DRAFT'
-    };
+    return events.find(e => String(e.id) === String(selectedEventId)) || events[0] || null;
   }, [events, selectedEventId]);
 
-  // Attendees & check-in metrics
-  const currentCount = activeEvent.currentAttendees || 0;
-  const maxCount = activeEvent.maxAttendees || 200;
-  const checkInPercent = maxCount > 0 ? Math.min(100, Math.round((currentCount / maxCount) * 100)) : 0;
+  // Attendees & check-in metrics (only compute % when real counts exist)
+  const rawCurrent = activeEvent?.currentAttendees;
+  const rawMax = activeEvent?.maxAttendees;
+  const parsedCurrent = rawCurrent !== null && rawCurrent !== undefined && rawCurrent !== '' ? Number(rawCurrent) : NaN;
+  const parsedMax = rawMax !== null && rawMax !== undefined && rawMax !== '' ? Number(rawMax) : NaN;
+  const hasCurrentCount = Number.isFinite(parsedCurrent) && parsedCurrent >= 0;
+  const hasMaxCount = Number.isFinite(parsedMax) && parsedMax > 0;
+  const currentCount = hasCurrentCount ? parsedCurrent : null;
+  const maxCount = hasMaxCount ? parsedMax : null;
+  const checkInPercent =
+    hasCurrentCount && hasMaxCount
+      ? Math.min(100, Math.round((currentCount / maxCount) * 100))
+      : null;
+  const hasCheckInPercent = checkInPercent !== null;
 
   // Format date helper
-  const formattedEventDate = activeEvent.startDate
+  const formattedEventDate = activeEvent?.startDate
     ? new Date(activeEvent.startDate).toLocaleDateString('vi-VN', {
         weekday: 'long',
         year: 'numeric',
@@ -261,7 +261,7 @@ const OrganizerTimelinePage = () => {
         startTime: '08:00',
         endTime: '09:00',
         speaker: '',
-        location: activeEvent.venue || '',
+        location: activeEvent?.venue || '',
         icon: 'inventory_2'
       });
     }
@@ -275,7 +275,7 @@ const OrganizerTimelinePage = () => {
       toast.error('Vui lòng nhập tiêu đề mốc lịch trình');
       return;
     }
-    if (!activeEvent.id) {
+    if (!activeEvent?.id) {
       toast.error('Vui lòng chọn sự kiện trước khi thêm lịch trình');
       return;
     }
@@ -313,7 +313,7 @@ const OrganizerTimelinePage = () => {
 
   const confirmDeleteSchedule = async () => {
     const id = deleteScheduleId;
-    if (!id) return;
+    if (!id || !activeEvent?.id) return;
     try {
       await scheduleService.deleteSchedule(activeEvent.id, id);
       setSchedules(prev => prev.filter(item => item.id !== id));
@@ -487,21 +487,21 @@ const OrganizerTimelinePage = () => {
         <div className="min-w-0 max-w-3xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold mb-3 border border-indigo-100/60">
             <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
-            Sự kiện {getEventStatusText(activeEvent)}
+            {activeEvent ? `Sự kiện ${getEventStatusText(activeEvent)}` : 'Chưa có sự kiện'}
           </div>
 
           <h2
             className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 font-headline tracking-tight mb-3 break-all break-words line-clamp-2"
-            title={activeEvent.title}
+            title={activeEvent?.title || 'Chưa có sự kiện'}
           >
-            {activeEvent.title}
+            {activeEvent?.title || 'Chưa có sự kiện'}
           </h2>
 
           <p className="text-slate-500 font-medium text-xs sm:text-sm flex flex-wrap items-center gap-2">
             <span>Hành trình trải nghiệm từ chuẩn bị đến bế mạc</span>
             <span>•</span>
             <span className="font-bold text-slate-700">{formattedEventDate}</span>
-            {activeEvent.venue && (
+            {activeEvent?.venue && (
               <>
                 <span>•</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
@@ -530,31 +530,31 @@ const OrganizerTimelinePage = () => {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 lg:gap-10">
 
         {/* Main Timeline Column */}
-        <div className="xl:col-span-2 relative pl-2 lg:pl-0">
+        <div className="xl:col-span-2 pl-2 lg:pl-0">
+          {loadingSchedules ? (
+            <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
+              <div className="w-10 h-10 border-4 border-indigo-200 border-t-primary rounded-full animate-spin mx-auto mb-3" />
+              <p className="text-sm font-bold text-slate-500">Đang tải lịch trình sự kiện...</p>
+            </div>
+          ) : schedules.length === 0 ? (
+            <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
+              <span className="material-symbols-outlined text-slate-300 text-5xl mb-3">event_busy</span>
+              <h4 className="text-base font-bold text-slate-700 mb-1">Chưa có mốc lịch trình nào</h4>
+              <p className="text-xs text-slate-500 mb-4">Hãy thêm các giai đoạn hoạt động cho sự kiện này.</p>
+              <button
+                onClick={() => handleOpenModal()}
+                className="px-5 py-2.5 bg-primary text-white font-bold text-xs rounded-xl shadow-sm hover:bg-primary/90 transition-all"
+              >
+                Thêm mốc đầu tiên
+              </button>
+            </div>
+          ) : (
+            <div className="relative">
+              {/* Continuous Vertical Line */}
+              <div className="absolute left-6 sm:left-8 top-6 bottom-6 w-0.5 bg-indigo-100 z-0"></div>
 
-          {/* Continuous Vertical Line */}
-          <div className="absolute left-6 lg:left-8 top-6 bottom-6 w-0.5 bg-indigo-100 z-0"></div>
-
-          <div className="space-y-6 sm:space-y-8 relative z-10">
-            {loadingSchedules ? (
-              <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
-                <div className="w-10 h-10 border-4 border-indigo-200 border-t-primary rounded-full animate-spin mx-auto mb-3" />
-                <p className="text-sm font-bold text-slate-500">Đang tải lịch trình sự kiện...</p>
-              </div>
-            ) : schedules.length === 0 ? (
-              <div className="p-12 text-center bg-white rounded-3xl border border-slate-100 shadow-xs">
-                <span className="material-symbols-outlined text-slate-300 text-5xl mb-3">event_busy</span>
-                <h4 className="text-base font-bold text-slate-700 mb-1">Chưa có mốc lịch trình nào</h4>
-                <p className="text-xs text-slate-500 mb-4">Hãy thêm các giai đoạn hoạt động cho sự kiện này.</p>
-                <button
-                  onClick={() => handleOpenModal()}
-                  className="px-5 py-2.5 bg-primary text-white font-bold text-xs rounded-xl shadow-sm hover:bg-primary/90 transition-all"
-                >
-                  + Thêm mốc đầu tiên
-                </button>
-              </div>
-            ) : (
-              schedules.map((item, idx) => {
+              <div className="space-y-6 sm:space-y-8 relative z-10">
+                {schedules.map((item, idx) => {
                 const stageStatus = getStageStatus(item, idx);
                 const isCompleted = stageStatus === 'COMPLETED';
                 const isInProgress = stageStatus === 'IN_PROGRESS';
@@ -685,20 +685,24 @@ const OrganizerTimelinePage = () => {
                       )}
 
                       {/* Progress bar for check-in stage */}
-                      {item.title.toLowerCase().includes('check-in') && (
+                      {item.title.toLowerCase().includes('check-in') && (hasCheckInPercent || hasCurrentCount) && (
                         <div className="mb-4 relative z-10 bg-slate-50/60 p-3.5 rounded-2xl border border-slate-100">
-                          <div className="flex justify-between items-end mb-2">
+                          <div className={`flex justify-between items-end ${hasCheckInPercent ? 'mb-2' : ''}`}>
                             <span className="text-xs font-bold text-slate-500">Tiến độ check-in khách mời</span>
                             <span className="text-xs font-black text-slate-900">
-                              {currentCount} / {maxCount} khách ({checkInPercent}%)
+                              {hasCheckInPercent
+                                ? `${currentCount} / ${maxCount} khách (${checkInPercent}%)`
+                                : `${currentCount} khách`}
                             </span>
                           </div>
-                          <div className="w-full h-2.5 bg-slate-200/60 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-indigo-600 rounded-full transition-all duration-1000"
-                              style={{ width: `${checkInPercent}%` }}
-                            />
-                          </div>
+                          {hasCheckInPercent && (
+                            <div className="w-full h-2.5 bg-slate-200/60 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-indigo-600 rounded-full transition-all duration-1000"
+                                style={{ width: `${checkInPercent}%` }}
+                              />
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -714,9 +718,10 @@ const OrganizerTimelinePage = () => {
                     </div>
                   </Motion.div>
                 );
-              })
-            )}
-          </div>
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ======================================================== */}
@@ -729,7 +734,7 @@ const OrganizerTimelinePage = () => {
             <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
             <h3 className="text-base sm:text-lg font-bold mb-6 relative z-10">Tổng quan thời gian</h3>
 
-            <div className="space-y-5 relative z-10 mb-6">
+            <div className="space-y-5 relative z-10">
               <div className="flex items-center gap-4">
                 <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-md shrink-0">
                   <span className="material-symbols-outlined text-white text-[20px]">schedule</span>
@@ -746,17 +751,18 @@ const OrganizerTimelinePage = () => {
                 </div>
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-widest text-indigo-100 mb-0.5">Khách tham dự</p>
-                  <p className="font-bold text-sm sm:text-base">{currentCount} / {maxCount} ({checkInPercent}%)</p>
+                  <p className="font-bold text-sm sm:text-base">
+                    {hasCheckInPercent
+                      ? `${currentCount} / ${maxCount} (${checkInPercent}%)`
+                      : hasCurrentCount
+                      ? `${currentCount} khách`
+                      : hasMaxCount
+                      ? `Tối đa ${maxCount} khách`
+                      : 'Chưa có dữ liệu'}
+                  </p>
                 </div>
               </div>
             </div>
-
-            <button
-              onClick={() => handleOpenModal()}
-              className="w-full py-3 bg-white text-indigo-600 rounded-full font-bold text-xs sm:text-sm hover:bg-indigo-50 transition-colors shadow-sm"
-            >
-              + Quản lý mốc lịch trình
-            </button>
           </div>
 
           {/* Checklist Card */}
@@ -792,7 +798,7 @@ const OrganizerTimelinePage = () => {
                     disabled={addingChecklist || !newChecklistTitle.trim()}
                     className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shrink-0 transition-all disabled:opacity-50 cursor-pointer"
                   >
-                    {addingChecklist ? 'Đang lưu...' : '+ Thêm'}
+                    {addingChecklist ? 'Đang lưu...' : 'Thêm'}
                   </button>
                 </div>
 
@@ -897,13 +903,13 @@ const OrganizerTimelinePage = () => {
             <div className="relative rounded-2xl overflow-hidden group bg-slate-100 shadow-inner">
               <iframe
                 title="Event Location"
-                src={`https://maps.google.com/maps?q=${encodeURIComponent(activeEvent.venue || activeEvent.city || 'Việt Nam')}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
+                src={`https://maps.google.com/maps?q=${encodeURIComponent(activeEvent?.venue || activeEvent?.city || 'Việt Nam')}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
                 className="w-full h-44 border-0 grayscale-[20%] contrast-125"
                 allowFullScreen=""
                 loading="lazy"
               />
               <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur-md text-[11px] font-bold px-3 py-1.5 rounded-xl text-slate-800 shadow-sm border border-slate-100 truncate">
-                {activeEvent.venue || activeEvent.city || 'Chưa cập nhật địa điểm'}
+                {activeEvent?.venue || activeEvent?.city || 'Chưa cập nhật địa điểm'}
               </div>
             </div>
           </div>
@@ -929,8 +935,8 @@ const OrganizerTimelinePage = () => {
                 <h3 className="text-lg font-black text-slate-900 font-headline">
                   {editingItem ? 'Chỉnh sửa mốc lịch trình' : 'Thêm mốc lịch trình mới'}
                 </h3>
-                <p className="text-xs text-slate-500 truncate max-w-xs" title={activeEvent.title}>
-                  Sự kiện: <strong>{activeEvent.title}</strong>
+                <p className="text-xs text-slate-500 truncate max-w-xs" title={activeEvent?.title || 'Chưa có sự kiện'}>
+                  Sự kiện: <strong>{activeEvent?.title || 'Chưa có sự kiện'}</strong>
                 </p>
               </div>
               <button
