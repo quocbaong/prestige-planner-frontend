@@ -26,6 +26,7 @@ import {
   Users,
   Settings
 } from 'lucide-react';
+import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const FilterDropdown = ({ label, value, onChange, options, className = '' }) => (
   <div className={`flex flex-col gap-1.5 flex-1 min-w-[180px] ${className}`}>
@@ -166,7 +167,7 @@ const GlobalEventsPage = () => {
           id: event.slug || event.id,
           name: event.title,
           category: event.category || 'Khác',
-          image: eventService.getEventImageUrl(event) || 'https://images.unsplash.com/photo-1540575861501-7ad05823c9f5?auto=format&fit=crop&q=80&w=200',
+          image: eventService.getEventImageUrl(event) || EVENT_IMAGE_PLACEHOLDER,
           organizer: {
             name: orgName,
             role: event.organizerRole || (owner?.verified ? 'Verified' : 'Organizer'),

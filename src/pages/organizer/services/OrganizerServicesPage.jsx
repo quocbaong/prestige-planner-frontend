@@ -52,6 +52,7 @@ import { useAuth } from '@/stores/useAuth';
 import { validateSetupTimeSufficiency } from '@/lib/leadTimeHelper';
 import OrganizerBookingCard from './components/OrganizerBookingCard';
 import BookingDisputeModal from './components/BookingDisputeModal';
+import { SERVICE_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const CATEGORY_ICONS = {
   all: Layers,
@@ -1086,7 +1087,7 @@ const OrganizerServicesPage = () => {
                     {/* Thumbnail & Badges */}
                     <div className="relative h-52 w-full overflow-hidden bg-slate-100">
                       <img
-                        src={service.imageUrl}
+                        src={service.imageUrl || SERVICE_IMAGE_PLACEHOLDER}
                         alt={service.name}
                         className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
@@ -1318,7 +1319,7 @@ const OrganizerServicesPage = () => {
                   className="rounded-[32px] border border-slate-200 bg-white overflow-hidden shadow-sm p-4 space-y-3"
                 >
                   <img
-                    src={service.imageUrl}
+                    src={service.imageUrl || SERVICE_IMAGE_PLACEHOLDER}
                     alt={service.name}
                     className="h-44 w-full object-cover rounded-2xl"
                   />
@@ -1479,7 +1480,7 @@ const OrganizerServicesPage = () => {
 
               <div className="h-60 sm:h-80 w-full rounded-2xl overflow-hidden border border-slate-200">
                 <img
-                  src={detailService.imageUrl}
+                  src={detailService.imageUrl || SERVICE_IMAGE_PLACEHOLDER}
                   alt={detailService.name}
                   className="h-full w-full object-cover"
                 />

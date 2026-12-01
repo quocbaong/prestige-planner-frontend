@@ -26,6 +26,17 @@ import { eventService } from '@/services/events/eventService';
 import { scheduleService } from '@/services/organizer/scheduleService';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { getBookingStatusMeta } from '@/services/vendor/bookingStatus';
+import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
+import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
+import MarketingPanel from '@/components/ai/copilot/marketing/MarketingPanel.jsx';
+import {
+  buildContactBlock,
+  buildEventFacts,
+  eventRegistrationUrl,
+  resolveOrganizerName,
+} from '@/components/ai/copilot/marketing/marketingDraft.js';
+import { useAuth } from '@/stores/useAuth';
+import { EVENT_IMAGE_PLACEHOLDER, MISSING_COVER_MESSAGE } from '@/lib/eventImage';
 
 const CATEGORY_LABELS = {
   MUSIC: 'Âm nhạc',
@@ -85,6 +96,12 @@ const OrganizerEventDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
 
+  const aiBuildEnabled = isAiBuildEnabled(import.meta.env);
+  const { loading: capabilitiesLoading, states: aiStates, pollingOptions } = useAiCapabilities();
+  const copilotEnabled =
+    aiBuildEnabled && !capabilitiesLoading && aiStates?.copilot?.enabled === true;
+
+  const { user } = useAuth();
   const [event, setEvent] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [timelines, setTimelines] = useState([]);
@@ -138,6 +155,10 @@ const OrganizerEventDetailPage = () => {
 
   const handleSubmitApproval = async () => {
     if (!event) return;
+    if (!eventService.getEventImageUrl(event)) {
+      toast.error(MISSING_COVER_MESSAGE);
+      return;
+    }
     try {
       setActionLoading(true);
       await eventService.submitApproval(event.id);
@@ -210,7 +231,15 @@ const OrganizerEventDetailPage = () => {
   const fillPercent = event.maxAttendees ? Math.round(((event.currentAttendees || 0) / event.maxAttendees) * 100) : 0;
   const imageUrl =
     eventService.getEventImageUrl(event) ||
-    'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1400&q=80';
+    EVENT_IMAGE_PLACEHOLDER;
+  // Contact details come from the signed-in organizer's profile; the page owner is that organizer.
+  const organizerProfile = {
+    name: resolveOrganizerName(user, event),
+    email: user?.email || event.organizerEmail || '',
+    phone: user?.phone || '',
+    website: user?.website || '',
+  };
+  const registrationUrl = eventRegistrationUrl(event, window.location.origin);
   const locationText = event.isOnline
     ? `Trực tuyến (${event.onlinePlatform || 'Online'})`
     : [event.venue, event.address, event.city].filter(Boolean).join(', ') || 'Chưa cập nhật địa điểm';
@@ -502,6 +531,21 @@ const OrganizerEventDetailPage = () => {
               </div>
             )}
           </section>
+
+          {/* Marketing Copilot (Copy-only, Send disabled) */}
+          {copilotEnabled && (
+            <MarketingPanel
+              eventId={event.id != null ? String(event.id) : undefined}
+              eventTitle={event.title || ''}
+              eventFacts={buildEventFacts(event, schedules, {
+                registrationUrl,
+                organizerName: organizerProfile.name,
+              })}
+              contactBlock={buildContactBlock(organizerProfile)}
+              registrationUrl={registrationUrl}
+              pollingOptions={pollingOptions}
+            />
+          )}
         </div>
 
         {/* Right Column: Vendor Bookings, Timeline, Online Info */}

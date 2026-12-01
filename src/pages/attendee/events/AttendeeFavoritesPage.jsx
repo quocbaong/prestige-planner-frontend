@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Heart, Calendar, MapPin, Search, ArrowRight, Sparkles, Smile, Filter, ChevronDown } from 'lucide-react';
 import { attendeeEventPath } from '@/lib/eventPath';
+import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const categoryMap = {
   MUSIC: { label: 'Âm nhạc', color: 'from-pink-500 to-rose-600', text: 'text-rose-500', bg: 'bg-rose-50' },
@@ -199,7 +200,7 @@ const AttendeeFavoritesPage = () => {
                       {/* Image header */}
                       <div className="relative h-40 overflow-hidden bg-slate-100 shrink-0">
                         <img
-                          src={event.thumbnailUrl || event.bannerUrl || "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600"}
+                          src={event.thumbnailUrl || event.bannerUrl || EVENT_IMAGE_PLACEHOLDER}
                           alt={event.title}
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />

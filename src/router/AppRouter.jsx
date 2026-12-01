@@ -78,6 +78,7 @@ const OrganizerEventFinancePage = lazyPage(() => import('@/pages/organizer/finan
 const OrganizerSettingsPage = lazyPage(() => import('@/pages/organizer/settings/OrganizerSettingsPage'));
 const OrganizerKnowledgePage = lazyPage(() => import('@/pages/organizer/knowledge/OrganizerKnowledgePage'));
 const CreateEventPage = lazyPage(() => import('@/pages/organizer/events/CreateEventPage'));
+const AiCreateEventPage = lazyPage(() => import('@/pages/organizer/events/AiCreateEventPage'));
 const OrganizerServicesPage = lazyPage(() => import('@/pages/organizer/services/OrganizerServicesPage'));
 const BookingCheckoutPage = lazyPage(() => import('@/pages/organizer/services/BookingCheckoutPage'));
 const BookingPaymentResultPage = lazyPage(() => import('@/pages/organizer/services/BookingPaymentResultPage'));
@@ -180,6 +181,7 @@ const AppRouter = () => {
           <Route path="events" element={<OrganizerEventsPage />} />
           <Route path="check-in" element={<OrganizerCheckinPage />} />
           <Route path="events/create" element={<CreateEventPage />} />
+          <Route path="events/create/ai" element={<AiCreateEventPage />} />
           <Route path="events/:id/:slug?" element={<OrganizerEventDetailPage />} />
           <Route path="services" element={<OrganizerServicesPage />} />
           <Route path="services/bookings/:bookingId/pay" element={<BookingCheckoutPage />} />

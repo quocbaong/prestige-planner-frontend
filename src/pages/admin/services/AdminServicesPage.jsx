@@ -36,6 +36,7 @@ import {
   SERVICE_STATUSES
 } from '@/services/vendor/marketplaceService';
 import BookingDisputesSection from './components/BookingDisputesSection';
+import { SERVICE_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const notifyAdminServicesError = (err) => {
   console.error('Failed to load admin services from backend:', err);
@@ -517,7 +518,7 @@ const AdminServicesPage = () => {
                     {/* Image */}
                     <div className="relative h-20 w-24 sm:h-24 sm:w-32 rounded-2xl overflow-hidden shrink-0 border border-slate-200">
                       <img
-                        src={service.imageUrl}
+                        src={service.imageUrl || SERVICE_IMAGE_PLACEHOLDER}
                         alt={service.name}
                         className="h-full w-full object-cover"
                       />
@@ -714,7 +715,7 @@ const AdminServicesPage = () => {
               {/* Cover Photo */}
               <div className="h-56 sm:h-72 w-full rounded-2xl overflow-hidden border border-slate-200 relative">
                 <img
-                  src={detailModalService.imageUrl}
+                  src={detailModalService.imageUrl || SERVICE_IMAGE_PLACEHOLDER}
                   alt={detailModalService.name}
                   className="h-full w-full object-cover"
                 />

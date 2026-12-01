@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { eventService } from '@/services/events/eventService';
+import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const OrganizerSchedulePage = () => {
   const navigate = useNavigate();
@@ -476,11 +477,11 @@ const OrganizerSchedulePage = () => {
                 {/* Large Top Banner */}
                 <div className="w-full h-[200px] sm:h-[230px] md:h-[250px] relative overflow-hidden bg-slate-900 shrink-0">
                   <img
-                    src={upcomingEvent && upcomingEvent.bannerUrl ? upcomingEvent.bannerUrl : "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200"}
+                    src={upcomingEvent && upcomingEvent.bannerUrl ? upcomingEvent.bannerUrl : EVENT_IMAGE_PLACEHOLDER}
                     alt={upcomingEvent?.title || 'Sự kiện'}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-1000"
                     onError={(e) => {
-                      e.currentTarget.src = "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80&w=1200";
+                      e.currentTarget.src = EVENT_IMAGE_PLACEHOLDER;
                     }}
                   />
                   {/* Subtle top and bottom gradients */}

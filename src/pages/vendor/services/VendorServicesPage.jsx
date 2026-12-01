@@ -45,6 +45,7 @@ import {
   Send
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { SERVICE_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 // Danh mục dịch vụ chuẩn theo mô hình Sàn giao dịch dịch vụ sự kiện
 const CATEGORIES = [
@@ -420,28 +421,13 @@ const VendorServicesPage = () => {
             finalImageUrl = eventService.resolveMediaUrl(uploadRes.data.url);
           }
         } catch (uploadErr) {
-          console.warn('Upload to event-media failed, falling back to data URL:', uploadErr);
-          finalImageUrl = await new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => resolve('');
-            reader.readAsDataURL(imageFile);
-          });
+          // Stop rather than save a base64 copy into the service record; the form stays open.
+          console.warn('Service image upload failed:', uploadErr);
+          toast.error('Không tải được ảnh dịch vụ lên. Vui lòng thử lại hoặc lưu không kèm ảnh.');
+          return;
         }
       }
-
-      // Default category fallback image if no image provided
-      if (!finalImageUrl) {
-        const fallbackMap = {
-          sound_light: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=800&q=80',
-          stage_decor: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
-          mc_host: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=800&q=80',
-          media_photo: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
-          catering: 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=800&q=80',
-          equipment: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&w=800&q=80',
-        };
-        finalImageUrl = fallbackMap[formData.categoryId] || 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80';
-      }
+      // No image chosen: save none. Pages show a "Chưa có ảnh dịch vụ" placeholder instead.
 
       const effectivePriceUnit = formData.priceUnit?.trim() || 'gói trọn gói';
 
@@ -455,13 +441,12 @@ const VendorServicesPage = () => {
         leadTime: formData.leadTime,
         capacity: formData.capacity,
         imageUrl: finalImageUrl,
-        description: formData.description || 'Dịch vụ chất lượng cao được cung cấp bởi đối tác uy tín của Prestige Planner.',
+        // Only what the vendor actually entered; marketplace-service takes the vendor's id, name and
+        // email from the token, so nothing is made up to fill an empty profile.
+        description: formData.description?.trim() || undefined,
         includedItems: itemsArray,
         cancellationPolicy: formData.cancellationPolicy,
-        vendorId: user?.id || '44444444-4444-4444-4444-444444444444',
-        vendorName: user?.fullName || 'Đối Tác Cung Cấp Vendor',
-        vendorEmail: user?.email || 'vendor@prestigeplanner.com',
-        vendorPhone: user?.phone || '0901 234 567',
+        vendorPhone: user?.phone?.trim() || undefined,
         status: 'DRAFT',
       });
 
@@ -722,11 +707,11 @@ const VendorServicesPage = () => {
               {/* Ảnh & Badges */}
               <div className="relative h-52 w-full overflow-hidden bg-slate-100">
                 <img
-                  src={service.imageUrl}
+                  src={service.imageUrl || SERVICE_IMAGE_PLACEHOLDER}
                   alt={service.name}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   onError={(e) => {
-                    e.target.src = 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80';
+                    e.target.src = SERVICE_IMAGE_PLACEHOLDER;
                   }}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
@@ -1550,7 +1535,7 @@ const VendorServicesPage = () => {
               {/* Ảnh đại diện */}
               <div className="h-64 w-full overflow-hidden rounded-2xl bg-slate-100">
                 <img
-                  src={selectedDetailService.imageUrl}
+                  src={selectedDetailService.imageUrl || SERVICE_IMAGE_PLACEHOLDER}
                   alt={selectedDetailService.name}
                   className="h-full w-full object-cover"
                 />

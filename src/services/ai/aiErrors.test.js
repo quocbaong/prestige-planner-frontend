@@ -9,9 +9,11 @@ import {
   AI_ERROR_ACTIONS,
   AI_ERROR_UX_STATES,
   AI_ERROR_CATALOGUE,
+  AI_QUOTA_REASONS,
   HTTP_STATUS_TO_AI_ERROR_CODE,
   isAiErrorCode,
   parseRetryAfter,
+  formatResetAtLocal,
   mapAiError,
   getAiErrorInfo,
 } from './aiErrors.js';
@@ -481,4 +483,137 @@ test('AI_AUTHORIZATION_UNAVAILABLE (503 on send) keeps draft and AI_CONTEXT_REVO
   assert.equal(revoked.action, AI_ERROR_ACTIONS.DISABLE);
   assert.equal(revoked.autoRetry, false);
   assert.doesNotMatch(revoked.userMessage, /thử lại/i);
+});
+
+test('maps copilot-artifact-expired fixture and HTTP 410 to AI_ARTIFACT_EXPIRED without raw server text', () => {
+  const expiredFixture = loadFixture('copilot-artifact-expired.example.json');
+  const mappedFromFixture = mapAiError({
+    response: {
+      status: 410,
+      data: {
+        ...expiredFixture,
+        message: 'Raw internal purge detail must never leak',
+      },
+    },
+  });
+
+  assert.equal(mappedFromFixture.code, AI_ERROR_CODES.AI_ARTIFACT_EXPIRED);
+  assert.equal(mappedFromFixture.httpStatus, 410);
+  assert.equal(mappedFromFixture.uxState, AI_ERROR_UX_STATES.ARTIFACT_EXPIRED);
+  assert.equal(mappedFromFixture.action, AI_ERROR_ACTIONS.RETRY);
+  assert.equal(mappedFromFixture.keepDraft, false);
+  assert.equal(mappedFromFixture.autoRetry, false);
+  assert.doesNotMatch(mappedFromFixture.userMessage, /Raw internal purge detail/);
+
+  const mappedFromStatus = mapAiError(410);
+  assert.equal(mappedFromStatus.code, AI_ERROR_CODES.AI_ARTIFACT_EXPIRED);
+  assert.equal(mappedFromStatus.httpStatus, 410);
+});
+
+test('maps BANNER_DAILY_LIMIT and IMAGE_SYSTEM_QUOTA fixtures with resetAt in local time and no raw server text', () => {
+  const bannerQuotaFixture = loadFixture('copilot-banner-quota.example.json');
+  const expectedBannerLocal = formatResetAtLocal('2026-11-30T00:00:00Z');
+  assert.ok(expectedBannerLocal && expectedBannerLocal.length > 0);
+
+  const mappedBanner = mapAiError({
+    response: {
+      status: 429,
+      headers: { 'retry-after': '120' },
+      data: {
+        ...bannerQuotaFixture,
+        message: 'Raw backend quota leak string',
+      },
+    },
+  });
+
+  assert.equal(mappedBanner.code, AI_ERROR_CODES.AI_QUOTA_EXCEEDED);
+  assert.equal(mappedBanner.httpStatus, 429);
+  assert.equal(mappedBanner.uxState, AI_ERROR_UX_STATES.QUOTA);
+  assert.equal(mappedBanner.quotaReason, AI_QUOTA_REASONS.BANNER_DAILY_LIMIT);
+  assert.equal(mappedBanner.resetAt, '2026-11-30T00:00:00Z');
+  assert.equal(mappedBanner.resetAtLocal, expectedBannerLocal);
+  assert.equal(mappedBanner.retryAfter, 120);
+  assert.ok(mappedBanner.userMessage.includes(expectedBannerLocal));
+  assert.doesNotMatch(mappedBanner.userMessage, /Raw backend quota leak/);
+
+  const imageQuotaFixture = loadFixture('copilot-image-system-quota.example.json');
+  const expectedSystemLocal = formatResetAtLocal('2026-11-30T00:00:00Z');
+  const mappedSystem = mapAiError({
+    response: {
+      status: 429,
+      headers: { 'retry-after': '300' },
+      data: {
+        ...imageQuotaFixture,
+        message: 'Cloudflare neuron pool exhausted raw text',
+      },
+    },
+  });
+
+  assert.equal(mappedSystem.code, AI_ERROR_CODES.AI_QUOTA_EXCEEDED);
+  assert.equal(mappedSystem.httpStatus, 429);
+  assert.equal(mappedSystem.uxState, AI_ERROR_UX_STATES.QUOTA);
+  assert.equal(mappedSystem.quotaReason, AI_QUOTA_REASONS.IMAGE_SYSTEM_QUOTA);
+  assert.equal(mappedSystem.resetAt, '2026-11-30T00:00:00Z');
+  assert.equal(mappedSystem.resetAtLocal, expectedSystemLocal);
+  assert.equal(mappedSystem.retryAfter, 300);
+  assert.ok(mappedSystem.userMessage.includes(expectedSystemLocal));
+  assert.doesNotMatch(mappedSystem.userMessage, /Cloudflare neuron pool/);
+});
+
+test('ignores invalid resetAt values without leaking raw server strings', () => {
+  const mapped = mapAiError({
+    response: {
+      status: 429,
+      data: {
+        code: 'AI_QUOTA_EXCEEDED',
+        message: 'Raw text',
+        details: [
+          {
+            field: 'quota',
+            reason: 'BANNER_DAILY_LIMIT',
+            resetAt: '<script>alert(1)</script>',
+          },
+        ],
+      },
+    },
+  });
+
+  assert.equal(mapped.code, AI_ERROR_CODES.AI_QUOTA_EXCEEDED);
+  assert.equal(mapped.quotaReason, AI_QUOTA_REASONS.BANNER_DAILY_LIMIT);
+  assert.equal(mapped.resetAt, null);
+  assert.equal(mapped.resetAtLocal, null);
+  assert.doesNotMatch(mapped.userMessage, /script/i);
+  assert.doesNotMatch(mapped.userMessage, /Raw text/);
+});
+
+test('maps IDEMPOTENCY_CONFLICT and VERSION_CONFLICT safely without raw server text', () => {
+  const idemp = mapAiError({
+    response: {
+      status: 409,
+      data: {
+        code: 'IDEMPOTENCY_CONFLICT',
+        message: 'Internal hash mismatch on key X',
+      },
+    },
+  });
+  assert.equal(idemp.code, AI_ERROR_CODES.IDEMPOTENCY_CONFLICT);
+  assert.equal(idemp.httpStatus, 409);
+  assert.equal(idemp.uxState, AI_ERROR_UX_STATES.CONFLICT);
+  assert.equal(idemp.keepDraft, true);
+  assert.doesNotMatch(idemp.userMessage, /Internal hash mismatch/);
+
+  const version = mapAiError({
+    response: {
+      status: 409,
+      data: {
+        code: 'VERSION_CONFLICT',
+        message: 'Expected version 2 got 3',
+      },
+    },
+  });
+  assert.equal(version.code, AI_ERROR_CODES.VERSION_CONFLICT);
+  assert.equal(version.httpStatus, 409);
+  assert.equal(version.uxState, AI_ERROR_UX_STATES.CONFLICT);
+  assert.equal(version.action, AI_ERROR_ACTIONS.REFRESH);
+  assert.doesNotMatch(version.userMessage, /Expected version/);
 });

@@ -1,12 +1,19 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Calendar, CalendarCheck, Users, DollarSign, Plus } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
+import CreateEventMenu from '@/components/organizer/CreateEventMenu';
 import { eventService } from '@/services/events/eventService';
+import {
+  VERSION_CONFLICT_MESSAGE,
+  buildUpdatePayload,
+  isVersionConflict,
+} from '@/services/events/eventVersion';
 import { ticketTypeService } from '@/services/organizer/ticketTypeService';
 import { scheduleService } from '@/services/organizer/scheduleService';
 import { apiErrorMessage } from '@/lib/errorMessages';
+import { EVENT_IMAGE_PLACEHOLDER, MISSING_COVER_MESSAGE } from '@/lib/eventImage';
 
 const STATUS_MAP = {
   DRAFT: { label: 'Draft', color: 'slate', pulse: false },
@@ -90,7 +97,8 @@ const mapEventFromApi = (event) => {
     revenue: event.revenue !== undefined && event.revenue !== null
       ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(event.revenue)
       : '—',
-    image: eventService.getEventImageUrl(event) || 'https://images.unsplash.com/photo-1540575861501-7cf05a4b125a?w=400',
+    image: eventService.getEventImageUrl(event) || EVENT_IMAGE_PLACEHOLDER,
+    hasCoverImage: Boolean(eventService.getEventImageUrl(event)),
     attendees: [],
     description: event.description,
     category: event.category,
@@ -108,6 +116,30 @@ const mapEventFromApi = (event) => {
     publishedAt: event.publishedAt,
     createdAt: event.createdAt,
     updatedAt: event.updatedAt,
+    version: event.version ?? null,
+  };
+};
+
+const mapEventToEditForm = (ev) => {
+  const isOnline = Boolean(
+    (ev?.tags && (ev.tags.includes('ONLINE') || ev.tags.includes('VIRTUAL')))
+    || (ev?.venue && ev.venue.toLowerCase().includes('trực tuyến'))
+    || (ev?.city && ev.city.toLowerCase() === 'online')
+  );
+  return {
+    title: ev?.title ?? ev?.name ?? '',
+    description: ev?.description ?? '',
+    category: ev?.category || 'OTHER',
+    venue: ev?.venue ?? '',
+    city: ev?.city ?? '',
+    address: ev?.address ?? '',
+    startDate: ev?.startDate ? toLocalISOString(ev.startDate) : '',
+    endDate: ev?.endDate ? toLocalISOString(ev.endDate) : '',
+    registrationDeadline: ev?.registrationDeadline ? toLocalISOString(ev.registrationDeadline) : '',
+    bannerUrl: ev?.bannerUrl ?? '',
+    maxAttendees: ev?.maxAttendees !== undefined && ev?.maxAttendees !== null ? String(ev.maxAttendees) : '',
+    eventFormat: isOnline ? 'ONLINE' : 'OFFLINE',
+    tags: Array.isArray(ev?.tags) ? ev.tags : [],
   };
 };
 
@@ -175,10 +207,6 @@ const OrganizerEventsPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 7;
 
-  const handleCreate = () => {
-    navigate('/organizer/events/create');
-  };
-
   const handleThumbnailChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -197,6 +225,15 @@ const OrganizerEventsPage = () => {
   };
 
   const [editTab, setEditTab] = useState('info'); // 'info' | 'schedule'
+  const [editForm, setEditForm] = useState(() => mapEventToEditForm(null));
+  const [editInitialForm, setEditInitialForm] = useState(() => mapEventToEditForm(null));
+  const [editVersion, setEditVersion] = useState(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editLoadError, setEditLoadError] = useState(null);
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editConflict, setEditConflict] = useState(null);
+  const editRequestSeqRef = useRef(0);
+  const conflictReloadSeqRef = useRef(0);
   const [eventSchedules, setEventSchedules] = useState([]);
   const [loadingSchedules, setLoadingSchedules] = useState(false);
   const [scheduleSubmitting, setScheduleSubmitting] = useState(false);
@@ -224,10 +261,63 @@ const OrganizerEventsPage = () => {
     }
   };
 
-  const handleEdit = (event, initialTab = 'info') => {
+  const parseEventVersion = (rawVersion) => {
+    if (rawVersion === null || rawVersion === undefined || rawVersion === '') return null;
+    const parsed = typeof rawVersion === 'number' ? rawVersion : Number(rawVersion);
+    return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+  };
+
+  const loadEditEvent = async (eventId) => {
+    if (!eventId) return;
+    const seq = ++editRequestSeqRef.current;
+    setEditLoading(true);
+    setEditLoadError(null);
+    try {
+      const res = await eventService.getEvent(eventId);
+      if (seq !== editRequestSeqRef.current) return;
+      const freshEvent = res?.data;
+      const parsedVersion = parseEventVersion(freshEvent?.version);
+      if (parsedVersion === null) {
+        setEditVersion(null);
+        setEditLoadError('Không thể tải phiên bản sự kiện mới nhất. Vui lòng thử lại.');
+        showNotification('Không thể tải chi tiết sự kiện mới nhất', 'error');
+        return;
+      }
+      const freshForm = mapEventToEditForm(freshEvent);
+      setEditForm(freshForm);
+      setEditInitialForm(freshForm);
+      setEditVersion(parsedVersion);
+      setEditLoadError(null);
+      setModalConfig((prev) =>
+        prev.isOpen && prev.type === 'edit' && prev.event?.id === eventId
+          ? { ...prev, event: mapEventFromApi(freshEvent) }
+          : prev
+      );
+    } catch {
+      if (seq !== editRequestSeqRef.current) return;
+      setEditVersion(null);
+      setEditLoadError('Không thể tải chi tiết sự kiện mới nhất. Vui lòng thử lại.');
+      showNotification('Không thể tải chi tiết sự kiện mới nhất', 'error');
+    } finally {
+      if (seq === editRequestSeqRef.current) {
+        setEditLoading(false);
+      }
+    }
+  };
+
+  const handleEdit = async (event, initialTab = 'info') => {
+    conflictReloadSeqRef.current += 1;
     setEditTab(initialTab);
+    setEditConflict(null);
+    setEditSubmitting(false);
+    setEditLoadError(null);
+    setEditVersion(null);
+    const fallbackForm = mapEventToEditForm(event);
+    setEditForm(fallbackForm);
+    setEditInitialForm(fallbackForm);
     setModalConfig({ isOpen: true, type: 'edit', event });
     loadEventSchedules(event.id);
+    await loadEditEvent(event.id);
   };
 
   const handleAddScheduleItem = async (e) => {
@@ -447,6 +537,10 @@ const OrganizerEventsPage = () => {
   };
 
   const handleSubmitApproval = async (event) => {
+    if (event.hasCoverImage === false) {
+      showNotification(MISSING_COVER_MESSAGE, 'error');
+      return;
+    }
     try {
       const res = await eventService.submitApproval(event.id);
       setEvents(prev => prev.map(ev => ev.id === event.id ? mapEventFromApi(res.data) : ev));
@@ -457,7 +551,16 @@ const OrganizerEventsPage = () => {
     }
   };
 
-  const closeModal = () => setModalConfig({ isOpen: false, type: null, event: null });
+  const closeModal = () => {
+    editRequestSeqRef.current += 1;
+    conflictReloadSeqRef.current += 1;
+    setEditLoading(false);
+    setEditLoadError(null);
+    setEditVersion(null);
+    setEditConflict(null);
+    setEditSubmitting(false);
+    setModalConfig({ isOpen: false, type: null, event: null });
+  };
 
   const confirmDelete = async () => {
     const { event } = modalConfig;
@@ -472,36 +575,95 @@ const OrganizerEventsPage = () => {
     closeModal();
   };
 
+  const handleReloadConflictEvent = async () => {
+    const event = modalConfig.event;
+    if (!event?.id) return;
+    const seq = ++conflictReloadSeqRef.current;
+    setEditConflict((prev) => ({
+      message: prev?.message || VERSION_CONFLICT_MESSAGE,
+      fetchedEvent: prev?.fetchedEvent || null,
+      reloading: true,
+    }));
+    try {
+      const res = await eventService.getEvent(event.id);
+      if (seq !== conflictReloadSeqRef.current) return;
+      const freshEvent = res?.data;
+      if (parseEventVersion(freshEvent?.version) === null) {
+        setEditConflict((prev) => (prev ? { ...prev, reloading: false } : null));
+        showNotification('Không thể tải lại dữ liệu sự kiện mới nhất', 'error');
+        return;
+      }
+      setEditConflict({
+        message: VERSION_CONFLICT_MESSAGE,
+        fetchedEvent: freshEvent,
+        reloading: false,
+      });
+    } catch {
+      if (seq !== conflictReloadSeqRef.current) return;
+      setEditConflict((prev) => (prev ? { ...prev, reloading: false } : null));
+      showNotification('Không thể tải lại dữ liệu sự kiện mới nhất', 'error');
+    }
+  };
+
+  const handleConfirmReloadConflict = () => {
+    const fetched = editConflict?.fetchedEvent;
+    if (!fetched) return;
+    const parsedVersion = parseEventVersion(fetched.version);
+    if (parsedVersion === null) {
+      showNotification('Không thể tải lại dữ liệu sự kiện mới nhất', 'error');
+      return;
+    }
+    const freshForm = mapEventToEditForm(fetched);
+    setEditForm(freshForm);
+    setEditInitialForm(freshForm);
+    setEditVersion(parsedVersion);
+    setEditLoadError(null);
+    setModalConfig((prev) => (prev.event ? { ...prev, event: mapEventFromApi(fetched) } : prev));
+    setEvents((prev) => prev.map((ev) => (ev.id === fetched.id ? mapEventFromApi(fetched) : ev)));
+    setEditConflict(null);
+  };
+
   const saveEdit = async (e) => {
     e.preventDefault();
-    const form = e.target;
     const event = modalConfig.event;
+    if (!event?.id || editSubmitting || editLoading || editVersion === null || editVersion === undefined || editLoadError) {
+      return;
+    }
+    setEditSubmitting(true);
     try {
-      const payload = {};
-      const title = form.title?.value;
-      if (title) payload.title = title;
-      const description = form.description?.value;
-      if (description) payload.description = description;
-      const category = form.category?.value;
-      if (category) payload.category = category;
-      const venue = form.venue?.value;
-      if (venue) payload.venue = venue;
-      const address = form.address?.value;
-      if (address) payload.address = address;
-      const city = form.city?.value;
-      if (city) payload.city = city;
-      if (form.startDate?.value) payload.startDate = new Date(form.startDate.value).toISOString();
-      if (form.endDate?.value) payload.endDate = new Date(form.endDate.value).toISOString();
-      if (form.bannerUrl?.value) payload.bannerUrl = form.bannerUrl.value;
-      if (form.maxAttendees?.value) payload.maxAttendees = parseInt(form.maxAttendees.value);
+      const payload = buildUpdatePayload(editForm, editVersion, {
+        baseline: editInitialForm,
+        clearableFields: ['description'],
+      });
+      if (payload.expectedVersion === undefined || payload.expectedVersion === null) {
+        return;
+      }
 
       const res = await eventService.updateEvent(event.id, payload);
-      setEvents(prev => prev.map(ev => ev.id === event.id ? mapEventFromApi(res.data) : ev));
+      const updated = res.data;
+      const nextVersion = parseEventVersion(updated?.version) ?? editVersion + 1;
+      const nextForm = mapEventToEditForm(updated);
+      setEditVersion(nextVersion);
+      setEditForm(nextForm);
+      setEditInitialForm(nextForm);
+      setEditConflict(null);
+      setEvents((prev) => prev.map((ev) => (ev.id === event.id ? mapEventFromApi(updated) : ev)));
       showNotification('Đã cập nhật thông tin sự kiện!', 'success');
       closeModal();
     } catch (err) {
-      const msg = apiErrorMessage(err, 'Không thể cập nhật sự kiện');
-      showNotification(msg, 'error');
+      if (isVersionConflict(err)) {
+        setEditConflict((prev) => ({
+          message: VERSION_CONFLICT_MESSAGE,
+          fetchedEvent: prev?.fetchedEvent || null,
+          reloading: false,
+        }));
+        showNotification(VERSION_CONFLICT_MESSAGE, 'error');
+      } else {
+        const msg = apiErrorMessage(err, 'Không thể cập nhật sự kiện');
+        showNotification(msg, 'error');
+      }
+    } finally {
+      setEditSubmitting(false);
     }
   };
 
@@ -948,68 +1110,201 @@ const OrganizerEventsPage = () => {
 
                 {/* EDIT Modal */}
                 {modalConfig.type === 'edit' && editTab === 'info' && (
-                  <form onSubmit={saveEdit} className="space-y-6">
-                    <div className="grid grid-cols-2 gap-6">
-                      <div className="space-y-2 col-span-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Tên sự kiện</label>
-                        <input name="title" defaultValue={modalConfig.event?.name} className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                  <div className="space-y-6">
+                    {editLoading && (
+                      <div className="px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-500">
+                        Đang đồng bộ dữ liệu sự kiện mới nhất...
                       </div>
-                      <div className="space-y-2 col-span-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Mô tả</label>
-                        <textarea name="description" rows={3} defaultValue={modalConfig.event?.description} className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none" />
-                      </div>
-                      <div className="space-y-2 col-span-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Danh mục</label>
-                        <select
-                          name="category"
-                          defaultValue={modalConfig.event?.category}
-                          className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 bg-white"
+                    )}
+
+                    {editLoadError && !editLoading && (
+                      <div
+                        role="alert"
+                        className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <p className="text-xs sm:text-sm font-bold">{editLoadError}</p>
+                        <button
+                          type="button"
+                          onClick={() => modalConfig.event?.id && loadEditEvent(modalConfig.event.id)}
+                          className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition"
                         >
-                          <option value="MUSIC">Âm nhạc</option>
-                          <option value="TECH">Công nghệ</option>
-                          <option value="FOOD">Ẩm thực</option>
-                          <option value="ART">Nghệ thuật</option>
-                          <option value="BUSINESS">Kinh doanh</option>
-                          <option value="SPORTS">Thể thao</option>
-                          <option value="EDUCATION">Giáo dục</option>
-                          <option value="ENTERTAINMENT">Giải trí</option>
-                          <option value="OTHER">Khác</option>
-                        </select>
+                          Thử tải lại
+                        </button>
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Địa điểm</label>
-                        <input name="venue" defaultValue={modalConfig.event?.venue} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                    )}
+
+                    {editConflict && (
+                      <div
+                        role="alert"
+                        className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <p className="text-xs sm:text-sm font-bold">{editConflict.message}</p>
+                          <button
+                            type="button"
+                            disabled={editConflict.reloading}
+                            onClick={handleReloadConflictEvent}
+                            className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition disabled:opacity-50"
+                          >
+                            {editConflict.reloading ? 'Đang tải lại...' : 'Tải lại'}
+                          </button>
+                        </div>
+
+                        {editConflict.fetchedEvent && (
+                          <div className="p-3 rounded-xl bg-white border border-amber-200/80 space-y-2 text-xs text-slate-700">
+                            <p className="font-bold text-slate-900">
+                              Dữ liệu mới trên hệ thống (phiên bản {editConflict.fetchedEvent.version ?? 0}):
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                              <p><span className="font-bold">Tên:</span> {editConflict.fetchedEvent.title || '—'}</p>
+                              <p><span className="font-bold">Địa điểm:</span> {editConflict.fetchedEvent.venue || '—'}</p>
+                              <p><span className="font-bold">Bắt đầu:</span> {editConflict.fetchedEvent.startDate ? toLocalISOString(editConflict.fetchedEvent.startDate).replace('T', ' ') : '—'}</p>
+                              <p><span className="font-bold">Kết thúc:</span> {editConflict.fetchedEvent.endDate ? toLocalISOString(editConflict.fetchedEvent.endDate).replace('T', ' ') : '—'}</p>
+                            </div>
+                            {editConflict.fetchedEvent.description && (
+                              <p className="text-[11px] text-slate-600 line-clamp-2">
+                                <span className="font-bold">Mô tả:</span> {editConflict.fetchedEvent.description}
+                              </p>
+                            )}
+                            <p className="text-[11px] text-amber-800 font-semibold">
+                              Nội dung bạn đang nhập vẫn được giữ nguyên. Xác nhận nếu muốn thay thế bằng dữ liệu mới này:
+                            </p>
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={handleConfirmReloadConflict}
+                                className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
+                              >
+                                Xác nhận tải lại (bỏ thay đổi đang nhập)
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Thành phố</label>
-                        <input name="city" defaultValue={modalConfig.event?.city} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
+                    )}
+
+                    <form onSubmit={saveEdit} className="space-y-6">
+                      <fieldset
+                        disabled={editLoading || editVersion === null || Boolean(editLoadError)}
+                        className="grid grid-cols-2 gap-6 disabled:opacity-60"
+                      >
+                        <div className="space-y-2 col-span-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Tên sự kiện</label>
+                          <input
+                            name="title"
+                            value={editForm.title}
+                            onChange={(e) => setEditForm((p) => ({ ...p, title: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          />
+                        </div>
+                        <div className="space-y-2 col-span-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Mô tả</label>
+                          <textarea
+                            name="description"
+                            rows={3}
+                            value={editForm.description}
+                            onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-none border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 resize-none"
+                          />
+                        </div>
+                        <div className="space-y-2 col-span-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Danh mục</label>
+                          <select
+                            name="category"
+                            value={editForm.category}
+                            onChange={(e) => setEditForm((p) => ({ ...p, category: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700 bg-white"
+                          >
+                            <option value="MUSIC">Âm nhạc</option>
+                            <option value="TECH">Công nghệ</option>
+                            <option value="FOOD">Ẩm thực</option>
+                            <option value="ART">Nghệ thuật</option>
+                            <option value="BUSINESS">Kinh doanh</option>
+                            <option value="SPORTS">Thể thao</option>
+                            <option value="EDUCATION">Giáo dục</option>
+                            <option value="ENTERTAINMENT">Giải trí</option>
+                            <option value="OTHER">Khác</option>
+                          </select>
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Địa điểm</label>
+                          <input
+                            name="venue"
+                            value={editForm.venue}
+                            onChange={(e) => setEditForm((p) => ({ ...p, venue: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Thành phố</label>
+                          <input
+                            name="city"
+                            value={editForm.city}
+                            onChange={(e) => setEditForm((p) => ({ ...p, city: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          />
+                        </div>
+                        <div className="space-y-2 col-span-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Địa chỉ chi tiết</label>
+                          <input
+                            name="address"
+                            value={editForm.address}
+                            onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Ngày bắt đầu</label>
+                          <input
+                            name="startDate"
+                            type="datetime-local"
+                            value={editForm.startDate}
+                            onChange={(e) => setEditForm((p) => ({ ...p, startDate: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Ngày kết thúc</label>
+                          <input
+                            name="endDate"
+                            type="datetime-local"
+                            value={editForm.endDate}
+                            onChange={(e) => setEditForm((p) => ({ ...p, endDate: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">URL Banner</label>
+                          <input
+                            name="bannerUrl"
+                            value={editForm.bannerUrl}
+                            onChange={(e) => setEditForm((p) => ({ ...p, bannerUrl: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Số lượng tối đa</label>
+                          <input
+                            name="maxAttendees"
+                            type="number"
+                            value={editForm.maxAttendees}
+                            onChange={(e) => setEditForm((p) => ({ ...p, maxAttendees: e.target.value }))}
+                            className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700"
+                          />
+                        </div>
+                      </fieldset>
+                      <div className="flex justify-end gap-3 pt-4">
+                        <button type="button" onClick={closeModal} className="px-6 py-2.5 rounded-lg font-bold text-slate-500 hover:bg-slate-100 transition-all">Hủy</button>
+                        <button
+                          type="submit"
+                          disabled={editSubmitting || editLoading || editVersion === null || Boolean(editLoadError)}
+                          className="px-10 py-2.5 rounded-lg bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all disabled:opacity-50"
+                        >
+                          {editSubmitting ? 'Đang lưu...' : 'Lưu thay đổi'}
+                        </button>
                       </div>
-                      <div className="space-y-2 col-span-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Địa chỉ chi tiết</label>
-                        <input name="address" defaultValue={modalConfig.event?.address} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Ngày bắt đầu</label>
-                        <input name="startDate" type="datetime-local" defaultValue={modalConfig.event?.startDate ? toLocalISOString(modalConfig.event.startDate) : ''} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Ngày kết thúc</label>
-                        <input name="endDate" type="datetime-local" defaultValue={modalConfig.event?.endDate ? toLocalISOString(modalConfig.event.endDate) : ''} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">URL Banner</label>
-                        <input name="bannerUrl" defaultValue={modalConfig.event?.bannerUrl} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Số lượng tối đa</label>
-                        <input name="maxAttendees" type="number" defaultValue={modalConfig.event?.maxAttendees || ''} className="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-bold text-slate-700" />
-                      </div>
-                    </div>
-                    <div className="flex justify-end gap-3 pt-4">
-                      <button type="button" onClick={closeModal} className="px-6 py-2.5 rounded-lg font-bold text-slate-500 hover:bg-slate-100 transition-all">Hủy</button>
-                      <button type="submit" className="px-10 py-2.5 rounded-lg bg-primary text-white font-black shadow-lg shadow-indigo-200 hover:shadow-xl hover:translate-y-[-2px] active:scale-95 transition-all">Lưu thay đổi</button>
-                    </div>
-                  </form>
+                    </form>
+                  </div>
                 )}
 
                 {/* EDIT Modal - Tab 2: Event Schedules & Timeline */}
@@ -1047,14 +1342,6 @@ const OrganizerEventsPage = () => {
                         <div className="py-10 text-center bg-slate-50/80 rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 text-xs font-bold flex flex-col items-center gap-2">
                           <span className="material-symbols-outlined text-3xl text-slate-300">calendar_today</span>
                           Chưa có mốc lịch trình nào được thiết lập cho sự kiện này.
-                          <button
-                            type="button"
-                            onClick={handleApplyScheduleTemplate}
-                            className="mt-2 text-primary font-bold hover:underline inline-flex items-center gap-1 text-xs"
-                          >
-                            <span className="material-symbols-outlined text-sm">add_circle</span>
-                            Áp dụng ngay lịch trình 5 bước chuẩn
-                          </button>
                         </div>
                       ) : (
                         <div className="space-y-3 max-h-[280px] overflow-y-auto pr-1">
@@ -1595,13 +1882,11 @@ const OrganizerEventsPage = () => {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate('/organizer/events/create')}
+          <CreateEventMenu
+            label="Tạo sự kiện mới"
+            icon={<Plus className="w-4 h-4" />}
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white rounded-xl text-xs font-bold transition shadow-md shadow-indigo-600/20 active:scale-95 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Tạo sự kiện mới</span>
-          </button>
+          />
         </div>
       </div>
 
@@ -1944,9 +2229,11 @@ const OrganizerEventsPage = () => {
                       <div className="flex flex-col items-center gap-4 text-slate-400">
                         <span className="material-symbols-outlined text-5xl">event_busy</span>
                         <p className="text-sm font-bold">Chưa có sự kiện nào</p>
-                        <button onClick={handleCreate} className="px-6 py-2 rounded-full bg-primary text-white font-bold text-sm hover:brightness-110 transition-all">
-                          Tạo sự kiện đầu tiên
-                        </button>
+                        <CreateEventMenu
+                          label="Tạo sự kiện đầu tiên"
+                          align="center"
+                          className="inline-flex items-center gap-1.5 px-6 py-2 rounded-full bg-primary text-white font-bold text-sm hover:brightness-110 transition-all cursor-pointer"
+                        />
                       </div>
                     </td>
                   </tr>

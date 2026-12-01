@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { Star, Heart, Lightbulb, ChevronDown, Smile, Sparkles, ArrowRight } from 'lucide-react';
 import { reviewService } from '@/services/attendee/reviewService';
+import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const AttendeeReviewPage = () => {
   const navigate = useNavigate();
@@ -139,7 +140,7 @@ const AttendeeReviewPage = () => {
       {/* Hero Banner */}
       <div className="relative w-full h-[220px] rounded-[48px] overflow-hidden mb-6 shadow-xl group">
         <img
-          src={selectedEvent?.eventBannerUrl || "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&q=80&w=1600"}
+          src={selectedEvent?.eventBannerUrl || EVENT_IMAGE_PLACEHOLDER}
           alt="Event Background"
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
         />
