@@ -101,7 +101,8 @@ const OrganizerTimelinePage = () => {
     fetchEvents();
   }, []);
 
-  const fetchSchedules = useCallback(async (eventId) => {
+  const fetchSchedules = useCallback(async (eventId, { afterSave = false } = {}) => {
+    if (selectedEventIdRef.current !== eventId) return;
     if (!eventId) {
       schedulesRequestIdRef.current += 1;
       setSchedules([]);
@@ -111,22 +112,30 @@ const OrganizerTimelinePage = () => {
     }
 
     const requestId = ++schedulesRequestIdRef.current;
+    const isCurrentRequest = () =>
+      schedulesRequestIdRef.current === requestId && selectedEventIdRef.current === eventId;
     setLoadingSchedules(true);
     setSchedulesError('');
     try {
       const res = await scheduleService.getSchedules(eventId);
-      if (schedulesRequestIdRef.current !== requestId) return;
+      if (!isCurrentRequest()) return;
       const data = Array.isArray(res?.data) ? res.data : [];
       setSchedules(data);
     } catch (err) {
-      if (schedulesRequestIdRef.current !== requestId) return;
+      if (!isCurrentRequest()) return;
       console.error('Lỗi khi tải lịch trình:', err);
       setSchedules([]);
-      setSchedulesError(
-        err?.userMessage || err?.response?.data?.message || 'Vui lòng kiểm tra kết nối và thử lại.'
-      );
+      if (afterSave) {
+        const message = 'Đã lưu mốc lịch trình nhưng không tải lại được danh sách. Vui lòng thử lại.';
+        toast.error(message);
+        setSchedulesError(message);
+      } else {
+        setSchedulesError(
+          err?.userMessage || err?.response?.data?.message || 'Vui lòng kiểm tra kết nối và thử lại.'
+        );
+      }
     } finally {
-      if (schedulesRequestIdRef.current === requestId) {
+      if (isCurrentRequest()) {
         setLoadingSchedules(false);
       }
     }
@@ -134,8 +143,8 @@ const OrganizerTimelinePage = () => {
 
   // Fetch schedules whenever selectedEventId changes
   useEffect(() => {
-    setSchedulesError('');
     fetchSchedules(selectedEventId);
+    return () => { schedulesRequestIdRef.current += 1; };
   }, [selectedEventId, fetchSchedules]);
 
   const fetchChecklist = useCallback(async (eventId) => {
@@ -358,18 +367,7 @@ const OrganizerTimelinePage = () => {
       setIsSubmitting(false);
     }
 
-    if (!saved) return;
-
-    try {
-      const res = await scheduleService.getSchedules(activeEvent.id);
-      if (res?.data && Array.isArray(res.data)) {
-        setSchedules(res.data);
-      }
-      setSchedulesError('');
-    } catch (err) {
-      console.error('Lỗi khi tải lại danh sách lịch trình:', err);
-      toast.error('Đã lưu nhưng không tải lại được danh sách. Vui lòng tải lại trang.');
-    }
+    if (saved) await fetchSchedules(activeEvent.id, { afterSave: true });
   };
 
   const [deleteScheduleId, setDeleteScheduleId] = useState(null);
