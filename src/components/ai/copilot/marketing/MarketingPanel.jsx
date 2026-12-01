@@ -9,6 +9,7 @@ import {
   Info,
   XCircle,
   RotateCcw,
+  ChevronDown,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '@/lib/axios';
@@ -71,6 +72,7 @@ export function MarketingPanel({
   contactBlock = '',
   registrationUrl = '',
   pollingOptions = {},
+  embedded = false,
 }) {
   const copilotApi = useMemo(
     () => createAiCopilotApi(api, { aiEnabled: isAiBuildEnabled(import.meta.env) }),
@@ -404,19 +406,25 @@ export function MarketingPanel({
 
   return (
     <section
-      className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-xs space-y-5"
-      aria-labelledby="marketing-copilot-heading"
+      className={
+        embedded
+          ? 'space-y-5'
+          : 'rounded-[24px] border border-slate-200 bg-white p-6 shadow-xs space-y-5'
+      }
+      aria-labelledby={embedded ? undefined : 'marketing-copilot-heading'}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2
-            id="marketing-copilot-heading"
-            className="text-base font-black text-slate-900 flex items-center gap-2"
-          >
-            <Sparkles className="w-4 h-4 text-indigo-600" />
-            Trợ lý nội dung tiếp thị (Bản nháp)
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          {!embedded && (
+            <h2
+              id="marketing-copilot-heading"
+              className="text-base font-black text-slate-900 flex items-center gap-2"
+            >
+              <Sparkles className="w-4 h-4 text-indigo-600" />
+              Trợ lý nội dung tiếp thị 
+            </h2>
+          )}
+          <p className={`text-xs text-slate-500 ${embedded ? '' : 'mt-1'}`}>
             Tạo, chỉnh sửa và sao chép nội dung quảng bá{eventTitle ? ` cho "${eventTitle}"` : ''}. Không tự động gửi tới người tham dự.
           </p>
           {!registrationUrl && (
@@ -433,38 +441,44 @@ export function MarketingPanel({
             <label htmlFor="marketing-channel" className="block text-xs font-bold text-slate-700 mb-1.5">
               Kênh nội dung
             </label>
-            <select
-              id="marketing-channel"
-              value={channel}
-              onChange={(e) => setChannel(e.target.value)}
-              disabled={isGenerating}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50"
-            >
-              {MARKETING_CHANNEL_LIST.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                id="marketing-channel"
+                value={channel}
+                onChange={(e) => setChannel(e.target.value)}
+                disabled={isGenerating}
+                className="w-full appearance-none rounded-[10px] border border-slate-200 bg-white pl-3 pr-9 py-2.5 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50 cursor-pointer"
+              >
+                {MARKETING_CHANNEL_LIST.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+            </div>
           </div>
 
           <div>
             <label htmlFor="marketing-tone" className="block text-xs font-bold text-slate-700 mb-1.5">
               Giọng văn
             </label>
-            <select
-              id="marketing-tone"
-              value={tone}
-              onChange={(e) => setTone(e.target.value)}
-              disabled={isGenerating}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50"
-            >
-              {MARKETING_TONE_OPTIONS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                id="marketing-tone"
+                value={tone}
+                onChange={(e) => setTone(e.target.value)}
+                disabled={isGenerating}
+                className="w-full appearance-none rounded-[10px] border border-slate-200 bg-white pl-3 pr-9 py-2.5 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50 cursor-pointer"
+              >
+                {MARKETING_TONE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+            </div>
           </div>
         </div>
 
@@ -480,7 +494,7 @@ export function MarketingPanel({
             disabled={isGenerating}
             placeholder="Ví dụ: Sinh viên thiết kế, người yêu thích nghệ thuật..."
             maxLength={200}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50"
+            className="w-full rounded-[10px] border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50"
           />
         </div>
 
@@ -495,7 +509,7 @@ export function MarketingPanel({
           </div>
           <textarea
             id="marketing-brief"
-            rows={3}
+            rows={5}
             value={brief}
             onChange={(e) => {
               setBrief(e.target.value);
@@ -504,14 +518,14 @@ export function MarketingPanel({
             disabled={isGenerating}
             placeholder="Nhập thông điệp chính, điểm nhấn sự kiện hoặc lời kêu gọi hành động..."
             maxLength={COPILOT_BRIEF_MAX_CHARS}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50"
+            className="w-full min-h-[128px] rounded-[10px] border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50"
           />
           {validationError && (
             <p className="mt-1 text-xs font-semibold text-rose-600">{validationError}</p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="submit"
             disabled={isGenerating}
@@ -520,12 +534,12 @@ export function MarketingPanel({
             {isGenerating ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Đang tạo bản nháp...
+                Đang tạo nội dung...
               </>
             ) : (
               <>
                 <Sparkles className="w-3.5 h-3.5" />
-                Tạo bản nháp
+                Tạo nội dung
               </>
             )}
           </button>
@@ -592,7 +606,7 @@ export function MarketingPanel({
                   type="text"
                   value={draftFields.subject ?? ''}
                   onChange={(e) => handleFieldChange('subject', e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-semibold text-slate-900 focus:bg-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-[10px] border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-semibold text-slate-900 focus:bg-white focus:border-indigo-500 focus:outline-none"
                 />
               </div>
 
@@ -605,7 +619,7 @@ export function MarketingPanel({
                   type="text"
                   value={draftFields.preheader ?? ''}
                   onChange={(e) => handleFieldChange('preheader', e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-800 focus:bg-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-[10px] border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-800 focus:bg-white focus:border-indigo-500 focus:outline-none"
                 />
               </div>
 
@@ -618,7 +632,7 @@ export function MarketingPanel({
                   rows={6}
                   value={draftFields.bodyText ?? ''}
                   onChange={(e) => handleFieldChange('bodyText', e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-800 leading-relaxed focus:bg-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-[10px] border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-800 leading-relaxed focus:bg-white focus:border-indigo-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -633,7 +647,7 @@ export function MarketingPanel({
                   type="text"
                   value={draftFields.headline ?? ''}
                   onChange={(e) => handleFieldChange('headline', e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-semibold text-slate-900 focus:bg-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-[10px] border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-semibold text-slate-900 focus:bg-white focus:border-indigo-500 focus:outline-none"
                 />
               </div>
 
@@ -646,7 +660,7 @@ export function MarketingPanel({
                   rows={6}
                   value={draftFields.bodyText ?? ''}
                   onChange={(e) => handleFieldChange('bodyText', e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-800 leading-relaxed focus:bg-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-[10px] border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-800 leading-relaxed focus:bg-white focus:border-indigo-500 focus:outline-none"
                 />
               </div>
             </div>

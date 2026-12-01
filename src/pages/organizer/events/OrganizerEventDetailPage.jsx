@@ -16,11 +16,10 @@ import {
   Send,
   Rocket,
   Power,
-  ListChecks,
-  CalendarClock,
   Tag,
   AlertCircle,
   X,
+  Sparkles,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { eventService } from '@/services/events/eventService';
@@ -38,6 +37,7 @@ import {
 } from '@/components/ai/copilot/marketing/marketingDraft.js';
 import { useAuth } from '@/stores/useAuth';
 import { EVENT_IMAGE_PLACEHOLDER, MISSING_COVER_MESSAGE } from '@/lib/eventImage';
+import { vnParts } from '@/lib/vnTime';
 
 const CATEGORY_LABELS = {
   MUSIC: 'Âm nhạc',
@@ -93,6 +93,32 @@ const getOrganizerStatusBadge = (event) => {
   return { label: status, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
 };
 
+const formatScheduleTimeRange = (item) => {
+  if (!item?.startTime && !item?.endTime) return 'Chưa định giờ';
+  const formatTime = (t) => {
+    if (!t) return '';
+    if (typeof t === 'string' && t.includes(':') && !t.includes('T') && !t.includes('-')) return t;
+    const p = vnParts(t);
+    return p ? `${p.hour}:${p.minute}` : t;
+  };
+  const start = formatTime(item.startTime);
+  const end = formatTime(item.endTime);
+  if (start && end) return `${start} - ${end}`;
+  return start || end;
+};
+
+const getScheduleStageStatus = (item) => {
+  if (item?.status) return item.status;
+  const now = new Date();
+  const start = item?.startTime ? new Date(item.startTime) : null;
+  const end = item?.endTime ? new Date(item.endTime) : null;
+  if (end && !isNaN(end.getTime()) && end < now) return 'COMPLETED';
+  if (start && end && !isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= now && now <= end) {
+    return 'IN_PROGRESS';
+  }
+  return 'UPCOMING';
+};
+
 const ACTIVE_RENTED_BOOKING_STATUSES = new Set([
   'CONFIRMED',
   'IN_PROGRESS',
@@ -112,9 +138,9 @@ const OrganizerEventDetailPage = () => {
   const { user } = useAuth();
   const [event, setEvent] = useState(null);
   const [schedules, setSchedules] = useState([]);
-  const [timelines, setTimelines] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [isServicesModalOpen, setIsServicesModalOpen] = useState(false);
+  const [isMarketingModalOpen, setIsMarketingModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
@@ -132,20 +158,14 @@ const OrganizerEventDetailPage = () => {
       }
       setEvent(evtData);
 
-      const [schedRes, timelineRes, bookingRes] = await Promise.allSettled([
+      const [schedRes, bookingRes] = await Promise.allSettled([
         scheduleService.getSchedules(evtData.id).catch(() => eventService.getPublicEventSchedules(evtData.id)),
-        eventService.getTimelines(evtData.id),
         marketplaceService.getBookings({ eventId: evtData.id }),
       ]);
 
       setSchedules(
         schedRes.status === 'fulfilled' && Array.isArray(schedRes.value?.data)
           ? schedRes.value.data
-          : []
-      );
-      setTimelines(
-        timelineRes.status === 'fulfilled' && Array.isArray(timelineRes.value?.data)
-          ? timelineRes.value.data
           : []
       );
       const rawBookings = bookingRes.status === 'fulfilled' ? bookingRes.value : [];
@@ -163,13 +183,16 @@ const OrganizerEventDetailPage = () => {
   }, [loadDetail]);
 
   useEffect(() => {
-    if (!isServicesModalOpen) return;
+    if (!isServicesModalOpen && !isMarketingModalOpen) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setIsServicesModalOpen(false);
+      if (e.key === 'Escape') {
+        setIsServicesModalOpen(false);
+        setIsMarketingModalOpen(false);
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isServicesModalOpen]);
+  }, [isServicesModalOpen, isMarketingModalOpen]);
 
   const handleSubmitApproval = async () => {
     if (!event) return;
@@ -535,55 +558,155 @@ const OrganizerEventDetailPage = () => {
           </section>
 
           {/* Schedules */}
-          <section className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+          <section className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-xs space-y-5">
             <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
               <Clock className="w-4 h-4 text-indigo-600" />
               Lịch trình sự kiện ({schedules.length})
             </h2>
             {schedules.length === 0 ? (
-              <p className="text-xs text-slate-400 italic py-2">Chưa có mốc lịch trình nào.</p>
+              <div className="py-8 text-center bg-slate-50/70 rounded-2xl border border-slate-100">
+                <span className="material-symbols-outlined text-slate-300 text-4xl mb-2">event_busy</span>
+                <p className="text-sm font-bold text-slate-600">Chưa có mốc lịch trình nào</p>
+              </div>
             ) : (
-              <div className="space-y-3">
-                {schedules.map((item) => (
-                  <div key={item.id} className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-bold text-slate-900">{item.title}</p>
-                      {item.description && <p className="text-xs text-slate-500 mt-0.5">{item.description}</p>}
-                      {(item.speaker || item.location) && (
-                        <p className="text-[11px] text-slate-500 mt-1">
-                          {[item.speaker && `Diễn giả: ${item.speaker}`, item.location && `Khu vực: ${item.location}`]
-                            .filter(Boolean)
-                            .join(' • ')}
-                        </p>
-                      )}
-                    </div>
-                    <span className="text-xs font-bold text-indigo-600 shrink-0">
-                      {formatDateTime(item.startTime)}
-                      {item.endTime ? ` - ${formatDateTime(item.endTime)}` : ''}
-                    </span>
-                  </div>
-                ))}
+              <div className="relative">
+                {/* Continuous Vertical Line */}
+                <div className="absolute left-6 sm:left-7 top-6 bottom-6 w-0.5 bg-indigo-100 z-0" />
+
+                <div className="space-y-5 relative z-10">
+                  {schedules.map((item, idx) => {
+                    const stageStatus = getScheduleStageStatus(item);
+                    const isCompleted = stageStatus === 'COMPLETED';
+                    const isInProgress = stageStatus === 'IN_PROGRESS';
+
+                    return (
+                      <div key={item.id || idx} className="flex gap-4 sm:gap-5 group">
+                        {/* Milestone Icon Frame */}
+                        <div
+                          className={`w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-2xl flex items-center justify-center relative z-10 transition-all ${
+                            isInProgress
+                              ? 'bg-white border-2 border-indigo-600 shadow-md shadow-indigo-100'
+                              : isCompleted
+                              ? 'bg-emerald-50 border border-emerald-200 text-emerald-600 shadow-xs'
+                              : 'bg-white border border-slate-200 text-slate-400 shadow-xs'
+                          }`}
+                        >
+                          <span
+                            className={`material-symbols-outlined text-xl sm:text-2xl ${
+                              isInProgress
+                                ? 'text-indigo-600 font-bold'
+                                : isCompleted
+                                ? 'text-emerald-600'
+                                : 'text-slate-400'
+                            }`}
+                            style={{ fontVariationSettings: "'FILL' 1" }}
+                          >
+                            {item.icon || 'event'}
+                          </span>
+
+                          {isInProgress && (
+                            <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
+                              <span className="relative inline-flex rounded-full h-3 w-3 bg-indigo-500" />
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Milestone Card Content */}
+                        <div
+                          className={`flex-1 rounded-2xl p-4 sm:p-5 relative overflow-hidden transition-all ${
+                            isInProgress
+                              ? 'bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-200/80 border-l-4 border-l-indigo-600'
+                              : `bg-slate-50/40 shadow-xs border border-slate-200/70 border-l-4 ${
+                                  isCompleted ? 'border-l-emerald-500' : 'border-l-slate-300'
+                                }`
+                          }`}
+                        >
+                          {/* Top Badges & Time */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider ${
+                                  isInProgress
+                                    ? 'bg-indigo-100 text-indigo-700'
+                                    : isCompleted
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                Giai đoạn {idx + 1}
+                              </span>
+
+                              <span
+                                className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                                  isInProgress
+                                    ? 'bg-indigo-50 text-indigo-600'
+                                    : isCompleted
+                                    ? 'bg-emerald-50 text-emerald-600'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                {isInProgress ? 'Đang diễn ra' : isCompleted ? 'Hoàn thành' : 'Sắp diễn ra'}
+                              </span>
+                            </div>
+
+                            <span className="text-slate-500 font-bold text-xs sm:text-sm flex items-center gap-1">
+                              <span className="material-symbols-outlined text-[15px]">schedule</span>
+                              {formatScheduleTimeRange(item)}
+                            </span>
+                          </div>
+
+                          {/* Title & Description */}
+                          <h3 className="text-base sm:text-lg font-black text-slate-900 mb-1.5 break-words">
+                            {item.title}
+                          </h3>
+                          {item.description && (
+                            <p className="text-slate-600 text-xs sm:text-sm leading-relaxed mb-3 break-words">
+                              {item.description}
+                            </p>
+                          )}
+
+                          {/* Speaker & Location */}
+                          {(item.speaker || item.location) && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              {item.speaker && (
+                                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-bold border border-purple-100">
+                                  <span className="material-symbols-outlined text-[14px]">person</span>
+                                  {item.speaker}
+                                </div>
+                              )}
+                              {item.location && (
+                                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-slate-600 text-xs font-bold border border-slate-200/80">
+                                  <span className="material-symbols-outlined text-[14px] text-indigo-600">location_on</span>
+                                  {item.location}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Note */}
+                          {item.note && (
+                            <div className="mt-3 bg-indigo-50/50 rounded-xl p-3 flex gap-2 border border-indigo-100">
+                              <span
+                                className="material-symbols-outlined text-indigo-600 text-[16px] shrink-0"
+                                style={{ fontVariationSettings: "'FILL' 1" }}
+                              >
+                                info
+                              </span>
+                              <p className="text-xs font-medium text-indigo-900 leading-relaxed">{item.note}</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </section>
-
-          {/* Marketing Copilot (Copy-only, Send disabled) */}
-          {copilotEnabled && (
-            <MarketingPanel
-              eventId={event.id != null ? String(event.id) : undefined}
-              eventTitle={event.title || ''}
-              eventFacts={buildEventFacts(event, schedules, {
-                registrationUrl,
-                organizerName: organizerProfile.name,
-              })}
-              contactBlock={buildContactBlock(organizerProfile)}
-              registrationUrl={registrationUrl}
-              pollingOptions={pollingOptions}
-            />
-          )}
         </div>
 
-        {/* Right Column: Vendor Bookings, Timeline, Online Info */}
+        {/* Right Column: Online Info, Marketing Assistant */}
         <div className="space-y-6">
           {/* Online Config (if online) */}
           {event.isOnline && event.onlineConfig && (
@@ -609,33 +732,27 @@ const OrganizerEventDetailPage = () => {
             </section>
           )}
 
-          {/* Timelines */}
-          <section className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-            <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
-              <ListChecks className="w-4 h-4 text-emerald-600" />
-              Dòng thời gian chuẩn bị ({timelines.length})
-            </h2>
-            {timelines.length === 0 ? (
-              <p className="text-xs text-slate-400 italic">Chưa có đầu việc chuẩn bị nào.</p>
-            ) : (
-              <div className="space-y-2.5">
-                {timelines.map((tl) => (
-                  <div key={tl.id} className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 text-xs space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-800">{tl.title}</span>
-                      <span className="font-bold text-indigo-600">{tl.progress ?? 0}%</span>
-                    </div>
-                    {tl.dueDate && (
-                      <p className="text-[11px] text-slate-500 flex items-center gap-1">
-                        <CalendarClock className="w-3 h-3" />
-                        Hạn: {formatDateTime(tl.dueDate)}
-                      </p>
-                    )}
-                  </div>
-                ))}
+          {/* Marketing Assistant Trigger Card */}
+          {copilotEnabled && (
+            <button
+              type="button"
+              onClick={() => setIsMarketingModalOpen(true)}
+              className="w-full text-left rounded-[24px] border border-slate-200 bg-white p-6 shadow-xs hover:border-indigo-300 hover:shadow-md transition cursor-pointer space-y-3 group"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-black text-slate-900 flex items-center gap-2 group-hover:text-indigo-600 transition-colors">
+                  <Sparkles className="w-4 h-4 text-indigo-600" />
+                  Trợ lý nội dung tiếp thị
+                </h2>
+                <span className="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-600 text-[11px] font-bold group-hover:bg-indigo-100 transition-colors shrink-0">
+                  Mở biểu mẫu
+                </span>
               </div>
-            )}
-          </section>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Tạo, chỉnh sửa và sao chép nội dung quảng bá cho sự kiện bằng AI.
+              </p>
+            </button>
+          )}
         </div>
       </div>
 
@@ -701,6 +818,51 @@ const OrganizerEventDetailPage = () => {
                   })}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Trợ lý nội dung tiếp thị */}
+      {copilotEnabled && isMarketingModalOpen && (
+        <div
+          onClick={() => setIsMarketingModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl max-h-[88vh] flex flex-col bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-black text-slate-900">Trợ lý nội dung tiếp thị</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMarketingModalOpen(false)}
+                aria-label="Đóng"
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto bg-white">
+              <MarketingPanel
+                embedded
+                eventId={event.id != null ? String(event.id) : undefined}
+                eventTitle={event.title || ''}
+                eventFacts={buildEventFacts(event, schedules, {
+                  registrationUrl,
+                  organizerName: organizerProfile.name,
+                })}
+                contactBlock={buildContactBlock(organizerProfile)}
+                registrationUrl={registrationUrl}
+                pollingOptions={pollingOptions}
+              />
             </div>
           </div>
         </div>
