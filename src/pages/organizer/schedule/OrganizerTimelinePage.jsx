@@ -206,7 +206,7 @@ const OrganizerTimelinePage = () => {
   };
 
   // Determine stage status
-  const getStageStatus = (item, idx) => {
+  const getStageStatus = (item) => {
     if (item.status) return item.status;
     const now = new Date();
     const start = item.startTime ? new Date(item.startTime) : null;
@@ -214,7 +214,6 @@ const OrganizerTimelinePage = () => {
 
     if (end && !isNaN(end.getTime()) && end < now) return 'COMPLETED';
     if (start && end && !isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= now && now <= end) return 'IN_PROGRESS';
-    if (idx === 0) return 'IN_PROGRESS';
     return 'UPCOMING';
   };
 
@@ -555,7 +554,7 @@ const OrganizerTimelinePage = () => {
 
               <div className="space-y-6 sm:space-y-8 relative z-10">
                 {schedules.map((item, idx) => {
-                const stageStatus = getStageStatus(item, idx);
+                const stageStatus = getStageStatus(item);
                 const isCompleted = stageStatus === 'COMPLETED';
                 const isInProgress = stageStatus === 'IN_PROGRESS';
 
