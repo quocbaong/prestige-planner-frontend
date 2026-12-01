@@ -594,7 +594,6 @@ const AdminFinancePage = () => {
           icon={ShieldCheck}
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
-          valueColor="text-emerald-600"
         />
         <StatCard
           title="Yêu cầu rút chờ duyệt"
@@ -604,7 +603,6 @@ const AdminFinancePage = () => {
           icon={Clock}
           iconBg="bg-amber-50"
           iconColor="text-amber-600"
-          valueColor="text-amber-600"
         />
         <StatCard
           title="Tổng số giao dịch"

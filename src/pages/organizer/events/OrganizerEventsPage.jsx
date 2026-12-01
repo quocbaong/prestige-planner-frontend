@@ -1921,7 +1921,6 @@ const OrganizerEventsPage = () => {
           icon={DollarSign}
           iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
-          valueColor="text-emerald-600"
         />
       </div>
 
