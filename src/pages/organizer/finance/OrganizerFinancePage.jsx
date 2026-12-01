@@ -639,7 +639,14 @@ const OrganizerFinancePage = () => {
                       </td>
                       <td className="py-4 px-6 text-center">
                         <button
-                          onClick={() => navigate(`/organizer/finance/${ev.id}`)}
+                          onClick={() =>
+                            navigate(`/organizer/finance/${ev.id}`, {
+                              state: {
+                                from: '/organizer/finance',
+                                backLabel: 'Quay lại',
+                              },
+                            })
+                          }
                           className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 rounded-lg text-xs font-bold transition"
                         >
                           Chi tiết
