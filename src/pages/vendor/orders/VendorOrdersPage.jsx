@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import StatCard from '@/components/ui/StatCard';
+import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 import {
   ShoppingBag,
   Search,
@@ -323,22 +324,33 @@ const VendorOrdersPage = () => {
     }
   };
 
+  const [cancelConfirmData, setCancelConfirmData] = useState(null);
+  const [isCancellingOrder, setIsCancellingOrder] = useState(false);
+
   // Từ chối / Hủy đơn
-  const executeCancelOrReject = async (order, confirmMessage, successMessage) => {
+  const executeCancelOrReject = (order, confirmMessage, successMessage) => {
     const orderId = typeof order === 'string' ? order : order?.id;
     if (!orderId) return;
-    if (window.confirm(confirmMessage)) {
-      try {
-        await marketplaceService.updateBookingStatus(orderId, 'CANCELLED');
-        toast.success(successMessage(orderId));
-        if (selectedDetailOrder?.id === orderId) {
-          setSelectedDetailOrder((prev) => (prev ? { ...prev, status: 'CANCELLED' } : null));
-        }
-        await loadOrders();
-      } catch (err) {
-        console.error('Lỗi khi cập nhật hủy/từ chối đơn:', err);
-        toast.error(extractApiError(err, 'Có lỗi khi thực hiện thao tác'));
+    setCancelConfirmData({ orderId, confirmMessage, successMessage });
+  };
+
+  const confirmCancelOrReject = async () => {
+    if (!cancelConfirmData) return;
+    const { orderId, successMessage } = cancelConfirmData;
+    try {
+      setIsCancellingOrder(true);
+      await marketplaceService.updateBookingStatus(orderId, 'CANCELLED');
+      toast.success(successMessage(orderId));
+      setCancelConfirmData(null);
+      if (selectedDetailOrder?.id === orderId) {
+        setSelectedDetailOrder((prev) => (prev ? { ...prev, status: 'CANCELLED' } : null));
       }
+      await loadOrders();
+    } catch (err) {
+      console.error('Lỗi khi cập nhật hủy/từ chối đơn:', err);
+      toast.error(extractApiError(err, 'Có lỗi khi thực hiện thao tác'));
+    } finally {
+      setIsCancellingOrder(false);
     }
   };
 
@@ -1018,6 +1030,17 @@ const VendorOrdersPage = () => {
         </div>,
         document.body
       )}
+      <ConfirmActionModal
+        isOpen={Boolean(cancelConfirmData)}
+        onClose={() => !isCancellingOrder && setCancelConfirmData(null)}
+        onConfirm={confirmCancelOrReject}
+        actionType="suspend"
+        badgeText="Xác nhận thao tác"
+        title="Hủy / Từ chối đơn đặt dịch vụ"
+        message={cancelConfirmData?.confirmMessage}
+        confirmText="Xác nhận"
+        isLoading={isCancellingOrder}
+      />
     </div>
   );
 };

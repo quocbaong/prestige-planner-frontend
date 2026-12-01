@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { createPortal } from 'react-dom';
+import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 import { QRCodeSVG } from 'qrcode.react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -843,8 +844,16 @@ const AttendeeTicketsPage = () => {
     navigate(`/checkout/${reg.id}`);
   };
 
-  const handleCancelReg = async (reg) => {
-    if (!reg?.id || !window.confirm('Bạn có chắc chắn muốn hủy đơn đăng ký vé này không?')) return;
+  const [cancelRegTarget, setCancelRegTarget] = useState(null);
+
+  const handleCancelReg = (reg) => {
+    if (!reg?.id) return;
+    setCancelRegTarget(reg);
+  };
+
+  const confirmCancelReg = async () => {
+    const reg = cancelRegTarget;
+    if (!reg?.id) return;
     try {
       setIsProcessingPayment(true);
       await registrationService.cancelRegistration(reg.eventId, reg.id);
@@ -853,6 +862,8 @@ const AttendeeTicketsPage = () => {
       setRegistrations(data);
       const updated = data.find(r => r.id === reg.id);
       setSelectedReg(updated || (data.length > 0 ? data[0] : null));
+      setCancelRegTarget(null);
+      toast.success('Đã hủy đơn đăng ký vé.');
     } catch (err) {
       console.error('Failed to cancel registration:', err);
       toast.error('Không thể hủy đơn đăng ký. Vui lòng thử lại sau.');
@@ -1867,6 +1878,19 @@ const AttendeeTicketsPage = () => {
         </div>,
         document.body
       )}
+      <ConfirmActionModal
+        isOpen={Boolean(cancelRegTarget)}
+        onClose={() => !isProcessingPayment && setCancelRegTarget(null)}
+        onConfirm={confirmCancelReg}
+        actionType="suspend"
+        badgeText="Xác nhận hủy vé"
+        title="Hủy đơn đăng ký vé"
+        eventName={cancelRegTarget?.eventTitle}
+        message="Bạn có chắc chắn muốn hủy đơn đăng ký vé này không?"
+        description="Thao tác này sẽ hủy đơn đăng ký hiện tại của bạn."
+        confirmText="Xác nhận hủy"
+        isLoading={isProcessingPayment}
+      />
     </div>
   );
 };

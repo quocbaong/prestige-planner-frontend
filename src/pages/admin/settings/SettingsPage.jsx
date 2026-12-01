@@ -526,10 +526,6 @@ const SettingsPage = () => {
                 <span className="block text-xl font-black text-white">{commissionRate}%</span>
                 <span className="block text-[11px] text-indigo-100 font-medium">Hoa hồng sàn</span>
               </div>
-              <div className="rounded-2xl bg-white/10 px-4 py-2.5 backdrop-blur-md border border-white/10 text-center">
-                <span className="block text-xl font-black text-white">{subscriptionPlan}</span>
-                <span className="block text-[11px] text-indigo-100 font-medium">Gói hệ thống</span>
-              </div>
             </div>
           </div>
         </div>
@@ -876,49 +872,6 @@ const SettingsPage = () => {
                     <span className="inline-flex items-center whitespace-nowrap text-[13px] font-semibold text-slate-500 bg-white border border-slate-200 px-3.5 py-1.5 rounded-[8px] shadow-2xs">
                       Mặc định hệ thống
                     </span>
-                  </div>
-                </div>
-
-                <div className="space-y-3 pt-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                      Gói tài khoản đơn vị tổ chức (Platform Subscription)
-                    </label>
-                    <span className="text-xs text-slate-400">Chọn gói áp dụng cho Organizer</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                    {[
-                      { plan: 'CƠ BẢN', price: '2.0 triệu', period: '/ tháng', quota: 'Tối đa 500 vé / sự kiện' },
-                      { plan: 'NÂNG CAO', price: '5.0 triệu', period: '/ tháng', quota: 'Tối đa 5.000 vé / sự kiện' },
-                      { plan: 'DOANH NGHIỆP', price: 'Thỏa thuận riêng', period: '', quota: 'Không giới hạn quy mô' },
-                    ].map((item) => {
-                      const isSelected = subscriptionPlan === item.plan;
-                      return (
-                        <div
-                          key={item.plan}
-                          onClick={() => setSubscriptionPlan(item.plan)}
-                          className={`relative cursor-pointer rounded-[10px] border-2 p-4 text-center transition-all ${
-                            isSelected
-                              ? 'border-primary bg-primary/5 ring-1 ring-primary/20 shadow-xs'
-                              : 'border-slate-100 hover:border-slate-200 bg-slate-50/50 hover:bg-slate-50'
-                          }`}
-                        >
-                          {isSelected && (
-                            <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shadow-xs">
-                              <Check className="w-3 h-3 stroke-[3]" />
-                            </div>
-                          )}
-                          <span className={`block text-[10px] font-black uppercase tracking-wider mb-1 ${isSelected ? 'text-primary' : 'text-slate-400'}`}>
-                            {item.plan}
-                          </span>
-                          <div className="flex items-baseline justify-center gap-1">
-                            <span className="text-lg font-black text-slate-800">{item.price}</span>
-                            {item.period && <span className="text-xs font-semibold text-slate-500">{item.period}</span>}
-                          </div>
-                          <span className="block text-xs text-slate-500 mt-1">{item.quota}</span>
-                        </div>
-                      );
-                    })}
                   </div>
                 </div>
 

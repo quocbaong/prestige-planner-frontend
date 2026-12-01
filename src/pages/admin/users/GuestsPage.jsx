@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -21,151 +21,55 @@ import {
   MessageSquare
 } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
+import { userService } from '@/services/core/userService';
 
 const GuestsPage = () => {
-  // Premium Mock Attendees / Guests Database for Admin Panel
-  const [guests, setGuests] = useState([
-    {
-      id: 1,
-      name: 'Lê Minh Anh',
-      email: 'minhanh.le@email.com',
-      phone: '0912 345 678',
-      joinedDate: '12/01/2024',
-      totalSpent: '12,500,000đ',
-      ticketsCount: 8,
-      status: 'Hoạt động', // 'Hoạt động' or 'Đã khóa'
-      preferredCategory: 'Công nghệ',
-      recentEvent: 'Vietnam Tech Summit 2024',
-      ticketType: 'VIP',
-      avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCRH6VK7Zu4rCm5nTo3CMXKlUWaPqlN5PKWQ6QLxMCzoPocFkFRu22-WAI3S5CHf26KzxM0Qh0P_2O3ckeDNJKd4OTcg-i16AyQ05N0oXMcIVf37Pkdj-ynRTSuJ0_k458AZOtTqN-artRQ39q8PWoA4cK_jyJWT_8jjNIhP7bsf3muaKvc-0VfQoSG_D2IwHZBVIgSoDV81-djG5K2xGVjh-6cOanOlUlQsl5TzPs4vy2PuE2esHKl-T4M6MLirCRN8o0ugoqF0HdW'
-    },
-    {
-      id: 2,
-      name: 'Nguyễn Thành Trung',
-      email: 'trung.nt@workmail.vn',
-      phone: '0988 765 432',
-      joinedDate: '28/02/2024',
-      totalSpent: '4,200,000đ',
-      ticketsCount: 3,
-      status: 'Hoạt động',
-      preferredCategory: 'Khoa học',
-      recentEvent: 'Hội thảo AI & Robotics',
-      ticketType: 'Thường',
-      avatar: null
-    },
-    {
-      id: 3,
-      name: 'Trần Hoàng Long',
-      email: 'long.th@creative-agency.com',
-      phone: '0909 112 233',
-      joinedDate: '05/03/2024',
-      totalSpent: '18,900,000đ',
-      ticketsCount: 12,
-      status: 'Hoạt động',
-      preferredCategory: 'Nghệ thuật',
-      recentEvent: 'Gala Dinner: Night of Stars',
-      ticketType: 'VIP',
-      avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAvprpCeJzOAnx-LoHVMcc-pUpA5fHzkPvEIoCe3m691NNvr3DJhdiW7liOTMgbJ6yypaTKNqmxNrgRH0fu2luocDxDOyPjQA4JsKP0_Us32UveDuwZ-TMNulMoqZj6kbQG4YOLvIL0K7qWHeYK_hcnpVFMTQvbYKRxm_fGzsKRz_Tv4iTJaP6R50idLqxlGx2q0RvoB4M5BVwjGx2bpzwOyzLQF8rnoJyQECw_Bv-s2vQTOw8wOCYvgUFcH7YStQbOOrPDC5Gh76U2'
-    },
-    {
-      id: 4,
-      name: 'Phạm Thúy Hằng',
-      email: 'hang.pt@marketinghub.vn',
-      phone: '0933 445 566',
-      joinedDate: '19/03/2024',
-      totalSpent: '3,100,000đ',
-      ticketsCount: 2,
-      status: 'Đã khóa',
-      preferredCategory: 'Kinh doanh',
-      recentEvent: 'Vietnam Tech Summit 2024',
-      ticketType: 'Thường',
-      avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAsFLHYlqHxoVmim5G01IOaD61afrRb76l13V1oDS8WxSfQai0a9twFDb0Di8all8_3XATB9CJJmDt9FrvMrH0bzAXtESdi81hsk2uEXVNzDeX2CVOCvJubWOCbYCgb6ZDEroawuuPvzZBjkDKMXxN5LDgWX_SJxbsMSCeYzb2PDOgFsSoyzfeHJzP4kaX0rKQxj_vpzLKfXY5qOcKGZLWQv-PulDDHwzML8WbS-orT1ESwsuSb2i8uh3EMMbzOH5LRkOZGVcOcTdbZ'
-    },
-    {
-      id: 5,
-      name: 'Hoàng Văn Nam',
-      email: 'nam.hv@outlook.com',
-      phone: '0911 223 344',
-      joinedDate: '24/03/2024',
-      totalSpent: '8,500,000đ',
-      ticketsCount: 6,
-      status: 'Hoạt động',
-      preferredCategory: 'Âm nhạc',
-      recentEvent: 'Gala Dinner: Night of Stars',
-      ticketType: 'Thường',
-      avatar: null
-    },
-    {
-      id: 6,
-      name: 'Bùi Thị Ngọc',
-      email: 'ngoc.bt@fpt.com.vn',
-      phone: '0944 556 677',
-      joinedDate: '01/04/2024',
-      totalSpent: '15,600,000đ',
-      ticketsCount: 9,
-      status: 'Hoạt động',
-      preferredCategory: 'Công nghệ',
-      recentEvent: 'Hội thảo AI & Robotics',
-      ticketType: 'VIP',
-      avatar: null
-    },
-    {
-      id: 7,
-      name: 'Vũ Minh Đức',
-      email: 'duc.vm@gmail.com',
-      phone: '0977 889 900',
-      joinedDate: '15/04/2024',
-      totalSpent: '2,500,000đ',
-      ticketsCount: 2,
-      status: 'Hoạt động',
-      preferredCategory: 'Thể thao',
-      recentEvent: 'Vietnam Tech Summit 2024',
-      ticketType: 'Thường',
-      avatar: null
-    },
-    {
-      id: 8,
-      name: 'Đỗ Kim Liên',
-      email: 'lien.dk@vietcombank.com.vn',
-      phone: '0922 334 455',
-      joinedDate: '22/04/2024',
-      totalSpent: '24,000,000đ',
-      ticketsCount: 15,
-      status: 'Hoạt động',
-      preferredCategory: 'Tài chính',
-      recentEvent: 'Vietnam Tech Summit 2024',
-      ticketType: 'VIP',
-      avatar: null
-    },
-    {
-      id: 9,
-      name: 'Trịnh Gia Bảo',
-      email: 'bao.tg@vinfast.vn',
-      phone: '0966 778 899',
-      joinedDate: '05/05/2024',
-      totalSpent: '5,800,000đ',
-      ticketsCount: 4,
-      status: 'Đã khóa',
-      preferredCategory: 'Công nghiệp',
-      recentEvent: 'Hội thảo AI & Robotics',
-      ticketType: 'Thường',
-      avatar: null
-    },
-    {
-      id: 10,
-      name: 'Lý Thanh Hà',
-      email: 'ha.lt@shopee.vn',
-      phone: '0955 667 788',
-      joinedDate: '10/05/2024',
-      totalSpent: '9,200,000đ',
-      ticketsCount: 7,
-      status: 'Hoạt động',
-      preferredCategory: 'Thời trang',
-      recentEvent: 'Gala Dinner: Night of Stars',
-      ticketType: 'VIP',
-      avatar: null
-    }
-  ]);
+  const [guests, setGuests] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const loadGuests = async () => {
+      try {
+        setLoading(true);
+        const res = await userService.getUsers();
+        const rawUsers = Array.isArray(res?.data) ? res.data : [];
+        const attendees = rawUsers.filter((u) => {
+          const r = String(u.role || '').toUpperCase();
+          return r === 'ATTENDEE' || r === 'USER' || !r;
+        });
+        if (!active) return;
+        setGuests(
+          attendees.map((u) => {
+            const isLocked = ['LOCKED', 'BANNED', 'SUSPENDED'].includes(String(u.status || '').toUpperCase());
+            const spentNum = Number(u.totalSpent || 0);
+            return {
+              id: u.id,
+              name: u.fullName || u.name || u.email || 'Người dùng',
+              email: u.email || '--',
+              phone: u.phone || u.phoneNumber || '--',
+              joinedDate: u.createdAt ? new Date(u.createdAt).toLocaleDateString('vi-VN') : '--',
+              totalSpent: `${spentNum.toLocaleString('vi-VN')}đ`,
+              totalSpentNum: spentNum,
+              ticketsCount: Number(u.ticketsCount || 0),
+              status: isLocked ? 'Đã khóa' : 'Hoạt động',
+              preferredCategory: u.preferredCategory || 'Tổng hợp',
+              recentEvent: u.recentEvent || 'Chưa tham gia',
+              ticketType: u.ticketType || (spentNum >= 5000000 ? 'VIP' : 'Thường'),
+              avatar: u.avatarUrl || u.avatar || null,
+            };
+          })
+        );
+      } catch (err) {
+        console.error('Failed to load guests:', err);
+        if (active) setGuests([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadGuests();
+    return () => { active = false; };
+  }, []);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('Tất cả');
@@ -194,19 +98,24 @@ const GuestsPage = () => {
     setTimeout(() => setToast(prev => ({ ...prev, visible: false })), 3000);
   };
 
+  const vipCount = guests.filter((g) => g.ticketType === 'VIP').length;
+  const activeCount = guests.filter((g) => g.status === 'Hoạt động').length;
+  const lockedCount = guests.filter((g) => g.status === 'Đã khóa').length;
+  const maxSpent = guests.reduce((max, g) => Math.max(max, g.totalSpentNum || 0), 0);
+
   const stats = [
     {
       title: 'Tổng người dùng',
-      value: '2,540',
-      trend: 'up',
-      trendValue: '+15%',
+      value: loading ? '...' : guests.length.toLocaleString('vi-VN'),
+      trend: 'neutral',
+      trendValue: 'Attendee',
       icon: Users2,
       iconBg: 'bg-indigo-50',
       iconColor: 'text-indigo-500'
     },
     {
       title: 'Khách hàng VIP',
-      value: '380',
+      value: loading ? '...' : vipCount.toLocaleString('vi-VN'),
       trend: 'neutral',
       trendValue: 'VIP',
       icon: Ticket,
@@ -215,8 +124,8 @@ const GuestsPage = () => {
     },
     {
       title: 'Chi tiêu nhiều nhất',
-      value: '24.000.000 đ',
-      trend: 'up',
+      value: loading ? '...' : `${maxSpent.toLocaleString('vi-VN')} đ`,
+      trend: 'neutral',
       trendValue: 'Top 1',
       icon: DollarSign,
       iconBg: 'bg-emerald-50',
@@ -224,9 +133,9 @@ const GuestsPage = () => {
     },
     {
       title: 'Đang bị khóa',
-      value: '14',
-      trend: 'down',
-      trendValue: '-2%',
+      value: loading ? '...' : lockedCount.toLocaleString('vi-VN'),
+      trend: 'neutral',
+      trendValue: `${activeCount} hoạt động`,
       icon: UserX,
       iconBg: 'bg-rose-50',
       iconColor: 'text-rose-500'
@@ -301,16 +210,27 @@ const GuestsPage = () => {
     }, 1000);
   };
 
-  const handleToggleLockStatus = () => {
-    const updatedStatus = guestToLock.status === 'Hoạt động' ? 'Đã khóa' : 'Hoạt động';
-    setGuests(prev => prev.map(g => g.id === guestToLock.id ? { ...g, status: updatedStatus } : g));
-    setIsLockModalOpen(false);
-    showToast(
-      updatedStatus === 'Đã khóa'
-        ? `Đã khóa thành công tài khoản của ${guestToLock.name}!`
-        : `Đã mở khóa thành công tài khoản của ${guestToLock.name}!`,
-      updatedStatus === 'Đã khóa' ? 'error' : 'success'
-    );
+  const handleToggleLockStatus = async () => {
+    if (!guestToLock) return;
+    const isLocking = guestToLock.status === 'Hoạt động';
+    const apiStatus = isLocking ? 'LOCKED' : 'ACTIVE';
+    const updatedStatus = isLocking ? 'Đã khóa' : 'Hoạt động';
+    try {
+      setIsSubmitting(true);
+      await userService.updateUserStatus(guestToLock.id, apiStatus);
+      setGuests(prev => prev.map(g => g.id === guestToLock.id ? { ...g, status: updatedStatus } : g));
+      setIsLockModalOpen(false);
+      showToast(
+        isLocking
+          ? `Đã khóa thành công tài khoản của ${guestToLock.name}!`
+          : `Đã mở khóa thành công tài khoản của ${guestToLock.name}!`,
+        isLocking ? 'error' : 'success'
+      );
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Không thể cập nhật trạng thái tài khoản', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSendMessage = (e) => {

@@ -111,6 +111,7 @@ const AdminFinancePage = () => {
   const [detailHolds, setDetailHolds] = useState([]);
   const [detailPage, setDetailPage] = useState(0);
   const [detailTotalPages, setDetailTotalPages] = useState(0);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [selectedEscrowHold, setSelectedEscrowHold] = useState(null);
   const [escrowReasonInput, setEscrowReasonInput] = useState('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
@@ -200,10 +201,24 @@ const AdminFinancePage = () => {
   useEffect(() => {
     if (!detailEvent) return undefined;
     let active = true;
+    setDetailLoading(true);
     setDetailError('');
     financeService.getEscrowEventHolds(detailEvent.eventId, escrowFilter, detailPage)
-      .then(({ data }) => { if (active) { setDetailHolds(data.content || []); setDetailTotalPages(data.totalPages || 0); } })
-      .catch(() => { if (active) { setDetailHolds([]); setDetailError('Không thể tải chi tiết ký quỹ.'); } });
+      .then(({ data }) => {
+        if (active) {
+          setDetailHolds(data.content || []);
+          setDetailTotalPages(data.totalPages || 0);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setDetailHolds([]);
+          setDetailError('Không thể tải chi tiết ký quỹ.');
+        }
+      })
+      .finally(() => {
+        if (active) setDetailLoading(false);
+      });
     return () => { active = false; };
   }, [detailEvent, detailPage, escrowFilter]);
 
@@ -1048,18 +1063,18 @@ const AdminFinancePage = () => {
             </div>
 
             {/* Table */}
-            <div className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
-              <table className="w-full text-left text-xs table-fixed">
-                <thead className="bg-slate-50/75 dark:bg-slate-800/50 text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800 uppercase text-[11px]">
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50/90 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800 uppercase text-[11px] tracking-wide">
                   <tr>
-                    <th className="py-3 px-4 w-[21%]">Sự kiện</th>
-                    <th className="py-3 px-4 text-center w-[8%]">Số khoản</th>
-                    <th className="py-3 px-4 text-right w-[13%]">Số tiền tạm giữ</th>
-                    <th className="py-3 px-4 text-right w-[11%]">Phí sàn (ước tính)</th>
-                    <th className="py-3 px-4 text-right w-[12%]">Net về ví BTC</th>
-                    <th className="py-3 px-4 text-center w-[11%]">Sự kiện kết thúc</th>
-                    <th className="py-3 px-4 text-center w-[12%]">Trạng thái</th>
-                    <th className="py-3 px-4 text-center w-[12%]">Thao tác</th>
+                    <th className="py-3.5 px-4">Sự kiện</th>
+                    <th className="py-3.5 px-3 text-center whitespace-nowrap">Khoản</th>
+                    <th className="py-3.5 px-3 text-right whitespace-nowrap">Tạm giữ</th>
+                    <th className="py-3.5 px-3 text-right whitespace-nowrap">Phí sàn</th>
+                    <th className="py-3.5 px-3 text-right whitespace-nowrap">Net về ví BTC</th>
+                    <th className="py-3.5 px-3 text-center whitespace-nowrap">Kết thúc</th>
+                    <th className="py-3.5 px-3 text-center whitespace-nowrap">Trạng thái</th>
+                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1072,8 +1087,8 @@ const AdminFinancePage = () => {
                     </tr>
                   ) : (
                     escrowHolds.map((h) => (
-                      <tr key={h.eventId || 'unidentified'} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
-                        <td className="py-3.5 px-4">
+                      <tr key={h.eventId || 'unidentified'} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition">
+                        <td className="py-3.5 px-4 max-w-[230px]">
                           <p className="font-bold text-slate-900 dark:text-white truncate" title={h.eventTitle || 'Không xác định'}>
                             {h.eventTitle || 'Không xác định'}
                           </p>
@@ -1083,26 +1098,26 @@ const AdminFinancePage = () => {
                             </span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 text-center">
-                          <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                          <span className="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 tabular-nums">
                             {h.count}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-right font-bold text-slate-900 dark:text-white text-xs">
+                        <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-slate-900 dark:text-white tabular-nums">
                           {formatCurrency(h.amount)}
                         </td>
-                        <td className="py-3.5 px-4 text-right font-bold text-amber-600 dark:text-amber-400 text-xs">
+                        <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
                           {isRefundEscrow(h.status) ? '—' : formatCurrency(h.feeAmount)}
                         </td>
-                        <td className="py-3.5 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400 text-xs">
+                        <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                           {isRefundEscrow(h.status) ? '—' : formatCurrency(h.netAmount)}
                         </td>
-                        <td className="py-3.5 px-4 text-center text-slate-500 dark:text-slate-400 text-xs">
+                        <td className="py-3.5 px-3 text-center whitespace-nowrap text-slate-500 dark:text-slate-400 tabular-nums">
                           {h.eventEndDate ? formatDate(h.eventEndDate) : 'Chưa rõ'}
                         </td>
-                        <td className="py-3.5 px-4 text-center">
+                        <td className="py-3.5 px-3 text-center">
                           <span
-                            className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold ${
+                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${
                               (ESCROW_STATUSES[h.status] || ESCROW_STATUSES.HELD).className
                             }`}
                           >
@@ -1110,22 +1125,22 @@ const AdminFinancePage = () => {
                           </span>
                           {h.status === 'HELD' && !h.releaseEligible && h.releaseBlockedReason && (
                             <span
-                              className="block text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 px-2 py-0.5 rounded font-medium mt-1 leading-snug whitespace-normal"
+                              className="block text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 px-2 py-0.5 rounded font-medium mt-1 leading-snug max-w-[160px] mx-auto"
                               title={h.releaseBlockedReason}
                             >
                               {h.releaseBlockedReason}
                             </span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 text-center">
-                          <div className="flex items-center justify-center gap-1.5">
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => { setDetailHolds([]); setDetailPage(0); setDetailEvent(h); }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/40 text-indigo-600 hover:text-indigo-700 border border-indigo-200/60 dark:border-indigo-800/60 text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/40 text-indigo-600 hover:text-indigo-700 border border-indigo-200 dark:border-indigo-800/60 text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
                               title="Xem danh sách chi tiết các khoản ký quỹ"
                             >
-                              <Eye className="w-3.5 h-3.5" />
+                              <Eye className="w-3.5 h-3.5 shrink-0" />
                               <span>Chi tiết</span>
                             </button>
                             {h.status === 'HELD' && h.releaseEligible && (
@@ -1135,10 +1150,10 @@ const AdminFinancePage = () => {
                                   setSelectedEscrowHold(h);
                                   setEscrowReasonInput('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm active:scale-95 cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm whitespace-nowrap shrink-0 active:scale-95 cursor-pointer"
                                 title="Giải phóng tiền ký quỹ về ví Organizer"
                               >
-                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                                 <span>Giải phóng</span>
                               </button>
                             )}
@@ -1178,110 +1193,6 @@ const AdminFinancePage = () => {
                 </button>
               </div>
             </div>
-
-            {detailEvent && (
-              <section className="rounded-2xl border border-slate-200/80 dark:border-slate-700 p-5 space-y-3.5 bg-slate-50/50 dark:bg-slate-800/30">
-                <div className="flex justify-between items-center gap-3">
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                    <span>Chi tiết ký quỹ: {detailEvent.eventTitle || detailEvent.eventId || 'Chưa xác định sự kiện'}</span>
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => setDetailEvent(null)}
-                    className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 transition cursor-pointer"
-                    title="Đóng chi tiết"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                {detailError && <p className="text-rose-600 text-xs font-medium">{detailError}</p>}
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900">
-                  <table className="w-full text-left text-xs table-fixed">
-                    <thead className="bg-slate-50/75 dark:bg-slate-800/50 text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800 uppercase text-[11px]">
-                      <tr>
-                        <th className="py-2.5 px-3 w-[16%]">Mã ký quỹ</th>
-                        <th className="py-2.5 px-3 w-[16%]">Mục đích / Booking</th>
-                        <th className="py-2.5 px-3 w-[13%]">Đối tượng</th>
-                        <th className="py-2.5 px-3 w-[15%]">Mã đăng ký</th>
-                        <th className="py-2.5 px-3 text-right w-[10%]">Số tiền</th>
-                        <th className="py-2.5 px-3 text-right w-[10%]">Phí sàn</th>
-                        <th className="py-2.5 px-3 text-right w-[10%]">Thực nhận</th>
-                        <th className="py-2.5 px-3 text-center w-[10%]">Ngày tạm giữ</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {detailHolds.map(h => (
-                        <tr key={h.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
-                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300 text-xs truncate" title={h.id}>
-                            {h.id}
-                            {h.releaseBlockedReason && (
-                              <span className="block text-[10px] font-sans text-amber-700 dark:text-amber-300 mt-0.5 whitespace-normal">
-                                {h.releaseBlockedReason}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-xs">
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                                h.purpose === 'SERVICE_BOOKING'
-                                  ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300'
-                                  : 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
-                              }`}
-                            >
-                              {getPurposeLabel(h.purpose)}
-                            </span>
-                            {h.bookingId && (
-                              <span className="block font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" title={h.bookingId}>
-                                {h.bookingId}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-xs">
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                                h.payeeType === 'VENDOR'
-                                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-                                  : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300'
-                              }`}
-                            >
-                              {getPayeeTypeLabel(h.payeeType)}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-300 text-xs truncate" title={h.registrationId}>{h.registrationId}</td>
-                          <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-white text-xs">{formatCurrency(h.amount)}</td>
-                          <td className="py-2.5 px-3 text-right font-bold text-amber-600 dark:text-amber-400 text-xs">{isRefundEscrow(h.status) ? '—' : formatCurrency(h.feeAmount)}</td>
-                          <td className="py-2.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400 text-xs">{isRefundEscrow(h.status) ? '—' : formatCurrency(h.netAmount)}</td>
-                          <td className="py-2.5 px-3 text-center text-slate-500 text-xs">{formatDate(h.heldAt)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {!detailHolds.length && !detailError && <p className="text-xs text-slate-500">Không có khoản ký quỹ trên trang này.</p>}
-                <div className="flex justify-between items-center text-xs text-slate-500 pt-1">
-                  <span>Trang {detailPage + 1} / {Math.max(1, detailTotalPages)}</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={detailPage === 0}
-                      onClick={() => setDetailPage(p => p - 1)}
-                      className="p-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={detailPage + 1 >= detailTotalPages}
-                      onClick={() => setDetailPage(p => p + 1)}
-                      className="p-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </section>
-            )}
           </div>
         )}
 
@@ -1790,6 +1701,228 @@ const AdminFinancePage = () => {
                   <ShieldCheck className="w-4 h-4" />
                   {actionLoading ? 'Đang hạch toán...' : 'Xác nhận giải phóng'}
                 </button>
+              </div>
+            </Motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL: CHI TIẾT KÝ QUỸ ESCROW */}
+      <AnimatePresence>
+        {detailEvent && (
+          <div
+            onClick={() => setDetailEvent(null)}
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+          >
+            <Motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden"
+            >
+              {/* Modal Header */}
+              <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <ShieldCheck className="w-5 h-5 text-indigo-600 shrink-0" />
+                    <h3 className="font-black text-slate-900 dark:text-white text-base truncate">
+                      Chi tiết ký quỹ: {detailEvent.eventTitle || detailEvent.eventId || 'Chưa xác định sự kiện'}
+                    </h3>
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
+                        (ESCROW_STATUSES[detailEvent.status] || ESCROW_STATUSES.HELD).className
+                      }`}
+                    >
+                      {ESCROW_STATUSES[detailEvent.status]?.label || detailEvent.status}
+                    </span>
+                  </div>
+                  {detailEvent.eventId && (
+                    <p className="font-mono text-[11px] text-slate-400 mt-0.5">
+                      Mã sự kiện: #{String(detailEvent.eventId).substring(0, 8).toUpperCase()}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailEvent(null)}
+                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition shrink-0 cursor-pointer"
+                  title="Đóng chi tiết"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Summary Strip */}
+              <div className="px-6 py-3 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2.5 border border-slate-100 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-400 block">Số khoản ký quỹ</span>
+                  <span className="font-black text-slate-900 dark:text-white text-sm tabular-nums">{detailEvent.count}</span>
+                </div>
+                <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2.5 border border-slate-100 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-400 block">Tổng tiền tạm giữ</span>
+                  <span className="font-black text-slate-900 dark:text-white text-sm tabular-nums">{formatCurrency(detailEvent.amount)}</span>
+                </div>
+                <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2.5 border border-slate-100 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-400 block">Phí sàn (ước tính)</span>
+                  <span className="font-black text-amber-600 dark:text-amber-400 text-sm tabular-nums">
+                    {isRefundEscrow(detailEvent.status) ? '—' : formatCurrency(detailEvent.feeAmount)}
+                  </span>
+                </div>
+                <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2.5 border border-slate-100 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-400 block">Net về ví BTC</span>
+                  <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm tabular-nums">
+                    {isRefundEscrow(detailEvent.status) ? '—' : formatCurrency(detailEvent.netAmount)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Modal Body */}
+              <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                {detailError && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-300 text-xs font-medium">
+                    {detailError}
+                  </div>
+                )}
+
+                {detailLoading ? (
+                  <div className="py-12 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
+                    <RefreshCw className="w-6 h-6 animate-spin text-indigo-500" />
+                    <span>Đang tải danh sách khoản ký quỹ...</span>
+                  </div>
+                ) : detailHolds.length === 0 ? (
+                  <div className="py-12 text-center text-slate-400 text-xs">
+                    <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-slate-300 opacity-60" />
+                    {detailError ? 'Không có dữ liệu hiển thị.' : 'Không có khoản ký quỹ trên trang này.'}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50/90 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800 uppercase text-[11px]">
+                        <tr>
+                          <th className="py-3 px-3.5">Mã ký quỹ</th>
+                          <th className="py-3 px-3">Mục đích / Booking</th>
+                          <th className="py-3 px-3 whitespace-nowrap">Đối tượng</th>
+                          <th className="py-3 px-3">Mã đăng ký</th>
+                          <th className="py-3 px-3 text-right whitespace-nowrap">Số tiền</th>
+                          <th className="py-3 px-3 text-right whitespace-nowrap">Phí sàn</th>
+                          <th className="py-3 px-3 text-right whitespace-nowrap">Thực nhận</th>
+                          <th className="py-3 px-3.5 text-center whitespace-nowrap">Ngày tạm giữ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {detailHolds.map((h) => (
+                          <tr key={h.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition">
+                            <td className="py-3 px-3.5 max-w-[130px]">
+                              <span className="font-mono text-slate-700 dark:text-slate-300 block truncate" title={h.id}>
+                                {h.id}
+                              </span>
+                              {h.releaseBlockedReason && (
+                                <span className="block text-[10px] text-amber-700 dark:text-amber-300 mt-0.5 leading-snug">
+                                  {h.releaseBlockedReason}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 max-w-[140px]">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap ${
+                                  h.purpose === 'SERVICE_BOOKING'
+                                    ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300'
+                                    : 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
+                                }`}
+                              >
+                                {getPurposeLabel(h.purpose)}
+                              </span>
+                              {h.bookingId && (
+                                <span className="block font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" title={h.bookingId}>
+                                  {h.bookingId}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                  h.payeeType === 'VENDOR'
+                                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                                    : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300'
+                                }`}
+                              >
+                                {getPayeeTypeLabel(h.payeeType)}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 max-w-[130px]">
+                              <span className="font-mono text-slate-600 dark:text-slate-300 block truncate" title={h.registrationId}>
+                                {h.registrationId || '—'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap tabular-nums">
+                              {formatCurrency(h.amount)}
+                            </td>
+                            <td className="py-3 px-3 text-right font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap tabular-nums">
+                              {isRefundEscrow(h.status) ? '—' : formatCurrency(h.feeAmount)}
+                            </td>
+                            <td className="py-3 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap tabular-nums">
+                              {isRefundEscrow(h.status) ? '—' : formatCurrency(h.netAmount)}
+                            </td>
+                            <td className="py-3 px-3.5 text-center text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
+                              {formatDate(h.heldAt)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span>Trang {detailPage + 1} / {Math.max(1, detailTotalPages)}</span>
+                  <button
+                    type="button"
+                    disabled={detailPage === 0 || detailLoading}
+                    onClick={() => setDetailPage(p => p - 1)}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                    title="Trang trước"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={detailLoading || detailPage + 1 >= detailTotalPages}
+                    onClick={() => setDetailPage(p => p + 1)}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                    title="Trang sau"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  {detailEvent.status === 'HELD' && detailEvent.releaseEligible && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = detailEvent;
+                        setDetailEvent(null);
+                        setSelectedEscrowHold(target);
+                        setEscrowReasonInput('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Giải phóng ký quỹ</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDetailEvent(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-200/80 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                </div>
               </div>
             </Motion.div>
           </div>

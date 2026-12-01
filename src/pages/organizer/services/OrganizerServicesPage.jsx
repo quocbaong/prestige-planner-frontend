@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Store,
@@ -609,25 +610,33 @@ const OrganizerServicesPage = () => {
     navigate(buildBookingCheckoutPath(booking.id, 'shortfall'));
   };
 
+  const [confirmModal, setConfirmModal] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
   // Accept completed work
-  const handleAcceptWork = async (booking) => {
-    if (
-      !window.confirm(
-        'Xác nhận nghiệm thu dịch vụ này? Sau khi nghiệm thu, hệ thống sẽ tiến hành quyết toán cho nhà cung cấp.'
-      )
-    ) {
-      return;
-    }
-    try {
-      setActionBookingId(booking.id);
-      await marketplaceService.acceptWork(booking.id);
-      toast.success('Đã xác nhận nghiệm thu dịch vụ');
-      await loadData();
-    } catch (err) {
-      toast.error(err?.response?.data?.message || err?.message || 'Không thể xác nhận nghiệm thu');
-    } finally {
-      setActionBookingId(null);
-    }
+  const handleAcceptWork = (booking) => {
+    setConfirmModal({
+      actionType: 'approve',
+      badgeText: 'Xác nhận nghiệm thu',
+      title: 'Nghiệm thu dịch vụ',
+      message: 'Xác nhận nghiệm thu dịch vụ này? Sau khi nghiệm thu, hệ thống sẽ tiến hành quyết toán cho nhà cung cấp.',
+      confirmText: 'Xác nhận nghiệm thu',
+      onConfirm: async () => {
+        try {
+          setConfirmLoading(true);
+          setActionBookingId(booking.id);
+          await marketplaceService.acceptWork(booking.id);
+          toast.success('Đã xác nhận nghiệm thu dịch vụ');
+          setConfirmModal(null);
+          await loadData();
+        } catch (err) {
+          toast.error(err?.response?.data?.message || err?.message || 'Không thể xác nhận nghiệm thu');
+        } finally {
+          setActionBookingId(null);
+          setConfirmLoading(false);
+        }
+      }
+    });
   };
 
   const handleOpenDisputeModal = (booking) => {
@@ -658,24 +667,35 @@ const OrganizerServicesPage = () => {
   };
 
   // Cancel booking request
-  const handleCancelBooking = async (booking) => {
+  const handleCancelBooking = (booking) => {
     const hasDeposit = Boolean(
       booking.depositPaidAt || booking.status === 'CONFIRMED' || booking.status === 'IN_PROGRESS'
     );
     const confirmMessage = hasDeposit
       ? 'Bạn có chắc muốn hủy đơn dịch vụ này? Lưu ý: Sau khi đã đặt cọc, tiền cọc sẽ thuộc về nhà cung cấp (Vendor) và không được hoàn lại.'
       : 'Bạn có chắc muốn hủy yêu cầu đặt gói dịch vụ này? Lưu ý: Nếu hủy sau khi đã đặt cọc, tiền cọc sẽ thuộc về nhà cung cấp.';
-    if (!window.confirm(confirmMessage)) return;
-    try {
-      setActionBookingId(booking.id);
-      await marketplaceService.updateBookingStatus(booking.id, 'CANCELLED');
-      toast.success('Đã hủy đơn dịch vụ thành công');
-      await loadData();
-    } catch (err) {
-      toast.error(err?.response?.data?.message || err?.message || 'Có lỗi khi hủy đơn dịch vụ');
-    } finally {
-      setActionBookingId(null);
-    }
+    setConfirmModal({
+      actionType: 'suspend',
+      badgeText: 'Xác nhận hủy đơn',
+      title: 'Hủy đơn dịch vụ',
+      message: confirmMessage,
+      confirmText: 'Xác nhận hủy',
+      onConfirm: async () => {
+        try {
+          setConfirmLoading(true);
+          setActionBookingId(booking.id);
+          await marketplaceService.updateBookingStatus(booking.id, 'CANCELLED');
+          toast.success('Đã hủy đơn dịch vụ thành công');
+          setConfirmModal(null);
+          await loadData();
+        } catch (err) {
+          toast.error(err?.response?.data?.message || err?.message || 'Có lỗi khi hủy đơn dịch vụ');
+        } finally {
+          setActionBookingId(null);
+          setConfirmLoading(false);
+        }
+      }
+    });
   };
 
   const buildChatNavigationState = (target, initialMsg = undefined) => {
@@ -788,32 +808,55 @@ const OrganizerServicesPage = () => {
     }
   };
 
-  const handleAcceptProposal = async (request, proposal) => {
-    if (window.confirm(`Bạn có chắc chắn muốn chọn báo giá từ "${proposal.vendorName}" với mức giá ${formatVND(proposal.proposedPrice)}?`)) {
-      try {
-        await marketplaceService.acceptProposal(request, proposal);
-        toast.success(`🎉 Đã đồng ý báo giá từ ${proposal.vendorName}! Bài đăng đã dừng nhận báo giá mới.`);
-        setViewingRequest(null);
-        await loadData();
-        setActiveTab('my_bookings');
-      } catch (err) {
-        toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi chấp thuận báo giá');
+  const handleAcceptProposal = (request, proposal) => {
+    setConfirmModal({
+      actionType: 'approve',
+      badgeText: 'Xác nhận báo giá',
+      title: 'Chọn báo giá Vendor',
+      message: `Bạn có chắc chắn muốn chọn báo giá từ "${proposal.vendorName}" với mức giá ${formatVND(proposal.proposedPrice)}?`,
+      description: 'Sau khi đồng ý, bài đăng sẽ dừng nhận báo giá mới và tạo đơn đặt dịch vụ với nhà cung cấp này.',
+      confirmText: 'Chọn báo giá',
+      onConfirm: async () => {
+        try {
+          setConfirmLoading(true);
+          await marketplaceService.acceptProposal(request, proposal);
+          toast.success(`🎉 Đã đồng ý báo giá từ ${proposal.vendorName}! Bài đăng đã dừng nhận báo giá mới.`);
+          setConfirmModal(null);
+          setViewingRequest(null);
+          await loadData();
+          setActiveTab('my_bookings');
+        } catch (err) {
+          toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi chấp thuận báo giá');
+        } finally {
+          setConfirmLoading(false);
+        }
       }
-    }
+    });
   };
 
-  const handleRejectProposal = async (request, proposal) => {
-    if (window.confirm(`Bạn có chắc chắn muốn từ chối (không chấp nhận) báo giá từ "${proposal.vendorName}"?`)) {
-      try {
-        await marketplaceService.rejectProposal(proposal.id);
-        toast.success(`Đã từ chối báo giá từ ${proposal.vendorName}.`);
-        const updatedProposals = await marketplaceService.getServiceProposals(request.id);
-        setRequestProposals(Array.isArray(updatedProposals) ? updatedProposals : []);
-        await loadData();
-      } catch (err) {
-        toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi từ chối báo giá');
+  const handleRejectProposal = (request, proposal) => {
+    setConfirmModal({
+      actionType: 'suspend',
+      badgeText: 'Từ chối báo giá',
+      title: 'Từ chối báo giá Vendor',
+      message: `Bạn có chắc chắn muốn từ chối (không chấp nhận) báo giá từ "${proposal.vendorName}"?`,
+      confirmText: 'Từ chối báo giá',
+      onConfirm: async () => {
+        try {
+          setConfirmLoading(true);
+          await marketplaceService.rejectProposal(proposal.id);
+          toast.success(`Đã từ chối báo giá từ ${proposal.vendorName}.`);
+          setConfirmModal(null);
+          const updatedProposals = await marketplaceService.getServiceProposals(request.id);
+          setRequestProposals(Array.isArray(updatedProposals) ? updatedProposals : []);
+          await loadData();
+        } catch (err) {
+          toast.error(err?.apiError?.message || err?.response?.data?.message || err?.message || 'Có lỗi khi từ chối báo giá');
+        } finally {
+          setConfirmLoading(false);
+        }
       }
-    }
+    });
   };
 
   const handleChatWithVendorFromProposal = (proposal, request) => {
@@ -943,9 +986,9 @@ const OrganizerServicesPage = () => {
         <div className="space-y-6">
           {/* Search & Smart Filter Toolbar */}
           <div className="rounded-[28px] border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+            <div className="flex flex-col lg:flex-row lg:items-center gap-3">
               {/* Search */}
-              <div className="sm:col-span-2 lg:col-span-4 relative">
+              <div className="lg:flex-1 min-w-0 relative">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
@@ -956,54 +999,56 @@ const OrganizerServicesPage = () => {
                 />
               </div>
 
-              {/* Category Filter */}
-              <div className="sm:col-span-1 lg:col-span-3 relative">
-                <Layers className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-                >
-                  {SERVICE_CATEGORIES.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-3 shrink-0">
+                {/* Category Filter */}
+                <div className="relative lg:w-[190px]">
+                  <Layers className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <select
+                    value={selectedCategory}
+                    onChange={(e) => setSelectedCategory(e.target.value)}
+                    className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+                  >
+                    {SERVICE_CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                </div>
 
-              {/* Price Range Filter */}
-              <div className="sm:col-span-1 lg:col-span-3 relative">
-                <DollarSign className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <select
-                  value={priceRange}
-                  onChange={(e) => setPriceRange(e.target.value)}
-                  className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-                >
-                  <option value="ALL">Tất cả mức giá</option>
-                  <option value="UNDER_10M">Dưới 10.000.000 ₫</option>
-                  <option value="10M_25M">Từ 10.000.000 ₫ - 25.000.000 ₫</option>
-                  <option value="OVER_25M">Trên 25.000.000 ₫</option>
-                </select>
-                <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-              </div>
+                {/* Price Range Filter */}
+                <div className="relative lg:w-[215px]">
+                  <DollarSign className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <select
+                    value={priceRange}
+                    onChange={(e) => setPriceRange(e.target.value)}
+                    className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+                  >
+                    <option value="ALL">Tất cả mức giá</option>
+                    <option value="UNDER_10M">Dưới 10.000.000 ₫</option>
+                    <option value="10M_25M">Từ 10.000.000 ₫ - 25.000.000 ₫</option>
+                    <option value="OVER_25M">Trên 25.000.000 ₫</option>
+                  </select>
+                  <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                </div>
 
-              {/* Sort By */}
-              <div className="sm:col-span-2 lg:col-span-2 relative">
-                <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-                >
-                  <option value="recommended">Đề xuất uy tín & SLA</option>
-                  <option value="rating">Đánh giá sao cao nhất</option>
-                  <option value="bookings">Đặt nhiều nhất</option>
-                  <option value="price_asc">Giá tăng dần</option>
-                  <option value="price_desc">Giá giảm dần</option>
-                </select>
-                <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                {/* Sort By */}
+                <div className="relative lg:w-[215px]">
+                  <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+                  >
+                    <option value="recommended">Đề xuất uy tín & SLA</option>
+                    <option value="rating">Đánh giá sao cao nhất</option>
+                    <option value="bookings">Đặt nhiều nhất</option>
+                    <option value="price_asc">Giá tăng dần</option>
+                    <option value="price_desc">Giá giảm dần</option>
+                  </select>
+                  <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                </div>
               </div>
             </div>
           </div>
@@ -2673,6 +2718,19 @@ const OrganizerServicesPage = () => {
           }
         }}
         onSubmit={handleSubmitDispute}
+      />
+
+      <ConfirmActionModal
+        isOpen={Boolean(confirmModal)}
+        onClose={() => !confirmLoading && setConfirmModal(null)}
+        onConfirm={confirmModal?.onConfirm}
+        actionType={confirmModal?.actionType || 'warning'}
+        badgeText={confirmModal?.badgeText}
+        title={confirmModal?.title}
+        message={confirmModal?.message}
+        description={confirmModal?.description}
+        confirmText={confirmModal?.confirmText}
+        isLoading={confirmLoading}
       />
     </div>
   );

@@ -6,6 +6,7 @@ import { useAuth } from '@/stores/useAuth';
 import { LEAD_TIME_PRESETS } from '@/lib/leadTimeHelper';
 import { createPortal } from 'react-dom';
 import StatCard from '@/components/ui/StatCard';
+import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 import {
   BriefcaseBusiness,
   Plus,
@@ -369,17 +370,27 @@ const VendorServicesPage = () => {
     }
   };
 
+  const [deleteServiceId, setDeleteServiceId] = useState(null);
+  const [isDeletingService, setIsDeletingService] = useState(false);
+
   // Xóa dịch vụ
-  const handleDeleteService = async (id) => {
-    if (window.confirm('Bạn có chắc muốn xóa dịch vụ này khỏi danh sách quản lý?')) {
-      try {
-        await marketplaceService.deleteService(id);
-        toast.success('Đã xóa dịch vụ thành công');
-        if (selectedDetailService?.id === id) setSelectedDetailService(null);
-        await loadServices();
-      } catch (err) {
-        toast.error(err?.response?.data?.message || 'Có lỗi khi xóa dịch vụ');
-      }
+  const handleDeleteService = (id) => {
+    setDeleteServiceId(id);
+  };
+
+  const confirmDeleteService = async () => {
+    if (!deleteServiceId) return;
+    try {
+      setIsDeletingService(true);
+      await marketplaceService.deleteService(deleteServiceId);
+      toast.success('Đã xóa dịch vụ thành công');
+      if (selectedDetailService?.id === deleteServiceId) setSelectedDetailService(null);
+      setDeleteServiceId(null);
+      await loadServices();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Có lỗi khi xóa dịch vụ');
+    } finally {
+      setIsDeletingService(false);
     }
   };
 
@@ -1433,17 +1444,6 @@ const VendorServicesPage = () => {
                     className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
-
-                {/* Chính sách hoàn hủy */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">Chính sách hủy & hoàn cọc</label>
-                  <input
-                    type="text"
-                    value={formData.cancellationPolicy}
-                    onChange={(e) => setFormData({ ...formData, cancellationPolicy: e.target.value })}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
-                  />
-                </div>
               </div>
 
               {/* Footer Cố định */}
@@ -2025,6 +2025,18 @@ const VendorServicesPage = () => {
         </div>,
         document.body
       )}
+      <ConfirmActionModal
+        isOpen={Boolean(deleteServiceId)}
+        onClose={() => !isDeletingService && setDeleteServiceId(null)}
+        onConfirm={confirmDeleteService}
+        actionType="suspend"
+        badgeText="Xác nhận xóa"
+        title="Xóa dịch vụ"
+        message="Bạn có chắc muốn xóa dịch vụ này khỏi danh sách quản lý?"
+        description="Dịch vụ sẽ bị xóa vĩnh viễn khỏi danh mục cung cấp của bạn."
+        confirmText="Xóa dịch vụ"
+        isLoading={isDeletingService}
+      />
     </div>
   );
 };

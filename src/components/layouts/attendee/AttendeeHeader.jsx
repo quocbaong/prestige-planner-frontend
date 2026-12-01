@@ -87,8 +87,8 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     <>
       <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/80 backdrop-blur-xl">
         <div className="flex items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8">
-          {/* Left: Toggle & Search Bar */}
-          <div className="flex items-center gap-3">
+          {/* Left: Toggle & Breadcrumb */}
+          <div className="flex items-center gap-3 min-w-0">
             {onToggleSidebar && (
               <button
                 type="button"
@@ -99,13 +99,24 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                 <Menu className="h-4 w-4" />
               </button>
             )}
-            <div className="hidden w-[300px] md:flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500">
-              <Search className="h-4 w-4 text-slate-400 shrink-0" />
-              <input
-                type="text"
-                placeholder="Tìm kiếm sự kiện..."
-                className="w-full border-none bg-transparent text-sm outline-none placeholder:text-slate-400 text-slate-700"
-              />
+            <div className="flex items-center gap-2 text-sm text-slate-500 min-w-0">
+              <span className="whitespace-nowrap">Tổng quan</span>
+              <ChevronRight className="h-4 w-4 shrink-0" />
+              <span className="font-semibold text-primary truncate">
+                {location.pathname.startsWith('/attendee/events')
+                  ? 'Khám phá sự kiện'
+                  : location.pathname.startsWith('/attendee/tickets')
+                  ? 'Vé của tôi'
+                  : location.pathname.startsWith('/attendee/saved')
+                  ? 'Sự kiện đã lưu'
+                  : location.pathname.startsWith('/attendee/chat')
+                  ? 'Tin nhắn'
+                  : location.pathname.startsWith('/attendee/settings')
+                  ? 'Cài đặt tài khoản'
+                  : location.pathname.startsWith('/attendee/help')
+                  ? 'Hỗ trợ'
+                  : 'Bảng điều khiển'}
+              </span>
             </div>
           </div>
 

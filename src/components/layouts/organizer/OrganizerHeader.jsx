@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/stores/useAuth';
-import { User, Settings, LogOut, ChevronRight, Check, MessageSquare } from 'lucide-react';
+import { User, Settings, LogOut, ChevronRight, Check, MessageSquare, Menu } from 'lucide-react';
 import UserProfileModal from '../../modals/UserProfileModal';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { notificationService } from '@/services/core/notificationService';
@@ -122,35 +122,41 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
       <header className="sticky top-0 z-50 w-full bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl shadow-sm border-b border-slate-200/50">
         <div className="flex items-center justify-between px-8 py-4">
           {/* Page Title / Breadcrumb */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onToggleSidebar}
-              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors mr-1 cursor-pointer"
-              title={isSidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
-            >
-              <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">
-                {isSidebarOpen ? 'menu_open' : 'menu'}
-              </span>
-            </button>
+          <div className="flex items-center gap-3 min-w-0">
+            {onToggleSidebar && (
+              <button
+                type="button"
+                onClick={onToggleSidebar}
+                className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                title={isSidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+            )}
 
-            <div className="flex items-center gap-1.5 overflow-hidden">
+            <div className="flex items-center gap-2 text-sm text-slate-500 min-w-0">
               {getTitle().parent ? (
                 <>
                   <button
+                    type="button"
                     onClick={() => navigate(getTitle().parentPath)}
-                    className="text-[15px] font-medium text-slate-400 whitespace-nowrap hover:text-indigo-500 transition-colors"
+                    className="whitespace-nowrap hover:text-primary transition-colors cursor-pointer"
                   >
                     {getTitle().parent}
                   </button>
-                  <span className="material-symbols-outlined text-[16px] text-slate-300 mt-0.5">chevron_right</span>
-                  <h2 className="text-[15px] font-bold text-indigo-600 truncate">
+                  <ChevronRight className="h-4 w-4 shrink-0" />
+                  <span className="font-semibold text-primary truncate">
                     {getTitle().child}
-                  </h2>
+                  </span>
                 </>
               ) : (
-                <h2 className="text-[15px] font-bold text-indigo-600 truncate">
-                  {getTitle().main}
-                </h2>
+                <>
+                  <span className="whitespace-nowrap">Tổng quan</span>
+                  <ChevronRight className="h-4 w-4 shrink-0" />
+                  <span className="font-semibold text-primary truncate">
+                    {getTitle().main === 'Tổng quan' ? 'Bảng điều khiển' : getTitle().main}
+                  </span>
+                </>
               )}
             </div>
           </div>

@@ -238,6 +238,22 @@ const AdminServicesPage = () => {
     }
   };
 
+  // Toggle ACTIVE <-> PAUSED as Admin
+  const handleToggleStatus = async (service) => {
+    const wasActive = service.status === 'ACTIVE';
+    try {
+      await marketplaceService.adminToggleStatus(service.id);
+      toast.success(
+        wasActive
+          ? `Đã tạm ngừng dịch vụ: ${service.name}`
+          : `Đã kích hoạt lại: ${service.name}`
+      );
+      await refreshServices();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Không thể cập nhật trạng thái dịch vụ');
+    }
+  };
+
   // Format currency
   const formatVND = (num) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num || 0);
@@ -350,77 +366,10 @@ const AdminServicesPage = () => {
 
       {/* 3. Filter & Search Toolbar */}
       <div className="rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm space-y-4">
-        {/* Status Tabs */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-4">
-          <button
-            onClick={() => setSelectedStatus('ALL')}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              selectedStatus === 'ALL'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            Tất cả ({stats.total})
-          </button>
-          <button
-            onClick={() => setSelectedStatus('PENDING')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              selectedStatus === 'PENDING'
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100'
-            }`}
-          >
-            <Clock className="h-4 w-4" />
-            Chờ duyệt ({stats.pending})
-          </button>
-          <button
-            onClick={() => setSelectedStatus('ACTIVE')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              selectedStatus === 'ACTIVE'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-            }`}
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            Đã duyệt & Hoạt động ({stats.active})
-          </button>
-          <button
-            onClick={() => setSelectedStatus('REVISION')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              selectedStatus === 'REVISION'
-                ? 'bg-orange-600 text-white shadow-sm'
-                : 'bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100'
-            }`}
-          >
-            <AlertCircle className="h-4 w-4" />
-            Cần bổ sung ({stats.revision})
-          </button>
-          <button
-            onClick={() => setSelectedStatus('PAUSED')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              selectedStatus === 'PAUSED'
-                ? 'bg-slate-700 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            Tạm ngưng ({stats.paused})
-          </button>
-          <button
-            onClick={() => setSelectedStatus('REJECTED')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              selectedStatus === 'REJECTED'
-                ? 'bg-rose-600 text-white shadow-sm'
-                : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
-            }`}
-          >
-            Từ chối ({stats.rejected})
-          </button>
-        </div>
-
-        {/* Search, Category & Sorting */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-1">
+        {/* Search, Status, Category & Sorting */}
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           {/* Search box */}
-          <div className="md:col-span-5 relative">
+          <div className="lg:flex-1 min-w-0 relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
@@ -431,37 +380,57 @@ const AdminServicesPage = () => {
             />
           </div>
 
-          {/* Category Dropdown */}
-          <div className="md:col-span-4 relative">
-            <Layers className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-            >
-              {SERVICE_CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-3 shrink-0">
+            {/* Status Dropdown */}
+            <div className="relative lg:w-[215px]">
+              <CheckCircle2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+              >
+                <option value="ALL">Tất cả trạng thái ({stats.total})</option>
+                <option value="PENDING">Chờ duyệt ({stats.pending})</option>
+                <option value="ACTIVE">Đã duyệt &amp; Hoạt động ({stats.active})</option>
+                <option value="REVISION">Cần bổ sung ({stats.revision})</option>
+                <option value="PAUSED">Tạm ngưng ({stats.paused})</option>
+                <option value="REJECTED">Từ chối ({stats.rejected})</option>
+              </select>
+              <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            </div>
 
-          {/* Sort By */}
-          <div className="md:col-span-3 relative">
-            <SlidersHorizontal className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
-            >
-              <option value="pending_first">Ưu tiên chờ duyệt</option>
-              <option value="price_desc">Giá cao đến thấp</option>
-              <option value="price_asc">Giá thấp đến cao</option>
-              <option value="rating">Đánh giá cao nhất</option>
-            </select>
-            <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            {/* Category Dropdown */}
+            <div className="relative lg:w-[195px]">
+              <Layers className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+              >
+                {SERVICE_CATEGORIES.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            </div>
+
+            {/* Sort By */}
+            <div className="relative lg:w-[195px]">
+              <SlidersHorizontal className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="w-full pl-10 pr-8 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:border-indigo-500 focus:outline-none appearance-none transition cursor-pointer"
+              >
+                <option value="pending_first">Ưu tiên chờ duyệt</option>
+                <option value="price_desc">Giá cao đến thấp</option>
+                <option value="price_asc">Giá thấp đến cao</option>
+                <option value="rating">Đánh giá cao nhất</option>
+              </select>
+              <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+            </div>
           </div>
         </div>
 
@@ -674,11 +643,7 @@ const AdminServicesPage = () => {
                       {/* If ACTIVE: allow pausing or reviewing */}
                       {service.status === 'ACTIVE' && (
                         <button
-                          onClick={() => {
-                            marketplaceService.toggleStatus(service.id);
-                            toast.success(`Đã tạm dừng dịch vụ: ${service.name}`);
-                            refreshServices();
-                          }}
+                          onClick={() => handleToggleStatus(service)}
                           className="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-100 transition"
                         >
                           Tạm ngừng
@@ -688,11 +653,7 @@ const AdminServicesPage = () => {
                       {/* If PAUSED: allow reactivating */}
                       {service.status === 'PAUSED' && (
                         <button
-                          onClick={() => {
-                            marketplaceService.toggleStatus(service.id);
-                            toast.success(`Đã kích hoạt lại: ${service.name}`);
-                            refreshServices();
-                          }}
+                          onClick={() => handleToggleStatus(service)}
                           className="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
                         >
                           Kích hoạt lại

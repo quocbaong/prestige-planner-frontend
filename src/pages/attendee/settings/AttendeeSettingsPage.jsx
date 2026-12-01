@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 import {
   User,
   CreditCard,
@@ -306,11 +307,15 @@ const AttendeeSettingsPage = () => {
     }
   };
 
-  const handleWithdrawUpgrade = async () => {
+  const [isWithdrawConfirmOpen, setIsWithdrawConfirmOpen] = useState(false);
+
+  const handleWithdrawUpgrade = () => {
     if (!upgradeRequest?.id || isWithdrawingUpgrade) return;
-    if (!window.confirm('Bạn có chắc chắn muốn rút hồ sơ yêu cầu nâng cấp này không?')) {
-      return;
-    }
+    setIsWithdrawConfirmOpen(true);
+  };
+
+  const confirmWithdrawUpgrade = async () => {
+    if (!upgradeRequest?.id || isWithdrawingUpgrade) return;
     setIsWithdrawingUpgrade(true);
     setUpgradeSubmitError('');
     try {
@@ -320,6 +325,7 @@ const AttendeeSettingsPage = () => {
       setUpgradeForm(INITIAL_UPGRADE_FORM);
       setSelectedKycFile(null);
       setUpgradeFieldErrors({});
+      setIsWithdrawConfirmOpen(false);
       toast.success('Đã rút hồ sơ yêu cầu nâng cấp.');
       await loadLatestUpgradeRequest();
     } catch (error) {
@@ -2007,6 +2013,19 @@ const AttendeeSettingsPage = () => {
           </div>
         </div>
       </div>
+
+      <ConfirmActionModal
+        isOpen={isWithdrawConfirmOpen}
+        onClose={() => !isWithdrawingUpgrade && setIsWithdrawConfirmOpen(false)}
+        onConfirm={confirmWithdrawUpgrade}
+        actionType="suspend"
+        badgeText="Xác nhận rút hồ sơ"
+        title="Rút hồ sơ yêu cầu nâng cấp"
+        message="Bạn có chắc chắn muốn rút hồ sơ yêu cầu nâng cấp này không?"
+        description="Sau khi rút, hồ sơ sẽ bị hủy và bạn có thể nộp lại yêu cầu mới bất cứ lúc nào."
+        confirmText="Rút hồ sơ"
+        isLoading={isWithdrawingUpgrade}
+      />
     </div>
   );
 };

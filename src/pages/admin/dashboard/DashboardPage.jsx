@@ -356,17 +356,20 @@ const DashboardPage = () => {
 
   // ─── 4. Real Recent Activities ─────────────────────────────────────────────
   const activities = useMemo(() => {
+    const userMap = new Map(users.map((u) => [String(u.id), u]));
     const list = [];
 
     // 1. Booking activity
     bookings.forEach((b) => {
       const timestamp = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      const owner = b.organizerId ? userMap.get(String(b.organizerId)) : null;
+      const orgName = b.organizerName || owner?.companyName || owner?.fullName || owner?.email || 'Chưa cập nhật';
       list.push({
         id: `bkg-${b.id}`,
         timestamp,
         icon: Ticket,
         color: 'bg-blue-100 text-blue-600',
-        title: `Nhà tổ chức "${b.organizerName || 'Prestige Events JSC'}" đã gửi đơn thuê dịch vụ "${b.serviceName}".`,
+        title: `Nhà tổ chức "${orgName}" đã gửi đơn thuê dịch vụ "${b.serviceName}".`,
         time: b.createdAt ? new Date(b.createdAt).toLocaleDateString('vi-VN') : 'Mới đây',
         detail: `Hợp đồng dịch vụ mã #${b.id} trị giá ${Number(b.quotedPrice || 0).toLocaleString('vi-VN')}đ (Đặt cọc: ${Number(b.deposit_amount || b.depositAmount || 0).toLocaleString('vi-VN')}đ). Phục vụ cho chương trình "${b.eventName || 'Sự kiện trên sàn'}". Trạng thái: ${b.status || 'Yêu cầu'}.`
       });

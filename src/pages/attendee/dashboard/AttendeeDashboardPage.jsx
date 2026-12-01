@@ -19,6 +19,7 @@ import { useAuth } from '@/stores/useAuth';
 import { registrationService } from '@/services/attendee/registrationService';
 import { eventService } from '@/services/events/eventService';
 import { attendeeEventPath, eventPath } from '@/lib/eventPath';
+import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 
 const categoryMap = {
   MUSIC: { label: 'Âm nhạc', icon: 'music_note' },
@@ -153,11 +154,16 @@ const AttendeeDashboardPage = () => {
     loadDashboardData();
   }, []);
 
+  const [isClearHistoryOpen, setIsClearHistoryOpen] = useState(false);
+
   const handleClearHistory = () => {
-    if (window.confirm('Bạn có chắc muốn xóa toàn bộ lịch sử các sự kiện đã xem gần đây?')) {
-      eventService.clearRecentlyViewed();
-      setRecentlyViewed([]);
-    }
+    setIsClearHistoryOpen(true);
+  };
+
+  const confirmClearHistory = () => {
+    eventService.clearRecentlyViewed();
+    setRecentlyViewed([]);
+    setIsClearHistoryOpen(false);
   };
 
   const handleRemoveSingleItem = (id, e) => {
@@ -521,6 +527,17 @@ const AttendeeDashboardPage = () => {
 
       </div>
 
+      <ConfirmActionModal
+        isOpen={isClearHistoryOpen}
+        onClose={() => setIsClearHistoryOpen(false)}
+        onConfirm={confirmClearHistory}
+        actionType="warning"
+        badgeText="Xác nhận xóa"
+        title="Xóa lịch sử đã xem"
+        message="Bạn có chắc muốn xóa toàn bộ lịch sử các sự kiện đã xem gần đây?"
+        description="Danh sách các sự kiện đã xem gần đây sẽ được làm trống trên thiết bị này."
+        confirmText="Xóa toàn bộ"
+      />
     </div>
   );
 };

@@ -201,15 +201,6 @@ const VendorHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden w-[300px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500 md:flex">
-              <Search className="h-4 w-4" />
-              <input
-                type="text"
-                placeholder="Tìm kiếm dịch vụ, đơn hàng..."
-                className="w-full border-none bg-transparent text-sm outline-none placeholder:text-slate-400"
-              />
-            </div>
-
             <div className="flex items-center gap-2">
               {/* Chat Button - Opens Full Screen Chat */}
               <button

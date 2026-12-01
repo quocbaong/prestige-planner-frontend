@@ -53,80 +53,26 @@ const Header = ({ onToggleSidebar, isSidebarOpen = true }) => {
     return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
   };
 
-  const getBreadcrumbs = () => {
+  const getBreadcrumb = () => {
     switch (location.pathname) {
       case '/admin/services':
-        return (
-          <>
-            <span className="text-slate-400 font-medium">Hệ thống</span>
-            <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Duyệt Dịch Vụ Sàn</span>
-          </>
-        );
+        return ['Hệ thống', 'Duyệt Dịch Vụ Sàn'];
       case '/admin/broadcast':
-        return (
-          <>
-            <span className="text-slate-400 font-medium">Hệ thống</span>
-            <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Phát tin toàn cầu</span>
-          </>
-        );
+        return ['Hệ thống', 'Phát tin toàn cầu'];
       case '/admin/feedback':
-        return (
-          <>
-            <span className="text-slate-400 font-medium">Hệ thống</span>
-            <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Xử lý phản hồi</span>
-          </>
-        );
+        return ['Hệ thống', 'Xử lý phản hồi'];
       case '/admin/settings':
-        return (
-          <>
-            <span className="text-slate-400 font-medium">Hệ thống</span>
-            <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Cấu hình hệ thống</span>
-          </>
-        );
+        return ['Hệ thống', 'Cấu hình hệ thống'];
       case '/admin/knowledge':
-        return (
-          <>
-            <span className="text-slate-400 font-medium">Hệ thống</span>
-            <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Nguồn tri thức AI</span>
-          </>
-        );
+        return ['Hệ thống', 'Nguồn tri thức AI'];
       case '/admin/events':
-        return (
-          <>
-            <span className="text-slate-400 font-medium">Hệ thống</span>
-            <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Quản lý Sự kiện</span>
-          </>
-        );
+        return ['Hệ thống', 'Quản lý Sự kiện'];
       case '/admin/users':
-        return (
-          <>
-            <span className="text-slate-400 font-medium">Hệ thống</span>
-            <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Quản lý người dùng</span>
-          </>
-        );
+        return ['Hệ thống', 'Quản lý người dùng'];
       case '/admin/dashboard':
-        return (
-          <>
-            <span className="text-slate-400 font-medium">Bảng điều khiển</span>
-            <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Tổng quan</span>
-          </>
-        );
+        return ['Tổng quan', 'Bảng điều khiển'];
       default:
-        return (
-          <>
-            <span className="text-slate-400 font-medium">Quản trị</span>
-            <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-primary font-black uppercase tracking-wider text-sm">Chi tiết</span>
-          </>
-        );
+        return ['Quản trị', 'Chi tiết'];
     }
   };
 
@@ -134,19 +80,21 @@ const Header = ({ onToggleSidebar, isSidebarOpen = true }) => {
     <>
       <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/80 backdrop-blur-xl px-5 py-3.5 sm:px-6 lg:px-8 flex items-center justify-between">
         {/* Title / Breadcrumbs */}
-        <div className="flex items-center gap-3 text-sm text-slate-500">
+        <div className="flex items-center gap-3 min-w-0">
           {onToggleSidebar && (
             <button
               type="button"
               onClick={onToggleSidebar}
-              className="p-1.5 hover:bg-slate-100 rounded-xl transition-colors text-slate-600 cursor-pointer"
+              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
               title={isSidebarOpen ? "Thu gọn menu" : "Mở rộng menu"}
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="h-4 w-4" />
             </button>
           )}
-          <div className="flex items-center gap-2">
-            {getBreadcrumbs()}
+          <div className="flex items-center gap-2 text-sm text-slate-500 min-w-0">
+            <span className="whitespace-nowrap">{getBreadcrumb()[0]}</span>
+            <ChevronRight className="h-4 w-4 shrink-0" />
+            <span className="font-semibold text-primary truncate">{getBreadcrumb()[1]}</span>
           </div>
         </div>
 

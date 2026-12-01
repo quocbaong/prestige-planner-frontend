@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { adminEventService } from '@/services/admin/adminEventService';
 import { eventService } from '@/services/events/eventService';
+import { userService } from '@/services/core/userService';
 import StatCard from '@/components/ui/StatCard';
 import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 import {
@@ -27,14 +28,14 @@ import {
 } from 'lucide-react';
 import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
-const FilterDropdown = ({ label, value, onChange, options }) => (
-  <div className="flex flex-col gap-1.5 flex-1 min-w-[180px]">
+const FilterDropdown = ({ label, value, onChange, options, className = '' }) => (
+  <div className={`flex flex-col gap-1.5 flex-1 min-w-[180px] ${className}`}>
     <span className="text-xs font-bold text-slate-500">{label}</span>
     <div className="relative">
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-lg py-3 px-4 text-sm font-semibold text-slate-700 appearance-none outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all cursor-pointer"
+        className="w-full bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-lg py-2.5 px-4 pr-10 text-sm font-semibold text-slate-700 appearance-none outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all cursor-pointer"
       >
         {options.map(opt => (
           <option key={opt} value={opt}>{opt}</option>
@@ -98,7 +99,6 @@ const GlobalEventsPage = () => {
   // Filter States (Direct Live Filtering)
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Tất cả hạng mục");
-  const [selectedOrganizerRole, setSelectedOrganizerRole] = useState("Tất cả cấp độ");
   const [selectedStatus, setSelectedStatus] = useState("Tất cả trạng thái");
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -119,7 +119,12 @@ const GlobalEventsPage = () => {
   const fetchEvents = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await adminEventService.list();
+      const [response, usersResponse] = await Promise.all([
+        adminEventService.list(),
+        userService.getUsers().catch(() => ({ data: [] })),
+      ]);
+      const usersList = Array.isArray(usersResponse?.data) ? usersResponse.data : [];
+      const userMap = new Map(usersList.map((u) => [String(u.id), u]));
       const payload = response.data;
       const fetchedEvents = Array.isArray(payload) ? payload : payload?.events || [];
       const fetchedStats = Array.isArray(payload) ? null : payload?.stats;
@@ -146,7 +151,17 @@ const GlobalEventsPage = () => {
                     : 'Đã hoàn tất';
         const joined = Number(event.currentAttendees || 0);
         const total = Number(event.maxAttendees || 0);
-        const orgName = event.organizerName || event.organizer?.name || event.organizer?.organizationName || event.organizer?.fullName || event.organizationName || 'Prestige Events JSC';
+        const owner = event.organizerId ? userMap.get(String(event.organizerId)) : null;
+        const orgName =
+          event.organizerName ||
+          event.organizer?.name ||
+          event.organizer?.organizationName ||
+          event.organizer?.fullName ||
+          event.organizationName ||
+          owner?.companyName ||
+          owner?.fullName ||
+          owner?.email ||
+          'Chưa cập nhật';
         return {
           dbId: event.id,
           id: event.slug || event.id,
@@ -155,8 +170,8 @@ const GlobalEventsPage = () => {
           image: eventService.getEventImageUrl(event) || EVENT_IMAGE_PLACEHOLDER,
           organizer: {
             name: orgName,
-            role: event.organizerRole || 'Verified',
-            avatar: event.organizer?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(orgName)}&background=6366f1&color=fff&size=128`
+            role: event.organizerRole || (owner?.verified ? 'Verified' : 'Organizer'),
+            avatar: event.organizer?.avatar || owner?.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(orgName)}&background=6366f1&color=fff&size=128`
           },
           status: { text: statusText },
           joined: { current: joined, total, percent: total ? Math.round((joined / total) * 100) : 0 },
@@ -214,15 +229,12 @@ const GlobalEventsPage = () => {
           event.category.toLowerCase().includes(selectedCategory.toLowerCase()) ||
           selectedCategory.toLowerCase().includes(event.category.toLowerCase())
         ));
-      const matchesRole =
-        selectedOrganizerRole === "Tất cả cấp độ" ||
-        event.organizer?.role === selectedOrganizerRole;
       const matchesStatus =
         selectedStatus === "Tất cả trạng thái" ||
         event.status.text === selectedStatus;
-      return matchesSearch && matchesCategory && matchesRole && matchesStatus;
+      return matchesSearch && matchesCategory && matchesStatus;
     });
-  }, [allEvents, searchQuery, selectedCategory, selectedOrganizerRole, selectedStatus]);
+  }, [allEvents, searchQuery, selectedCategory, selectedStatus]);
 
   const pageSize = 10;
   const totalPages = Math.max(1, Math.ceil(filteredEvents.length / pageSize));
@@ -242,14 +254,12 @@ const GlobalEventsPage = () => {
   const hasActiveFilters = Boolean(
     searchQuery.trim() ||
     selectedCategory !== "Tất cả hạng mục" ||
-    selectedOrganizerRole !== "Tất cả cấp độ" ||
     selectedStatus !== "Tất cả trạng thái"
   );
 
   const handleResetFilters = () => {
     setSearchQuery("");
     setSelectedCategory("Tất cả hạng mục");
-    setSelectedOrganizerRole("Tất cả cấp độ");
     setSelectedStatus("Tất cả trạng thái");
     setCurrentPage(1);
   };
@@ -403,7 +413,6 @@ const GlobalEventsPage = () => {
                   setSelectedStatus('Chờ phê duyệt');
                   setSearchQuery('');
                   setSelectedCategory('Tất cả hạng mục');
-                  setSelectedOrganizerRole('Tất cả cấp độ');
                   setCurrentPage(1);
                   const el = document.getElementById('events-table-section');
                   if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -446,7 +455,6 @@ const GlobalEventsPage = () => {
             setSelectedStatus("Chờ phê duyệt");
             setSearchQuery("");
             setSelectedCategory("Tất cả hạng mục");
-            setSelectedOrganizerRole("Tất cả cấp độ");
             setCurrentPage(1);
             const el = document.getElementById('events-table-section');
             if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -477,8 +485,8 @@ const GlobalEventsPage = () => {
 
       {/* Search & Filter Toolbar */}
       <div className="bg-white p-6 rounded-[28px] border border-slate-200/80 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-          <div className="flex flex-col gap-1.5">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div className="md:col-span-6 flex flex-col gap-1.5">
             <span className="text-xs font-bold text-slate-500">Tìm kiếm sự kiện</span>
             <div className="relative">
               <input
@@ -509,6 +517,7 @@ const GlobalEventsPage = () => {
           </div>
 
           <FilterDropdown
+            className="md:col-span-3"
             label="Hạng mục"
             value={selectedCategory}
             onChange={(val) => {
@@ -518,15 +527,7 @@ const GlobalEventsPage = () => {
             options={["Tất cả hạng mục", "Hội thảo", "Âm nhạc", "Thể thao", "Khác"]}
           />
           <FilterDropdown
-            label="Cấp độ tổ chức"
-            value={selectedOrganizerRole}
-            onChange={(val) => {
-              setSelectedOrganizerRole(val);
-              setCurrentPage(1);
-            }}
-            options={["Tất cả cấp độ", "Platinum", "Verified", "Standard"]}
-          />
-          <FilterDropdown
+            className="md:col-span-3"
             label="Trạng thái kiểm duyệt"
             value={selectedStatus}
             onChange={(val) => {
@@ -869,7 +870,6 @@ const GlobalEventsPage = () => {
                 setSelectedStatus("Chờ phê duyệt");
                 setSearchQuery("");
                 setSelectedCategory("Tất cả hạng mục");
-                setSelectedOrganizerRole("Tất cả cấp độ");
                 setCurrentPage(1);
                 const el = document.getElementById('events-table-section');
                 if (el) el.scrollIntoView({ behavior: 'smooth' });

@@ -37,6 +37,7 @@ import { financeService } from '@/services/organizer/financeService';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { feedbackService } from '@/services/attendee/feedbackService';
 import { userService } from '@/services/core/userService';
+import { settingsService } from '@/services/core/settingsService';
 
 const resolveCategoryName = (cat) => {
   if (!cat) return 'Khác';
@@ -102,6 +103,9 @@ const AdminReportsPage = () => {
   const [bookings, setBookings] = useState([]);
   const [feedbacks, setFeedbacks] = useState([]);
   const [users, setUsers] = useState([]);
+  const [organizerRatings, setOrganizerRatings] = useState({});
+  const [eventRatings, setEventRatings] = useState({});
+  const [commissionRatePct, setCommissionRatePct] = useState(15);
   const [loading, setLoading] = useState(true);
 
   // Custom Toast trigger
@@ -114,12 +118,15 @@ const AdminReportsPage = () => {
   const fetchReportData = useCallback(async () => {
     setLoading(true);
     try {
-      const [eventsRes, financeRes, bookingsRes, feedbackRes, usersRes] = await Promise.allSettled([
+      const [eventsRes, financeRes, bookingsRes, feedbackRes, usersRes, paymentSettingsRes, ratingsRes, eventRatingsRes] = await Promise.allSettled([
         adminEventService.list().catch(() => eventService.getEvents()),
         financeService.getAdminOverview(),
         marketplaceService.getBookings(),
         feedbackService.getPage(),
         userService.getUsers(),
+        settingsService.getPayment(),
+        adminEventService.organizerRatings(),
+        adminEventService.eventRatings(),
       ]);
 
       if (eventsRes.status === 'fulfilled') {
@@ -141,6 +148,38 @@ const AdminReportsPage = () => {
       if (usersRes.status === 'fulfilled') {
         const list = Array.isArray(usersRes.value?.data) ? usersRes.value?.data : [];
         setUsers(list);
+      }
+      if (paymentSettingsRes.status === 'fulfilled') {
+        const rawRate = Number(paymentSettingsRes.value?.data?.['finance.commissionRate']);
+        if (Number.isFinite(rawRate) && rawRate >= 0 && rawRate <= 100) {
+          setCommissionRatePct(rawRate);
+        }
+      }
+      if (ratingsRes.status === 'fulfilled') {
+        const list = Array.isArray(ratingsRes.value?.data) ? ratingsRes.value.data : [];
+        const map = {};
+        list.forEach((item) => {
+          if (item?.organizerId) {
+            map[String(item.organizerId)] = {
+              averageRating: item.averageRating,
+              reviewCount: Number(item.reviewCount) || 0,
+            };
+          }
+        });
+        setOrganizerRatings(map);
+      }
+      if (eventRatingsRes.status === 'fulfilled') {
+        const list = Array.isArray(eventRatingsRes.value?.data) ? eventRatingsRes.value.data : [];
+        const map = {};
+        list.forEach((item) => {
+          if (item?.eventId) {
+            map[String(item.eventId)] = {
+              averageRating: item.averageRating,
+              reviewCount: Number(item.reviewCount) || 0,
+            };
+          }
+        });
+        setEventRatings(map);
       }
     } catch (err) {
       console.error('Lỗi khi tải dữ liệu báo cáo admin:', err);
@@ -220,28 +259,36 @@ const AdminReportsPage = () => {
         if (target) {
           const revM = Number(((Number(b.quotedPrice) || 0) / 1000000).toFixed(1));
           target.revenue = Number((target.revenue + revM).toFixed(1));
-          target.commission = Number((target.commission + revM * 0.1).toFixed(1));
+          target.commission = Number((target.commission + revM * (commissionRatePct / 100)).toFixed(1));
         }
       }
     });
 
     return months;
-  }, [bookings]);
+  }, [bookings, commissionRatePct]);
 
   // ─── Real Top Organizers Table ─────────────────────────────────────────────
+  const userMap = useMemo(() => {
+    const map = new Map();
+    users.forEach((u) => {
+      if (u?.id) map.set(String(u.id), u);
+    });
+    return map;
+  }, [users]);
+
   const topOrganizers = useMemo(() => {
     const orgMap = {};
 
     events.forEach((e) => {
       const orgId = e.organizerId || 'default-org';
-      const orgName = e.organizerName || 'Prestige Events JSC';
+      const owner = e.organizerId ? userMap.get(String(e.organizerId)) : null;
+      const orgName = e.organizerName || owner?.companyName || owner?.fullName || owner?.email || 'Chưa cập nhật';
       if (!orgMap[orgId]) {
         orgMap[orgId] = {
           id: orgId,
           name: orgName,
           eventsCount: 0,
           totalSalesRaw: 0,
-          rating: 4.9
         };
       }
       orgMap[orgId].eventsCount += 1;
@@ -249,45 +296,40 @@ const AdminReportsPage = () => {
 
     bookings.forEach((b) => {
       const orgId = b.organizerId || 'default-org';
-      const orgName = b.organizerName || 'Prestige Events JSC';
+      const owner = b.organizerId ? userMap.get(String(b.organizerId)) : null;
+      const orgName = b.organizerName || owner?.companyName || owner?.fullName || owner?.email || 'Chưa cập nhật';
       if (!orgMap[orgId]) {
         orgMap[orgId] = {
           id: orgId,
           name: orgName,
           eventsCount: 1,
           totalSalesRaw: 0,
-          rating: 4.9
         };
       }
       orgMap[orgId].totalSalesRaw += Number(b.quotedPrice) || 0;
     });
 
     const list = Object.values(orgMap);
+    const rate = commissionRatePct / 100;
     if (list.length === 0) {
-      return [
-        {
-          id: '22222222-2222-2222-2222-222222222222',
-          name: 'Prestige Events JSC',
-          eventsCount: 3,
-          totalSales: '123,456,789đ',
-          commission: '12,345,679đ',
-          rating: 4.9
-        }
-      ];
+      return [];
     }
 
     return list.map((org) => {
-      const commissionRaw = Math.round(org.totalSalesRaw * 0.1);
+      const commissionRaw = Math.round(org.totalSalesRaw * rate);
+      const ratingInfo = organizerRatings[String(org.id)];
+      const hasRating = ratingInfo && ratingInfo.reviewCount > 0 && ratingInfo.averageRating != null;
       return {
         id: org.id,
         name: org.name,
         eventsCount: org.eventsCount,
-        totalSales: org.totalSalesRaw > 0 ? `${org.totalSalesRaw.toLocaleString('vi-VN')}đ` : '123,456,789đ',
-        commission: commissionRaw > 0 ? `${commissionRaw.toLocaleString('vi-VN')}đ` : '12,345,679đ',
-        rating: org.rating
+        totalSales: `${org.totalSalesRaw.toLocaleString('vi-VN')}đ`,
+        commission: `${commissionRaw.toLocaleString('vi-VN')}đ`,
+        rating: hasRating ? Number(ratingInfo.averageRating).toFixed(1) : null,
+        reviewCount: ratingInfo?.reviewCount || 0,
       };
     });
-  }, [events, bookings]);
+  }, [events, bookings, commissionRatePct, organizerRatings, userMap]);
 
   // ─── Real Ticket Class Distribution ────────────────────────────────────────
   const ticketClassData = useMemo(() => {
@@ -328,17 +370,20 @@ const AdminReportsPage = () => {
           ? `${revenueVal.toLocaleString('vi-VN')}đ`
           : '0đ';
 
+      const ratingInfo = eventRatings[String(e.id)];
+      const hasRating = ratingInfo && ratingInfo.reviewCount > 0 && ratingInfo.averageRating != null;
       return {
         id: e.id,
         name: e.title,
         category: resolveCategoryName(e.category),
         ticketsSold: attendees > 0 ? attendees : max,
         revenue: revenueStr,
-        rating: 4.9,
+        rating: hasRating ? Number(ratingInfo.averageRating).toFixed(1) : null,
+        reviewCount: ratingInfo?.reviewCount || 0,
         status: resolveStatusText(e.status)
       };
     });
-  }, [events, bookings]);
+  }, [events, bookings, eventRatings]);
 
   // ─── Real System Reported & Flagged Events (Moderation Panel) ─────────────
   const reportedEvents = useMemo(() => {
@@ -347,12 +392,13 @@ const AdminReportsPage = () => {
     // 1. Any events suspended, cancelled or pending approval
     events.forEach((e) => {
       if (e.status === 'SUSPENDED' || e.status === 'CANCELLED' || e.isPendingApproval) {
+        const owner = e.organizerId ? userMap.get(String(e.organizerId)) : null;
         list.push({
           id: e.id,
           eventName: e.title,
-          organizer: e.organizerName || 'Prestige Events JSC',
+          organizer: e.organizerName || owner?.companyName || owner?.fullName || owner?.email || 'Chưa cập nhật',
           category: e.isPendingApproval ? 'Chờ kiểm duyệt nội dung' : 'Tạm đình chỉ hoạt động',
-          reporter: 'admin_sys@prestigeplanner.com',
+          reporter: 'Hệ thống kiểm duyệt',
           date: e.startDate ? new Date(e.startDate).toLocaleDateString('vi-VN') : 'Mới đây',
           reportsCount: 1,
           status: e.status === 'SUSPENDED' || e.status === 'CANCELLED' ? 'Đã khóa' : 'Đang xử lý',
@@ -706,7 +752,7 @@ const AdminReportsPage = () => {
                     <div>
                       <h3 className="text-lg font-bold text-slate-950">Lịch sử Doanh thu & Tiền Hoa hồng</h3>
                       <p className="text-xs text-slate-400 font-semibold mt-0.5">
-                        Biểu đồ tổng doanh thu hợp đồng/vé và 10% tiền commission thuộc về nền tảng
+                        Biểu đồ tổng doanh thu hợp đồng/vé và {commissionRatePct}% tiền commission thuộc về nền tảng
                       </p>
                     </div>
                     <div className="flex items-center gap-4 text-xs font-bold">
@@ -716,7 +762,7 @@ const AdminReportsPage = () => {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <span className="w-3 h-3 rounded bg-emerald-500" />
-                        <span className="text-slate-500">Hoa hồng hệ thống (10%)</span>
+                        <span className="text-slate-500">Hoa hồng hệ thống ({commissionRatePct}%)</span>
                       </div>
                     </div>
                   </div>
@@ -869,7 +915,7 @@ const AdminReportsPage = () => {
                           Tổng doanh thu hợp đồng/vé
                         </th>
                         <th className="w-[18%] px-3 py-3 text-center whitespace-nowrap">
-                          Hoa hồng góp về (10%)
+                          Hoa hồng góp về ({commissionRatePct}%)
                         </th>
                         <th className="w-[12%] px-3 py-3 text-center whitespace-nowrap">
                           Đánh giá chung
@@ -897,9 +943,18 @@ const AdminReportsPage = () => {
                             {org.commission}
                           </td>
                           <td className="px-3 py-3 text-center whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/60 px-2.5 py-0.5 rounded-md font-bold text-[11px]">
-                              ★ {org.rating}
-                            </span>
+                            {org.rating !== null ? (
+                              <span
+                                className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/60 px-2.5 py-0.5 rounded-md font-bold text-[11px]"
+                                title={`${org.reviewCount} lượt đánh giá`}
+                              >
+                                ★ {org.rating}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center bg-slate-100 text-slate-500 px-2.5 py-0.5 rounded-md font-semibold text-[11px]">
+                                Chưa có
+                              </span>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1059,9 +1114,18 @@ const AdminReportsPage = () => {
                               </span>
                             </td>
                             <td className="px-2 py-3 text-center whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1 text-amber-500 font-bold text-xs sm:text-sm">
-                                ★ {evt.rating}
-                              </span>
+                              {evt.rating !== null ? (
+                                <span
+                                  className="inline-flex items-center gap-1 text-amber-500 font-bold text-xs sm:text-sm"
+                                  title={`${evt.reviewCount} lượt đánh giá`}
+                                >
+                                  ★ {evt.rating}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md font-semibold text-[11px]">
+                                  Chưa có
+                                </span>
+                              )}
                             </td>
                             <td className="px-3 py-3 text-center whitespace-nowrap">
                               <span

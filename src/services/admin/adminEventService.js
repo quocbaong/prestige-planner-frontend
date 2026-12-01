@@ -2,6 +2,8 @@ import api from '@/lib/axios';
 
 export const adminEventService = {
   list: (params) => api.get('/admin/events', { params }),
+  organizerRatings: () => api.get('/admin/events/organizer-ratings'),
+  eventRatings: () => api.get('/admin/events/event-ratings'),
   approve: (id) => api.post(`/admin/events/${id}/approve`),
   reject: async (id) => {
     try {
