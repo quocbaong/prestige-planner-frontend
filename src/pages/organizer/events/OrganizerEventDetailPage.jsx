@@ -409,7 +409,9 @@ const OrganizerEventDetailPage = () => {
           </div>
           <p className="mt-2 text-2xl font-black text-slate-900">{ticketTypes.length} loại vé</p>
           <p className="mt-1 text-[11px] font-semibold text-slate-500">
-            {event.isSalesActive ? 'Đang mở bán vé' : 'Chưa mở / Đang tắt bán vé'}
+            {ticketTypes.length === 0
+              ? 'Chưa có loại vé'
+              : event.isSalesActive ? 'Đang mở bán vé' : 'Chưa mở / Đang tắt bán vé'}
           </p>
         </div>
 
