@@ -2,19 +2,37 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  AI_BANNER_DAILY_LIMIT,
+  AI_CREATE_SNAPSHOT_PREFIX,
+  AI_CREATE_TYPES,
+  AI_TEXT_DAILY_LIMIT,
   COPILOT_FORM_TYPES,
   GENERIC_MISSING_MESSAGE,
   computeFormRevision,
+  buildAiHandoffDraft,
   buildConstraintsForType,
   buildCopilotPreview,
   buildFormFacts,
+  countAiCreateUses,
+  decodeGenerationIdsParam,
+  dedupeDisplayMessages,
+  detectFieldsNeedingInput,
+  extractHeadcountFromBrief,
+  fillHeadcountFromBrief,
   detectFormDiff,
+  encodeGenerationIdsParam,
   applyCopilotPreview,
   formatAssumption,
   formatCopilotWarning,
   formatMissingField,
+  hydrateGenerationsFromIds,
   isTechnicalString,
+  mergeWave1Form,
+  planAiCreateWaves,
+  readAiCreateSnapshot,
   rebaseBaselineAfterApply,
+  resolveSelectionsFromSnapshot,
+  writeAiCreateSnapshot,
 } from './copilotPreview.js';
 import { EVENT_FACTS_MAX_CHARS } from './marketing/marketingDraft.js';
 import { buildCreateGenerationBody } from '../../../services/ai/aiCopilotApi.js';
@@ -930,4 +948,374 @@ test('Decision 35d-5: applyCopilotPreview normalizes checklist dueAt via vnTime 
   assert.equal(applied.checklistItems[0].dueAt, '2026-12-04T02:00:00.000Z');
   assert.equal(applied.checklistItems[0].assigneeSuggestion, 'Đội kỹ thuật');
   assert.equal(applied.checklistItems[0].category, 'Kỹ thuật');
+});
+
+test('AI create wave planning respects 2 concurrent text generations and banner wave 3', () => {
+  const allWaves = planAiCreateWaves(AI_CREATE_TYPES);
+  assert.deepEqual(allWaves, [
+    { wave: 1, types: ['EVENT_DRAFT', 'SCHEDULE'] },
+    { wave: 2, types: ['TIMELINE', 'CHECKLIST'] },
+    { wave: 3, types: ['BANNER'] },
+  ]);
+
+  const partial = planAiCreateWaves(['CHECKLIST', 'BANNER']);
+  assert.deepEqual(partial, [
+    { wave: 2, types: ['CHECKLIST'] },
+    { wave: 3, types: ['BANNER'] },
+  ]);
+
+  assert.deepEqual(planAiCreateWaves([]), []);
+});
+
+test('AI create uses counter reports daily text (30) and banner (5) uses accurately', () => {
+  assert.deepEqual(countAiCreateUses(AI_CREATE_TYPES), {
+    textUses: 4,
+    bannerUses: 1,
+    textDailyLimit: AI_TEXT_DAILY_LIMIT,
+    bannerDailyLimit: AI_BANNER_DAILY_LIMIT,
+  });
+  assert.deepEqual(countAiCreateUses(['EVENT_DRAFT', 'SCHEDULE']), {
+    textUses: 2,
+    bannerUses: 0,
+    textDailyLimit: 30,
+    bannerDailyLimit: 5,
+  });
+  assert.deepEqual(countAiCreateUses(['BANNER']), {
+    textUses: 0,
+    bannerUses: 1,
+    textDailyLimit: 30,
+    bannerDailyLimit: 5,
+  });
+});
+
+test('URL generation id encode/decode round-trips cleanly and strips duplicates or invalid entries', () => {
+  const encoded = encodeGenerationIdsParam(['gen-1', ' gen-2 ', 'gen-1', '', null]);
+  assert.equal(encoded, 'gen-1,gen-2');
+  assert.deepEqual(decodeGenerationIdsParam(encoded), ['gen-1', 'gen-2']);
+  assert.deepEqual(decodeGenerationIdsParam('?g=gen-1,gen-2,gen-1&b=img-3'), ['gen-1', 'gen-2']);
+  assert.deepEqual(decodeGenerationIdsParam('?other=1'), []);
+  assert.deepEqual(decodeGenerationIdsParam(''), []);
+});
+
+test('mergeWave1Form fills empty fields from EVENT_DRAFT without overwriting user inputs', () => {
+  const base = { title: '', description: '', eventFormat: 'OFFLINE', venue: 'Hội trường A', city: '' };
+  const merged = mergeWave1Form(base, {
+    status: 'SUCCEEDED',
+    artifact: {
+      title: 'Workshop AI',
+      description: 'Thực hành nhóm.',
+      venue: 'Địa điểm AI gợi ý',
+      city: 'TP.HCM',
+    },
+  });
+  assert.equal(base.title, ''); // no mutation
+  assert.equal(merged.title, 'Workshop AI');
+  assert.equal(merged.description, 'Thực hành nhóm.');
+  assert.equal(merged.venue, 'Hội trường A'); // preserved user input
+  assert.equal(merged.city, 'TP.HCM');
+});
+
+test('buildAiHandoffDraft builds handoff state respecting deselected items and detects vague time hint', () => {
+  const draft = buildAiHandoffDraft({
+    baseForm: { eventFormat: 'OFFLINE' },
+    brief: 'Tổ chức workshop vào sáng thứ Bảy tại TP.HCM',
+    generationsByType: {
+      EVENT_DRAFT: {
+        id: 'g1',
+        type: 'EVENT_DRAFT',
+        status: 'SUCCEEDED',
+        artifact: {
+          title: 'Workshop Sáng Tạo',
+          description: 'Mô tả từ AI',
+          tags: ['should-not-write'],
+          city: 'TP.HCM',
+        },
+        assumptions: ['Sự kiện diễn ra vào sáng thứ Bảy'],
+        missingFields: [],
+        warnings: [],
+      },
+      CHECKLIST: {
+        id: 'g2',
+        type: 'CHECKLIST',
+        status: 'SUCCEEDED',
+        artifact: {
+          items: [
+            { clientItemId: 'c1', title: 'Đặt phòng', category: 'Hậu cần' },
+            { clientItemId: 'c2', title: 'Bỏ chọn mục này', category: 'Khác' },
+          ],
+        },
+        assumptions: [],
+        missingFields: [],
+        warnings: [],
+      },
+    },
+    selectedItemIdsByType: { CHECKLIST: ['c1'] },
+  });
+
+  assert.equal(draft.fromAi, true);
+  assert.equal(draft.form.title, 'Workshop Sáng Tạo');
+  assert.deepEqual(draft.form.tags, []);
+  assert.equal(draft.checklistItems.length, 1);
+  assert.equal(draft.checklistItems[0].clientItemId, 'c1');
+  assert.equal(draft.vagueTimeHint, 'Mô tả ghi "sáng thứ Bảy" — chọn ngày cụ thể ở bước 2');
+});
+
+test('headcount written in the brief fills maxAttendees only when the organizer left it empty', () => {
+  assert.equal(extractHeadcountFromBrief('Ngày hội việc làm, khoảng 200 người tham dự'), 200);
+  assert.equal(extractHeadcountFromBrief('Hội nghị 1.500 khách mời'), 1500);
+  assert.equal(extractHeadcountFromBrief('Workshop cho 50-80 sinh viên'), 80);
+  assert.equal(extractHeadcountFromBrief('Buổi sáng gồm 3 phiên, 2 diễn giả'), null);
+  assert.equal(extractHeadcountFromBrief('200 người dùng thử ứng dụng'), 200);
+  assert.equal(extractHeadcountFromBrief(''), null);
+
+  assert.equal(fillHeadcountFromBrief({ maxAttendees: '' }, 'khoảng 200 người').maxAttendees, '200');
+  assert.equal(fillHeadcountFromBrief({ maxAttendees: '120' }, 'khoảng 200 người').maxAttendees, '120');
+
+  const draft = buildAiHandoffDraft({ baseForm: {}, brief: 'Ngày hội việc làm, khoảng 200 người, sáng thứ Bảy' });
+  assert.equal(draft.form.maxAttendees, '200');
+  assert.equal(
+    detectFieldsNeedingInput(draft.form, { vagueTimeHint: draft.vagueTimeHint }).some((f) => f.key === 'maxAttendees'),
+    false
+  );
+  assert.equal(
+    buildConstraintsForType('EVENT_DRAFT', fillHeadcountFromBrief({}, 'khoảng 200 người')).maxAttendees,
+    200
+  );
+});
+
+test('AI page preview shows the category by its Vietnamese name', () => {
+  const preview = buildCopilotPreview(
+    {
+      id: 'g-cat',
+      type: 'EVENT_DRAFT',
+      status: 'SUCCEEDED',
+      artifact: { title: 'Ngày hội', description: 'Mô tả', category: 'EDUCATION' },
+      assumptions: [],
+      missingFields: [],
+      warnings: [],
+    },
+    { form: {} }
+  );
+  assert.equal(preview.fields.find((f) => f.key === 'category').displayValue, 'Giáo dục');
+});
+
+test('detectFieldsNeedingInput reports empty required fields with step numbers and hints for OFFLINE and ONLINE', () => {
+  const offlineMissing = detectFieldsNeedingInput(
+    {
+      title: 'Workshop',
+      description: '',
+      eventFormat: 'OFFLINE',
+      venue: '',
+      city: 'TP.HCM',
+      address: '',
+      maxAttendees: '',
+      startDate: '',
+      endDate: '',
+    },
+    { vagueTimeHint: 'Chọn ngày ở bước 2' }
+  );
+  assert.deepEqual(
+    offlineMissing.map((f) => ({ key: f.key, step: f.step })),
+    [
+      { key: 'description', step: 1 },
+      { key: 'venue', step: 2 },
+      { key: 'address', step: 2 },
+      { key: 'maxAttendees', step: 2 },
+      { key: 'startDate', step: 2 },
+      { key: 'endDate', step: 2 },
+    ]
+  );
+  assert.equal(offlineMissing.find((f) => f.key === 'startDate').hint, 'Chọn ngày ở bước 2');
+
+  const onlineMissing = detectFieldsNeedingInput({
+    title: 'Webinar',
+    description: 'Chi tiết',
+    eventFormat: 'ONLINE',
+    venue: '',
+    city: '',
+    address: '',
+    maxAttendees: '100',
+    startDate: '2026-12-12T08:00',
+    endDate: '2026-12-12T10:00',
+  });
+  assert.deepEqual(onlineMissing, []);
+});
+
+test('hydrateGenerationsFromIds discards cancelled StrictMode first run and applies second run results', async () => {
+  const fixtureById = {
+    'g-draft': { id: 'g-draft', type: 'EVENT_DRAFT', status: 'SUCCEEDED', artifact: { title: 'AI Summit' } },
+    'g-banner': { id: 'g-banner', type: 'BANNER', status: 'SUCCEEDED', artifact: { images: [{ imageId: 'img-1', url: '/ai/organizer/generations/g-banner/images/img-1' }] } },
+  };
+  let hydratedKey = '';
+  const urlKey = 'g-draft,g-banner';
+
+  // Run 1 (StrictMode first mount): cancelled before async GET resolves
+  let run1Cancelled = false;
+  const run1Promise = hydrateGenerationsFromIds({
+    ids: ['g-draft', 'g-banner'],
+    fetchGeneration: async (id) => {
+      await new Promise((r) => setTimeout(r, 10));
+      return fixtureById[id];
+    },
+    isCancelled: () => run1Cancelled,
+  });
+  run1Cancelled = true;
+  const run1Result = await run1Promise;
+  assert.equal(run1Result, null);
+  assert.equal(hydratedKey, '');
+
+  // Run 2 (StrictMode remount): ref was NOT prematurely marked, so run 2 fetches and applies
+  assert.notEqual(hydratedKey, urlKey);
+  const run2Result = await hydrateGenerationsFromIds({
+    ids: ['g-draft', 'g-banner'],
+    fetchGeneration: async (id) => fixtureById[id],
+    isCancelled: () => false,
+  });
+  assert.ok(run2Result);
+  hydratedKey = urlKey;
+  assert.equal(hydratedKey, urlKey);
+  assert.equal(run2Result.EVENT_DRAFT.artifact.title, 'AI Summit');
+  assert.equal(run2Result.BANNER.id, 'g-banner');
+});
+
+test('dedupeDisplayMessages merges exact case/space duplicates everywhere and qualified prefixes only for missingFields', () => {
+  // Default mode (assumptions/warnings): only exact case/space-insensitive duplicates merged
+  assert.deepEqual(
+    dedupeDisplayMessages(['  Địa   điểm ', 'địa điểm', 'Địa điểm cụ thể', 'Địa chỉ', 'Địa chỉ email liên hệ']),
+    ['Địa   điểm', 'Địa điểm cụ thể', 'Địa chỉ', 'Địa chỉ email liên hệ']
+  );
+
+  // missingFields mode: merges qualified prefix ("Địa điểm" -> "Địa điểm cụ thể"), keeps distinct meanings ("Địa chỉ" vs "Địa chỉ email liên hệ")
+  assert.deepEqual(
+    dedupeDisplayMessages(
+      ['Địa điểm', 'Địa điểm cụ thể', 'Địa chỉ', 'Địa chỉ email liên hệ', 'địa điểm'],
+      { mergeQualifiedPrefix: true }
+    ),
+    ['Địa điểm cụ thể', 'Địa chỉ', 'Địa chỉ email liên hệ']
+  );
+});
+
+test('AI create snapshot expires after 24 h and expired entries are pruned on write', () => {
+  const store = new Map();
+  const fakeStorage = {
+    get length() { return store.size; },
+    key: (i) => Array.from(store.keys())[i] ?? null,
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  const t0 = 1_800_000_000_000;
+  const day = 24 * 60 * 60 * 1000;
+
+  writeAiCreateSnapshot('g-old', { formInputs: { eventFormat: 'ONLINE' } }, fakeStorage, t0);
+  store.set('other:key', 'kept');
+  store.set(`${AI_CREATE_SNAPSHOT_PREFIX}corrupt`, '{not json');
+  assert.equal(readAiCreateSnapshot('g-old', fakeStorage, t0 + day).formInputs.eventFormat, 'ONLINE');
+
+  writeAiCreateSnapshot('g-new', { formInputs: { maxAttendees: '50' } }, fakeStorage, t0 + day + 1);
+  assert.equal(store.has(`${AI_CREATE_SNAPSHOT_PREFIX}g-old`), false);
+  assert.equal(store.has(`${AI_CREATE_SNAPSHOT_PREFIX}corrupt`), false);
+  assert.equal(store.get('other:key'), 'kept');
+  assert.equal(readAiCreateSnapshot('g-new', fakeStorage, t0 + day + 1).formInputs.maxAttendees, '50');
+
+  assert.equal(readAiCreateSnapshot('g-new', fakeStorage, t0 + 2 * day + 2), null);
+  assert.equal(store.has(`${AI_CREATE_SNAPSHOT_PREFIX}g-new`), false);
+});
+
+test('AI create sessionStorage snapshot round-trips, handles missing/corrupt/throwing storage, and restores selections on reload', () => {
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+  };
+
+  // Round trip
+  const ok = writeAiCreateSnapshot(
+    'g-draft,g-chk',
+    {
+      brief: 'Webinar thiết kế trực tuyến',
+      formInputs: { eventFormat: 'ONLINE', onlinePlatform: 'ZOOM', maxAttendees: '250' },
+      bannerImagePrompt: 'Tông xanh tối giản',
+      deselectedFieldKeys: new Set(['description']),
+      deselectedItemsByType: { SCHEDULE: new Set(), TIMELINE: new Set(), CHECKLIST: new Set(['c2']) },
+      selectedBannerImageId: 'img-2',
+    },
+    fakeStorage
+  );
+  assert.equal(ok, true);
+
+  const loaded = readAiCreateSnapshot('g-draft,g-chk', fakeStorage);
+  assert.equal(loaded.brief, 'Webinar thiết kế trực tuyến');
+  assert.equal(loaded.formInputs.eventFormat, 'ONLINE');
+  assert.equal(loaded.formInputs.maxAttendees, '250');
+  assert.equal(loaded.bannerImagePrompt, 'Tông xanh tối giản');
+  assert.deepEqual(loaded.deselectedFieldKeys, ['description']);
+  assert.deepEqual(loaded.deselectedItemsByType.CHECKLIST, ['c2']);
+  assert.equal(loaded.selectedBannerImageId, 'img-2');
+
+  // Rebuilding handoff draft from snapshot preserves ONLINE format, maxAttendees, and deselections
+  const generationsByType = {
+    EVENT_DRAFT: {
+      id: 'g-draft',
+      type: 'EVENT_DRAFT',
+      status: 'SUCCEEDED',
+      artifact: { title: 'Webinar Thiết Kế', description: 'Mô tả bị bỏ chọn' },
+      assumptions: [],
+      missingFields: [],
+      warnings: [],
+    },
+    CHECKLIST: {
+      id: 'g-chk',
+      type: 'CHECKLIST',
+      status: 'SUCCEEDED',
+      artifact: {
+        items: [
+          { clientItemId: 'c1', title: 'Gửi link Zoom' },
+          { clientItemId: 'c2', title: 'Mục bị bỏ chọn' },
+        ],
+      },
+      assumptions: [],
+      missingFields: [],
+      warnings: [],
+    },
+  };
+  const { selectedFieldKeys, selectedItemIdsByType } = resolveSelectionsFromSnapshot(
+    generationsByType,
+    loaded,
+    loaded.formInputs
+  );
+  const rebuilt = buildAiHandoffDraft({
+    baseForm: loaded.formInputs,
+    generationsByType,
+    selectedFieldKeys,
+    selectedItemIdsByType,
+    brief: loaded.brief,
+  });
+  assert.equal(rebuilt.form.eventFormat, 'ONLINE');
+  assert.equal(rebuilt.form.maxAttendees, '250');
+  assert.equal(rebuilt.form.title, 'Webinar Thiết Kế');
+  assert.equal(rebuilt.form.description, ''); // stayed deselected
+  assert.deepEqual(
+    rebuilt.checklistItems.map((c) => c.clientItemId),
+    ['c1']
+  );
+
+  // Missing key returns null
+  assert.equal(readAiCreateSnapshot('unknown-id', fakeStorage), null);
+
+  // Corrupt JSON returns null
+  fakeStorage.setItem('prestige:aiCreateDraft:corrupt-id', '{not-json');
+  assert.equal(readAiCreateSnapshot('corrupt-id', fakeStorage), null);
+
+  // Throwing storage never throws
+  const brokenStorage = {
+    getItem: () => {
+      throw new Error('SecurityError');
+    },
+    setItem: () => {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  assert.equal(writeAiCreateSnapshot('g1', { brief: 'x' }, brokenStorage), false);
+  assert.equal(readAiCreateSnapshot('g1', brokenStorage), null);
 });

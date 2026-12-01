@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Calendar, CalendarCheck, Users, DollarSign, Plus } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
+import CreateEventMenu from '@/components/organizer/CreateEventMenu';
 import { eventService } from '@/services/events/eventService';
 import {
   VERSION_CONFLICT_MESSAGE,
@@ -205,10 +206,6 @@ const OrganizerEventsPage = () => {
   const [endDate, setEndDate] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 7;
-
-  const handleCreate = () => {
-    navigate('/organizer/events/create');
-  };
 
   const handleThumbnailChange = (e) => {
     const file = e.target.files?.[0];
@@ -1885,13 +1882,11 @@ const OrganizerEventsPage = () => {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate('/organizer/events/create')}
+          <CreateEventMenu
+            label="Tạo sự kiện mới"
+            icon={<Plus className="w-4 h-4" />}
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white rounded-xl text-xs font-bold transition shadow-md shadow-indigo-600/20 active:scale-95 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Tạo sự kiện mới</span>
-          </button>
+          />
         </div>
       </div>
 
@@ -2234,9 +2229,11 @@ const OrganizerEventsPage = () => {
                       <div className="flex flex-col items-center gap-4 text-slate-400">
                         <span className="material-symbols-outlined text-5xl">event_busy</span>
                         <p className="text-sm font-bold">Chưa có sự kiện nào</p>
-                        <button onClick={handleCreate} className="px-6 py-2 rounded-full bg-primary text-white font-bold text-sm hover:brightness-110 transition-all">
-                          Tạo sự kiện đầu tiên
-                        </button>
+                        <CreateEventMenu
+                          label="Tạo sự kiện đầu tiên"
+                          align="center"
+                          className="inline-flex items-center gap-1.5 px-6 py-2 rounded-full bg-primary text-white font-bold text-sm hover:brightness-110 transition-all cursor-pointer"
+                        />
                       </div>
                     </td>
                   </tr>

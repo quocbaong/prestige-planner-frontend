@@ -203,6 +203,69 @@ export function formatCopilotWarning(warning, items = []) {
   return warning == null ? '' : GENERIC_MISSING_MESSAGE;
 }
 
+const QUALIFIER_SUFFIX =
+  /^(?:cụ thể|chi tiết|tổ chức|chính xác|đầy đủ|rõ ràng|dự kiến|sự kiện)$/;
+
+/**
+ * Deduplicates display messages (exact case/whitespace-insensitive).
+ * When `mergeQualifiedPrefix` is true (for missingFields), also merges a shorter label
+ * into a longer one when the longer entry starts with it followed by a qualifier word
+ * (e.g. "Địa điểm" -> "Địa điểm cụ thể"), without merging unrelated meanings like
+ * "Địa chỉ" vs "Địa chỉ email liên hệ".
+ */
+export function dedupeDisplayMessages(messages = [], { mergeQualifiedPrefix = false } = {}) {
+  if (!Array.isArray(messages)) return [];
+  const unique = [];
+  const seenNorm = new Set();
+  for (const raw of messages) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const norm = trimmed.replace(/\s+/g, ' ').toLowerCase();
+    if (seenNorm.has(norm)) continue;
+    seenNorm.add(norm);
+    unique.push({ text: trimmed, norm });
+  }
+  if (!mergeQualifiedPrefix) {
+    return unique.map((entry) => entry.text);
+  }
+  return unique
+    .filter(
+      (entry, idx) =>
+        !unique.some((other, otherIdx) => {
+          if (otherIdx === idx || !other.norm.startsWith(`${entry.norm} `)) return false;
+          const tail = other.norm.slice(entry.norm.length + 1).trim();
+          return QUALIFIER_SUFFIX.test(tail);
+        })
+    )
+    .map((entry) => entry.text);
+}
+
+/**
+ * Fetches generations by ID for URL reload hydration.
+ * Returns null if cancelled before completion so callers never apply aborted StrictMode runs.
+ */
+export async function hydrateGenerationsFromIds({
+  ids = [],
+  fetchGeneration,
+  isCancelled = () => false,
+} = {}) {
+  if (!Array.isArray(ids) || ids.length === 0 || typeof fetchGeneration !== 'function') {
+    return null;
+  }
+  const results = await Promise.allSettled(ids.map((id) => fetchGeneration(id)));
+  if (isCancelled()) {
+    return null;
+  }
+  const generationsByType = {};
+  for (const res of results) {
+    if (res.status === 'fulfilled' && res.value?.type) {
+      generationsByType[res.value.type] = res.value;
+    }
+  }
+  return generationsByType;
+}
+
 /**
  * Builds plain-text facts from the create/edit event form and current schedules,
  * sent as constraints.existingContent for the 5 Copilot form types.
@@ -421,10 +484,26 @@ export function computeFormRevision(state = {}) {
   return hash >>> 0;
 }
 
+// Same labels as the category cards on the event form.
+const CATEGORY_LABELS = {
+  MUSIC: 'Âm nhạc',
+  TECH: 'Công nghệ',
+  FOOD: 'Ẩm thực',
+  ART: 'Nghệ thuật',
+  BUSINESS: 'Doanh nghiệp',
+  SPORTS: 'Thể thao',
+  EDUCATION: 'Giáo dục',
+  ENTERTAINMENT: 'Giải trí',
+  OTHER: 'Khác',
+};
+
 function formatFieldDisplayValue(key, value) {
   if (value === null || value === undefined) return '';
   if (key === 'tags' && Array.isArray(value)) {
     return value.join(', ');
+  }
+  if (key === 'category') {
+    return CATEGORY_LABELS[String(value).trim().toUpperCase()] || String(value);
   }
   if (key === 'startDate' || key === 'endDate') {
     const local = toDatetimeLocalValue(value);
@@ -1076,4 +1155,528 @@ export function rebaseBaselineAfterApply({
     submittedFormRevision: nextRevision,
     submittedFormSnapshot: nextSnapshot,
   };
+}
+
+export const AI_CREATE_TYPES = Object.freeze([
+  'EVENT_DRAFT',
+  'SCHEDULE',
+  'TIMELINE',
+  'CHECKLIST',
+  'BANNER',
+]);
+
+export const AI_TEXT_DAILY_LIMIT = 30;
+export const AI_BANNER_DAILY_LIMIT = 5;
+
+const WAVE_GROUPS = Object.freeze([
+  Object.freeze({ wave: 1, types: Object.freeze(['EVENT_DRAFT', 'SCHEDULE']) }),
+  Object.freeze({ wave: 2, types: Object.freeze(['TIMELINE', 'CHECKLIST']) }),
+  Object.freeze({ wave: 3, types: Object.freeze(['BANNER']) }),
+]);
+
+/**
+ * Plans execution waves respecting the backend limit of 2 concurrent text generations per user:
+ * wave 1: EVENT_DRAFT + SCHEDULE; wave 2: TIMELINE + CHECKLIST; wave 3: BANNER.
+ */
+export function planAiCreateWaves(selectedTypes = []) {
+  const selected = new Set(Array.isArray(selectedTypes) ? selectedTypes : []);
+  const waves = [];
+  for (const group of WAVE_GROUPS) {
+    const types = group.types.filter((t) => selected.has(t));
+    if (types.length > 0) {
+      waves.push({ wave: group.wave, types });
+    }
+  }
+  return waves;
+}
+
+/**
+ * Counts how many daily text uses (limit 30) and banner uses (limit 5) the selected types will spend.
+ */
+export function countAiCreateUses(selectedTypes = []) {
+  const selected = new Set(Array.isArray(selectedTypes) ? selectedTypes : []);
+  let textUses = 0;
+  let bannerUses = 0;
+  for (const type of AI_CREATE_TYPES) {
+    if (!selected.has(type)) continue;
+    if (type === 'BANNER') bannerUses += 1;
+    else textUses += 1;
+  }
+  return {
+    textUses,
+    bannerUses,
+    textDailyLimit: AI_TEXT_DAILY_LIMIT,
+    bannerDailyLimit: AI_BANNER_DAILY_LIMIT,
+  };
+}
+
+/**
+ * Encodes an array of generation IDs into a compact comma-separated URL query value for `?g=...`.
+ */
+export function encodeGenerationIdsParam(ids = []) {
+  if (!Array.isArray(ids)) return '';
+  const seen = new Set();
+  const clean = [];
+  for (const raw of ids) {
+    if (typeof raw !== 'string') continue;
+    const id = raw.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    clean.push(id);
+  }
+  return clean.join(',');
+}
+
+/**
+ * Decodes generation IDs from either a URL search string (`?g=id1,id2&...`) or a raw `id1,id2` value.
+ */
+export function decodeGenerationIdsParam(searchOrValue = '') {
+  if (typeof searchOrValue !== 'string' || !searchOrValue.trim()) return [];
+  let raw = searchOrValue.trim();
+  if (raw.startsWith('?') || /(?:^|&)g=/.test(raw)) {
+    const params = new URLSearchParams(raw.startsWith('?') ? raw.slice(1) : raw);
+    raw = params.get('g') || '';
+  }
+  if (!raw.trim()) return [];
+  const seen = new Set();
+  const out = [];
+  for (const part of raw.split(',')) {
+    const id = part.trim();
+    if (!id || !/^[A-Za-z0-9._-]+$/.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+/**
+ * Merges wave-1 EVENT_DRAFT output into the base form without mutating baseForm
+ * or overwriting non-empty user inputs, so wave 2 (TIMELINE/CHECKLIST) and wave 3 (BANNER)
+ * receive the generated title and description.
+ */
+export function mergeWave1Form(baseForm = {}, draftGeneration = null) {
+  const next = { ...(baseForm || {}) };
+  const artifact =
+    draftGeneration &&
+    draftGeneration.status === 'SUCCEEDED' &&
+    draftGeneration.artifact &&
+    typeof draftGeneration.artifact === 'object'
+      ? draftGeneration.artifact
+      : null;
+  if (!artifact) return next;
+
+  const fillIfEmpty = (key, value) => {
+    const curr = typeof next[key] === 'string' ? next[key].trim() : next[key];
+    if (curr) return;
+    if (typeof value === 'string' && value.trim()) {
+      next[key] = value.trim();
+    }
+  };
+
+  if (typeof artifact.title === 'string' && artifact.title.trim().length <= EVENT_TITLE_MAX_LENGTH) {
+    fillIfEmpty('title', artifact.title);
+  }
+  fillIfEmpty('description', artifact.description);
+  if (typeof artifact.category === 'string' && artifact.category.trim()) {
+    fillIfEmpty('category', artifact.category.trim().toUpperCase());
+  }
+  if (next.eventFormat !== 'ONLINE') {
+    fillIfEmpty('venue', artifact.venue);
+    fillIfEmpty('address', artifact.address);
+    fillIfEmpty('city', artifact.city);
+  }
+  if (!next.startDate && artifact.startDate) {
+    const local = toDatetimeLocalValue(artifact.startDate);
+    if (local) next.startDate = local;
+  }
+  if (!next.endDate && artifact.endDate) {
+    const local = toDatetimeLocalValue(artifact.endDate);
+    if (local) next.endDate = local;
+  }
+
+  return next;
+}
+
+const VAGUE_TIME_PATTERN =
+  /(?:(?:sáng|trưa|chiều|tối|đêm)\s+(?:thứ\s*(?:hai|ba|tư|năm|sáu|bảy|[2-7])|chủ\s*nhật|cuối\s*tuần|hôm\s*nay|ngày\s*mai)|(?:cuối\s*tuần|tuần\s*sau|tháng\s*sau|chưa\s*(?:có|rõ|xác\s*định)\s*ngày|không\s*có\s*ngày\s*cụ\s*thể|giả\s*định\s*(?:ngày|thời\s*gian)))/i;
+
+export function isVagueTimeAssumption(text) {
+  return typeof text === 'string' && VAGUE_TIME_PATTERN.test(text);
+}
+
+// A number right before a people noun: "200 người", "khoảng 1.000 khách", "50-80 sinh viên" (→ 80).
+const HEADCOUNT_PATTERN =
+  /(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:người|khách|chỗ|học viên|sinh viên|thành viên|đại biểu)(?![\p{L}])/iu;
+
+/** Returns the headcount the organizer wrote in the brief, or null when there is none. */
+export function extractHeadcountFromBrief(brief) {
+  if (typeof brief !== 'string') return null;
+  const match = brief.match(HEADCOUNT_PATTERN);
+  if (!match) return null;
+  const value = parseInt(match[1].replace(/[.,]/g, ''), 10);
+  return Number.isInteger(value) && value >= 1 && value <= 1000000 ? value : null;
+}
+
+/**
+ * Treats a headcount stated in the brief as given (notes 35c): fills maxAttendees only when the
+ * organizer left it empty, so a value typed in the field always wins.
+ */
+export function fillHeadcountFromBrief(form = {}, brief = '') {
+  const current = parseInt(form?.maxAttendees, 10);
+  if (Number.isInteger(current) && current >= 1) return form;
+  const headcount = extractHeadcountFromBrief(brief);
+  return headcount ? { ...form, maxAttendees: String(headcount) } : form;
+}
+
+/**
+ * Returns a step-2 hint when the draft has no concrete date and the brief or AI assumptions only
+ * mention a vague time. A phrase from the brief is quoted so the organizer sees it was understood.
+ */
+export function detectVagueTimeHint({ form = {}, brief = '', assumptions = [] } = {}) {
+  const hasStart = Boolean(typeof form?.startDate === 'string' && form.startDate.trim());
+  const hasEnd = Boolean(typeof form?.endDate === 'string' && form.endDate.trim());
+  if (hasStart && hasEnd) return '';
+
+  const briefMatch = typeof brief === 'string' ? brief.match(VAGUE_TIME_PATTERN) : null;
+  if (briefMatch) {
+    return `Mô tả ghi "${briefMatch[0]}" — chọn ngày cụ thể ở bước 2`;
+  }
+  if (Array.isArray(assumptions) && assumptions.some((a) => isVagueTimeAssumption(a))) {
+    return 'Chọn ngày ở bước 2';
+  }
+  return '';
+}
+
+/**
+ * Builds the handoff payload for navigating from /organizer/events/create/ai to
+ * /organizer/events/create without performing any network calls or saves.
+ */
+export function buildAiHandoffDraft({
+  baseForm = {},
+  generationsByType = {},
+  selectedFieldKeys,
+  selectedItemIdsByType = {},
+  chosenBanner = null,
+  brief = '',
+} = {}) {
+  let state = {
+    form: {
+      title: '',
+      description: '',
+      category: 'TECH',
+      eventFormat: 'OFFLINE',
+      tags: [],
+      venue: '',
+      address: '',
+      city: '',
+      onlinePlatform: 'ZOOM',
+      meetingUrl: '',
+      meetingId: '',
+      meetingPassword: '',
+      accessInstructions: '',
+      startDate: '',
+      endDate: '',
+      registrationDeadline: '',
+      maxAttendees: '',
+      ...fillHeadcountFromBrief(baseForm || {}, brief),
+    },
+    schedules: [],
+    timelines: [],
+    checklistItems: [],
+  };
+
+  const allAssumptions = [];
+
+  const draftGen = generationsByType?.EVENT_DRAFT;
+  if (draftGen && draftGen.status === 'SUCCEEDED' && draftGen.artifact) {
+    if (Array.isArray(draftGen.assumptions)) allAssumptions.push(...draftGen.assumptions);
+    const preview = buildCopilotPreview(draftGen, { form: state.form });
+    const applied = applyCopilotPreview({
+      preview,
+      selectedFieldKeys,
+      currentState: state,
+    });
+    state = { ...state, form: applied.form };
+  }
+
+  for (const listType of ['SCHEDULE', 'TIMELINE', 'CHECKLIST']) {
+    const gen = generationsByType?.[listType];
+    if (!gen || gen.status !== 'SUCCEEDED' || !gen.artifact) continue;
+    if (Array.isArray(gen.assumptions)) allAssumptions.push(...gen.assumptions);
+    const preview = buildCopilotPreview(gen, { form: state.form });
+    const selectedIds = selectedItemIdsByType?.[listType];
+    const applied = applyCopilotPreview({
+      preview,
+      selectedItemIds: selectedIds,
+      currentState: state,
+    });
+    state = {
+      ...state,
+      schedules: applied.schedules,
+      timelines: applied.timelines,
+      checklistItems: applied.checklistItems,
+    };
+  }
+
+  const vagueTimeHint = detectVagueTimeHint({
+    form: state.form,
+    brief,
+    assumptions: allAssumptions,
+  });
+
+  return {
+    form: state.form,
+    schedules: state.schedules,
+    timelines: state.timelines,
+    checklistItems: state.checklistItems,
+    chosenBanner: chosenBanner || null,
+    fromAi: true,
+    vagueTimeHint,
+  };
+}
+
+/**
+ * Detects required event form fields that are still empty after AI handoff,
+ * returning step numbers and one-line Vietnamese hints for the "Cần bạn điền" UI.
+ */
+export function detectFieldsNeedingInput(form = {}, { vagueTimeHint = '' } = {}) {
+  const missing = [];
+  const isBlank = (v) => typeof v !== 'string' || !v.trim();
+
+  if (isBlank(form?.title)) {
+    missing.push({
+      key: 'title',
+      label: 'Tên sự kiện',
+      step: 1,
+      hint: 'Nhập tên sự kiện ở bước 1',
+    });
+  }
+  if (isBlank(form?.description)) {
+    missing.push({
+      key: 'description',
+      label: 'Mô tả sự kiện',
+      step: 1,
+      hint: 'Nhập mô tả chi tiết sự kiện ở bước 1',
+    });
+  }
+  if (form?.eventFormat !== 'OFFLINE' && form?.eventFormat !== 'ONLINE') {
+    missing.push({
+      key: 'eventFormat',
+      label: 'Hình thức tổ chức',
+      step: 1,
+      hint: 'Chọn hình thức Trực tiếp hoặc Trực tuyến ở bước 1',
+    });
+  }
+
+  if (form?.eventFormat !== 'ONLINE') {
+    if (isBlank(form?.venue)) {
+      missing.push({
+        key: 'venue',
+        label: 'Tên địa điểm tổ chức',
+        step: 2,
+        hint: 'Nhập tên địa điểm tổ chức ở bước 2',
+      });
+    }
+    if (isBlank(form?.city)) {
+      missing.push({
+        key: 'city',
+        label: 'Thành phố',
+        step: 2,
+        hint: 'Nhập thành phố tổ chức ở bước 2',
+      });
+    }
+    if (isBlank(form?.address)) {
+      missing.push({
+        key: 'address',
+        label: 'Địa chỉ chi tiết',
+        step: 2,
+        hint: 'Nhập địa chỉ chi tiết ở bước 2',
+      });
+    }
+  }
+
+  const maxAtt = parseInt(form?.maxAttendees, 10);
+  if (!Number.isInteger(maxAtt) || maxAtt <= 0) {
+    missing.push({
+      key: 'maxAttendees',
+      label: 'Số lượng người tham gia tối đa',
+      step: 2,
+      hint: 'Nhập số người tham gia tối đa ở bước 2',
+    });
+  }
+  if (isBlank(form?.startDate)) {
+    missing.push({
+      key: 'startDate',
+      label: 'Thời gian bắt đầu',
+      step: 2,
+      hint: vagueTimeHint || 'Chọn ngày ở bước 2',
+    });
+  }
+  if (isBlank(form?.endDate)) {
+    missing.push({
+      key: 'endDate',
+      label: 'Thời gian kết thúc',
+      step: 2,
+      hint: vagueTimeHint || 'Chọn ngày ở bước 2',
+    });
+  }
+
+  return missing;
+}
+
+export const AI_CREATE_SNAPSHOT_PREFIX = 'prestige:aiCreateDraft:';
+
+export function getAiCreateSnapshotKey(gParam = '') {
+  const normalized = encodeGenerationIdsParam(decodeGenerationIdsParam(gParam));
+  return normalized ? `${AI_CREATE_SNAPSHOT_PREFIX}${normalized}` : '';
+}
+
+function normalizeDeselectedItemsMap(raw) {
+  const result = { SCHEDULE: [], TIMELINE: [], CHECKLIST: [] };
+  if (!raw || typeof raw !== 'object') return result;
+  for (const type of ['SCHEDULE', 'TIMELINE', 'CHECKLIST']) {
+    const val = raw[type];
+    const arr = Array.isArray(val) ? val : val instanceof Set ? Array.from(val) : [];
+    result[type] = arr.filter((id) => typeof id === 'string' && id.trim());
+  }
+  return result;
+}
+
+// Matches the 24 h lifetime of generation results, after which ?g= cannot be rebuilt anyway.
+export const AI_CREATE_SNAPSHOT_TTL_MS = 24 * 60 * 60 * 1000;
+
+const defaultSnapshotStorage = () =>
+  typeof globalThis !== 'undefined' ? globalThis.localStorage : null;
+
+function isSnapshotExpired(savedAt, now) {
+  return typeof savedAt !== 'number' || now - savedAt > AI_CREATE_SNAPSHOT_TTL_MS;
+}
+
+function pruneExpiredSnapshots(storage, now) {
+  if (typeof storage.key !== 'function' || typeof storage.removeItem !== 'function') return;
+  const stale = [];
+  for (let i = 0; i < (storage.length || 0); i += 1) {
+    const key = storage.key(i);
+    if (!key || !key.startsWith(AI_CREATE_SNAPSHOT_PREFIX)) continue;
+    try {
+      if (isSnapshotExpired(JSON.parse(storage.getItem(key))?.savedAt, now)) stale.push(key);
+    } catch {
+      stale.push(key);
+    }
+  }
+  stale.forEach((key) => storage.removeItem(key));
+}
+
+/**
+ * Persists user inputs and deselections for an AI-create URL (?g=...) in localStorage so the
+ * link also rebuilds fully in another tab. Entries expire after 24 h and expired ones are pruned
+ * on every write. Never stores blobs. Swallows storage errors so the page works without storage.
+ */
+export function writeAiCreateSnapshot(
+  gParam,
+  snapshot,
+  storage = defaultSnapshotStorage(),
+  now = Date.now()
+) {
+  try {
+    const key = getAiCreateSnapshotKey(gParam);
+    if (!key || !storage || typeof storage.setItem !== 'function') return false;
+    pruneExpiredSnapshots(storage, now);
+    const payload = {
+      savedAt: now,
+      brief: typeof snapshot?.brief === 'string' ? snapshot.brief : '',
+      formInputs:
+        snapshot?.formInputs && typeof snapshot.formInputs === 'object'
+          ? { ...snapshot.formInputs }
+          : {},
+      bannerImagePrompt:
+        typeof snapshot?.bannerImagePrompt === 'string' ? snapshot.bannerImagePrompt : '',
+      deselectedFieldKeys: Array.isArray(snapshot?.deselectedFieldKeys)
+        ? snapshot.deselectedFieldKeys.filter((k) => typeof k === 'string')
+        : snapshot?.deselectedFieldKeys instanceof Set
+        ? Array.from(snapshot.deselectedFieldKeys).filter((k) => typeof k === 'string')
+        : [],
+      deselectedItemsByType: normalizeDeselectedItemsMap(snapshot?.deselectedItemsByType),
+      selectedBannerImageId:
+        typeof snapshot?.selectedBannerImageId === 'string' ? snapshot.selectedBannerImageId : '',
+    };
+    storage.setItem(key, JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reads a previously saved AI-create snapshot from localStorage for `?g=...`.
+ * Returns null if missing, expired (and removes it), corrupt, or storage throws.
+ */
+export function readAiCreateSnapshot(
+  gParam,
+  storage = defaultSnapshotStorage(),
+  now = Date.now()
+) {
+  try {
+    const key = getAiCreateSnapshotKey(gParam);
+    if (!key || !storage || typeof storage.getItem !== 'function') return null;
+    const raw = storage.getItem(key);
+    if (typeof raw !== 'string' || !raw.trim()) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (isSnapshotExpired(parsed.savedAt, now)) {
+      if (typeof storage.removeItem === 'function') storage.removeItem(key);
+      return null;
+    }
+    return {
+      brief: typeof parsed.brief === 'string' ? parsed.brief : '',
+      formInputs:
+        parsed.formInputs && typeof parsed.formInputs === 'object' && !Array.isArray(parsed.formInputs)
+          ? { ...parsed.formInputs }
+          : {},
+      bannerImagePrompt:
+        typeof parsed.bannerImagePrompt === 'string' ? parsed.bannerImagePrompt : '',
+      deselectedFieldKeys: Array.isArray(parsed.deselectedFieldKeys)
+        ? parsed.deselectedFieldKeys.filter((k) => typeof k === 'string')
+        : [],
+      deselectedItemsByType: normalizeDeselectedItemsMap(parsed.deselectedItemsByType),
+      selectedBannerImageId:
+        typeof parsed.selectedBannerImageId === 'string' ? parsed.selectedBannerImageId : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Computes selectedFieldKeys and selectedItemIdsByType from fetched generations + saved deselections.
+ */
+export function resolveSelectionsFromSnapshot(generationsByType = {}, snapshot = null, baseForm = {}) {
+  if (!snapshot) {
+    return { selectedFieldKeys: undefined, selectedItemIdsByType: {} };
+  }
+  const deselectedFields = new Set(snapshot.deselectedFieldKeys || []);
+  const draftGen = generationsByType?.EVENT_DRAFT;
+  const draftPreview =
+    draftGen && draftGen.status === 'SUCCEEDED' && draftGen.artifact
+      ? buildCopilotPreview(draftGen, { form: baseForm })
+      : null;
+  const selectedFieldKeys = draftPreview
+    ? draftPreview.fields
+        .filter((f) => f.valid && !deselectedFields.has(f.key))
+        .map((f) => f.key)
+    : undefined;
+
+  const mergedForm = mergeWave1Form(baseForm, draftGen);
+  const selectedItemIdsByType = {};
+  for (const listType of ['SCHEDULE', 'TIMELINE', 'CHECKLIST']) {
+    const gen = generationsByType?.[listType];
+    if (!gen || gen.status !== 'SUCCEEDED' || !gen.artifact) continue;
+    const preview = buildCopilotPreview(gen, { form: mergedForm });
+    const excluded = new Set(snapshot.deselectedItemsByType?.[listType] || []);
+    selectedItemIdsByType[listType] = preview.items
+      .filter((it) => it.valid && !excluded.has(it.clientItemId))
+      .map((it) => it.clientItemId);
+  }
+
+  return { selectedFieldKeys, selectedItemIdsByType };
 }

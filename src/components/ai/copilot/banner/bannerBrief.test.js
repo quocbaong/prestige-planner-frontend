@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   BANNER_BRIEF_MAX_CHARS,
+  BANNER_IMAGE_PROMPT_MAX_CHARS,
   BANNER_MISSING_TITLE_HINT,
   buildBannerBrief,
   buildBannerConstraints,
@@ -67,4 +68,25 @@ test('Decision 30a: buildBannerConstraints only includes BANNER allowlist fields
   assert.equal('venue' in constraints, false);
   assert.equal('maxAttendees' in constraints, false);
   assert.equal('startDate' in constraints, false);
+});
+
+test('buildBannerBrief appends optional image prompt as exact last line and caps at 500 chars / 8000 total', () => {
+  const brief = buildBannerBrief(
+    { title: 'Hội nghị AI 2026', description: 'Sự kiện công nghệ.' },
+    '  Tông xanh đậm, phong cách tối giản  '
+  );
+  const lines = brief.split('\n');
+  assert.equal(lines[lines.length - 1], 'Yêu cầu hình ảnh: Tông xanh đậm, phong cách tối giản');
+
+  const longPrompt = 'P'.repeat(600);
+  const capped = buildBannerBrief(
+    { title: 'Sự kiện dài', description: 'D'.repeat(9000) },
+    longPrompt
+  );
+  assert.equal(capped.length <= BANNER_BRIEF_MAX_CHARS, true);
+  const cappedLines = capped.split('\n');
+  assert.equal(
+    cappedLines[cappedLines.length - 1],
+    `Yêu cầu hình ảnh: ${'P'.repeat(BANNER_IMAGE_PROMPT_MAX_CHARS)}`
+  );
 });

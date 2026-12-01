@@ -204,6 +204,23 @@ export function applyBannerSelection({ selectedImage }) {
 }
 
 /**
+ * Builds the applied-banner object for the AI-create handoff from a BANNER
+ * generation and one fetched image ({ imageId, url, blob }). Provider and
+ * aiGenerated come from the generation artifact when the image lacks them.
+ */
+export function bannerSelectionFromGeneration(generation, image) {
+  if (!image || !image.blob) return null;
+  const { provider, aiGenerated } = extractBannerImages(generation);
+  return applyBannerSelection({
+    selectedImage: {
+      ...image,
+      provider: image.provider ?? provider,
+      aiGenerated: image.aiGenerated ?? aiGenerated,
+    },
+  });
+}
+
+/**
  * Wraps the selected AI image Blob in a File without re-encoding, cropping,
  * or drawing any text overlay so the exact image bytes are uploaded unchanged.
  */

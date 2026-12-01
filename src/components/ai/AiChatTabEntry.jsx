@@ -65,7 +65,7 @@ export function AiChatTabEntry({ active = false, onSelect, role, capabilities })
       {mainButton}
       <button
         type="button"
-        onClick={() => navigate('/organizer/events/create')}
+        onClick={() => navigate('/organizer/events/create/ai')}
         className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-blue-200/80 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100/80 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-300 dark:hover:bg-blue-950/50 transition cursor-pointer"
       >
         <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

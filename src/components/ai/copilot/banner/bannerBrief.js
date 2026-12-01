@@ -9,6 +9,7 @@ import { VN_TIMEZONE, vnWallTimeToMs } from '../../../../lib/vnTime.js';
  */
 
 export const BANNER_BRIEF_MAX_CHARS = 8000;
+export const BANNER_IMAGE_PROMPT_MAX_CHARS = 500;
 export const BANNER_MISSING_TITLE_HINT = 'Nhập tên sự kiện trước';
 
 const CATEGORY_LABELS = Object.freeze({
@@ -51,7 +52,7 @@ export function canGenerateBanner(form) {
   return cleanText(form?.title).length > 0;
 }
 
-export function buildBannerBrief(form = {}) {
+export function buildBannerBrief(form = {}, imagePrompt = '') {
   const title = cleanText(form?.title);
   if (!title) {
     return '';
@@ -101,6 +102,14 @@ export function buildBannerBrief(form = {}) {
   const description = cleanText(form?.description);
   if (description) {
     parts.push(`Mô tả: ${description}`);
+  }
+
+  const trimmedPrompt = cleanText(imagePrompt).slice(0, BANNER_IMAGE_PROMPT_MAX_CHARS);
+  if (trimmedPrompt) {
+    const promptLine = `Yêu cầu hình ảnh: ${trimmedPrompt}`;
+    const maxBodyLen = Math.max(0, BANNER_BRIEF_MAX_CHARS - promptLine.length - 1);
+    const body = parts.join('\n').slice(0, maxBodyLen).trimEnd();
+    return body ? `${body}\n${promptLine}` : promptLine;
   }
 
   return parts.join('\n').slice(0, BANNER_BRIEF_MAX_CHARS).trim();

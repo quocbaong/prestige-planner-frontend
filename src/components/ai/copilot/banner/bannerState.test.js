@@ -6,6 +6,7 @@ import {
   BANNER_ALL_BLOCKED_MESSAGE,
   BANNER_EXPIRED_MESSAGE,
   applyBannerSelection,
+  bannerSelectionFromGeneration,
   bannerStateReducer,
   buildBannerUploadFile,
   createInitialBannerState,
@@ -32,6 +33,21 @@ test('AC-65 & Decision 33: applyBannerSelection returns {imageBlob, imageId, url
   assert.equal(applied.aiGenerated, true);
   assert.equal('textLayer' in applied, false);
   assert.equal(AI_GENERATED_LABEL, 'Ảnh do AI tạo');
+});
+
+test('AI-create handoff: bannerSelectionFromGeneration carries the fetched blob into the form draft', () => {
+  const fakeBlob = { size: 2048, type: 'image/png' };
+  const generation = {
+    status: 'SUCCEEDED',
+    artifact: { images: [{ imageId: 'img-2', url: '/u/img-2' }], aiGenerated: true, provider: 'cloudflare' },
+  };
+
+  const applied = bannerSelectionFromGeneration(generation, { imageId: 'img-2', url: '/u/img-2', blob: fakeBlob });
+
+  assert.deepEqual(applied, {
+    imageBlob: fakeBlob, imageId: 'img-2', url: '/u/img-2', provider: 'cloudflare', aiGenerated: true,
+  });
+  assert.equal(bannerSelectionFromGeneration(generation, { imageId: 'img-2', url: '/u/img-2' }), null);
 });
 
 test('AC-69 (Decision 33): buildBannerUploadFile preserves the selected AI image bytes unchanged', async () => {

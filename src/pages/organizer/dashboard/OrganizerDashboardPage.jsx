@@ -8,6 +8,7 @@ import { scheduleService } from '@/services/organizer/scheduleService';
 import { financeService } from '@/services/organizer/financeService';
 import { useAuth } from '@/stores/useAuth';
 import StatCard from '@/components/ui/StatCard';
+import CreateEventMenu from '@/components/organizer/CreateEventMenu';
 import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const getDatesInRange = (fromStr, toStr) => {
@@ -237,13 +238,11 @@ const OrganizerDashboardPage = () => {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Link
-            to="/organizer/events/create"
+          <CreateEventMenu
+            label="Tạo sự kiện mới"
+            icon={<Plus className="w-4 h-4" />}
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white rounded-xl text-xs font-bold transition shadow-md shadow-indigo-600/20 active:scale-95 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Tạo sự kiện mới</span>
-          </Link>
+          />
         </div>
       </div>
 

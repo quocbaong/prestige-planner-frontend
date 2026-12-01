@@ -28,6 +28,7 @@ import {
   buildConstraintsForType,
   buildCopilotPreview,
   computeFormRevision,
+  dedupeDisplayMessages,
   detectFormDiff,
   formatAssumption,
   formatCopilotWarning,
@@ -76,17 +77,6 @@ function formatIsoPreview(value) {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
-function dedupeMessages(list) {
-  const seen = new Set();
-  const out = [];
-  for (const msg of list) {
-    if (!msg || seen.has(msg)) continue;
-    seen.add(msg);
-    out.push(msg);
-  }
-  return out;
 }
 
 const CopilotPanel = ({
@@ -540,13 +530,16 @@ const CopilotPanel = ({
   });
 
   const formattedMissingFields = preview
-    ? dedupeMessages(preview.missingFields.map((f) => formatMissingField(f, preview.items)))
+    ? dedupeDisplayMessages(
+        preview.missingFields.map((f) => formatMissingField(f, preview.items)),
+        { mergeQualifiedPrefix: true }
+      )
     : [];
   const formattedAssumptions = preview
-    ? dedupeMessages(preview.assumptions.map((a) => formatAssumption(a)))
+    ? dedupeDisplayMessages(preview.assumptions.map((a) => formatAssumption(a)))
     : [];
   const formattedWarnings = preview
-    ? dedupeMessages(preview.warnings.map((w) => formatCopilotWarning(w, preview.items)))
+    ? dedupeDisplayMessages(preview.warnings.map((w) => formatCopilotWarning(w, preview.items)))
     : [];
 
   const hasAuxiliaryBox =

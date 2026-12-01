@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Calendar,
@@ -46,11 +46,22 @@ import {
   resolvePostSaveBannerState,
   applyBannerRetrySuccess,
 } from '@/services/organizer/draftSave';
-import CopilotPanel from '@/components/ai/copilot/CopilotPanel.jsx';
-import BannerGenerator from '@/components/ai/copilot/banner/BannerGenerator.jsx';
+import api from '@/lib/axios';
+import { createAiCopilotApi } from '@/services/ai/aiCopilotApi.js';
+import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
+import {
+  buildAiHandoffDraft,
+  decodeGenerationIdsParam,
+  detectFieldsNeedingInput,
+  hydrateGenerationsFromIds,
+  readAiCreateSnapshot,
+  resolveSelectionsFromSnapshot,
+} from '@/components/ai/copilot/copilotPreview.js';
 import {
   AI_GENERATED_LABEL,
+  bannerSelectionFromGeneration,
   buildBannerUploadFile,
+  extractBannerImages,
 } from '@/components/ai/copilot/banner/bannerState.js';
 import { VN_TIMEZONE, vnToday, vnWallTimeToIso, vnWallTimeToMs } from '@/lib/vnTime';
 
@@ -74,7 +85,24 @@ const ONLINE_PLATFORMS = [
 
 const CreateEventPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const redirectPath = '/organizer/events';
+
+  const initialAiDraft = location.state?.aiDraft || null;
+  const urlGenIds = useMemo(
+    () => decodeGenerationIdsParam(searchParams.get('g') || ''),
+    [searchParams]
+  );
+  const urlBannerImageId = searchParams.get('b') || '';
+
+  const [fromAi, setFromAi] = useState(() => Boolean(initialAiDraft || urlGenIds.length > 0));
+  const [vagueTimeHint, setVagueTimeHint] = useState(() => initialAiDraft?.vagueTimeHint || '');
+  const [rebuildingDraft, setRebuildingDraft] = useState(
+    () => !initialAiDraft && urlGenIds.length > 0
+  );
+  const pendingFocusFieldRef = useRef(null);
+  const hydratedFromUrlRef = useRef(false);
 
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -82,7 +110,7 @@ const CreateEventPage = () => {
   const [success, setSuccess] = useState(false);
 
   // Form states
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     title: '',
     description: '',
     category: 'TECH',
@@ -103,12 +131,19 @@ const CreateEventPage = () => {
     endDate: '',
     registrationDeadline: '',
     maxAttendees: '',
-  });
+    ...(initialAiDraft?.form || {}),
+  }));
 
   // Schedules, timelines & checklist local states
-  const [schedules, setSchedules] = useState([]);
-  const [timelines, setTimelines] = useState([]);
-  const [checklistItems, setChecklistItems] = useState([]);
+  const [schedules, setSchedules] = useState(() =>
+    Array.isArray(initialAiDraft?.schedules) ? initialAiDraft.schedules : []
+  );
+  const [timelines, setTimelines] = useState(() =>
+    Array.isArray(initialAiDraft?.timelines) ? initialAiDraft.timelines : []
+  );
+  const [checklistItems, setChecklistItems] = useState(() =>
+    Array.isArray(initialAiDraft?.checklistItems) ? initialAiDraft.checklistItems : []
+  );
   const [newSchedule, setNewSchedule] = useState({
     startTime: '08:00',
     endTime: '09:00',
@@ -125,12 +160,149 @@ const CreateEventPage = () => {
   const [uploadedThumbnail, setUploadedThumbnail] = useState({ file: null, url: '' });
 
   // AI Banner state (AC-65, Decision 33: Apply stores only selected image; upload happens on Save)
-  const [appliedBanner, setAppliedBanner] = useState(null);
+  const [appliedBanner, setAppliedBanner] = useState(() =>
+    initialAiDraft?.chosenBanner?.imageBlob ? initialAiDraft.chosenBanner : null
+  );
+  // Derived from the blob inside an effect so each run owns and revokes its own URL
+  // (a URL made in a useState initializer is revoked by StrictMode's mount/cleanup/mount).
   const [appliedBannerPreviewUrl, setAppliedBannerPreviewUrl] = useState('');
+  const appliedBannerBlob = appliedBanner?.imageBlob || null;
+  useEffect(() => {
+    if (!appliedBannerBlob) {
+      setAppliedBannerPreviewUrl('');
+      return undefined;
+    }
+    const url = URL.createObjectURL(appliedBannerBlob);
+    setAppliedBannerPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [appliedBannerBlob]);
   const [uploadedBannerUrl, setUploadedBannerUrl] = useState('');
   const [bannerUploadPending, setBannerUploadPending] = useState(false);
   const [bannerUploadError, setBannerUploadError] = useState('');
   const [retryingBannerUpload, setRetryingBannerUpload] = useState(false);
+
+  const copilotApi = useMemo(
+    () => createAiCopilotApi(api, { aiEnabled: isAiBuildEnabled(import.meta.env) }),
+    []
+  );
+
+  // Rebuild AI draft on page reload when URL has ?g=<ids> and navigation state is gone
+  useEffect(() => {
+    if (initialAiDraft || urlGenIds.length === 0 || hydratedFromUrlRef.current) {
+      return undefined;
+    }
+    let cancelled = false;
+
+    const rebuild = async () => {
+      setRebuildingDraft(true);
+      try {
+        const generationsByType = await hydrateGenerationsFromIds({
+          ids: urlGenIds,
+          fetchGeneration: (genId) => copilotApi.getGeneration(genId),
+          isCancelled: () => cancelled,
+        });
+        if (!generationsByType) return;
+
+        const snapshot = readAiCreateSnapshot(urlGenIds.join(','));
+        const baseForm = snapshot?.formInputs || {};
+        const { selectedFieldKeys, selectedItemIdsByType } = resolveSelectionsFromSnapshot(
+          generationsByType,
+          snapshot,
+          baseForm
+        );
+
+        let chosenBanner = null;
+        const bannerGen = generationsByType.BANNER;
+        const preferredBannerId = urlBannerImageId || snapshot?.selectedBannerImageId || '';
+        if (bannerGen?.status === 'SUCCEEDED' && bannerGen.id) {
+          const extracted = extractBannerImages(bannerGen);
+          const targetMeta =
+            extracted.images.find((img) => img.imageId === preferredBannerId) ||
+            extracted.images[0] ||
+            null;
+          if (targetMeta?.url) {
+            try {
+              const imageBlob = await copilotApi.fetchGenerationImage(targetMeta.url);
+              if (!cancelled && imageBlob) {
+                chosenBanner = bannerSelectionFromGeneration(bannerGen, {
+                  ...targetMeta,
+                  blob: imageBlob,
+                });
+              }
+            } catch {
+              // Banner fetch failure shouldn't discard the text draft
+            }
+          }
+        }
+
+        if (cancelled) return;
+        hydratedFromUrlRef.current = true;
+        const draft = buildAiHandoffDraft({
+          baseForm,
+          generationsByType,
+          selectedFieldKeys,
+          selectedItemIdsByType,
+          chosenBanner,
+          brief: snapshot?.brief || '',
+        });
+        setFromAi(true);
+        setVagueTimeHint(draft.vagueTimeHint || '');
+        setForm(draft.form);
+        setSchedules(draft.schedules);
+        setTimelines(draft.timelines);
+        setChecklistItems(draft.checklistItems);
+        if (draft.chosenBanner?.imageBlob) {
+          setAppliedBanner(draft.chosenBanner);
+        }
+      } catch {
+        // Leave manual form usable if GET fails
+      } finally {
+        if (!cancelled) setRebuildingDraft(false);
+      }
+    };
+
+    rebuild();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialAiDraft, urlGenIds, urlBannerImageId, copilotApi]);
+
+  const fieldsNeedingInput = useMemo(
+    () => (fromAi ? detectFieldsNeedingInput(form, { vagueTimeHint }) : []),
+    [fromAi, form, vagueTimeHint]
+  );
+  const needsInputSet = useMemo(
+    () => new Set(fieldsNeedingInput.map((f) => f.key)),
+    [fieldsNeedingInput]
+  );
+
+  const jumpToField = (targetStep, fieldKey) => {
+    pendingFocusFieldRef.current = fieldKey;
+    setStep(targetStep);
+  };
+
+  useEffect(() => {
+    const fieldKey = pendingFocusFieldRef.current;
+    if (!fieldKey) return undefined;
+    const timer = setTimeout(() => {
+      const el =
+        document.querySelector(`[name="${fieldKey}"]`) ||
+        document.getElementById(`field-${fieldKey}`);
+      if (el && typeof el.focus === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus();
+      }
+      pendingFocusFieldRef.current = null;
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [step]);
+
+  const renderNeedsInputBadge = (fieldKey) =>
+    fromAi && needsInputSet.has(fieldKey) ? (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+        Cần bạn điền
+      </span>
+    ) : null;
 
   // Idempotent draft save session (kept in state + ref so retries reuse eventId, keys & payload without stale closures)
   const [saveSession, setSaveSession] = useState(null);
@@ -157,9 +329,6 @@ const CreateEventPage = () => {
     if (thumbnailPreviewUrl) URL.revokeObjectURL(thumbnailPreviewUrl);
   }, [thumbnailPreviewUrl]);
 
-  useEffect(() => () => {
-    if (appliedBannerPreviewUrl) URL.revokeObjectURL(appliedBannerPreviewUrl);
-  }, [appliedBannerPreviewUrl]);
 
   const resetRekeyableSession = () => {
     const current = saveSessionRef.current;
@@ -191,6 +360,12 @@ const CreateEventPage = () => {
     setError('');
     setThumbnailFile(file);
     setThumbnailPreviewUrl(URL.createObjectURL(file));
+    if (appliedBanner) {
+      setAppliedBanner(null);
+      setUploadedBannerUrl('');
+      setBannerUploadPending(false);
+      setBannerUploadError('');
+    }
     resetRekeyableSession();
   };
 
@@ -237,41 +412,9 @@ const CreateEventPage = () => {
     resetRekeyableSession();
   };
 
-  const handleRemoveTimelineItem = (clientItemId) => {
-    if (loading || isSaveLocked) return;
-    setTimelines(prev => prev.filter((t, idx) => String(t.clientItemId || t.id || `tl-${idx}`) !== String(clientItemId)));
-    resetRekeyableSession();
-  };
-
-  const handleRemoveChecklistItem = (clientItemId) => {
-    if (loading || isSaveLocked) return;
-    setChecklistItems(prev => prev.filter((c, idx) => String(c.clientItemId || c.id || `chk-${idx}`) !== String(clientItemId)));
-    resetRekeyableSession();
-  };
-
-  const handleApplyCopilot = (applied) => {
-    if (loading || isSaveLocked || !applied) return;
-    if (applied.form) setForm(applied.form);
-    if (Array.isArray(applied.schedules)) setSchedules(applied.schedules);
-    if (Array.isArray(applied.timelines)) setTimelines(applied.timelines);
-    if (Array.isArray(applied.checklistItems)) setChecklistItems(applied.checklistItems);
-    resetRekeyableSession();
-  };
-
-  const handleApplyBanner = (applied) => {
-    if (loading || isSaveLocked || !applied?.imageBlob) return;
-    setAppliedBanner(applied);
-    setAppliedBannerPreviewUrl(URL.createObjectURL(applied.imageBlob));
-    setUploadedBannerUrl('');
-    setBannerUploadPending(false);
-    setBannerUploadError('');
-    resetRekeyableSession();
-  };
-
   const handleClearAppliedBanner = () => {
     if (loading || isSaveLocked) return;
     setAppliedBanner(null);
-    setAppliedBannerPreviewUrl('');
     setUploadedBannerUrl('');
     setBannerUploadPending(false);
     setBannerUploadError('');
@@ -839,107 +982,45 @@ const CreateEventPage = () => {
         {/* Form Wizard & Live Preview Split Layout */}
         {!success && (
           <div className="space-y-6">
-            {!isSaveLocked && (
-              <CopilotPanel
-                form={form}
-                schedules={schedules}
-                timelines={timelines}
-                checklistItems={checklistItems}
-                onApply={handleApplyCopilot}
-              />
+            {rebuildingDraft && (
+              <div className="px-4 py-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-semibold flex items-center gap-2.5">
+                <div className="w-4 h-4 border-2 border-indigo-300 border-t-indigo-600 rounded-full animate-spin shrink-0" />
+                <span>Đang khôi phục bản nháp từ AI...</span>
+              </div>
             )}
 
-            {(timelines.length > 0 || checklistItems.length > 0) && (
-              <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+            {fromAi && !rebuildingDraft && fieldsNeedingInput.length > 0 && (
+              <div className="p-4 sm:p-5 rounded-3xl bg-amber-50/80 border border-amber-200 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900">
-                      Mốc chuẩn bị &amp; Công việc đã áp dụng từ Copilot
-                    </h3>
-                    <p className="text-xs text-amber-700 font-medium mt-0.5">
-                      Chưa lưu lên hệ thống — các mục này chỉ được lưu khi bạn bấm Tạo sự kiện.
-                    </p>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-200/80 text-amber-900">
+                      Cần bạn điền ({fieldsNeedingInput.length})
+                    </span>
+                    <span className="text-xs font-bold text-amber-950">
+                      Một số thông tin bắt buộc chưa có trong bản nháp AI
+                    </span>
                   </div>
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {timelines.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs font-bold text-slate-700">
-                        Timeline chuẩn bị ({timelines.length})
-                      </p>
-                      <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                        {timelines.map((t, idx) => {
-                          const itemId = t.clientItemId || t.id || `tl-${idx}`;
-                          const dueStr = t.endTime || t.startTime;
-                          return (
-                            <li
-                              key={itemId}
-                              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <p className="font-bold text-slate-800 truncate">{t.title}</p>
-                                {dueStr && (
-                                  <p className="text-[11px] text-slate-500">
-                                    Hạn: {new Date(dueStr).toLocaleString('vi-VN')}
-                                  </p>
-                                )}
-                              </div>
-                              <button
-                                type="button"
-                                disabled={loading || isSaveLocked}
-                                onClick={() => handleRemoveTimelineItem(itemId)}
-                                aria-label={`Xóa mốc timeline ${t.title}`}
-                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition disabled:opacity-40 cursor-pointer shrink-0"
-                                title="Xóa khỏi danh sách trước khi lưu"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  )}
-
-                  {checklistItems.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs font-bold text-slate-700">
-                        Danh sách công việc ({checklistItems.length})
-                      </p>
-                      <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                        {checklistItems.map((c, idx) => {
-                          const itemId = c.clientItemId || c.id || `chk-${idx}`;
-                          return (
-                            <li
-                              key={itemId}
-                              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <p className="font-bold text-slate-800 truncate">{c.title}</p>
-                                <p className="text-[11px] text-slate-500 truncate">
-                                  {[c.category, c.dueAt ? new Date(c.dueAt).toLocaleString('vi-VN') : null]
-                                    .filter(Boolean)
-                                    .join(' · ') || 'Chưa đặt hạn'}
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={loading || isSaveLocked}
-                                onClick={() => handleRemoveChecklistItem(itemId)}
-                                aria-label={`Xóa công việc ${c.title}`}
-                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition disabled:opacity-40 cursor-pointer shrink-0"
-                                title="Xóa khỏi danh sách trước khi lưu"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  )}
-                </div>
+                <ul className="space-y-1.5">
+                  {fieldsNeedingInput.map((item) => (
+                    <li
+                      key={item.key}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/90 border border-amber-200/80 text-xs"
+                    >
+                      <div className="min-w-0 flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-slate-900">{item.label}</span>
+                        <span className="text-amber-800">{item.hint}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => jumpToField(item.step, item.key)}
+                        className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition cursor-pointer shrink-0"
+                      >
+                        Đi tới bước {item.step}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -973,7 +1054,10 @@ const CreateEventPage = () => {
                       {/* Title */}
                       <div className="space-y-1.5">
                         <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center justify-between">
-                          <span>Tên sự kiện <span className="text-rose-500">*</span></span>
+                          <span className="inline-flex items-center gap-2">
+                            <span>Tên sự kiện <span className="text-rose-500">*</span></span>
+                            {renderNeedsInputBadge('title')}
+                          </span>
                           <span className="text-[11px] font-medium text-slate-400 font-mono">
                             {form.title.length}/100
                           </span>
@@ -994,7 +1078,10 @@ const CreateEventPage = () => {
                       {/* Description */}
                       <div className="space-y-1.5">
                         <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center justify-between">
-                          <span>Mô tả sự kiện <span className="text-rose-500">*</span></span>
+                          <span className="inline-flex items-center gap-2">
+                            <span>Mô tả sự kiện <span className="text-rose-500">*</span></span>
+                            {renderNeedsInputBadge('description')}
+                          </span>
                           <span className="text-[11px] font-medium text-slate-400 font-mono">
                             {form.description.length} ký tự
                           </span>
@@ -1177,8 +1264,9 @@ const CreateEventPage = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {/* Venue */}
                           <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-slate-700 ml-0.5">
-                              Tên địa điểm tổ chức <span className="text-rose-500">*</span>
+                            <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center gap-2">
+                              <span>Tên địa điểm tổ chức <span className="text-rose-500">*</span></span>
+                              {renderNeedsInputBadge('venue')}
                             </label>
                             <input
                               type="text"
@@ -1194,8 +1282,9 @@ const CreateEventPage = () => {
 
                           {/* City */}
                           <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-slate-700 ml-0.5">
-                              Thành phố / Tỉnh thành <span className="text-rose-500">*</span>
+                            <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center gap-2">
+                              <span>Thành phố / Tỉnh thành <span className="text-rose-500">*</span></span>
+                              {renderNeedsInputBadge('city')}
                             </label>
                             <input
                               type="text"
@@ -1211,8 +1300,9 @@ const CreateEventPage = () => {
 
                           {/* Detailed Address */}
                           <div className="space-y-1.5 md:col-span-2">
-                            <label className="text-xs font-bold text-slate-700 ml-0.5">
-                              Địa chỉ chi tiết <span className="text-rose-500">*</span>
+                            <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center gap-2">
+                              <span>Địa chỉ chi tiết <span className="text-rose-500">*</span></span>
+                              {renderNeedsInputBadge('address')}
                             </label>
                             <input
                               type="text"
@@ -1354,6 +1444,7 @@ const CreateEventPage = () => {
                         <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center gap-1.5">
                           <Users className="w-3.5 h-3.5 text-indigo-500" />
                           <span>Số lượng người tham gia tối đa <span className="text-rose-500">*</span></span>
+                          {renderNeedsInputBadge('maxAttendees')}
                         </label>
                         <input
                           type="number"
@@ -1375,6 +1466,7 @@ const CreateEventPage = () => {
                           <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-indigo-500" />
                             <span>Thời gian bắt đầu <span className="text-rose-500">*</span></span>
+                            {renderNeedsInputBadge('startDate')}
                           </label>
                           <input
                             type="datetime-local"
@@ -1392,6 +1484,7 @@ const CreateEventPage = () => {
                           <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-indigo-500" />
                             <span>Thời gian kết thúc <span className="text-rose-500">*</span></span>
+                            {renderNeedsInputBadge('endDate')}
                           </label>
                           <input
                             type="datetime-local"
@@ -1689,15 +1782,19 @@ const CreateEventPage = () => {
                             className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
                           />
                           <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
-                            {thumbnailPreviewUrl ? (
-                              <img src={thumbnailPreviewUrl} alt="Xem trước ảnh thumbnail" className="max-h-56 w-full rounded-xl object-contain shadow-sm" />
+                            {thumbnailPreviewUrl || appliedBannerPreviewUrl ? (
+                              <img
+                                src={thumbnailPreviewUrl || appliedBannerPreviewUrl}
+                                alt="Xem trước ảnh thumbnail"
+                                className="max-h-56 w-full rounded-xl object-contain shadow-sm"
+                              />
                             ) : (
                               <span className="rounded-2xl bg-white p-4 text-indigo-600 shadow-sm border border-slate-100">
                                 <ImageIcon className="h-8 w-8" />
                               </span>
                             )}
                             <span className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-indigo-600/20">
-                              {thumbnailFile ? 'Đổi ảnh khác' : 'Chọn ảnh từ thiết bị'}
+                              {thumbnailFile || appliedBanner ? 'Đổi ảnh khác' : 'Chọn ảnh từ thiết bị'}
                             </span>
                             <p id="thumbnail-help" className="text-xs leading-relaxed text-slate-500">
                               Chọn một tệp hình ảnh PNG, JPG hoặc WEBP, dung lượng tối đa 5 MB.
@@ -1810,26 +1907,15 @@ const CreateEventPage = () => {
                             </p>
                           </div>
                         </div>
+                        {fromAi && (timelines.length > 0 || checklistItems.length > 0) && (
+                          <p className="text-xs font-semibold text-indigo-700 pt-1">
+                            Từ bản nháp AI: {timelines.length} mốc chuẩn bị, {checklistItems.length} việc cần làm
+                          </p>
+                        )}
                       </div>
                     </Motion.div>
                   )}
                 </AnimatePresence>
-
-                {/* Keep BannerGenerator mounted across steps so leaving & returning to step 4 preserves Idempotency-Key, generation & loaded images */}
-                <div
-                  className={step === 4 ? 'bg-white p-6 sm:p-7 rounded-3xl border border-slate-200/80 shadow-xs' : 'hidden'}
-                  aria-hidden={step !== 4}
-                >
-                  <BannerGenerator
-                    form={form}
-                    schedules={schedules}
-                    timelines={timelines}
-                    checklistItems={checklistItems}
-                    appliedBanner={appliedBanner}
-                    disabled={loading || retryingBannerUpload || isSaveLocked}
-                    onApply={handleApplyBanner}
-                  />
-                </div>
 
                 {/* Stepper Navigation Buttons */}
                 <div className="flex justify-between items-center bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
@@ -2005,11 +2091,6 @@ const CreateEventPage = () => {
                     {/* Progress tip badge */}
                     <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
                       <span>Lịch trình: <strong className="text-slate-700">{schedules.length}</strong> mốc</span>
-                      {(timelines.length > 0 || checklistItems.length > 0) && (
-                        <span>
-                          Timeline: <strong className="text-slate-700">{timelines.length}</strong> · Checklist: <strong className="text-slate-700">{checklistItems.length}</strong>
-                        </span>
-                      )}
                       <span className="text-indigo-600 font-bold">Bước {step}/4</span>
                     </div>
                   </div>

@@ -388,3 +388,30 @@ test('fetchGenerationImage rejects absolute URL, protocol-relative //host URL, u
 
   assert.equal(fakeClient.calls.length, 0);
 });
+
+test('fetchGenerationImage accepts image meta url (1 arg) and rejects raw generation id (2-arg bug)', async () => {
+  const fakeBlob = { size: 128, type: 'image/png' };
+  const fakeClient = createFakeHttpClient({
+    getHandler: async (url, config) => {
+      assert.equal(url, '/ai/organizer/generations/gen-banner-1/images/img-1');
+      assert.equal(config?.responseType, 'blob');
+      return { status: 200, data: fakeBlob };
+    },
+  });
+  const api = createAiCopilotApi(fakeClient);
+
+  // Two-argument call passing (genId, imageId) must fail validation without hitting HTTP
+  await assert.rejects(
+    () => api.fetchGenerationImage('gen-banner-1', 'img-1'),
+    (err) => err.code === 'AI_INPUT_INVALID' && err.httpStatus === 422
+  );
+  assert.equal(fakeClient.calls.length, 0);
+
+  // Single-argument call with image meta url succeeds and hits the normalized gateway path
+  const result = await api.fetchGenerationImage(
+    '/api/v1/ai/organizer/generations/gen-banner-1/images/img-1'
+  );
+  assert.equal(result, fakeBlob);
+  assert.equal(fakeClient.calls.length, 1);
+  assert.equal(fakeClient.calls[0].url, '/ai/organizer/generations/gen-banner-1/images/img-1');
+});
