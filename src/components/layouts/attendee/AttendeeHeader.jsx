@@ -176,7 +176,7 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                   </span>
                 )}
               </button>
-              <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} onNotificationStateChanged={fetchNotifications} />
+              <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
             </div>
 
             {/* User Profile Capsule Trigger and Dropdown */}

@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { MessageSquare, BookOpen } from 'lucide-react';
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
 import { useAuth } from '@/stores/useAuth';
-import { chatService } from '@/services/core/chatService';
+import { useChatUnreadCount } from '@/hooks/useChatUnreadCount';
 import { chatSocket } from '@/services/core/chatSocket';
 import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
 import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
@@ -13,29 +13,10 @@ const OrganizerSidebar = ({ isCollapsed = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const chatUnreadCount = useChatUnreadCount(user?.id);
   const capabilities = useAiCapabilities();
   const knowledgeEnabled =
     isAiBuildEnabled(import.meta.env) && capabilities?.states?.knowledge?.enabled === true;
-
-  useEffect(() => {
-    const fetchChatUnreadCount = async () => {
-      try {
-        const count = await chatService.getUnreadCount();
-        setChatUnreadCount(count);
-      } catch {
-        // Ignore if chat service is unreachable
-      }
-    };
-    const initialLoad = setTimeout(fetchChatUnreadCount, 0);
-    const interval = setInterval(fetchChatUnreadCount, 30000);
-    window.addEventListener('chat:unread-updated', fetchChatUnreadCount);
-    return () => {
-      clearTimeout(initialLoad);
-      clearInterval(interval);
-      window.removeEventListener('chat:unread-updated', fetchChatUnreadCount);
-    };
-  }, []);
 
   useEffect(() => {
     if (!user?.id) return undefined;

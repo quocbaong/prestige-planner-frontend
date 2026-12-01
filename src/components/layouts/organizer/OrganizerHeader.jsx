@@ -5,7 +5,7 @@ import { User, Settings, LogOut, ChevronRight, Check, MessageSquare, Menu } from
 import UserProfileModal from '../../modals/UserProfileModal';
 import NotificationDropdown from '../../common/NotificationDropdown';
 import { notificationService } from '@/services/core/notificationService';
-import { chatService } from '@/services/core/chatService';
+import { useChatUnreadCount } from '@/hooks/useChatUnreadCount';
 import { chatSocket } from '@/services/core/chatSocket';
 
 const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
@@ -14,11 +14,11 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   const [notifications, setNotifications] = useState([]);
-  const [chatUnreadCount, setChatUnreadCount] = useState(0);
 
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const chatUnreadCount = useChatUnreadCount(user?.id);
 
   const fetchUnreadCount = async () => {
     try {
@@ -29,19 +29,9 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     }
   };
 
-  const fetchChatUnreadCount = async () => {
-    try {
-      const count = await chatService.getUnreadCount();
-      setChatUnreadCount(count);
-    } catch {
-      // Ignore if chat service is unreachable
-    }
-  };
-
   useEffect(() => {
     const initialLoad = setTimeout(() => {
       fetchUnreadCount();
-      fetchChatUnreadCount();
     }, 0);
     const handleNotificationState = () => fetchUnreadCount();
     window.addEventListener('notification_state_changed', handleNotificationState);
@@ -49,16 +39,12 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     // Refresh every 30 seconds for dynamic feel
     const interval = setInterval(() => {
       fetchUnreadCount();
-      fetchChatUnreadCount();
     }, 30000);
-    const handleChatUnreadUpdated = () => fetchChatUnreadCount();
-    window.addEventListener('chat:unread-updated', handleChatUnreadUpdated);
     return () => {
       clearTimeout(initialLoad);
       clearInterval(interval);
       window.removeEventListener('notification_state_changed', handleNotificationState);
       window.removeEventListener('storage', handleNotificationState);
-      window.removeEventListener('chat:unread-updated', handleChatUnreadUpdated);
     };
   }, []);
 
@@ -193,7 +179,7 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                 )}
               </button>
 
-              <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} onNotificationStateChanged={fetchUnreadCount} />
+              <NotificationDropdown isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
             </div>
 
             {/* User Profile Capsule Trigger and Dropdown */}

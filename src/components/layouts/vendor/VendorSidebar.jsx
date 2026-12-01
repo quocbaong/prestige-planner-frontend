@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -12,7 +12,7 @@ import {
 import logo from '@/assets/logo.png';
 import logoIcon from '@/assets/logo-icon.png';
 import { useAuth } from '@/stores/useAuth';
-import { chatService } from '@/services/core/chatService';
+import { useChatUnreadCount } from '@/hooks/useChatUnreadCount';
 import { chatSocket } from '@/services/core/chatSocket';
 
 const SidebarItem = ({ icon, label, active = false, isCollapsed = false, badge = 0, onClick }) => (
@@ -72,26 +72,7 @@ const VendorSidebar = ({ isCollapsed = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const [chatUnreadCount, setChatUnreadCount] = useState(0);
-
-  useEffect(() => {
-    const fetchChatUnreadCount = async () => {
-      try {
-        const count = await chatService.getUnreadCount();
-        setChatUnreadCount(count);
-      } catch {
-        // Ignore if chat service is unreachable
-      }
-    };
-    const initialLoad = setTimeout(fetchChatUnreadCount, 0);
-    const interval = setInterval(fetchChatUnreadCount, 30000);
-    window.addEventListener('chat:unread-updated', fetchChatUnreadCount);
-    return () => {
-      clearTimeout(initialLoad);
-      clearInterval(interval);
-      window.removeEventListener('chat:unread-updated', fetchChatUnreadCount);
-    };
-  }, []);
+  const chatUnreadCount = useChatUnreadCount(user?.id);
 
   useEffect(() => {
     if (!user?.id) return undefined;
