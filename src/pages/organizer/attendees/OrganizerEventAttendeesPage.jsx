@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { Calendar, MapPin } from 'lucide-react';
 import { eventService } from '@/services/events/eventService';
 import {
   VERSION_CONFLICT_MESSAGE,
@@ -18,13 +19,13 @@ import {
   sumTicketMetrics,
 } from '@/lib/checkin/attendeeRows';
 const STATUS_CONFIG = {
-  'Đã Check-in': { bg: 'bg-emerald-50', text: 'text-emerald-700', icon: 'check_circle' },
-  'Chưa Check-in': { bg: 'bg-amber-50', text: 'text-amber-700', icon: 'schedule' },
-  'Vắng mặt': { bg: 'bg-slate-50', text: 'text-slate-600', icon: 'cancel' },
-  'Đã huỷ': { bg: 'bg-rose-50', text: 'text-rose-700', icon: 'cancel' },
-  'Đã chấp nhận': { bg: 'bg-emerald-50', text: 'text-emerald-700', icon: 'check_circle' },
-  'Đang chờ': { bg: 'bg-orange-50', text: 'text-orange-700', icon: 'schedule' },
-  'Từ chối': { bg: 'bg-rose-50', text: 'text-rose-700', icon: 'cancel' },
+  'Đã Check-in': { bg: 'bg-emerald-100/80', text: 'text-emerald-700', border: 'border-emerald-200', icon: 'check_circle' },
+  'Chưa Check-in': { bg: 'bg-amber-100/80', text: 'text-amber-700', border: 'border-amber-200', icon: 'schedule' },
+  'Vắng mặt': { bg: 'bg-rose-100/80', text: 'text-rose-700', border: 'border-rose-200', icon: 'cancel' },
+  'Đã huỷ': { bg: 'bg-red-100/80', text: 'text-red-700', border: 'border-red-200', icon: 'cancel' },
+  'Đã chấp nhận': { bg: 'bg-emerald-100/80', text: 'text-emerald-700', border: 'border-emerald-200', icon: 'check_circle' },
+  'Đang chờ': { bg: 'bg-orange-100/80', text: 'text-orange-700', border: 'border-orange-200', icon: 'schedule' },
+  'Từ chối': { bg: 'bg-rose-100/80', text: 'text-rose-700', border: 'border-rose-200', icon: 'cancel' },
 };
 
 const SendHistoryTab = ({ allAttendees }) => {
@@ -638,6 +639,7 @@ const OrganizerEventAttendeesPage = () => {
 
         setEvent({
           id: ev.id,
+          slug: ev.slug || '',
           name: ev.title || 'Sự kiện không tên',
           date: ev.startDate ? new Date(ev.startDate).toLocaleString('vi-VN') : '--',
           location: ev.venue || '--',
@@ -724,7 +726,7 @@ const OrganizerEventAttendeesPage = () => {
     };
   }, [user?.id, id]);
 
-  const [activeTab, setActiveTab] = useState('Danh sách khách mời');
+  const [activeTab] = useState('Danh sách khách mời');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -817,7 +819,7 @@ const OrganizerEventAttendeesPage = () => {
 
   const stats = [
     { label: 'Tổng vé đã bán', value: Number(ticketMetrics?.soldTickets || 0).toLocaleString(), sub: 'Vé', icon: 'confirmation_number', color: 'indigo' },
-    { label: 'Đã Check-in', value: Number(ticketMetrics?.checkedInTickets || 0).toLocaleString(), sub: `${Math.round(Number(ticketMetrics?.checkinRate || 0))}%`, icon: 'how_to_reg', color: 'emerald' },
+    { label: 'Đã Check-in', value: Number(ticketMetrics?.checkedInTickets || 0).toLocaleString(), sub: `Vé (${Math.round(Number(ticketMetrics?.checkinRate || 0))}%)`, icon: 'how_to_reg', color: 'emerald' },
     { label: 'Chưa Check-in', value: Number(ticketMetrics?.activeTickets || 0).toLocaleString(), sub: 'Vé', icon: 'schedule', color: 'orange' },
     { label: 'Vé đã huỷ', value: Number(ticketMetrics?.cancelledTickets || 0).toLocaleString(), sub: 'Vé', icon: 'cancel', color: 'rose' },
   ];
@@ -878,40 +880,6 @@ const OrganizerEventAttendeesPage = () => {
     setIsExporting(false);
   };
 
-  const handleImportFile = (file) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const text = e.target.result;
-      const rows = text.split('\n').filter(row => row.trim() !== '');
-
-      // Bỏ qua dòng header
-      const dataRows = rows.slice(1);
-
-      const importedAttendees = dataRows.map((row, index) => {
-        const columns = row.split(',');
-        const status = columns[5]?.trim() || 'Đang chờ';
-
-        return {
-          id: Date.now() + index,
-          name: columns[0]?.trim() || 'Không rõ',
-          email: columns[1]?.trim() || '--',
-          company: columns[2]?.trim() || '--',
-          role: columns[3]?.trim() || '--',
-          method: columns[4]?.trim() || 'Email',
-          date: new Date().toLocaleString('vi-VN'),
-          status: status,
-          statusColor: status === 'Đã chấp nhận' ? 'emerald' : status === 'Từ chối' ? 'rose' : 'orange',
-          initials: (columns[0]?.trim() || '??').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
-        };
-      });
-
-      setAllAttendees(prev => [...importedAttendees, ...prev]);
-      setCurrentPage(1);
-      showToast(`Đã nhập thành công ${importedAttendees.length} khách mời từ file!`);
-    };
-    reader.readAsText(file);
-  };
-
   const handleUpdateAttendee = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -927,76 +895,38 @@ const OrganizerEventAttendeesPage = () => {
     showToast(`Đã cập nhật thông tin ${selectedAttendee.name} thành công!`);
   };
 
-  const statusBadge = {
-    'Live': 'bg-emerald-50 text-emerald-700 border-emerald-100',
-    'Draft': 'bg-slate-50 text-slate-600 border-slate-100',
-    'Completed': 'bg-indigo-50 text-indigo-700 border-indigo-100',
-  };
+  const eventDetailPath = `/organizer/events/${event.id}${event.slug ? `/${event.slug}` : ''}`;
 
   return (
     <div className="p-8 max-w-[1400px] mx-auto space-y-8 animate-in fade-in duration-500">
 
       {/* ── Breadcrumb ── */}
-      <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-widest flex-wrap">
-        <button onClick={() => navigate('/organizer/events')} className="hover:text-indigo-700 transition-colors">Danh sách sự kiện</button>
-        <span className="material-symbols-outlined text-[12px]">chevron_right</span>
-        <span className="text-slate-600">{event.name}</span>
-        <span className="material-symbols-outlined text-[12px]">chevron_right</span>
+      <div className="flex items-center gap-2 text-sm font-bold text-slate-400 flex-wrap">
+        <button type="button" onClick={() => navigate('/organizer/events')} className="hover:text-indigo-700 transition-colors cursor-pointer">
+          Danh sách sự kiện
+        </button>
+        <span className="material-symbols-outlined text-base">chevron_right</span>
+        <button type="button" onClick={() => navigate(eventDetailPath)} className="text-slate-600 hover:text-indigo-700 transition-colors cursor-pointer">
+          {event.name}
+        </button>
+        <span className="material-symbols-outlined text-base">chevron_right</span>
         <span className="text-indigo-600">Khách mời</span>
       </div>
 
       {/* ── Header ── */}
       <div className="flex flex-col lg:flex-row justify-between items-start gap-6">
         <div className="space-y-3">
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="inline-block px-3 py-1 bg-indigo-50 text-indigo-600 text-[10px] font-black uppercase tracking-[0.2em] rounded-md">
-              Quản lý Khách mời
-            </span>
-            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${statusBadge[event.status] || 'bg-slate-50 text-slate-600'}`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${event.status === 'Live' ? 'bg-emerald-500 animate-pulse' : event.status === 'Completed' ? 'bg-indigo-500' : 'bg-slate-400'}`} />
-              {event.status}
-            </span>
-          </div>
           <h1 className="text-4xl font-black text-slate-900 tracking-tight leading-tight">{event.name}</h1>
           <div className="flex items-center gap-5 text-sm text-slate-500 font-bold flex-wrap">
             <span className="flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-base text-slate-400">calendar_month</span>
+              <Calendar className="w-4 h-4 text-indigo-600 shrink-0" />
               {event.date}
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-base text-slate-400">location_on</span>
+              <MapPin className="w-4 h-4 text-rose-500 shrink-0" />
               {event.location}
             </span>
           </div>
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <input
-            type="file"
-            id="attendee-import"
-            className="hidden"
-            accept=".csv, .xlsx, .xls"
-            onChange={(e) => {
-              if (e.target.files?.[0]) {
-                handleImportFile(e.target.files[0]);
-                e.target.value = ''; // Reset để có thể chọn lại cùng 1 file
-              }
-            }}
-          />
-          <button
-            onClick={() => document.getElementById('attendee-import').click()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm transition-all shadow-sm hover:shadow active:scale-95 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[19px]">upload_file</span>
-            <span>Nhập danh sách</span>
-          </button>
-          <button
-            onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm transition-all shadow-sm hover:shadow active:scale-95 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[19px]">person_add</span>
-            <span>Thêm khách mời</span>
-          </button>
         </div>
       </div>
 
@@ -1161,15 +1091,18 @@ const OrganizerEventAttendeesPage = () => {
             whileHover={{ y: -4, scale: 1.02 }}
             className="p-5 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col justify-between group"
           >
-            <div className="flex items-center gap-3">
-              <div className={`p-2.5 rounded-xl flex items-center justify-center bg-${card.color}-50 text-${card.color}-600 group-hover:scale-110 transition-transform`}>
-                <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>{card.icon}</span>
-              </div>
+            <div className="flex items-center gap-2.5">
+              <span
+                className={`material-symbols-outlined text-xl text-${card.color}-600 shrink-0 group-hover:scale-110 transition-transform`}
+                style={{ fontVariationSettings: "'FILL' 1" }}
+              >
+                {card.icon}
+              </span>
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-tight truncate">{card.label}</p>
             </div>
-            <div className="mt-4 flex items-baseline justify-between gap-2">
+            <div className="mt-4 flex items-baseline gap-2">
               <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">{card.value}</h3>
-              <span className="text-xs font-medium text-slate-400">{card.sub}</span>
+              <span className="text-sm sm:text-base font-semibold text-slate-500">{card.sub}</span>
             </div>
           </Motion.div>
         ))}
@@ -1177,25 +1110,6 @@ const OrganizerEventAttendeesPage = () => {
 
       {/* ── Attendees Table ── */}
       <div className="bg-white rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.03)] border border-slate-100/80 overflow-hidden">
-        {/* Tabs Navigation */}
-        <div className="px-7 pt-4 flex items-center gap-8 border-b border-slate-100">
-          {['Danh sách khách mời', 'Mẫu email mời', 'Lịch sử gửi', 'Cài đặt sự kiện'].map(tab => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`pb-4 text-sm font-black transition-all relative ${activeTab === tab ? 'text-indigo-600' : 'text-slate-500 hover:text-slate-900'}`}
-            >
-              {tab}
-              {activeTab === tab && (
-                <Motion.div
-                  layoutId="activeTab"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 rounded-full"
-                />
-              )}
-            </button>
-          ))}
-        </div>
-
         {/* ── Danh sách khách mời Tab Content ── */}
         {activeTab === 'Danh sách khách mời' && (
           <>
@@ -1212,18 +1126,19 @@ const OrganizerEventAttendeesPage = () => {
                     value={search}
                     onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
                     placeholder="Tìm tên hoặc email..."
-                    className="w-full bg-white border border-slate-300 rounded-lg py-2.5 pl-11 pr-4 text-sm font-semibold focus:ring-4 focus:ring-indigo-100 focus:border-indigo-600 transition-all outline-none placeholder:text-slate-400 text-slate-900"
+                    className="w-full h-[42px] bg-white border border-slate-200 rounded-[10px] pl-10 pr-4 text-sm font-medium focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 transition-all outline-none placeholder:text-slate-400 text-slate-900"
                   />
-                  <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-600 text-lg font-black">search</span>
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
                 </div>
                 <button
+                  type="button"
                   onClick={handleExport}
                   disabled={isExporting}
-                  className={`flex items-center gap-2 px-6 py-3 bg-emerald-50 text-emerald-700 rounded-2xl text-sm font-black hover:bg-emerald-100 transition-all border-2 border-emerald-200 shadow-sm shadow-emerald-50 ${isExporting ? 'opacity-70 cursor-not-allowed' : ''}`}
+                  className={`inline-flex items-center justify-center gap-2 h-[42px] px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-[10px] text-sm font-bold shadow-sm transition-all active:scale-95 shrink-0 ${isExporting ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   {isExporting ? (
                     <>
-                      <svg className="animate-spin h-4 w-4 text-emerald-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg>
@@ -1231,7 +1146,7 @@ const OrganizerEventAttendeesPage = () => {
                     </>
                   ) : (
                     <>
-                      <span className="material-symbols-outlined text-lg">download</span>
+                      <span className="material-symbols-outlined text-[18px]">download</span>
                       Xuất
                     </>
                   )}
@@ -1325,9 +1240,8 @@ const OrganizerEventAttendeesPage = () => {
                               <span className="text-xs text-slate-600 font-semibold tabular-nums">{att.time || '--:--'}</span>
                             </td>
                             <td className="px-3 py-3.5 text-center whitespace-nowrap">
-                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 ${sc.bg} ${sc.text} text-[11px] font-bold rounded-md border border-slate-200/70 whitespace-nowrap`}>
-                                <span className="material-symbols-outlined text-xs" style={{ fontVariationSettings: "'FILL' 1" }}>{sc.icon}</span>
-                                <span>{att.status}</span>
+                              <span className={`inline-flex items-center px-3 py-1 ${sc.bg} ${sc.text} ${sc.border || 'border-slate-200/70'} text-[11px] font-bold rounded-full border whitespace-nowrap`}>
+                                {att.status}
                               </span>
                             </td>
                             <td className="px-3 py-3.5 text-center relative">
