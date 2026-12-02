@@ -372,7 +372,7 @@ const AttendeeExplorePage = () => {
                         </div>
                         <div className="flex items-center gap-1.5">
                           <MapPin className="w-4 h-4 text-indigo-400" />
-                          <span>{featuredEvents[0].venue || featuredEvents[0].city}</span>
+                          <span>{featuredEvents[0].isOnline || featuredEvents[0].eventFormat === 'ONLINE' ? 'Trực tuyến (Online)' : (featuredEvents[0].venue || featuredEvents[0].city || 'Đang cập nhật')}</span>
                         </div>
                       </div>
 

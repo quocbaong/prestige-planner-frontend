@@ -484,14 +484,10 @@ const CreateEventPage = () => {
 
   const buildEventPayload = (uploadedThumbnailUrl, uploadedAiBannerUrl) => {
     const isOnline = form.eventFormat === 'ONLINE';
-    const platformObj = ONLINE_PLATFORMS.find(p => p.value === form.onlinePlatform) || ONLINE_PLATFORMS[0];
-    const platformLabel = platformObj.label;
 
-    const venueValue = isOnline ? `Trực tuyến (${platformLabel})` : form.venue;
-    const addressValue = isOnline
-      ? 'Phòng chờ trực tuyến Prestige Planner (Bảo mật link tham dự)'
-      : form.address;
-    const cityValue = isOnline ? 'Online' : form.city;
+    const venueValue = isOnline ? null : form.venue.trim();
+    const addressValue = isOnline ? null : form.address.trim();
+    const cityValue = isOnline ? null : form.city.trim();
 
     const baseTags = isOnline ? ['ONLINE', 'VIRTUAL', form.onlinePlatform] : ['OFFLINE', 'IN_PERSON'];
     const tags = Array.from(new Set([...baseTags, ...(Array.isArray(form.tags) ? form.tags : [])]));
@@ -512,6 +508,7 @@ const CreateEventPage = () => {
       title: form.title,
       description: fullDescription,
       category: form.category,
+      eventFormat: isOnline ? 'ONLINE' : 'OFFLINE',
       venue: venueValue,
       address: addressValue,
       city: cityValue,

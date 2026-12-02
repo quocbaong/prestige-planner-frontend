@@ -232,7 +232,7 @@ const AttendeeFavoritesPage = () => {
                         </div>
                         <div className="flex items-center gap-2 text-slate-600 text-[11px] font-bold">
                           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span className="truncate">{event.venue || event.city}</span>
+                          <span className="truncate">{event.isOnline || event.eventFormat === 'ONLINE' ? 'Trực tuyến (Online)' : (event.venue || event.city || 'Trực tuyến')}</span>
                         </div>
                       </div>
                     </div>

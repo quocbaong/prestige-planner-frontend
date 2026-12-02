@@ -62,17 +62,20 @@ const mapEventFromApi = (event) => {
     ? 'COMPLETED'
     : event.status;
   const statusInfo = STATUS_MAP[effectiveStatus] || { label: effectiveStatus, color: 'slate', pulse: false };
-  const location = [event.venue, event.address, event.city].filter(Boolean).join(', ');
+  const isOnline = Boolean(
+    event.isOnline
+    || event.eventFormat === 'ONLINE'
+    || (event.tags && (event.tags.includes('ONLINE') || event.tags.includes('VIRTUAL')))
+    || (event.venue && event.venue.toLowerCase().includes('trực tuyến'))
+    || (event.city && event.city.toLowerCase() === 'online')
+  );
+  const location = isOnline
+    ? 'Trực tuyến (Online)'
+    : [event.venue, event.address, event.city].filter(Boolean).join(', ');
   const date = event.startDate ? new Date(event.startDate) : null;
   const attendance = event.maxAttendees
     ? `${event.currentAttendees || 0} / ${event.maxAttendees}`
     : `${event.currentAttendees || 0}`;
-
-  const isOnline = Boolean(
-    (event.tags && (event.tags.includes('ONLINE') || event.tags.includes('VIRTUAL')))
-    || (event.venue && event.venue.toLowerCase().includes('trực tuyến'))
-    || (event.city && event.city.toLowerCase() === 'online')
-  );
 
   return {
     id: event.id,
