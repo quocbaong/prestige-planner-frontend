@@ -52,6 +52,18 @@ export function canGenerateBanner(form) {
   return cleanText(form?.title).length > 0;
 }
 
+/**
+ * Banner-only runs have no AI draft yet: keep the organizer's whole brief as the description
+ * so the banner sees every fact (dates, venue, audience), not just a 100-char title.
+ */
+export function bannerFormFromBrief(form = {}, brief = '') {
+  const text = cleanText(brief);
+  const next = { ...(form || {}) };
+  if (!cleanText(next.title)) next.title = text.slice(0, 100) || 'Sự kiện';
+  if (!cleanText(next.description) && text) next.description = text;
+  return next;
+}
+
 export function buildBannerBrief(form = {}, imagePrompt = '') {
   const title = cleanText(form?.title);
   if (!title) {

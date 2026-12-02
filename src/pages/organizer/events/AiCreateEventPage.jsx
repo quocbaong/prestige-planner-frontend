@@ -56,6 +56,7 @@ import {
 import { isTerminalPollError } from '@/components/ai/copilot/copilotRequestState.js';
 import {
   BANNER_IMAGE_PROMPT_MAX_CHARS,
+  bannerFormFromBrief,
   buildBannerBrief,
   buildBannerConstraints,
 } from '@/components/ai/copilot/banner/bannerBrief.js';
@@ -429,9 +430,7 @@ export default function AiCreateEventPage() {
       try {
         let body;
         if (type === 'BANNER') {
-          const bannerForm = effectiveForm?.title?.trim()
-            ? effectiveForm
-            : { ...effectiveForm, title: brief.trim().slice(0, 100) || 'Sự kiện' };
+          const bannerForm = bannerFormFromBrief(effectiveForm, brief);
           const bannerBriefText = buildBannerBrief(bannerForm, bannerImagePrompt);
           const bannerConstraints = buildBannerConstraints(bannerForm);
           body = buildCreateGenerationBody({

@@ -5,6 +5,7 @@ import {
   BANNER_BRIEF_MAX_CHARS,
   BANNER_IMAGE_PROMPT_MAX_CHARS,
   BANNER_MISSING_TITLE_HINT,
+  bannerFormFromBrief,
   buildBannerBrief,
   buildBannerConstraints,
   canGenerateBanner,
@@ -89,4 +90,18 @@ test('buildBannerBrief appends optional image prompt as exact last line and caps
     cappedLines[cappedLines.length - 1],
     `Yêu cầu hình ảnh: ${'P'.repeat(BANNER_IMAGE_PROMPT_MAX_CHARS)}`
   );
+});
+
+test('bannerFormFromBrief keeps the whole brief as description when there is no AI draft', () => {
+  const brief = 'Hội thảo Công nghệ Giáo dục kéo dài 2 ngày tại GEM Center, Quận 1, TP.HCM, từ 08:00 thứ Sáu 22/01/2027 đến 17:00 thứ Bảy 23/01/2027, dành cho khoảng 300 giáo viên.';
+  const form = bannerFormFromBrief({}, brief);
+  assert.equal(form.title, brief.slice(0, 100));
+  assert.equal(form.description, brief);
+  assert.match(buildBannerBrief(form), /Mô tả: .*22\/01\/2027.*23\/01\/2027/);
+});
+
+test('bannerFormFromBrief never overwrites a drafted title or description', () => {
+  const drafted = { title: 'Hội thảo EdTech', description: 'Mô tả đã soạn' };
+  assert.deepEqual(bannerFormFromBrief(drafted, 'đoạn khác'), drafted);
+  assert.equal(bannerFormFromBrief({}, '   ').title, 'Sự kiện');
 });
