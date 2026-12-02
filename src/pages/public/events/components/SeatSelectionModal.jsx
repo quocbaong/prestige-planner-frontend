@@ -860,7 +860,9 @@ const SeatSelectionDialog = ({
   const eventTags = Array.isArray(liveEvent?.tags) ? liveEvent.tags.filter(Boolean) : [];
   const eventImageUrl = eventService.getEventImageUrl(liveEvent);
   const formattedEventDate = formatEventDateTime(liveEvent?.startDate);
-  const eventLocation = [liveEvent?.venue, liveEvent?.city].filter(Boolean).join(', ');
+  const eventLocation = liveEvent?.isOnline || liveEvent?.eventFormat === 'ONLINE'
+    ? 'Trực tuyến (Online)'
+    : [liveEvent?.venue, liveEvent?.city].filter(Boolean).join(', ');
 
   const selectedSectorLabels = useMemo(() => {
     if (!selectedSeats || selectedSeats.length === 0) return '';

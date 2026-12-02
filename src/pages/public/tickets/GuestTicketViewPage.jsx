@@ -163,7 +163,7 @@ const GuestTicketViewPage = () => {
   const ticketTypeName = ticket?.ticketTypeName || '';
   const isOnline = eventInfo ? isEventOnline(eventInfo) : false;
   const eventTitle = eventInfo?.title || (effectiveState.kind === 'LOADING' ? 'Đang tải thông tin sự kiện...' : 'Vé tham dự sự kiện');
-  const venue = eventInfo?.venue || eventInfo?.address || '';
+  const venue = eventInfo?.venue || eventInfo?.address || (isOnline ? 'Trực tuyến (Online)' : '');
 
   const totalSeconds = effectiveState.ttlSeconds > 0
     ? effectiveState.ttlSeconds

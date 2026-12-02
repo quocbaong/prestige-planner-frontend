@@ -172,7 +172,9 @@ const FeaturedEvents = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-[18px]">location_on</span>
-                  {mainEvent.venue || mainEvent.city}
+                  {mainEvent.isOnline || mainEvent.eventFormat === 'ONLINE'
+                    ? 'Trực tuyến (Online)'
+                    : (mainEvent.venue || mainEvent.city || 'Đang cập nhật')}
                 </div>
               </div>
             </div>
@@ -197,7 +199,7 @@ const FeaturedEvents = () => {
                   {event.title}
                 </h3>
                 <p className="text-slate-300 text-xs font-medium">
-                  {formatDate(event.startDate)} • {event.venue || event.city}
+                  {formatDate(event.startDate)} • {event.isOnline || event.eventFormat === 'ONLINE' ? 'Trực tuyến (Online)' : (event.venue || event.city || 'Đang cập nhật')}
                 </p>
               </div>
             </div>
