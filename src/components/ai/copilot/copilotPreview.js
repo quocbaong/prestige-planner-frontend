@@ -1,4 +1,4 @@
-import { toVnWallTime, vnWallTimeToIso, vnWallTimeToMs } from '../../../lib/vnTime.js';
+import { toVnWallTime, vnParts, vnWallTimeToIso, vnWallTimeToMs } from '../../../lib/vnTime.js';
 import {
   EVENT_FACTS_MAX_CHARS,
   formatVnClockTime,
@@ -62,15 +62,45 @@ const ITEM_FIELD_LABELS = Object.freeze({
   note: 'ghi chú',
 });
 
-const FIELD_ORDER = Object.freeze([
+export const MISSING_FIELD_ALLOWLIST = Object.freeze([
   'title',
   'description',
   'category',
+  'eventFormat',
   'venue',
   'address',
   'city',
   'startDate',
   'endDate',
+  'registrationDeadline',
+  'maxAttendees',
+]);
+
+export const MISSING_FIELD_LABELS = Object.freeze({
+  title: 'Tên sự kiện',
+  description: 'Mô tả chi tiết',
+  category: 'Hạng mục',
+  eventFormat: 'Hình thức tổ chức',
+  venue: 'Địa điểm',
+  address: 'Địa chỉ',
+  city: 'Thành phố',
+  startDate: 'Thời gian bắt đầu',
+  endDate: 'Thời gian kết thúc',
+  registrationDeadline: 'Hạn đăng ký',
+  maxAttendees: 'Số người tham gia tối đa',
+});
+
+const FIELD_ORDER = Object.freeze([
+  'title',
+  'description',
+  'category',
+  'eventFormat',
+  'venue',
+  'address',
+  'city',
+  'startDate',
+  'endDate',
+  'registrationDeadline',
 ]);
 
 const TECHNICAL_PATTERNS = [
@@ -239,6 +269,254 @@ export function dedupeDisplayMessages(messages = [], { mergeQualifiedPrefix = fa
         })
     )
     .map((entry) => entry.text);
+}
+
+/**
+ * Maps an allowlisted missingFields code to its Vietnamese label.
+ * Returns null for any non-allowlisted code, prose, or items[...] path.
+ */
+export function mapMissingFieldCode(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const key = trimmed.startsWith('artifact.') ? trimmed.slice('artifact.'.length) : trimmed;
+  return Object.prototype.hasOwnProperty.call(MISSING_FIELD_LABELS, key)
+    ? MISSING_FIELD_LABELS[key]
+    : null;
+}
+
+/**
+ * Maps and deduplicates allowlisted missingFields codes to Vietnamese labels,
+ * ignoring unknown codes, prose, and items[...] paths.
+ */
+export function formatAllowlistedMissingFields(missingFields = []) {
+  if (!Array.isArray(missingFields)) return [];
+  return dedupeDisplayMessages(
+    missingFields.map((code) => mapMissingFieldCode(code)).filter(Boolean)
+  );
+}
+
+/**
+ * Deduplicates suggestions across one or more parts (case/whitespace-insensitive),
+ * preserving first-seen order and dropping empty or technical strings.
+ */
+export function dedupeSuggestions(suggestionsList = []) {
+  if (!Array.isArray(suggestionsList)) return [];
+  const flat = [];
+  for (const entry of suggestionsList) {
+    if (Array.isArray(entry)) {
+      flat.push(...entry);
+    } else if (typeof entry === 'string') {
+      flat.push(entry);
+    }
+  }
+  return dedupeDisplayMessages(
+    flat.filter((s) => typeof s === 'string' && s.trim() && !isTechnicalString(s))
+  );
+}
+
+/**
+ * Deduplicates assumptions across one or more parts (case/whitespace-insensitive),
+ * formatting each entry and dropping empty strings.
+ */
+export function dedupeAssumptions(assumptionsList = [], { filterVagueTime = false } = {}) {
+  if (!Array.isArray(assumptionsList)) return [];
+  const flat = [];
+  for (const entry of assumptionsList) {
+    if (Array.isArray(entry)) {
+      flat.push(...entry);
+    } else if (typeof entry === 'string') {
+      flat.push(entry);
+    }
+  }
+  return dedupeDisplayMessages(
+    flat
+      .filter((a) => typeof a === 'string' && a.trim() && !(filterVagueTime && isVagueTimeAssumption(a)))
+      .map((a) => formatAssumption(a))
+  );
+}
+
+const CLOCK_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/**
+ * Parses a local HH:MM clock string into minutes since midnight, or null if invalid.
+ */
+export function parseClockMinutes(value) {
+  if (typeof value !== 'string') return null;
+  const match = value.trim().match(CLOCK_TIME_PATTERN);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/**
+ * Extracts YYYY-MM-DD in Asia/Ho_Chi_Minh from a date-only, datetime-local, or ISO string.
+ */
+export function extractVnDatePart(value) {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parts = vnParts(trimmed);
+  return parts ? `${parts.year}-${parts.month}-${parts.day}` : '';
+}
+
+/**
+ * Anchors an HH:MM local VN clock string onto a date (YYYY-MM-DD, datetime-local, or ISO)
+ * and returns the resulting ISO timestamp, or null when either input is invalid.
+ */
+export function anchorClockToVnIso(dateValue, clockValue, dayOffset = 0) {
+  if (parseClockMinutes(clockValue) === null) return null;
+  const ymd = addDaysToYmd(extractVnDatePart(dateValue), normalizeDayOffset(dayOffset));
+  if (!ymd) return null;
+  return vnWallTimeToIso(`${ymd}T${clockValue.trim()}`) ?? null;
+}
+
+/** SCHEDULE item day index (0 = first event day); anything invalid means the first day. */
+export function normalizeDayOffset(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 29 ? value : 0;
+}
+
+/** Adds whole calendar days to a YYYY-MM-DD string (pure date math, no timezone involved). */
+export function addDaysToYmd(ymd, days = 0) {
+  if (typeof ymd !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return '';
+  if (!days) return ymd;
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * Resolves a SCHEDULE item's startClock/endClock and startTime/endTime.
+ * Uses startTime/endTime when present; otherwise anchors startClock/endClock onto anchorDate.
+ */
+export function resolveScheduleItemTimes(item, anchorDate = '') {
+  const rawStartClock =
+    typeof item?.startClock === 'string' && parseClockMinutes(item.startClock) !== null
+      ? item.startClock.trim()
+      : '';
+  const rawEndClock =
+    typeof item?.endClock === 'string' && parseClockMinutes(item.endClock) !== null
+      ? item.endClock.trim()
+      : '';
+
+  const hasStartTime = parseDateMs(item?.startTime) !== null;
+  const hasEndTime = parseDateMs(item?.endTime) !== null;
+
+  const startClock = rawStartClock || (hasStartTime ? formatVnClockTime(item.startTime) : '');
+  const endClock = rawEndClock || (hasEndTime ? formatVnClockTime(item.endTime) : '');
+  const dayOffset = normalizeDayOffset(item?.dayOffset);
+
+  if (hasStartTime && hasEndTime) {
+    return {
+      startTime: item.startTime,
+      endTime: item.endTime,
+      startClock,
+      endClock,
+      dayOffset,
+      anchored: true,
+    };
+  }
+
+  const anchoredStart = startClock ? anchorClockToVnIso(anchorDate, startClock, dayOffset) : null;
+  const anchoredEnd = endClock ? anchorClockToVnIso(anchorDate, endClock, dayOffset) : null;
+  if (anchoredStart && anchoredEnd) {
+    return {
+      startTime: anchoredStart,
+      endTime: anchoredEnd,
+      startClock,
+      endClock,
+      dayOffset,
+      anchored: true,
+    };
+  }
+
+  return {
+    startTime: null,
+    endTime: null,
+    startClock,
+    endClock,
+    dayOffset,
+    anchored: false,
+  };
+}
+
+/**
+ * Formats a schedule item's clock range as "HH:MM–HH:MM" (or single clock if only one exists).
+ */
+export function formatScheduleClockRange(item, { multiDay = false } = {}) {
+  const { startClock, endClock, dayOffset } = resolveScheduleItemTimes(item);
+  const range = startClock && endClock ? `${startClock}–${endClock}` : startClock || endClock || '';
+  if (!range) return '';
+  return multiDay || dayOffset > 0 ? `Ngày ${dayOffset + 1} · ${range}` : range;
+}
+
+/** True when the SCHEDULE items fall on more than one event day. */
+export function scheduleSpansDays(items = []) {
+  if (!Array.isArray(items)) return false;
+  const days = new Set();
+  for (const item of items) {
+    const ymd = extractVnDatePart(item?.startTime || '');
+    days.add(ymd || `offset-${normalizeDayOffset(item?.dayOffset)}`);
+    if (days.size > 1) return true;
+  }
+  return false;
+}
+
+/**
+ * Day label for one schedule item inside a list: "" for single-day lists, "DD/MM" once the
+ * item has a real date, otherwise "Ngày N" from dayOffset.
+ */
+export function formatScheduleDayLabel(item, items = []) {
+  const offset = normalizeDayOffset(item?.dayOffset);
+  if (!scheduleSpansDays(items) && offset === 0) return '';
+  const ymd = extractVnDatePart(item?.startTime || '');
+  if (ymd) return `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+  return `Ngày ${offset + 1}`;
+}
+
+/**
+ * Re-anchors unedited AI schedule items when the organizer changes the event start date.
+ * User-added items and AI items edited by the organizer are left untouched.
+ */
+export function reanchorAiScheduleItems(schedules = [], nextStartDate = '') {
+  if (!Array.isArray(schedules)) return [];
+  const ymd = extractVnDatePart(nextStartDate);
+  return schedules.map((item) => {
+    if (!item || typeof item !== 'object') return item;
+    const isAiItem = item.fromAi === true || item.generationId != null;
+    if (!isAiItem || item.userEdited === true) return item;
+
+    const startClock =
+      typeof item.startClock === 'string' && parseClockMinutes(item.startClock) !== null
+        ? item.startClock.trim()
+        : formatVnClockTime(item.startTime);
+    const endClock =
+      typeof item.endClock === 'string' && parseClockMinutes(item.endClock) !== null
+        ? item.endClock.trim()
+        : formatVnClockTime(item.endTime);
+
+    if (!startClock || !endClock) return item;
+
+    if (!ymd) {
+      return {
+        ...item,
+        startClock,
+        endClock,
+        startTime: null,
+        endTime: null,
+      };
+    }
+
+    const startTime = anchorClockToVnIso(ymd, startClock, item.dayOffset);
+    const endTime = anchorClockToVnIso(ymd, endClock, item.dayOffset);
+    if (!startTime || !endTime) return item;
+
+    return {
+      ...item,
+      startClock,
+      endClock,
+      startTime,
+      endTime,
+    };
+  });
 }
 
 /**
@@ -497,6 +775,11 @@ const CATEGORY_LABELS = {
   OTHER: 'Khác',
 };
 
+const EVENT_FORMAT_LABELS = {
+  OFFLINE: 'Trực tiếp',
+  ONLINE: 'Trực tuyến',
+};
+
 function formatFieldDisplayValue(key, value) {
   if (value === null || value === undefined) return '';
   if (key === 'tags' && Array.isArray(value)) {
@@ -505,7 +788,10 @@ function formatFieldDisplayValue(key, value) {
   if (key === 'category') {
     return CATEGORY_LABELS[String(value).trim().toUpperCase()] || String(value);
   }
-  if (key === 'startDate' || key === 'endDate') {
+  if (key === 'eventFormat') {
+    return EVENT_FORMAT_LABELS[String(value).trim().toUpperCase()] || String(value);
+  }
+  if (key === 'startDate' || key === 'endDate' || key === 'registrationDeadline') {
     const local = toDatetimeLocalValue(value);
     return local ? local.replace('T', ' ') : String(value);
   }
@@ -516,6 +802,8 @@ function resolveEventWindow(form = {}, eventWindow = {}) {
   const rawStart = eventWindow?.startDate ?? form?.startDate ?? null;
   const rawEnd = eventWindow?.endDate ?? form?.endDate ?? null;
   return {
+    startDate: rawStart,
+    endDate: rawEnd,
     startMs: parseDateMs(rawStart),
     endMs: parseDateMs(rawEnd),
   };
@@ -537,8 +825,11 @@ function extractOverlapIds(warnings) {
 }
 
 function validateScheduleItem(item, window, overlapIds) {
-  const startMs = parseDateMs(item?.startTime);
-  const endMs = parseDateMs(item?.endTime);
+  const resolved = resolveScheduleItemTimes(item, window.startDate);
+  const startMs = parseDateMs(resolved.startTime);
+  const endMs = parseDateMs(resolved.endTime);
+  const startClockMins = parseClockMinutes(resolved.startClock);
+  const endClockMins = parseClockMinutes(resolved.endClock);
 
   let valid = true;
   let invalidReason = null;
@@ -546,18 +837,25 @@ function validateScheduleItem(item, window, overlapIds) {
   if (!item || typeof item.title !== 'string' || !item.title.trim()) {
     valid = false;
     invalidReason = 'MISSING_TITLE';
-  } else if (startMs === null || endMs === null) {
+  } else if (startMs !== null && endMs !== null) {
+    if (endMs <= startMs) {
+      valid = false;
+      invalidReason = 'END_BEFORE_OR_EQUAL_START';
+    } else if (
+      (window.startMs !== null && startMs < window.startMs) ||
+      (window.endMs !== null && endMs > window.endMs)
+    ) {
+      valid = false;
+      invalidReason = 'OUTSIDE_EVENT_WINDOW';
+    }
+  } else if (startClockMins !== null && endClockMins !== null) {
+    if (endClockMins <= startClockMins) {
+      valid = false;
+      invalidReason = 'END_BEFORE_OR_EQUAL_START';
+    }
+  } else {
     valid = false;
     invalidReason = 'INVALID_DATE';
-  } else if (endMs <= startMs) {
-    valid = false;
-    invalidReason = 'END_BEFORE_OR_EQUAL_START';
-  } else if (
-    (window.startMs !== null && startMs < window.startMs) ||
-    (window.endMs !== null && endMs > window.endMs)
-  ) {
-    valid = false;
-    invalidReason = 'OUTSIDE_EVENT_WINDOW';
   }
 
   const clientItemId = typeof item?.clientItemId === 'string' ? item.clientItemId : '';
@@ -566,7 +864,7 @@ function validateScheduleItem(item, window, overlapIds) {
     warnings.push('SCHEDULE_OVERLAP');
   }
 
-  return { valid, invalidReason, warnings };
+  return { valid, invalidReason, warnings, resolved };
 }
 
 function validateTimelineItem(item) {
@@ -630,6 +928,12 @@ export function buildCopilotPreview(generation, context = {}) {
   const missingFields = Array.isArray(generation.missingFields)
     ? generation.missingFields.map((f) => String(f))
     : [];
+  const suggestions = Array.isArray(generation.suggestions)
+    ? generation.suggestions
+        .filter((s) => typeof s === 'string')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
   const assumptions = Array.isArray(generation.assumptions)
     ? generation.assumptions.map((a) => String(a))
     : [];
@@ -643,17 +947,25 @@ export function buildCopilotPreview(generation, context = {}) {
   if (artifact && (type === 'EVENT_DRAFT' || type === 'DESCRIPTION')) {
     const effectiveStartMs = parseDateMs(artifact.startDate ?? form.startDate);
     const effectiveEndMs = parseDateMs(artifact.endDate ?? form.endDate);
-    const deadlineMs = parseDateMs(form.registrationDeadline);
+    const hasDeadline =
+      artifact.registrationDeadline !== undefined && artifact.registrationDeadline !== null;
+    const effectiveDeadlineMs = parseDateMs(
+      artifact.registrationDeadline ?? form.registrationDeadline
+    );
 
     const hasStart = artifact.startDate !== undefined && artifact.startDate !== null;
     const hasEnd = artifact.endDate !== undefined && artifact.endDate !== null;
 
     const startInvalidFormat = hasStart && parseDateMs(artifact.startDate) === null;
     const endInvalidFormat = hasEnd && parseDateMs(artifact.endDate) === null;
+    const deadlineInvalidFormat =
+      hasDeadline && parseDateMs(artifact.registrationDeadline) === null;
     const rangeInvalid =
       effectiveStartMs !== null && effectiveEndMs !== null && effectiveEndMs <= effectiveStartMs;
     const deadlineInvalid =
-      hasStart && effectiveStartMs !== null && deadlineMs !== null && deadlineMs > effectiveStartMs;
+      effectiveStartMs !== null &&
+      effectiveDeadlineMs !== null &&
+      effectiveDeadlineMs > effectiveStartMs;
 
     for (const key of FIELD_ORDER) {
       if (!Object.prototype.hasOwnProperty.call(artifact, key)) continue;
@@ -670,6 +982,12 @@ export function buildCopilotPreview(generation, context = {}) {
           valid = false;
           invalidReason = 'TITLE_TOO_LONG';
         }
+      } else if (key === 'eventFormat') {
+        const normalizedFormat = typeof rawValue === 'string' ? rawValue.trim().toUpperCase() : '';
+        if (normalizedFormat !== 'OFFLINE' && normalizedFormat !== 'ONLINE') {
+          valid = false;
+          invalidReason = 'INVALID_EVENT_FORMAT';
+        }
       } else if (key === 'startDate') {
         if (startInvalidFormat) {
           valid = false;
@@ -677,7 +995,7 @@ export function buildCopilotPreview(generation, context = {}) {
         } else if (rangeInvalid) {
           valid = false;
           invalidReason = 'END_BEFORE_OR_EQUAL_START';
-        } else if (deadlineInvalid) {
+        } else if (!hasDeadline && deadlineInvalid) {
           valid = false;
           invalidReason = 'DEADLINE_NOT_BEFORE_START';
         }
@@ -688,6 +1006,14 @@ export function buildCopilotPreview(generation, context = {}) {
         } else if (rangeInvalid) {
           valid = false;
           invalidReason = 'END_BEFORE_OR_EQUAL_START';
+        }
+      } else if (key === 'registrationDeadline') {
+        if (deadlineInvalidFormat) {
+          valid = false;
+          invalidReason = 'INVALID_DATE';
+        } else if (deadlineInvalid) {
+          valid = false;
+          invalidReason = 'DEADLINE_NOT_BEFORE_START';
         }
       }
 
@@ -729,9 +1055,22 @@ export function buildCopilotPreview(generation, context = {}) {
         invalidCount += 1;
       }
 
+      const normalizedItem =
+        type === 'SCHEDULE' && validation.resolved
+          ? {
+              ...item,
+              clientItemId,
+              startClock: validation.resolved.startClock,
+              endClock: validation.resolved.endClock,
+              dayOffset: validation.resolved.dayOffset,
+              startTime: validation.resolved.startTime,
+              endTime: validation.resolved.endTime,
+            }
+          : { ...item, clientItemId };
+
       items.push({
         clientItemId,
-        item: { ...item, clientItemId },
+        item: normalizedItem,
         valid: validation.valid,
         invalidReason: validation.invalidReason,
         warnings: validation.warnings,
@@ -748,6 +1087,7 @@ export function buildCopilotPreview(generation, context = {}) {
     fields,
     items,
     missingFields,
+    suggestions,
     assumptions,
     warnings,
     hasScheduleOverlapWarning: overlapIds.size > 0,
@@ -789,7 +1129,7 @@ export function detectFormDiff({
     if (!selectedSet.has(key) || !field.valid) continue;
 
     const incomingVal =
-      key === 'startDate' || key === 'endDate'
+      key === 'startDate' || key === 'endDate' || key === 'registrationDeadline'
         ? toDatetimeLocalValue(field.value)
         : field.value;
 
@@ -936,8 +1276,10 @@ export function applyCopilotPreview({
   const baseForm = { ...currentForm };
   const hasOrigStart = Object.prototype.hasOwnProperty.call(currentForm, 'startDate');
   const hasOrigEnd = Object.prototype.hasOwnProperty.call(currentForm, 'endDate');
+  const hasOrigDeadline = Object.prototype.hasOwnProperty.call(currentForm, 'registrationDeadline');
   const origStart = currentForm.startDate;
   const origEnd = currentForm.endDate;
+  const origDeadline = currentForm.registrationDeadline;
 
   const baseSchedules = Array.isArray(currentState.schedules) ? [...currentState.schedules] : [];
   const baseTimelines = Array.isArray(currentState.timelines) ? [...currentState.timelines] : [];
@@ -970,6 +1312,7 @@ export function applyCopilotPreview({
   const excludedInvalidKeys = [];
   let appliedStartFromAi = false;
   let appliedEndFromAi = false;
+  let appliedDeadlineFromAi = false;
 
   for (const field of preview.fields || []) {
     if (field.key === 'shortDesc' || field.key === 'tags') continue;
@@ -989,7 +1332,11 @@ export function applyCopilotPreview({
       continue;
     }
 
-    if (field.key === 'startDate' || field.key === 'endDate') {
+    if (
+      field.key === 'startDate' ||
+      field.key === 'endDate' ||
+      field.key === 'registrationDeadline'
+    ) {
       const localVal = toDatetimeLocalValue(field.value);
       if (!localVal) {
         excludedInvalidKeys.push(field.key);
@@ -998,8 +1345,16 @@ export function applyCopilotPreview({
       baseForm[field.key] = localVal;
       if (field.key === 'startDate') appliedStartFromAi = true;
       if (field.key === 'endDate') appliedEndFromAi = true;
+      if (field.key === 'registrationDeadline') appliedDeadlineFromAi = true;
     } else if (field.key === 'category') {
       baseForm.category = String(field.value).trim().toUpperCase();
+    } else if (field.key === 'eventFormat') {
+      const normalizedFormat = String(field.value).trim().toUpperCase();
+      if (normalizedFormat !== 'OFFLINE' && normalizedFormat !== 'ONLINE') {
+        excludedInvalidKeys.push(field.key);
+        continue;
+      }
+      baseForm.eventFormat = normalizedFormat;
     } else {
       baseForm[field.key] = field.value;
     }
@@ -1007,7 +1362,7 @@ export function applyCopilotPreview({
   }
 
   // AC-23: Re-validate merged date constraints after selection and editedKeys filtering
-  if (appliedStartFromAi || appliedEndFromAi) {
+  if (appliedStartFromAi || appliedEndFromAi || appliedDeadlineFromAi) {
     const rejectAppliedDate = (key) => {
       if (key === 'startDate') {
         if (hasOrigStart) baseForm.startDate = origStart;
@@ -1017,6 +1372,10 @@ export function applyCopilotPreview({
         if (hasOrigEnd) baseForm.endDate = origEnd;
         else delete baseForm.endDate;
         appliedEndFromAi = false;
+      } else if (key === 'registrationDeadline') {
+        if (hasOrigDeadline) baseForm.registrationDeadline = origDeadline;
+        else delete baseForm.registrationDeadline;
+        appliedDeadlineFromAi = false;
       }
       const idx = appliedFieldKeys.indexOf(key);
       if (idx !== -1) appliedFieldKeys.splice(idx, 1);
@@ -1026,12 +1385,12 @@ export function applyCopilotPreview({
     const deadlineMs = parseDateMs(baseForm.registrationDeadline);
     const mergedStartBeforeDeadlineCheck = parseDateMs(baseForm.startDate);
     if (
-      appliedStartFromAi &&
       mergedStartBeforeDeadlineCheck !== null &&
       deadlineMs !== null &&
       deadlineMs > mergedStartBeforeDeadlineCheck
     ) {
-      rejectAppliedDate('startDate');
+      if (appliedDeadlineFromAi) rejectAppliedDate('registrationDeadline');
+      else if (appliedStartFromAi) rejectAppliedDate('startDate');
     }
 
     const mergedStartMs = parseDateMs(baseForm.startDate);
@@ -1066,20 +1425,28 @@ export function applyCopilotPreview({
   let nextChecklistItems = baseChecklistItems;
 
   if (preview.type === 'SCHEDULE' && acceptedItems.length > 0) {
-    const mapped = acceptedItems.map((it, idx) => ({
-      id: it.clientItemId,
-      clientItemId: it.clientItemId,
-      sourceClientItemId: it.clientItemId,
-      generationId: preview.generationId ?? null,
-      title: it.title,
-      description: it.description ?? '',
-      speaker: it.speaker ?? '',
-      location: it.location ?? '',
-      startTime: it.startTime,
-      endTime: it.endTime,
-      sortOrder: Number.isInteger(it.sortOrder) ? it.sortOrder : idx,
-      icon: 'schedule',
-    }));
+    const mapped = acceptedItems.map((it, idx) => {
+      const resolved = resolveScheduleItemTimes(it, baseForm.startDate);
+      return {
+        id: it.clientItemId,
+        clientItemId: it.clientItemId,
+        sourceClientItemId: it.clientItemId,
+        generationId: preview.generationId ?? null,
+        fromAi: true,
+        userEdited: false,
+        title: it.title,
+        description: it.description ?? '',
+        speaker: it.speaker ?? '',
+        location: it.location ?? '',
+        startClock: resolved.startClock,
+        endClock: resolved.endClock,
+        dayOffset: resolved.dayOffset,
+        startTime: resolved.startTime,
+        endTime: resolved.endTime,
+        sortOrder: Number.isInteger(it.sortOrder) ? it.sortOrder : idx,
+        icon: 'schedule',
+      };
+    });
     nextSchedules = mergeByClientItemId(baseSchedules, mapped);
   } else if (preview.type === 'TIMELINE' && acceptedItems.length > 0) {
     const mapped = acceptedItems.map((it) => ({
@@ -1210,6 +1577,57 @@ export function countAiCreateUses(selectedTypes = []) {
   };
 }
 
+function formatQuotaReset(resetAt) {
+  const parts = resetAt ? vnParts(resetAt) : null;
+  if (!parts) return 'nửa đêm';
+  return `${parts.hour}:${parts.minute} ngày ${parts.day}/${parts.month}/${parts.year}`;
+}
+
+function isQuotaBucket(bucket) {
+  return Boolean(bucket) && Number.isFinite(bucket.limit) && Number.isFinite(bucket.remaining);
+}
+
+/**
+ * Builds the quota pill text for the AI create page from the selected uses and the server quota
+ * (GET /ai/organizer/generations/quota). With no quota (call failed) it falls back to the static
+ * limits and never blocks — the backend still enforces quotas.
+ */
+export function buildAiQuotaStatus(uses, quota) {
+  const { textUses = 0, bannerUses = 0 } = uses || {};
+  const parts = [];
+  if (textUses > 0) parts.push(`${textUses} lượt văn bản`);
+  if (bannerUses > 0) parts.push(`${bannerUses} lượt banner`);
+  const head = parts.length ? `Lần này dùng ${parts.join(' và ')}` : 'Chưa chọn phần nào';
+
+  if (!quota || !isQuotaBucket(quota.text) || !isQuotaBucket(quota.banner)) {
+    const textLimit = uses?.textDailyLimit ?? AI_TEXT_DAILY_LIMIT;
+    const bannerLimit = uses?.bannerDailyLimit ?? AI_BANNER_DAILY_LIMIT;
+    return {
+      label: `${head} — giới hạn ${textLimit} lượt văn bản và ${bannerLimit} lượt banner/ngày`,
+      blocked: false,
+      reason: '',
+    };
+  }
+
+  const { text, banner } = quota;
+  const remainingParts = [];
+  const showAll = parts.length === 0;
+  if (showAll || textUses > 0) remainingParts.push(`${text.remaining}/${text.limit} lượt văn bản`);
+  if (showAll || bannerUses > 0) remainingParts.push(`${banner.remaining}/${banner.limit} lượt banner`);
+  const label = `${head} · hôm nay còn ${remainingParts.join(' và ')}`;
+
+  const reset = formatQuotaReset(quota.resetAt);
+  let reason = '';
+  if (bannerUses > banner.remaining) {
+    reason = `Hôm nay đã hết lượt banner — bỏ chọn Banner hoặc thử lại sau ${reset}`;
+  } else if (textUses > text.remaining) {
+    reason = text.remaining > 0
+      ? `Hôm nay chỉ còn ${text.remaining} lượt văn bản (cần ${textUses}) — bỏ bớt phần hoặc thử lại sau ${reset}`
+      : `Hôm nay đã hết lượt văn bản — thử lại sau ${reset}`;
+  }
+  return { label, blocked: Boolean(reason), reason };
+}
+
 /**
  * Encodes an array of generation IDs into a compact comma-separated URL query value for `?g=...`.
  */
@@ -1280,6 +1698,12 @@ export function mergeWave1Form(baseForm = {}, draftGeneration = null) {
   if (typeof artifact.category === 'string' && artifact.category.trim()) {
     fillIfEmpty('category', artifact.category.trim().toUpperCase());
   }
+  if (typeof artifact.eventFormat === 'string') {
+    const normalizedFormat = artifact.eventFormat.trim().toUpperCase();
+    if (normalizedFormat === 'OFFLINE' || normalizedFormat === 'ONLINE') {
+      fillIfEmpty('eventFormat', normalizedFormat);
+    }
+  }
   if (next.eventFormat !== 'ONLINE') {
     fillIfEmpty('venue', artifact.venue);
     fillIfEmpty('address', artifact.address);
@@ -1293,6 +1717,10 @@ export function mergeWave1Form(baseForm = {}, draftGeneration = null) {
     const local = toDatetimeLocalValue(artifact.endDate);
     if (local) next.endDate = local;
   }
+  if (!next.registrationDeadline && artifact.registrationDeadline) {
+    const local = toDatetimeLocalValue(artifact.registrationDeadline);
+    if (local) next.registrationDeadline = local;
+  }
 
   return next;
 }
@@ -1304,16 +1732,23 @@ export function isVagueTimeAssumption(text) {
   return typeof text === 'string' && VAGUE_TIME_PATTERN.test(text);
 }
 
-// A number right before a people noun: "200 người", "khoảng 1.000 khách", "50-80 sinh viên" (→ 80).
-const HEADCOUNT_PATTERN =
-  /(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:người|khách|chỗ|học viên|sinh viên|thành viên|đại biểu)(?![\p{L}])/iu;
+// Same rule as ai-service validation._CAPACITY, so a headcount read here is never listed as missing.
+// A number right before a people noun ("200 người", "khoảng 1.000 khách", "50-80 sinh viên" → 80)
+// or after capacity wording ("quy mô 250", "sức chứa 500"). Speakers, days and sessions never count.
+const HEADCOUNT_COUNT = String.raw`\d{1,3}(?:[.,]\d{3})+|\d+`;
+const HEADCOUNT_NOUNS = String.raw`người(?:\s+tham\s+(?:dự|gia))?|khách(?:\s+mời)?|sinh\s+viên|học\s+sinh|học\s+viên|giáo\s+viên|giảng\s+viên|đại\s+biểu|thành\s+viên|phụ\s+huynh|nhân\s+viên|vận\s+động\s+viên|bạn\s+trẻ|chỗ(?:\s+ngồi)?|attendees?|people|guests?|participants?|students?|teachers?|delegates?|members?|seats?`;
+const HEADCOUNT_PATTERN = new RegExp(
+  String.raw`(?<![\p{L}\d/.:,-])(?:(?:${HEADCOUNT_COUNT})\s*(?:-|–|đến|to)\s*)?(${HEADCOUNT_COUNT})\s+(?:${HEADCOUNT_NOUNS})(?![\p{L}])` +
+    String.raw`|(?<![\p{L}])(?:quy\s+mô|tối\s+đa|sức\s+chứa|capacity|up\s+to)\s*(?:khoảng\s+|about\s+)?:?\s*(${HEADCOUNT_COUNT})(?![\d\p{L}])`,
+  'iu'
+);
 
 /** Returns the headcount the organizer wrote in the brief, or null when there is none. */
 export function extractHeadcountFromBrief(brief) {
   if (typeof brief !== 'string') return null;
   const match = brief.match(HEADCOUNT_PATTERN);
   if (!match) return null;
-  const value = parseInt(match[1].replace(/[.,]/g, ''), 10);
+  const value = parseInt((match[1] || match[2]).replace(/[.,]/g, ''), 10);
   return Number.isInteger(value) && value >= 1 && value <= 1000000 ? value : null;
 }
 
@@ -1386,6 +1821,7 @@ export function buildAiHandoffDraft({
   };
 
   const allAssumptions = [];
+  let aiPrefilledFields = [];
 
   const draftGen = generationsByType?.EVENT_DRAFT;
   if (draftGen && draftGen.status === 'SUCCEEDED' && draftGen.artifact) {
@@ -1396,6 +1832,7 @@ export function buildAiHandoffDraft({
       selectedFieldKeys,
       currentState: state,
     });
+    aiPrefilledFields = applied.appliedFieldKeys;
     state = { ...state, form: applied.form };
   }
 
@@ -1424,6 +1861,8 @@ export function buildAiHandoffDraft({
     assumptions: allAssumptions,
   });
 
+  const assumptions = dedupeAssumptions(allAssumptions);
+
   return {
     form: state.form,
     schedules: state.schedules,
@@ -1432,6 +1871,8 @@ export function buildAiHandoffDraft({
     chosenBanner: chosenBanner || null,
     fromAi: true,
     vagueTimeHint,
+    aiPrefilledFields,
+    assumptions,
   };
 }
 

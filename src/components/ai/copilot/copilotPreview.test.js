@@ -8,29 +8,40 @@ import {
   AI_TEXT_DAILY_LIMIT,
   COPILOT_FORM_TYPES,
   GENERIC_MISSING_MESSAGE,
+  MISSING_FIELD_ALLOWLIST,
+  anchorClockToVnIso,
   computeFormRevision,
   buildAiHandoffDraft,
+  buildAiQuotaStatus,
+  formatScheduleDayLabel,
   buildConstraintsForType,
   buildCopilotPreview,
   buildFormFacts,
   countAiCreateUses,
   decodeGenerationIdsParam,
+  dedupeAssumptions,
   dedupeDisplayMessages,
+  dedupeSuggestions,
   detectFieldsNeedingInput,
   extractHeadcountFromBrief,
   fillHeadcountFromBrief,
   detectFormDiff,
   encodeGenerationIdsParam,
   applyCopilotPreview,
+  formatAllowlistedMissingFields,
   formatAssumption,
   formatCopilotWarning,
   formatMissingField,
+  formatScheduleClockRange,
   hydrateGenerationsFromIds,
   isTechnicalString,
+  mapMissingFieldCode,
   mergeWave1Form,
   planAiCreateWaves,
   readAiCreateSnapshot,
+  reanchorAiScheduleItems,
   rebaseBaselineAfterApply,
+  resolveScheduleItemTimes,
   resolveSelectionsFromSnapshot,
   writeAiCreateSnapshot,
 } from './copilotPreview.js';
@@ -1318,4 +1329,507 @@ test('AI create sessionStorage snapshot round-trips, handles missing/corrupt/thr
   };
   assert.equal(writeAiCreateSnapshot('g1', { brief: 'x' }, brokenStorage), false);
   assert.equal(readAiCreateSnapshot('g1', brokenStorage), null);
+});
+
+test('formatAllowlistedMissingFields maps only the 11 allowlisted codes and ignores unknown codes, prose, and items paths', () => {
+  for (const code of MISSING_FIELD_ALLOWLIST) {
+    const label = mapMissingFieldCode(code);
+    assert.ok(typeof label === 'string' && label.length > 0, `expected Vietnamese label for ${code}`);
+  }
+
+  assert.equal(mapMissingFieldCode('artifact.registrationDeadline'), 'Hạn đăng ký');
+  assert.equal(mapMissingFieldCode('unknownField'), null);
+  assert.equal(mapMissingFieldCode('items[0].speaker'), null);
+  assert.equal(mapMissingFieldCode('items[clientItemId=s1].startTime'), null);
+  assert.equal(mapMissingFieldCode('Tên diễn giả chính chưa được nêu'), null);
+  assert.equal(mapMissingFieldCode(''), null);
+
+  assert.deepEqual(
+    formatAllowlistedMissingFields([
+      'startDate',
+      'endDate',
+      'registrationDeadline',
+      'startDate',
+      'unknownCode',
+      'items[0].speaker',
+      'Thiếu tên diễn giả',
+      'maxAttendees',
+    ]),
+    ['Thời gian bắt đầu', 'Thời gian kết thúc', 'Hạn đăng ký', 'Số người tham gia tối đa']
+  );
+});
+
+test('dedupeSuggestions deduplicates across parts case/whitespace-insensitively and drops technical strings', () => {
+  const result = dedupeSuggestions([
+    ['  Bổ sung tên diễn giả chính  ', 'Thêm link đăng ký sớm'],
+    ['bổ sung   tên diễn giả chính', 'Chuẩn bị tài liệu Figma mẫu', 'items[0].speaker', ''],
+  ]);
+
+  assert.deepEqual(result, [
+    'Bổ sung tên diễn giả chính',
+    'Thêm link đăng ký sớm',
+    'Chuẩn bị tài liệu Figma mẫu',
+  ]);
+});
+
+test('clock-to-timestamp anchoring resolves grounded times, null startTime, and date re-anchoring for unedited AI items', () => {
+  // Anchoring HH:MM onto a Vietnam date
+  assert.equal(anchorClockToVnIso('2027-01-16T08:00', '09:30'), '2027-01-16T02:30:00.000Z');
+  assert.equal(anchorClockToVnIso('2027-01-16', '08:00'), '2027-01-16T01:00:00.000Z');
+  assert.equal(anchorClockToVnIso('', '08:00'), null);
+  assert.equal(anchorClockToVnIso('2027-01-16', '25:99'), null);
+
+  // Grounded startTime/endTime win when present
+  const grounded = resolveScheduleItemTimes(
+    {
+      startClock: '08:00',
+      endClock: '09:00',
+      startTime: '2027-01-16T08:00:00+07:00',
+      endTime: '2027-01-16T09:00:00+07:00',
+    },
+    '2027-01-20T08:00'
+  );
+  assert.equal(grounded.startTime, '2027-01-16T08:00:00+07:00');
+  assert.equal(grounded.endTime, '2027-01-16T09:00:00+07:00');
+  assert.equal(grounded.anchored, true);
+  assert.equal(formatScheduleClockRange(grounded), '08:00–09:00');
+
+  // Null startTime/endTime with no anchor date stays unanchored with clocks intact
+  const unanchored = resolveScheduleItemTimes(
+    { startClock: '08:00', endClock: '09:30', startTime: null, endTime: null },
+    ''
+  );
+  assert.equal(unanchored.startTime, null);
+  assert.equal(unanchored.endTime, null);
+  assert.equal(unanchored.startClock, '08:00');
+  assert.equal(unanchored.endClock, '09:30');
+  assert.equal(unanchored.anchored, false);
+
+  // Null startTime/endTime with anchor date builds VN timestamps
+  const anchored = resolveScheduleItemTimes(
+    { startClock: '08:00', endClock: '09:30', startTime: null, endTime: null },
+    '2027-01-16T08:00'
+  );
+  assert.equal(anchored.startTime, '2027-01-16T01:00:00.000Z');
+  assert.equal(anchored.endTime, '2027-01-16T02:30:00.000Z');
+  assert.equal(anchored.anchored, true);
+
+  // Re-anchoring on startDate change updates unedited AI items, preserves user-edited and manual items
+  const initialSchedules = [
+    {
+      id: 'ai-1',
+      fromAi: true,
+      userEdited: false,
+      title: 'Check-in',
+      startClock: '08:00',
+      endClock: '08:30',
+      startTime: null,
+      endTime: null,
+    },
+    {
+      id: 'ai-edited',
+      fromAi: true,
+      userEdited: true,
+      title: 'Phiên đã sửa',
+      startClock: '09:00',
+      endClock: '10:00',
+      startTime: '2027-01-16T02:00:00.000Z',
+      endTime: '2027-01-16T03:00:00.000Z',
+    },
+    {
+      id: 'manual-1',
+      title: 'Mục thủ công',
+      startTime: '11:00',
+      endTime: '12:00',
+    },
+  ];
+
+  const afterDatePick = reanchorAiScheduleItems(initialSchedules, '2027-01-23T08:00');
+  assert.equal(afterDatePick[0].startTime, '2027-01-23T01:00:00.000Z');
+  assert.equal(afterDatePick[0].endTime, '2027-01-23T01:30:00.000Z');
+  assert.equal(afterDatePick[1].startTime, '2027-01-16T02:00:00.000Z');
+  assert.equal(afterDatePick[2].startTime, '11:00');
+
+  // Clearing startDate un-anchors unedited AI items back to null while keeping clocks
+  const afterDateClear = reanchorAiScheduleItems(afterDatePick, '');
+  assert.equal(afterDateClear[0].startTime, null);
+  assert.equal(afterDateClear[0].endTime, null);
+  assert.equal(afterDateClear[0].startClock, '08:00');
+  assert.equal(afterDateClear[0].endClock, '08:30');
+  assert.equal(afterDateClear[1].startTime, '2027-01-16T02:00:00.000Z');
+});
+
+test('EVENT_DRAFT registrationDeadline and event-detail SCHEDULE clock anchoring work end-to-end', () => {
+  // 1. EVENT_DRAFT with grounded dates + valid registrationDeadline <= startDate
+  const handoff = buildAiHandoffDraft({
+    baseForm: {},
+    brief: 'Workshop Figma cho 60 sinh viên sáng thứ Bảy 16/01/2027 từ 8:00 đến 12:00',
+    generationsByType: {
+      EVENT_DRAFT: {
+        id: 'g-draft-1',
+        type: 'EVENT_DRAFT',
+        status: 'SUCCEEDED',
+        artifact: {
+          title: 'Workshop UI/UX với Figma',
+          description: 'Thực hành thiết kế giao diện',
+          category: 'TECH',
+          venue: 'Hội trường B',
+          address: '268 Lý Thường Kiệt, Quận 10',
+          city: 'TP.HCM',
+          startDate: '2027-01-16T08:00:00+07:00',
+          endDate: '2027-01-16T12:00:00+07:00',
+          registrationDeadline: '2027-01-15T23:59:00+07:00',
+        },
+        missingFields: [],
+        suggestions: ['Bổ sung tên 2 diễn giả'],
+        assumptions: [],
+        warnings: [],
+      },
+      SCHEDULE: {
+        id: 'g-sch-1',
+        type: 'SCHEDULE',
+        status: 'SUCCEEDED',
+        artifact: {
+          items: [
+            {
+              clientItemId: 's1',
+              title: 'Đón khách',
+              startClock: '08:00',
+              endClock: '08:30',
+              startTime: null,
+              endTime: null,
+            },
+            {
+              clientItemId: 's2',
+              title: 'Thực hành Figma',
+              startClock: '08:30',
+              endClock: '12:00',
+              startTime: null,
+              endTime: null,
+            },
+          ],
+        },
+        missingFields: [],
+        suggestions: ['Bổ sung tên 2 diễn giả'],
+        assumptions: [],
+        warnings: [],
+      },
+    },
+  });
+
+  assert.equal(handoff.form.startDate, '2027-01-16T08:00');
+  assert.equal(handoff.form.endDate, '2027-01-16T12:00');
+  assert.equal(handoff.form.registrationDeadline, '2027-01-15T23:59');
+  assert.equal(handoff.form.maxAttendees, '60');
+  assert.ok(handoff.aiPrefilledFields.includes('startDate'));
+  assert.ok(handoff.aiPrefilledFields.includes('endDate'));
+  assert.ok(handoff.aiPrefilledFields.includes('registrationDeadline'));
+  assert.equal(handoff.schedules.length, 2);
+  assert.equal(handoff.schedules[0].startTime, '2027-01-16T01:00:00.000Z');
+  assert.equal(handoff.schedules[1].endTime, '2027-01-16T05:00:00.000Z');
+  assert.deepEqual(detectFieldsNeedingInput(handoff.form), []);
+
+  // 2. Event-detail CopilotPanel SCHEDULE with null startTime anchors onto event's own startDate
+  const eventDetailForm = {
+    title: 'Workshop Figma',
+    startDate: '2027-01-16T08:00',
+    endDate: '2027-01-16T12:00',
+  };
+  const schedulePreview = buildCopilotPreview(
+    {
+      id: 'g-detail-sch',
+      type: 'SCHEDULE',
+      status: 'SUCCEEDED',
+      artifact: {
+        items: [
+          {
+            clientItemId: 'ok-clock',
+            title: 'Khai mạc',
+            startClock: '08:00',
+            endClock: '09:00',
+            startTime: null,
+            endTime: null,
+          },
+          {
+            clientItemId: 'outside-window',
+            title: 'Phiên quá giờ',
+            startClock: '13:00',
+            endClock: '14:00',
+            startTime: null,
+            endTime: null,
+          },
+        ],
+      },
+      missingFields: [],
+      suggestions: ['Thêm người điều phối'],
+      assumptions: [],
+      warnings: [],
+    },
+    { form: eventDetailForm }
+  );
+
+  assert.equal(schedulePreview.items[0].valid, true);
+  assert.equal(schedulePreview.items[0].item.startTime, '2027-01-16T01:00:00.000Z');
+  assert.equal(schedulePreview.items[1].valid, false);
+  assert.equal(schedulePreview.items[1].invalidReason, 'OUTSIDE_EVENT_WINDOW');
+  assert.deepEqual(schedulePreview.suggestions, ['Thêm người điều phối']);
+
+  const applied = applyCopilotPreview({
+    preview: schedulePreview,
+    currentState: { form: eventDetailForm, schedules: [] },
+  });
+  assert.equal(applied.schedules.length, 1);
+  assert.equal(applied.schedules[0].startTime, '2027-01-16T01:00:00.000Z');
+  assert.equal(applied.schedules[0].endTime, '2027-01-16T02:00:00.000Z');
+});
+
+test('eventFormat preview, apply, mergeWave1Form, and buildAiHandoffDraft handle OFFLINE, ONLINE, and null', () => {
+  // ONLINE
+  const onlineGen = {
+    id: 'g-online',
+    type: 'EVENT_DRAFT',
+    status: 'SUCCEEDED',
+    artifact: {
+      title: 'Webinar AI 2027',
+      description: 'Hội thảo trực tuyến',
+      category: 'TECH',
+      eventFormat: 'ONLINE',
+      venue: null,
+      address: null,
+      city: null,
+      startDate: '2027-02-10T19:00:00+07:00',
+      endDate: '2027-02-10T21:00:00+07:00',
+    },
+    missingFields: ['maxAttendees'],
+    assumptions: [],
+    suggestions: [],
+    warnings: [],
+  };
+  const onlinePreview = buildCopilotPreview(onlineGen, { form: {} });
+  const onlineFormatField = onlinePreview.fields.find((f) => f.key === 'eventFormat');
+  assert.ok(onlineFormatField);
+  assert.equal(onlineFormatField.label, 'Hình thức tổ chức');
+  assert.equal(onlineFormatField.displayValue, 'Trực tuyến');
+  assert.equal(onlineFormatField.valid, true);
+
+  const onlineMerged = mergeWave1Form({}, onlineGen);
+  assert.equal(onlineMerged.eventFormat, 'ONLINE');
+
+  const onlineHandoff = buildAiHandoffDraft({
+    baseForm: {},
+    brief: 'Webinar AI cho 100 người',
+    generationsByType: { EVENT_DRAFT: onlineGen },
+  });
+  assert.equal(onlineHandoff.form.eventFormat, 'ONLINE');
+  assert.ok(onlineHandoff.aiPrefilledFields.includes('eventFormat'));
+  // ONLINE does not ask for venue/address/city
+  assert.deepEqual(detectFieldsNeedingInput(onlineHandoff.form), []);
+
+  // OFFLINE
+  const offlineGen = {
+    ...onlineGen,
+    id: 'g-offline',
+    artifact: {
+      ...onlineGen.artifact,
+      eventFormat: 'OFFLINE',
+      venue: 'Hội trường A',
+      address: '123 Lê Lợi',
+      city: 'TP.HCM',
+    },
+  };
+  const offlinePreview = buildCopilotPreview(offlineGen, { form: {} });
+  assert.equal(
+    offlinePreview.fields.find((f) => f.key === 'eventFormat').displayValue,
+    'Trực tiếp'
+  );
+  const offlineHandoff = buildAiHandoffDraft({
+    baseForm: {},
+    brief: 'Hội thảo cho 50 người',
+    generationsByType: { EVENT_DRAFT: offlineGen },
+  });
+  assert.equal(offlineHandoff.form.eventFormat, 'OFFLINE');
+  assert.ok(offlineHandoff.aiPrefilledFields.includes('eventFormat'));
+
+  // null -> omitted from preview, keeps default OFFLINE, not marked as AI-prefilled
+  const nullFormatGen = {
+    ...onlineGen,
+    id: 'g-null-fmt',
+    artifact: {
+      ...onlineGen.artifact,
+      eventFormat: null,
+    },
+    missingFields: ['eventFormat'],
+  };
+  const nullPreview = buildCopilotPreview(nullFormatGen, { form: {} });
+  assert.equal(nullPreview.fields.some((f) => f.key === 'eventFormat'), false);
+
+  const nullHandoff = buildAiHandoffDraft({
+    baseForm: {},
+    brief: 'Sự kiện cho 50 người',
+    generationsByType: { EVENT_DRAFT: nullFormatGen },
+  });
+  assert.equal(nullHandoff.form.eventFormat, 'OFFLINE');
+  assert.equal(nullHandoff.aiPrefilledFields.includes('eventFormat'), false);
+});
+
+test('dedupeAssumptions deduplicates across parts and buildAiHandoffDraft carries deduped assumptions', () => {
+  assert.deepEqual(
+    dedupeAssumptions([
+      ['  Giả định khung giờ buổi sáng 08:00–12:00  ', 'Giả định không thu phí tham dự'],
+      ['giả định   khung giờ buổi sáng 08:00–12:00', 'Giả định ngôn ngữ trình bày là tiếng Việt'],
+    ]),
+    [
+      'Giả định khung giờ buổi sáng 08:00–12:00',
+      'Giả định không thu phí tham dự',
+      'Giả định ngôn ngữ trình bày là tiếng Việt',
+    ]
+  );
+
+  // filterVagueTime drops vague-time assumptions when requested
+  assert.deepEqual(
+    dedupeAssumptions(
+      [['Sự kiện diễn ra sáng thứ Bảy', 'Giả định không thu phí tham dự']],
+      { filterVagueTime: true }
+    ),
+    ['Giả định không thu phí tham dự']
+  );
+
+  const handoff = buildAiHandoffDraft({
+    baseForm: {},
+    brief: 'Workshop Figma cho 60 sinh viên',
+    generationsByType: {
+      EVENT_DRAFT: {
+        id: 'g-d',
+        type: 'EVENT_DRAFT',
+        status: 'SUCCEEDED',
+        artifact: { title: 'Workshop Figma', description: 'Mô tả' },
+        assumptions: ['Giả định khung giờ buổi sáng 08:00–12:00', 'Giả định miễn phí vé'],
+        missingFields: [],
+        warnings: [],
+      },
+      SCHEDULE: {
+        id: 'g-s',
+        type: 'SCHEDULE',
+        status: 'SUCCEEDED',
+        artifact: {
+          items: [
+            {
+              clientItemId: 's1',
+              title: 'Khai mạc',
+              startClock: '08:00',
+              endClock: '09:00',
+              startTime: null,
+              endTime: null,
+            },
+          ],
+        },
+        assumptions: ['  giả định khung giờ buổi sáng 08:00–12:00 ', 'Giả định có 15 phút giải lao'],
+        missingFields: [],
+        warnings: [],
+      },
+    },
+  });
+
+  assert.deepEqual(handoff.assumptions, [
+    'Giả định khung giờ buổi sáng 08:00–12:00',
+    'Giả định miễn phí vé',
+    'Giả định có 15 phút giải lao',
+  ]);
+});
+
+test('buildAiQuotaStatus shows used and remaining, blocks when short, and falls back without quota', () => {
+  const quota = { resetAt: '2026-12-02T17:00:00Z',
+    text: { used: 2, limit: 30, remaining: 28 }, banner: { used: 1, limit: 5, remaining: 4 } };
+  const both = buildAiQuotaStatus(countAiCreateUses(['EVENT_DRAFT', 'SCHEDULE', 'BANNER']), quota);
+  assert.equal(both.label,
+    'Lần này dùng 2 lượt văn bản và 1 lượt banner · hôm nay còn 28/30 lượt văn bản và 4/5 lượt banner');
+  assert.equal(both.blocked, false);
+  assert.equal(both.reason, '');
+
+  const textOnly = buildAiQuotaStatus(countAiCreateUses(['EVENT_DRAFT']), quota);
+  assert.equal(textOnly.label, 'Lần này dùng 1 lượt văn bản · hôm nay còn 28/30 lượt văn bản');
+
+  const none = buildAiQuotaStatus(countAiCreateUses([]), quota);
+  assert.equal(none.label, 'Chưa chọn phần nào · hôm nay còn 28/30 lượt văn bản và 4/5 lượt banner');
+
+  const noBanner = { ...quota, banner: { used: 5, limit: 5, remaining: 0 } };
+  const exhausted = buildAiQuotaStatus(countAiCreateUses(['EVENT_DRAFT', 'BANNER']), noBanner);
+  assert.equal(exhausted.blocked, true);
+  assert.equal(exhausted.reason,
+    'Hôm nay đã hết lượt banner — bỏ chọn Banner hoặc thử lại sau 00:00 ngày 03/12/2026');
+
+  const lowText = { ...quota, text: { used: 29, limit: 30, remaining: 1 } };
+  const short = buildAiQuotaStatus(countAiCreateUses(['EVENT_DRAFT', 'SCHEDULE']), lowText);
+  assert.equal(short.blocked, true);
+  assert.equal(short.reason,
+    'Hôm nay chỉ còn 1 lượt văn bản (cần 2) — bỏ bớt phần hoặc thử lại sau 00:00 ngày 03/12/2026');
+
+  const fallback = buildAiQuotaStatus(countAiCreateUses(['EVENT_DRAFT', 'BANNER']), null);
+  assert.equal(fallback.label,
+    'Lần này dùng 1 lượt văn bản và 1 lượt banner — giới hạn 30 lượt văn bản và 5 lượt banner/ngày');
+  assert.equal(fallback.blocked, false);
+});
+
+test('multi-day SCHEDULE items anchor on start day + dayOffset everywhere', () => {
+  assert.equal(anchorClockToVnIso('2027-01-16', '09:00', 1), '2027-01-17T02:00:00.000Z');
+  assert.equal(anchorClockToVnIso('2027-01-31T08:00', '09:00', 1), '2027-02-01T02:00:00.000Z');
+  assert.equal(anchorClockToVnIso('2027-01-16', '09:00', -1), '2027-01-16T02:00:00.000Z');
+
+  const day2 = { clientItemId: 'd2', title: 'Ngày 2', startClock: '09:00', endClock: '10:00',
+    startTime: null, endTime: null, dayOffset: 1 };
+  const resolved = resolveScheduleItemTimes(day2, '2027-01-16T08:00');
+  assert.equal(resolved.startTime, '2027-01-17T02:00:00.000Z');
+  assert.equal(resolved.dayOffset, 1);
+
+  const moved = reanchorAiScheduleItems([{ ...day2, fromAi: true, userEdited: false }], '2027-01-23T08:00');
+  assert.equal(moved[0].startTime, '2027-01-24T02:00:00.000Z');
+  assert.equal(moved[0].endTime, '2027-01-24T03:00:00.000Z');
+
+  assert.equal(formatScheduleClockRange(day2), 'Ngày 2 · 09:00–10:00');
+  assert.equal(formatScheduleClockRange({ ...day2, dayOffset: 0 }), '09:00–10:00');
+  assert.equal(formatScheduleClockRange({ ...day2, dayOffset: 0 }, { multiDay: true }), 'Ngày 1 · 09:00–10:00');
+
+  const items = [
+    { startTime: '2027-01-16T02:00:00.000Z' },
+    { startTime: '2027-01-17T02:00:00.000Z' },
+  ];
+  assert.equal(formatScheduleDayLabel(items[1], items), '17/01');
+  assert.equal(formatScheduleDayLabel(items[0], [items[0]]), '');
+  assert.equal(formatScheduleDayLabel({ startClock: '09:00', dayOffset: 2 }, []), 'Ngày 3');
+});
+
+test('applying a multi-day SCHEDULE preview keeps dayOffset on each form item', () => {
+  const generation = {
+    id: 'gen-md', type: 'SCHEDULE', status: 'SUCCEEDED', version: 3,
+    artifact: { items: [
+      { clientItemId: 'a', title: 'Ngày 1', startClock: '09:00', endClock: '10:00', sortOrder: 0 },
+      { clientItemId: 'b', title: 'Ngày 2', startClock: '09:00', endClock: '10:00', sortOrder: 1, dayOffset: 1 },
+    ] },
+    missingFields: [], assumptions: [], warnings: [],
+  };
+  const form = { startDate: '2027-01-16T08:00', endDate: '2027-01-17T17:00' };
+  const preview = buildCopilotPreview(generation, { form });
+  assert.ok(preview.items.every((entry) => entry.valid));
+  const applied = applyCopilotPreview({
+    preview,
+    selectedItemIds: ['a', 'b'],
+    currentState: { form, schedules: [] },
+  });
+  const byId = Object.fromEntries(applied.schedules.map((it) => [it.clientItemId, it]));
+  assert.equal(byId.b.dayOffset, 1);
+  assert.equal(byId.b.startTime, '2027-01-17T02:00:00.000Z');
+  assert.equal(byId.a.dayOffset, 0);
+});
+
+test('extractHeadcountFromBrief reads every common people noun and capacity wording', () => {
+  assert.equal(extractHeadcountFromBrief('Hội thảo cho khoảng 300 giáo viên và quản lý trường học.'), 300);
+  assert.equal(extractHeadcountFromBrief('Lớp học cho 45 học sinh lớp 12'), 45);
+  assert.equal(extractHeadcountFromBrief('Buổi gặp mặt 120 phụ huynh'), 120);
+  assert.equal(extractHeadcountFromBrief('Gala tối đa 1.000 khách mời'), 1000);
+  assert.equal(extractHeadcountFromBrief('Hội nghị quy mô 250 đại biểu. Hai diễn giả khách mời.'), 250);
+  assert.equal(extractHeadcountFromBrief('Sức chứa 500'), 500);
+  assert.equal(extractHeadcountFromBrief('Conference for about 120 people'), 120);
+  assert.equal(extractHeadcountFromBrief('Workshop cho sinh viên năm 3-4 ngành CNTT'), null);
+  assert.equal(extractHeadcountFromBrief('Kéo dài 2 ngày, có 3 phiên và 2 diễn giả'), null);
+  assert.equal(extractHeadcountFromBrief('Quận 1, TP.HCM, 268 Lý Thường Kiệt'), null);
 });

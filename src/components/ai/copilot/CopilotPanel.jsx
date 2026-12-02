@@ -29,10 +29,13 @@ import {
   buildCopilotPreview,
   computeFormRevision,
   dedupeDisplayMessages,
+  dedupeSuggestions,
   detectFormDiff,
+  formatAllowlistedMissingFields,
   formatAssumption,
   formatCopilotWarning,
   formatMissingField,
+  formatScheduleClockRange,
   rebaseBaselineAfterApply,
 } from './copilotPreview.js';
 import {
@@ -530,10 +533,10 @@ const CopilotPanel = ({
   });
 
   const formattedMissingFields = preview
-    ? dedupeDisplayMessages(
-        preview.missingFields.map((f) => formatMissingField(f, preview.items)),
-        { mergeQualifiedPrefix: true }
-      )
+    ? formatAllowlistedMissingFields(preview.missingFields)
+    : [];
+  const formattedSuggestions = preview
+    ? dedupeSuggestions(preview.suggestions)
     : [];
   const formattedAssumptions = preview
     ? dedupeDisplayMessages(preview.assumptions.map((a) => formatAssumption(a)))
@@ -839,11 +842,15 @@ const CopilotPanel = ({
                         </div>
 
                         <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600">
-                          {item.startTime && (
+                          {item.startTime ? (
                             <span>
                               Thời gian: {formatIsoPreview(item.startTime)}
                               {item.endTime ? ` - ${formatIsoPreview(item.endTime)}` : ''}
                             </span>
+                          ) : (
+                            formatScheduleClockRange(item) && (
+                              <span>Thời gian: {formatScheduleClockRange(item)}</span>
+                            )
                           )}
                           {item.dueAt && <span>Hạn: {formatIsoPreview(item.dueAt)}</span>}
                           {item.category && <span>Nhóm: {item.category}</span>}
@@ -888,7 +895,7 @@ const CopilotPanel = ({
 
               {formattedAssumptions.length > 0 && (
                 <div className="space-y-1">
-                  <p className="font-bold text-amber-900">Giả định của AI (chưa xác minh):</p>
+                  <p className="font-bold text-amber-900">AI đã tự giả định — kiểm tra lại:</p>
                   <ul className="list-disc list-inside text-amber-800 space-y-0.5">
                     {formattedAssumptions.map((text, idx) => (
                       <li key={idx}>{text}</li>
@@ -907,6 +914,17 @@ const CopilotPanel = ({
                   </ul>
                 </div>
               )}
+            </div>
+          )}
+
+          {formattedSuggestions.length > 0 && (
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
+              <p className="font-bold text-slate-700">Gợi ý bổ sung:</p>
+              <ul className="list-disc list-inside text-slate-600 space-y-0.5">
+                {formattedSuggestions.map((text, idx) => (
+                  <li key={idx}>{text}</li>
+                ))}
+              </ul>
             </div>
           )}
 

@@ -415,3 +415,17 @@ test('fetchGenerationImage accepts image meta url (1 arg) and rejects raw genera
   assert.equal(fakeClient.calls.length, 1);
   assert.equal(fakeClient.calls[0].url, '/ai/organizer/generations/gen-banner-1/images/img-1');
 });
+
+test('getCopilotQuota calls GET /ai/organizer/generations/quota and maps errors', async () => {
+  const quota = { day: '2026-12-02', resetAt: '2026-12-02T17:00:00Z',
+    text: { used: 2, limit: 30, remaining: 28 }, banner: { used: 1, limit: 5, remaining: 4 } };
+  const http = createFakeHttpClient({ getHandler: () => ({ status: 200, data: quota }) });
+  const api = createAiCopilotApi(http);
+  assert.deepEqual(await api.getCopilotQuota(), quota);
+  assert.equal(http.calls[0].url, '/ai/organizer/generations/quota');
+
+  const failing = createFakeHttpClient({
+    getHandler: () => { throw { response: { status: 503, data: { code: 'AI_DISABLED' } } }; },
+  });
+  await assert.rejects(createAiCopilotApi(failing).getCopilotQuota(), (err) => err.code === 'AI_DISABLED');
+});

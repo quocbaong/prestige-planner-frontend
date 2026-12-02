@@ -62,6 +62,9 @@ const OrganizerHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
     if (path === '/organizer/reports') return { main: "Báo cáo & Phân tích" };
     if (path === '/organizer/reports/analytics') return { parent: "Báo cáo thống kê", parentPath: "/organizer/reports", child: "Phân tích Chuyên sâu" };
     if (path === '/organizer/reports/templates') return { parent: "Báo cáo thống kê", parentPath: "/organizer/reports", child: "Thư viện Mẫu Báo cáo" };
+    if (path === '/organizer/events/create/ai') {
+      return { parent: "Quản lý Sự kiện", parentPath: "/organizer/events", child: "Tạo bằng AI" };
+    }
 
     // Check for dynamic path /organizer/events/:id/attendees
     if (path.startsWith('/organizer/events/') && path.endsWith('/attendees')) {

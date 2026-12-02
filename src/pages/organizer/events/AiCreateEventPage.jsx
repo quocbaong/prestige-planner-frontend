@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Building2,
   Check,
   CheckCircle2,
   Clock,
@@ -16,7 +15,6 @@ import {
   Loader2,
   RotateCcw,
   Sparkles,
-  Video,
 } from 'lucide-react';
 import api from '@/lib/axios';
 import { useAuth } from '@/stores/useAuth';
@@ -37,13 +35,17 @@ import {
   buildConstraintsForType,
   fillHeadcountFromBrief,
   buildCopilotPreview,
+  buildAiQuotaStatus,
   countAiCreateUses,
   decodeGenerationIdsParam,
+  dedupeAssumptions,
   dedupeDisplayMessages,
+  dedupeSuggestions,
   encodeGenerationIdsParam,
-  formatAssumption,
+  formatAllowlistedMissingFields,
   formatCopilotWarning,
-  formatMissingField,
+  formatScheduleClockRange,
+  scheduleSpansDays,
   hydrateGenerationsFromIds,
   isVagueTimeAssumption,
   mergeWave1Form,
@@ -54,6 +56,7 @@ import {
 import { isTerminalPollError } from '@/components/ai/copilot/copilotRequestState.js';
 import {
   BANNER_IMAGE_PROMPT_MAX_CHARS,
+  bannerFormFromBrief,
   buildBannerBrief,
   buildBannerConstraints,
 } from '@/components/ai/copilot/banner/bannerBrief.js';
@@ -123,19 +126,8 @@ export default function AiCreateEventPage() {
   }
   const initialSnapshot = initialSnapshotRef.current;
 
-  // Brief + optional structured inputs (3a)
+  // Brief + optional banner image prompt (no structured form inputs on this page)
   const [brief, setBrief] = useState(() => initialSnapshot?.brief || '');
-  const [formInputs, setFormInputs] = useState(() => ({
-    eventFormat: 'OFFLINE',
-    onlinePlatform: 'ZOOM',
-    venue: '',
-    address: '',
-    city: '',
-    startDate: '',
-    endDate: '',
-    maxAttendees: '',
-    ...(initialSnapshot?.formInputs || {}),
-  }));
   const [bannerImagePrompt, setBannerImagePrompt] = useState(
     () => initialSnapshot?.bannerImagePrompt || ''
   );
@@ -180,6 +172,21 @@ export default function AiCreateEventPage() {
     pollingOptionsRef.current = pollingOptions;
   }, [pollingOptions]);
 
+  // Server-side daily usage; null (not loaded or failed) falls back to the static limits label.
+  const [quota, setQuota] = useState(null);
+  const refreshQuota = useCallback(async () => {
+    try {
+      const next = await copilotApi.getCopilotQuota();
+      if (mountedRef.current) setQuota(next || null);
+    } catch {
+      if (mountedRef.current) setQuota(null);
+    }
+  }, [copilotApi]);
+
+  useEffect(() => {
+    if (copilotEnabled) refreshQuota();
+  }, [copilotEnabled, refreshQuota]);
+
   const urlG = searchParams.get('g') || '';
   const urlB = searchParams.get('b') || '';
   useEffect(() => {
@@ -191,7 +198,7 @@ export default function AiCreateEventPage() {
     if (!urlG) return;
     writeAiCreateSnapshot(urlG, {
       brief,
-      formInputs,
+      formInputs: {},
       bannerImagePrompt,
       deselectedFieldKeys,
       deselectedItemsByType,
@@ -200,7 +207,6 @@ export default function AiCreateEventPage() {
   }, [
     urlG,
     brief,
-    formInputs,
     bannerImagePrompt,
     deselectedFieldKeys,
     deselectedItemsByType,
@@ -424,9 +430,7 @@ export default function AiCreateEventPage() {
       try {
         let body;
         if (type === 'BANNER') {
-          const bannerForm = effectiveForm?.title?.trim()
-            ? effectiveForm
-            : { ...effectiveForm, title: brief.trim().slice(0, 100) || 'Sự kiện' };
+          const bannerForm = bannerFormFromBrief(effectiveForm, brief);
           const bannerBriefText = buildBannerBrief(bannerForm, bannerImagePrompt);
           const bannerConstraints = buildBannerConstraints(bannerForm);
           body = buildCreateGenerationBody({
@@ -518,6 +522,10 @@ export default function AiCreateEventPage() {
       setValidationError('Vui lòng chọn ít nhất một loại nội dung muốn tạo.');
       return;
     }
+    if (quotaStatus.blocked) {
+      setValidationError(quotaStatus.reason);
+      return;
+    }
 
     setValidationError('');
     setRunningAll(true);
@@ -527,10 +535,25 @@ export default function AiCreateEventPage() {
       TIMELINE: new Set(),
       CHECKLIST: new Set(),
     });
+    if (selectedTypes.has('BANNER')) {
+      revokeBannerUrls();
+      setBannerImages([]);
+      setBannerImagesError('');
+      setSelectedBannerImageId('');
+    }
+    setByType(() => {
+      const initial = {};
+      for (const type of MANUAL_AI_TYPES) {
+        if (selectedTypes.has(type)) {
+          initial[type] = { generation: null, status: 'SUBMITTING', errorInfo: null };
+        }
+      }
+      return initial;
+    });
 
     try {
       const waves = planAiCreateWaves(Array.from(selectedTypes));
-      let mergedForm = { ...formInputs };
+      let mergedForm = {};
 
       for (const waveObj of waves) {
         if (!mountedRef.current) break;
@@ -546,12 +569,17 @@ export default function AiCreateEventPage() {
       }
     } finally {
       if (mountedRef.current) setRunningAll(false);
+      refreshQuota();
     }
   };
 
   const handleRetryType = async (type) => {
-    const mergedForm = mergeWave1Form(formInputs, byType.EVENT_DRAFT?.generation);
-    await runSingleType(type, mergedForm);
+    const mergedForm = mergeWave1Form({}, byType.EVENT_DRAFT?.generation);
+    try {
+      await runSingleType(type, mergedForm);
+    } finally {
+      refreshQuota();
+    }
   };
 
   const toggleTypeCheckbox = (type) => {
@@ -582,8 +610,8 @@ export default function AiCreateEventPage() {
   };
 
   const mergedFormForPreview = useMemo(
-    () => mergeWave1Form(formInputs, byType.EVENT_DRAFT?.generation),
-    [formInputs, byType.EVENT_DRAFT?.generation]
+    () => mergeWave1Form({}, byType.EVENT_DRAFT?.generation),
+    [byType.EVENT_DRAFT?.generation]
   );
 
   const previews = useMemo(() => {
@@ -597,10 +625,29 @@ export default function AiCreateEventPage() {
     return out;
   }, [byType, mergedFormForPreview]);
 
+  const allAssumptions = useMemo(
+    () =>
+      dedupeAssumptions(
+        MANUAL_AI_TYPES.map((type) => previews[type]?.assumptions || []),
+        { filterVagueTime: !mergedFormForPreview.startDate }
+      ),
+    [previews, mergedFormForPreview.startDate]
+  );
+
+  const allSuggestions = useMemo(
+    () =>
+      dedupeSuggestions(
+        MANUAL_AI_TYPES.map((type) => previews[type]?.suggestions || [])
+      ),
+    [previews]
+  );
+
   const usesCount = useMemo(
     () => countAiCreateUses(Array.from(selectedTypes)),
     [selectedTypes]
   );
+
+  const quotaStatus = useMemo(() => buildAiQuotaStatus(usesCount, quota), [usesCount, quota]);
 
   const hasAnySucceeded = useMemo(
     () =>
@@ -609,7 +656,7 @@ export default function AiCreateEventPage() {
     [byType, bannerImages]
   );
 
-  const buildDraftPayload = (overrideInputs = formInputs) => {
+  const buildDraftPayload = (overrideInputs = {}) => {
     const generationsByType = {};
     for (const type of MANUAL_AI_TYPES) {
       if (byType[type]?.generation) {
@@ -657,7 +704,7 @@ export default function AiCreateEventPage() {
       params.set('g', encoded);
       writeAiCreateSnapshot(encoded, {
         brief,
-        formInputs,
+        formInputs: {},
         bannerImagePrompt,
         deselectedFieldKeys,
         deselectedItemsByType,
@@ -673,7 +720,7 @@ export default function AiCreateEventPage() {
   };
 
   const handleUseDraft = () => {
-    const aiDraft = buildDraftPayload(formInputs);
+    const aiDraft = buildDraftPayload({});
     navigateWithDraft(aiDraft);
   };
 
@@ -784,14 +831,20 @@ export default function AiCreateEventPage() {
                   </p>
                 </div>
               </div>
-              <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-full border border-indigo-200/70">
-                Sẽ dùng: {usesCount.textUses}/{usesCount.textDailyLimit} lượt văn bản/ngày ·{' '}
-                {usesCount.bannerUses}/{usesCount.bannerDailyLimit} lượt banner/ngày
+              <span
+                className={`text-[11px] font-bold px-3 py-1.5 rounded-full border ${
+                  quotaStatus.blocked
+                    ? 'text-amber-800 bg-amber-50 border-amber-300'
+                    : 'text-indigo-700 bg-indigo-50 border-indigo-200/70'
+                }`}
+              >
+                {quotaStatus.label}
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {TYPE_META.map(({ type, label, desc, icon: TypeIcon }) => {
+              {TYPE_META.map(({ type, label, desc, icon }) => {
+                const TypeIcon = icon;
                 const checked = selectedTypes.has(type);
                 return (
                   <label
@@ -858,12 +911,18 @@ export default function AiCreateEventPage() {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
-              <span className="text-[11px] text-slate-500">
-                Chạy tuần tự từng đợt (tối đa 2 yêu cầu văn bản song song), có thể tải lại trang mà không tốn lượt.
-              </span>
+              {quotaStatus.blocked ? (
+                <span className="text-[11px] font-semibold text-amber-700">{quotaStatus.reason}</span>
+              ) : (
+                <span className="text-[11px] text-slate-500">
+                  AI sẽ tạo lần lượt từng phần; bạn có thể tải lại trang mà không tốn thêm lượt.
+                </span>
+              )}
               <button
                 type="submit"
-                disabled={runningAll || !brief.trim() || selectedTypes.size === 0}
+                disabled={
+                  runningAll || !brief.trim() || selectedTypes.size === 0 || quotaStatus.blocked
+                }
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-indigo-600/20 transition disabled:opacity-50 disabled:pointer-events-none cursor-pointer active:scale-95"
               >
                 {runningAll ? (
@@ -893,19 +952,11 @@ export default function AiCreateEventPage() {
             const preview = previews[type];
 
             const missingList = preview
-              ? dedupeDisplayMessages(
-                  preview.missingFields.map((f) => formatMissingField(f, preview.items)),
-                  { mergeQualifiedPrefix: true }
-                )
+              ? formatAllowlistedMissingFields(preview.missingFields)
               : [];
             const rawAssumptions = preview ? preview.assumptions : [];
             const hasNoDate = !mergedFormForPreview.startDate;
             const hasVagueTime = hasNoDate && rawAssumptions.some((a) => isVagueTimeAssumption(a));
-            const assumptionsList = dedupeDisplayMessages(
-              rawAssumptions
-                .filter((a) => !(hasNoDate && isVagueTimeAssumption(a)))
-                .map((a) => formatAssumption(a))
-            );
             const warningsList = preview
               ? dedupeDisplayMessages(
                   preview.warnings.map((w) => formatCopilotWarning(w, preview.items))
@@ -1019,6 +1070,12 @@ export default function AiCreateEventPage() {
                       const checked = itemEntry.valid && !excluded.has(itemEntry.clientItemId);
                       const hasOverlap = itemEntry.warnings.includes('SCHEDULE_OVERLAP');
                       const it = itemEntry.item;
+                      const scheduleRange =
+                        type === 'SCHEDULE'
+                          ? formatScheduleClockRange(it, {
+                              multiDay: scheduleSpansDays(preview.items.map((entry) => entry.item)),
+                            })
+                          : '';
 
                       return (
                         <label
@@ -1056,11 +1113,15 @@ export default function AiCreateEventPage() {
                               )}
                             </div>
                             <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
-                              {it.startTime && (
-                                <span>
-                                  Thời gian: {formatIsoPreview(it.startTime)}
-                                  {it.endTime ? ` - ${formatIsoPreview(it.endTime)}` : ''}
-                                </span>
+                              {type === 'SCHEDULE' ? (
+                                scheduleRange && <span>Thời gian: {scheduleRange}</span>
+                              ) : (
+                                it.startTime && (
+                                  <span>
+                                    Thời gian: {formatIsoPreview(it.startTime)}
+                                    {it.endTime ? ` - ${formatIsoPreview(it.endTime)}` : ''}
+                                  </span>
+                                )
                               )}
                               {it.dueAt && <span>Hạn: {formatIsoPreview(it.dueAt)}</span>}
                               {it.category && <span>Nhóm: {it.category}</span>}
@@ -1075,10 +1136,9 @@ export default function AiCreateEventPage() {
                   </div>
                 )}
 
-                {/* Auxiliary box for missingFields / assumptions / warnings / vague-time hint */}
+                {/* Auxiliary box for missingFields / warnings / vague-time hint */}
                 {preview &&
                   (missingList.length > 0 ||
-                    assumptionsList.length > 0 ||
                     warningsList.length > 0 ||
                     hasVagueTime) && (
                     <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2 text-xs">
@@ -1094,16 +1154,6 @@ export default function AiCreateEventPage() {
                           <ul className="list-disc list-inside text-amber-800">
                             {missingList.map((m, idx) => (
                               <li key={idx}>{m}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {assumptionsList.length > 0 && (
-                        <div>
-                          <p className="font-bold text-amber-900">Giả định của AI:</p>
-                          <ul className="list-disc list-inside text-amber-800">
-                            {assumptionsList.map((a, idx) => (
-                              <li key={idx}>{a}</li>
                             ))}
                           </ul>
                         </div>
@@ -1151,11 +1201,13 @@ export default function AiCreateEventPage() {
                                   : 'border-slate-200 hover:border-indigo-300'
                               }`}
                             >
-                              <img
-                                src={img.objectUrl}
-                                alt={`Banner phương án ${idx + 1}`}
-                                className="w-full aspect-video object-cover"
-                              />
+                              <div className="aspect-video w-full bg-slate-900 overflow-hidden">
+                                <img
+                                  src={img.objectUrl}
+                                  alt={`Banner phương án ${idx + 1}`}
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
                               <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900/75 text-white">
                                 {AI_GENERATED_LABEL} #{idx + 1}
                               </span>
@@ -1181,6 +1233,36 @@ export default function AiCreateEventPage() {
               </section>
             );
           })}
+
+          {/* Deduped cross-part assumptions in warning style (separate from suggestions) */}
+          {allAssumptions.length > 0 && (
+            <section className="bg-amber-50/80 p-4 sm:p-5 rounded-3xl border border-amber-200 space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-900 font-bold">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>AI đã tự giả định — kiểm tra lại</span>
+              </div>
+              <ul className="list-disc list-inside text-amber-800 space-y-1">
+                {allAssumptions.map((assumption, idx) => (
+                  <li key={idx}>{assumption}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* Deduped cross-part suggestions in a lighter style */}
+          {allSuggestions.length > 0 && (
+            <section className="bg-slate-50/90 p-4 sm:p-5 rounded-3xl border border-slate-200/80 space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-slate-700 font-bold">
+                <Lightbulb className="w-4 h-4 text-indigo-500 shrink-0" />
+                <span>Gợi ý bổ sung</span>
+              </div>
+              <ul className="list-disc list-inside text-slate-600 space-y-1">
+                {allSuggestions.map((suggestion, idx) => (
+                  <li key={idx}>{suggestion}</li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
         {/* Sticky Handoff Bar (3g) */}

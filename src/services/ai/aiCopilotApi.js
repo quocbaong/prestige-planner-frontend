@@ -277,6 +277,16 @@ export function createAiCopilotApi(httpClient, { aiEnabled = true } = {}) {
       }
     },
 
+    /** Today's per-organizer Copilot usage: {day, resetAt, text:{used,limit,remaining}, banner:{…}}. */
+    async getCopilotQuota() {
+      try {
+        const response = await httpClient.get('/ai/organizer/generations/quota');
+        return response?.data;
+      } catch (error) {
+        wrapRequestError(error);
+      }
+    },
+
     async getGeneration(id, config) {
       if (typeof id !== 'string' || !id.trim()) {
         throwInputInvalid('id', 'GENERATION_ID_REQUIRED');
