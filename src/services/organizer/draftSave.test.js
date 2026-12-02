@@ -1015,3 +1015,18 @@ test('applyBannerRetrySuccess does not complete when a child item is still pendi
   assert.equal(noSessionOutcome.isCompleted, false);
   assert.equal(noSessionOutcome.session, null);
 });
+
+test('createSaveSession anchors a clock-only schedule item on start date + dayOffset', () => {
+  const session = createSaveSession({
+    sessionId: 'multiday',
+    eventDateStr: '2027-01-16',
+    schedules: [
+      { clientItemId: 'd1', title: 'Ngày 1', startClock: '09:00', endClock: '10:00' },
+      { clientItemId: 'd2', title: 'Ngày 2', startClock: '09:00', endClock: '10:00', dayOffset: 1 },
+    ],
+  });
+  const byId = Object.fromEntries(session.items.map((it) => [it.clientItemId, it.payload]));
+  assert.equal(byId.d1.startTime, '2027-01-16T02:00:00.000Z');
+  assert.equal(byId.d2.startTime, '2027-01-17T02:00:00.000Z');
+  assert.equal(byId.d2.endTime, '2027-01-17T03:00:00.000Z');
+});

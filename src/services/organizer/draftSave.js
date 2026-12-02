@@ -63,7 +63,15 @@ function toIsoOrUndefined(value) {
 }
 
 function resolveScheduleWindow(item, eventDateStr) {
-  const fallbackDate = eventDateStr || vnToday();
+  // A clock-only AI item belongs to start day + dayOffset (0 = first event day).
+  const offset = Number.isInteger(item?.dayOffset) && item.dayOffset > 0 ? item.dayOffset : 0;
+  const baseDate = eventDateStr || vnToday();
+  const fallbackDate = offset
+    ? (() => {
+        const [y, m, d] = baseDate.slice(0, 10).split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+      })()
+    : baseDate;
 
   const parseEndpoint = (raw, defaultTime) => {
     if (typeof raw === 'string' && raw.includes('T')) {
@@ -74,8 +82,8 @@ function resolveScheduleWindow(item, eventDateStr) {
     return vnWallTimeToIso(`${fallbackDate}T${timePart}`) || vnWallTimeToIso(`${fallbackDate}T${defaultTime}`);
   };
 
-  const startIso = parseEndpoint(item?.startTime, '08:00');
-  let endIso = parseEndpoint(item?.endTime, '09:00');
+  const startIso = parseEndpoint(item?.startTime || item?.startClock, '08:00');
+  let endIso = parseEndpoint(item?.endTime || item?.endClock, '09:00');
   if (new Date(startIso) >= new Date(endIso)) {
     endIso = new Date(new Date(startIso).getTime() + 60 * 60 * 1000).toISOString();
   }

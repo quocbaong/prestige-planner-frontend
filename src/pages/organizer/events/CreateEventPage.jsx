@@ -55,6 +55,8 @@ import {
   detectFieldsNeedingInput,
   hydrateGenerationsFromIds,
   readAiCreateSnapshot,
+  reanchorAiScheduleItems,
+  formatScheduleDayLabel,
   resolveSelectionsFromSnapshot,
 } from '@/components/ai/copilot/copilotPreview.js';
 import {
@@ -83,6 +85,28 @@ const ONLINE_PLATFORMS = [
   { value: 'TEAMS', label: 'Microsoft Teams', icon: Video, color: 'text-indigo-600', bg: 'bg-indigo-50 border-indigo-200' },
 ];
 
+const AI_BADGED_FIELD_KEYS = new Set([
+  'eventFormat',
+  'startDate',
+  'endDate',
+  'registrationDeadline',
+]);
+
+function formatEventStartDisplay(startDate) {
+  if (!startDate) return '';
+  const ms = vnWallTimeToMs(startDate);
+  if (ms === null) return startDate;
+  return new Date(ms).toLocaleString('vi-VN', {
+    timeZone: VN_TIMEZONE,
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 const CreateEventPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -98,6 +122,18 @@ const CreateEventPage = () => {
 
   const [fromAi, setFromAi] = useState(() => Boolean(initialAiDraft || urlGenIds.length > 0));
   const [vagueTimeHint, setVagueTimeHint] = useState(() => initialAiDraft?.vagueTimeHint || '');
+  const [aiPrefilledBadgeFields, setAiPrefilledBadgeFields] = useState(
+    () =>
+      new Set(
+        (Array.isArray(initialAiDraft?.aiPrefilledFields)
+          ? initialAiDraft.aiPrefilledFields
+          : []
+        ).filter((k) => AI_BADGED_FIELD_KEYS.has(k))
+      )
+  );
+  const [aiAssumptions, setAiAssumptions] = useState(() =>
+    Array.isArray(initialAiDraft?.assumptions) ? initialAiDraft.assumptions : []
+  );
   const [rebuildingDraft, setRebuildingDraft] = useState(
     () => !initialAiDraft && urlGenIds.length > 0
   );
@@ -247,6 +283,14 @@ const CreateEventPage = () => {
         });
         setFromAi(true);
         setVagueTimeHint(draft.vagueTimeHint || '');
+        setAiPrefilledBadgeFields(
+          new Set(
+            (Array.isArray(draft.aiPrefilledFields) ? draft.aiPrefilledFields : []).filter((k) =>
+              AI_BADGED_FIELD_KEYS.has(k)
+            )
+          )
+        );
+        setAiAssumptions(Array.isArray(draft.assumptions) ? draft.assumptions : []);
         setForm(draft.form);
         setSchedules(draft.schedules);
         setTimelines(draft.timelines);
@@ -304,6 +348,22 @@ const CreateEventPage = () => {
       </span>
     ) : null;
 
+  const clearAiPrefilledBadge = (fieldKey) => {
+    setAiPrefilledBadgeFields((prev) => {
+      if (!prev.has(fieldKey)) return prev;
+      const next = new Set(prev);
+      next.delete(fieldKey);
+      return next;
+    });
+  };
+
+  const renderAiPrefilledBadge = (fieldKey) =>
+    fromAi && aiPrefilledBadgeFields.has(fieldKey) && form[fieldKey] ? (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+        AI đọc từ mô tả — kiểm tra lại
+      </span>
+    ) : null;
+
   // Idempotent draft save session (kept in state + ref so retries reuse eventId, keys & payload without stale closures)
   const [saveSession, setSaveSession] = useState(null);
   const saveSessionRef = useRef(null);
@@ -341,6 +401,12 @@ const CreateEventPage = () => {
     if (isSaveLocked || loading) return;
     const { name, value } = e.target;
     setForm(prev => ({ ...prev, [name]: value }));
+    if (AI_BADGED_FIELD_KEYS.has(name)) {
+      clearAiPrefilledBadge(name);
+    }
+    if (name === 'startDate') {
+      setSchedules((prev) => reanchorAiScheduleItems(prev, value));
+    }
     resetRekeyableSession();
   };
 
@@ -462,8 +528,8 @@ const CreateEventPage = () => {
 
       if (form.registrationDeadline) {
         const deadline = vnWallTimeToMs(form.registrationDeadline);
-        if (deadline >= start) {
-          return setError('Hạn chót đăng ký phải trước thời gian bắt đầu');
+        if (deadline > start) {
+          return setError('Hạn chót đăng ký phải trước hoặc bằng thời gian bắt đầu');
         }
       }
       setError('');
@@ -1148,8 +1214,9 @@ const CreateEventPage = () => {
                       {/* Event Format Selection (OFFLINE vs ONLINE) */}
                       <div className="space-y-3 pt-4 border-t border-slate-100">
                         <div>
-                          <label className="text-xs font-bold text-slate-700 ml-0.5">
-                            Hình thức tổ chức sự kiện <span className="text-rose-500">*</span>
+                          <label className="text-xs font-bold text-slate-700 ml-0.5 flex flex-wrap items-center gap-2">
+                            <span>Hình thức tổ chức sự kiện <span className="text-rose-500">*</span></span>
+                            {renderAiPrefilledBadge('eventFormat')}
                           </label>
                           <p className="text-xs text-slate-400 font-medium ml-0.5 mt-0.5">
                             Chọn hình thức tổ chức để thiết lập thông tin địa điểm hoặc phòng họp trực tuyến phù hợp.
@@ -1161,6 +1228,9 @@ const CreateEventPage = () => {
                           <div
                             onClick={() => {
                               if (isSaveLocked || loading) return;
+                              if (form.eventFormat !== 'OFFLINE') {
+                                clearAiPrefilledBadge('eventFormat');
+                              }
                               setForm(p => ({ ...p, eventFormat: 'OFFLINE' }));
                               resetRekeyableSession();
                             }}
@@ -1196,6 +1266,9 @@ const CreateEventPage = () => {
                           <div
                             onClick={() => {
                               if (isSaveLocked || loading) return;
+                              if (form.eventFormat !== 'ONLINE') {
+                                clearAiPrefilledBadge('eventFormat');
+                              }
                               setForm(p => ({ ...p, eventFormat: 'ONLINE' }));
                               resetRekeyableSession();
                             }}
@@ -1463,10 +1536,11 @@ const CreateEventPage = () => {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
                         {/* Start Date */}
                         <div className="space-y-1.5">
-                          <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center gap-1.5">
+                          <label className="text-xs font-bold text-slate-700 ml-0.5 flex flex-wrap items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-indigo-500" />
                             <span>Thời gian bắt đầu <span className="text-rose-500">*</span></span>
                             {renderNeedsInputBadge('startDate')}
+                            {renderAiPrefilledBadge('startDate')}
                           </label>
                           <input
                             type="datetime-local"
@@ -1481,10 +1555,11 @@ const CreateEventPage = () => {
 
                         {/* End Date */}
                         <div className="space-y-1.5">
-                          <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center gap-1.5">
+                          <label className="text-xs font-bold text-slate-700 ml-0.5 flex flex-wrap items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-indigo-500" />
                             <span>Thời gian kết thúc <span className="text-rose-500">*</span></span>
                             {renderNeedsInputBadge('endDate')}
+                            {renderAiPrefilledBadge('endDate')}
                           </label>
                           <input
                             type="datetime-local"
@@ -1499,9 +1574,10 @@ const CreateEventPage = () => {
 
                         {/* Registration Deadline */}
                         <div className="space-y-1.5 md:col-span-2">
-                          <label className="text-xs font-bold text-slate-700 ml-0.5 flex items-center gap-1.5">
+                          <label className="text-xs font-bold text-slate-700 ml-0.5 flex flex-wrap items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-amber-500" />
                             <span>Hạn chót đăng ký vé (Không bắt buộc)</span>
+                            {renderAiPrefilledBadge('registrationDeadline')}
                           </label>
                           <input
                             type="datetime-local"
@@ -1565,7 +1641,7 @@ const CreateEventPage = () => {
                             <Clock className="w-8 h-8 text-slate-300 mx-auto" />
                             <p className="text-sm font-bold text-slate-700">Chưa có mốc thời gian nào được thêm</p>
                             <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                              Hãy thêm các mốc thời gian bên dưới hoặc bấm nút <strong>"Áp dụng mẫu có sẵn"</strong> để thiết lập nhanh.
+                              Hãy thêm các mốc thời gian và hoạt động bên dưới để xây dựng lịch trình sự kiện.
                             </p>
                           </div>
                         ) : (
@@ -1583,14 +1659,22 @@ const CreateEventPage = () => {
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">
                                           <Clock className="w-3 h-3" />
+                                          {formatScheduleDayLabel(item, schedules) && (
+                                            <span>{formatScheduleDayLabel(item, schedules)} ·</span>
+                                          )}
                                           {item.startTime?.includes('T')
-                                            ? new Date(item.startTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-                                            : item.startTime}
+                                            ? new Date(item.startTime).toLocaleTimeString('vi-VN', { timeZone: VN_TIMEZONE, hour: '2-digit', minute: '2-digit' })
+                                            : (item.startTime || item.startClock || '')}
                                           {' - '}
                                           {item.endTime?.includes('T')
-                                            ? new Date(item.endTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-                                            : item.endTime}
+                                            ? new Date(item.endTime).toLocaleTimeString('vi-VN', { timeZone: VN_TIMEZONE, hour: '2-digit', minute: '2-digit' })
+                                            : (item.endTime || item.endClock || '')}
                                         </span>
+                                      {!form.startDate && !item.startTime && (item.startClock || item.endClock) && (
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 text-[11px] font-semibold border border-amber-200/70">
+                                          Sẽ gắn vào ngày bắt đầu ở bước 2
+                                        </span>
+                                      )}
                                       {item.location && (
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-medium">
                                           <MapPin className="w-3 h-3 text-slate-400" />
@@ -1896,7 +1980,7 @@ const CreateEventPage = () => {
                           <div className="p-2.5 rounded-xl bg-white border border-slate-100">
                             <span className="text-slate-400 block mb-0.5 font-medium">Thời gian bắt đầu:</span>
                             <p className="font-bold text-slate-900">
-                              {form.startDate ? new Date(vnWallTimeToMs(form.startDate)).toLocaleString('vi-VN', { timeZone: VN_TIMEZONE }) : '—'}
+                              {formatEventStartDisplay(form.startDate) || '—'}
                             </p>
                           </div>
 
@@ -1913,6 +1997,20 @@ const CreateEventPage = () => {
                           </p>
                         )}
                       </div>
+
+                      {fromAi && aiAssumptions.length > 0 && (
+                        <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-1.5 text-xs">
+                          <div className="flex items-center gap-2 font-bold text-amber-900">
+                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                            <span>AI đã tự giả định — kiểm tra lại</span>
+                          </div>
+                          <ul className="list-disc list-inside text-amber-800 space-y-0.5">
+                            {aiAssumptions.map((item, idx) => (
+                              <li key={idx}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </Motion.div>
                   )}
                 </AnimatePresence>
@@ -2045,17 +2143,7 @@ const CreateEventPage = () => {
                       <div className="flex items-center gap-2">
                         <Calendar className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                         <span className="font-semibold truncate">
-                          {form.startDate
-                            ? new Date(vnWallTimeToMs(form.startDate)).toLocaleString('vi-VN', {
-                                timeZone: VN_TIMEZONE,
-                                weekday: 'short',
-                                day: '2-digit',
-                                month: '2-digit',
-                                year: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit'
-                              })
-                            : 'Chưa đặt thời gian bắt đầu'}
+                          {formatEventStartDisplay(form.startDate) || 'Chưa đặt thời gian bắt đầu'}
                         </span>
                       </div>
 

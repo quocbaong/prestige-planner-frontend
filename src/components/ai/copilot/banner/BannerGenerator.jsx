@@ -635,7 +635,7 @@ const BannerGenerator = ({
                     <img
                       src={img.objectUrl}
                       alt={`${AI_GENERATED_LABEL} ${idx + 1}`}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                      className="w-full h-full object-contain"
                     />
                   </div>
                   {isSelected && (
@@ -663,11 +663,11 @@ const BannerGenerator = ({
             </span>
           </div>
 
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-900">
+          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-900">
             <img
               src={selectedImage.objectUrl}
               alt={`${AI_GENERATED_LABEL} - Xem trước banner`}
-              className="block w-full aspect-video object-cover"
+              className="block w-full h-full object-contain"
             />
           </div>
 
