@@ -416,9 +416,9 @@ const VendorServicesPage = () => {
 
       if (imageFile) {
         try {
-          const uploadRes = await eventService.uploadEventMedia(imageFile);
-          if (uploadRes?.data?.url) {
-            finalImageUrl = eventService.resolveMediaUrl(uploadRes.data.url);
+          const uploaded = await marketplaceService.uploadServiceMedia(imageFile);
+          if (uploaded?.url) {
+            finalImageUrl = eventService.resolveMediaUrl(uploaded.url);
           }
         } catch (uploadErr) {
           // Stop rather than save a base64 copy into the service record; the form stays open.

@@ -179,6 +179,19 @@ export const marketplaceService = {
     return response.data || [];
   },
 
+  // Vendor: upload a service image to marketplace-service (event-service's upload is organizer-only).
+  // Resolves to { url } where url is the public path /api/v1/marketplace/media/<id>.
+  uploadServiceMedia: async (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await api.post('/marketplace/vendor/service-media', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      // A photo over a slow uplink takes far longer than the instance-wide 15s JSON budget.
+      timeout: 120000,
+    });
+    return response.data;
+  },
+
   // Vendor: Register new service package (default status: DRAFT)
   createService: async (serviceData) => {
     const payload = {
