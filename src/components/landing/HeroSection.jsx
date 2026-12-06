@@ -15,7 +15,7 @@ const HeroSection = () => {
       <div className="max-w-7xl mx-auto px-6 md:px-10 w-full grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center relative z-10">
 
         {/* Left: Content */}
-        <div className="space-y-8 order-2 lg:order-1 lg:-mt-8 transition-all duration-700 animate-fade-in">
+        <div className="space-y-8 order-2 lg:order-1 lg:-mt-8">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 backdrop-blur-xl shadow-inner">
             <span className="flex h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse"></span>
             <span className="text-[10px] font-bold tracking-[0.2em] text-green-400 uppercase font-headline">
@@ -24,13 +24,13 @@ const HeroSection = () => {
           </div>
 
           <div className="space-y-6">
-            <h1 className="text-4xl md:text-5xl font-headline font-black text-white leading-[1.1] tracking-tight cursor-default">
-              Tổ chức sự kiện <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#ff4d4d] to-[#f9cb28] animate-gradient-x">
+            <h1 className="text-4xl md:text-5xl font-headline font-extrabold text-white leading-[1.15] tracking-tight cursor-default">
+              Tổ chức sự kiện <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#ff4d4d] to-[#f9cb28]">
                 thông minh, chuyên nghiệp
               </span>
             </h1>
 
-            <p className="text-base md:text-md text-white max-w-lg leading-relaxed font-body font-normal opacity-90">
+            <p className="text-base text-white max-w-lg leading-relaxed font-body font-normal opacity-90">
               Nền tảng quản trị sự kiện toàn diện giúp bạn tối ưu hóa quy trình, tự động hóa tương tác và nâng tầm trải nghiệm khách mời.
             </p>
           </div>
@@ -47,7 +47,7 @@ const HeroSection = () => {
         </div>
 
         {/* Right: Premium Mockup Image Container */}
-        <div className="relative group order-1 lg:order-2 animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
+        <div className="relative group order-1 lg:order-2">
           {/* Decorative glow behind image */}
           <div className="absolute -inset-4 bg-gradient-to-tr from-red-600/30 to-indigo-600/20 blur-3xl opacity-40 group-hover:opacity-60 transition-opacity duration-700"></div>
 
@@ -55,7 +55,11 @@ const HeroSection = () => {
             <img
               src={heroDashboard}
               alt="Event Management Dashboard"
-              className="w-full h-auto rounded-xl shadow-2xl transition-transform duration-[1.5s] ease-out group-hover:scale-[1.03]"
+              width={1024}
+              height={1024}
+              fetchPriority="high"
+              decoding="async"
+              className="w-full h-auto aspect-square object-cover rounded-xl shadow-2xl transition-transform duration-[1.5s] ease-out group-hover:scale-[1.03]"
             />
             {/* Subtle glass overlay reflection */}
             <div className="absolute inset-0 bg-gradient-to-tr from-white/10 via-transparent to-transparent pointer-events-none opacity-50"></div>
