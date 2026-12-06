@@ -11,7 +11,7 @@ import FeaturedEventsSection from '@/components/landing/FeaturedEventsSection';
 import WorkflowSection from '@/components/landing/WorkflowSection';
 import TestimonialsSection from '@/components/landing/TestimonialsSection';
 import LandingFooter from '@/components/common/LandingFooter';
-import StickyDemoButton from '@/components/common/StickyDemoButton';
+// import StickyDemoButton from '@/components/common/StickyDemoButton';
 
 const LandingPage = () => {
   useEffect(() => {
@@ -22,7 +22,7 @@ const LandingPage = () => {
   return (
     <div className="landing-page bg-white selection:bg-[#e4322a]/30">
       <LandingNavbar />
-      <StickyDemoButton />
+      {/* <StickyDemoButton /> */}
       <main>
         {/* Dark Hero Area */}
         <div id="hero">

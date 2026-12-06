@@ -1,9 +1,9 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+// import { useNavigate } from 'react-router-dom';
 import heroDashboard from '@/assets/hero-dashboard-new.png';
 
 const HeroSection = () => {
-  const navigate = useNavigate();
+  // const navigate = useNavigate();
 
   return (
     <section className="relative min-h-[90vh] flex items-center pt-24 pb-16 overflow-hidden bg-[#0c1222]">
@@ -14,7 +14,7 @@ const HeroSection = () => {
       <div className="max-w-7xl mx-auto px-6 md:px-10 w-full grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center relative z-10">
 
         {/* Left: Content */}
-        <div className="space-y-10 order-2 lg:order-1 transition-all duration-700 animate-fade-in">
+        <div className="space-y-8 order-2 lg:order-1 lg:-mt-8 transition-all duration-700 animate-fade-in">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 backdrop-blur-xl shadow-inner">
             <span className="flex h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse"></span>
             <span className="text-[10px] font-bold tracking-[0.2em] text-green-400 uppercase font-headline">
@@ -34,7 +34,7 @@ const HeroSection = () => {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-5 pt-2">
+          {/* <div className="flex flex-wrap gap-5 pt-2">
             <button
               onClick={() => navigate('/demo')}
               className="px-10 py-4.5 bg-transparent border-[3px] border-white text-white rounded-xl font-headline font-bold text-base transition-all duration-400 hover:bg-white hover:text-[#0c1222] active:scale-95 shadow-[0_0_25px_rgba(255,255,255,0.08)] relative group overflow-hidden"
@@ -42,7 +42,7 @@ const HeroSection = () => {
               <span className="relative z-10">YÊU CẦU BẢN DEMO</span>
               <div className="absolute inset-0 bg-white translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out"></div>
             </button>
-          </div>
+          </div> */}
         </div>
 
         {/* Right: Premium Mockup Image Container */}
