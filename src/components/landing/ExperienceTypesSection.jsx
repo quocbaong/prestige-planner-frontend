@@ -72,9 +72,8 @@ const ExperienceTypesSection = () => {
                 </div>
 
                 <div className="pt-4">
-                   <button className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-white/50 font-headline font-black text-xs transition-all duration-300 hover:bg-white hover:text-black hover:border-white text-white">
+                   <button className="inline-flex items-center px-5 py-2.5 rounded-full border border-white/50 font-headline font-black text-xs transition-all duration-300 hover:bg-white hover:text-black hover:border-white text-white">
                       Tìm hiểu thêm
-                      <span className="material-symbols-outlined text-lg">trending_flat</span>
                    </button>
                 </div>
               </div>
