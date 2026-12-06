@@ -10,7 +10,6 @@ import ExperienceTypesSection from '@/components/landing/ExperienceTypesSection'
 import FeaturedEventsSection from '@/components/landing/FeaturedEventsSection';
 import WorkflowSection from '@/components/landing/WorkflowSection';
 import TestimonialsSection from '@/components/landing/TestimonialsSection';
-import PricingSection from '@/components/landing/PricingSection';
 import LandingFooter from '@/components/common/LandingFooter';
 import StickyDemoButton from '@/components/common/StickyDemoButton';
 
@@ -53,9 +52,6 @@ const LandingPage = () => {
 
         {/* Global Testimonials - Social Proof */}
         <TestimonialsSection />
-
-        {/* Flexible Pricing - Subscription Plans */}
-        <PricingSection />
       </main>
       <LandingFooter />
     </div>
