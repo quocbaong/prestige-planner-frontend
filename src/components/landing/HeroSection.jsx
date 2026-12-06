@@ -1,4 +1,5 @@
 import React from 'react';
+import { TrendingUp } from 'lucide-react';
 // import { useNavigate } from 'react-router-dom';
 import heroDashboard from '@/assets/hero-dashboard-new.png';
 
@@ -63,8 +64,8 @@ const HeroSection = () => {
           {/* Floating metrics for premium visualization */}
           <div className="absolute -bottom-8 -right-4 bg-white/95 backdrop-blur-xl p-2 rounded-2xl shadow-[0_20px_40px_rgba(0,0,0,0.3)] border border-white/20 hidden md:block animate-float">
             <div className="flex items-center gap-3">
-              <div className="bg-red-50 p-2 rounded-xl">
-                <span className="material-symbols-outlined text-red-500 text-xl font-bold">trending_up</span>
+              <div className="bg-red-50 p-2 rounded-xl flex items-center justify-center">
+                <TrendingUp className="w-5 h-5 text-red-500" strokeWidth={2.5} aria-hidden="true" />
               </div>
               <div>
                 <p className="text-[9px] text-slate-400 uppercase tracking-widest font-bold font-headline">Hiệu suất</p>
