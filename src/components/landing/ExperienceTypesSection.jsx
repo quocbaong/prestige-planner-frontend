@@ -72,9 +72,15 @@ const ExperienceTypesSection = () => {
                 </div>
 
                 <div className="pt-4">
-                   <button className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-white/50 font-headline font-black text-xs transition-all duration-300 hover:bg-white hover:text-black hover:border-white text-white">
-                      Tìm hiểu thêm
-                      <span className="material-symbols-outlined text-lg">trending_flat</span>
+                   <button
+                     type="button"
+                     className="inline-flex items-center px-5 py-2.5 bg-transparent rounded-full border border-white/50 text-white font-headline font-black text-xs transition-all duration-400 hover:text-[#0c1222] hover:border-white active:scale-95 shadow-[0_0_25px_rgba(255,255,255,0.08)] relative group/btn overflow-hidden cursor-pointer"
+                   >
+                      <span className="relative z-10">Tìm hiểu thêm</span>
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-white translate-y-full group-hover/btn:translate-y-0 transition-transform duration-300 ease-out"
+                      />
                    </button>
                 </div>
               </div>

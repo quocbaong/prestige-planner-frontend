@@ -97,9 +97,9 @@ const FeaturedEventsSection = () => {
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10">
             {[0, 1, 2].map((index) => (
-              <div key={index} className="bg-white rounded-[2.2rem] p-4 border border-slate-100">
-                <div className="aspect-[16/10] rounded-[1.8rem] bg-slate-100 mb-6" />
-                <div className="space-y-4 px-3 pb-4">
+              <div key={index} className="bg-white rounded-[2.2rem] overflow-hidden border border-slate-100">
+                <div className="aspect-[16/10] bg-slate-100" />
+                <div className="space-y-4 p-6">
                   <div className="h-5 w-24 bg-slate-100 rounded-full" />
                   <div className="h-7 w-3/4 bg-slate-100 rounded-lg" />
                   <div className="h-4 w-1/2 bg-slate-100 rounded-lg" />
@@ -125,9 +125,9 @@ const FeaturedEventsSection = () => {
                   viewport={{ once: true }}
                   transition={{ delay: index * 0.1, duration: 0.6 }}
                   onClick={() => navigate(eventPath(event))}
-                  className="group bg-white rounded-[2.2rem] p-4 shadow-sm border border-slate-100 hover:shadow-2xl hover:shadow-indigo-500/10 transition-all duration-500 cursor-pointer"
+                  className="group bg-white rounded-[2.2rem] overflow-hidden shadow-sm border border-slate-100 hover:shadow-2xl hover:shadow-indigo-500/10 transition-all duration-500 cursor-pointer"
                 >
-                  <div className="relative aspect-[16/10] rounded-[1.8rem] overflow-hidden mb-6 shadow-inner bg-slate-100">
+                  <div className="relative aspect-[16/10] overflow-hidden shadow-inner bg-slate-100">
                     <img
                       src={image}
                       alt={event.title}
@@ -141,7 +141,7 @@ const FeaturedEventsSection = () => {
                     <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
                   </div>
 
-                  <div className="space-y-4 px-3 pb-4">
+                  <div className="space-y-4 p-6">
                     <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${display.tagColor}`}>
                       {display.label}
                     </span>
