@@ -76,11 +76,11 @@ const FeaturedEventsSection = () => {
 
   return (
     <section className="py-24 bg-[#f8fafc]" id="events">
-      <div className="max-w-7xl mx-auto px-6 md:px-10">
+      <div className="max-w-7xl mx-auto px-6 md:px-10 pt-4">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-          <div className="space-y-3">
+          <div className="space-y-4">
             <h2 className="text-4xl md:text-5xl font-headline font-black text-slate-900 tracking-tight">
-              Sự kiện tiêu biểu
+              Sự kiện
             </h2>
             <p className="text-lg text-slate-500 font-body">
               Khám phá các sự kiện đang diễn ra trên nền tảng

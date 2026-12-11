@@ -36,7 +36,7 @@ const ExperienceTypesSection = () => {
   ];
 
   return (
-    <section className="py-24 bg-[#f8fafc] overflow-hidden" id="solutions">
+    <section className="py-20 bg-[#f8fafc] overflow-hidden" id="solutions">
       <div className="max-w-7xl mx-auto px-6 md:px-10">
 
         <div className="text-center mb-16 relative">
@@ -58,10 +58,10 @@ const ExperienceTypesSection = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.1, duration: 0.8 }}
-              className={`group relative rounded-[3.5rem] p-10 flex flex-col min-h-[500px] shadow-2xl shadow-slate-200/50 bg-gradient-to-br ${type.color} transition-all duration-700 hover:-translate-y-4`}
+              className={`group relative rounded-[3rem] p-10 flex flex-col min-h-[480px] shadow-2xl shadow-slate-200/50 bg-gradient-to-br ${type.color} transition-all duration-700 hover:-translate-y-4`}
             >
               {/* Subtle pattern overlay */}
-              <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[radial-gradient(#000_1px,transparent_1px)] [background-size:20px_20px] rounded-[3.5rem]"></div>
+              <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[radial-gradient(#000_1px,transparent_1px)] [background-size:20px_20px] rounded-[3rem]"></div>
 
               <div className="flex-1 space-y-4 relative z-10">
                 <div className="space-y-4">
@@ -69,19 +69,6 @@ const ExperienceTypesSection = () => {
                   <p className="text-lg opacity-90 font-body leading-relaxed max-w-[90%] text-white">
                     {type.desc}
                   </p>
-                </div>
-
-                <div className="pt-4">
-                   <button
-                     type="button"
-                     className="inline-flex items-center px-5 py-2.5 bg-transparent rounded-full border border-white/50 text-white font-headline font-black text-xs transition-all duration-400 hover:text-[#0c1222] hover:border-white active:scale-95 shadow-[0_0_25px_rgba(255,255,255,0.08)] relative group/btn overflow-hidden cursor-pointer"
-                   >
-                      <span className="relative z-10">Tìm hiểu thêm</span>
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-white translate-y-full group-hover/btn:translate-y-0 transition-transform duration-300 ease-out"
-                      />
-                   </button>
                 </div>
               </div>
 

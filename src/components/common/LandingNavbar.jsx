@@ -104,7 +104,7 @@ const LandingNavbar = () => {
     };
 
     const observer = new IntersectionObserver(handleIntersect, observerOptions);
-    const sectionIds = ['hero', 'solutions', 'features', 'events'];
+    const sectionIds = ['hero', 'solutions', 'features', 'events', 'workflow'];
 
     sectionIds.forEach((id) => {
       const element = document.getElementById(id);
@@ -123,11 +123,11 @@ const LandingNavbar = () => {
     const element = document.getElementById(id);
     if (element) {
       setActiveSection(id);
-      const offset = 80; // Navbar height offset
-      const bodyRect = document.body.getBoundingClientRect().top;
-      const elementRect = element.getBoundingClientRect().top;
-      const elementPosition = elementRect - bodyRect;
-      const offsetPosition = elementPosition - offset;
+      const navHeight = document.getElementById('landing-navbar')?.offsetHeight || 80;
+      const paddingTop = parseFloat(window.getComputedStyle(element).paddingTop) || 0;
+      const contentGap = 12;
+      const elementTop = element.getBoundingClientRect().top + window.scrollY;
+      const offsetPosition = Math.max(0, elementTop + Math.max(0, paddingTop - contentGap) - navHeight);
 
       window.scrollTo({
         top: offsetPosition,
@@ -165,11 +165,18 @@ const LandingNavbar = () => {
       isActive: location.pathname.startsWith('/events') || (location.pathname === '/' && activeSection === 'events'),
       hasDropdown: false
     },
+    {
+      name: 'Quy trình',
+      id: 'workflow',
+      onClick: () => scrollToId('workflow'),
+      isActive: location.pathname === '/' && activeSection === 'workflow',
+      hasDropdown: false
+    },
   ];
 
   return (
     <>
-      <nav className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${isScrolled
+      <nav id="landing-navbar" className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${isScrolled
         ? 'bg-white/90 backdrop-blur-xl border-b border-slate-200/60 shadow-[0_8px_30px_rgba(0,0,0,0.04)] py-2.5'
         : 'bg-white border-b border-slate-50 py-2'
         }`}>
