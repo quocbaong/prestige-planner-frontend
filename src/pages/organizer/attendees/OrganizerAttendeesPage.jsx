@@ -402,7 +402,7 @@ const OrganizerAttendeesPage = () => {
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-50 hover:bg-white border border-slate-200/90 hover:border-indigo-300 text-xs sm:text-sm font-bold text-slate-700 hover:text-indigo-600 shadow-xs transition active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <Download className="w-4 h-4 text-slate-500" />
-              <span>Xuất danh sách (Excel)</span>
+              <span>Xuất danh sách</span>
             </button>
             <button
               type="button"
