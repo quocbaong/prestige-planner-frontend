@@ -104,7 +104,7 @@ const LandingNavbar = () => {
     };
 
     const observer = new IntersectionObserver(handleIntersect, observerOptions);
-    const sectionIds = ['hero', 'features', 'solutions', 'events'];
+    const sectionIds = ['hero', 'solutions', 'features', 'events'];
 
     sectionIds.forEach((id) => {
       const element = document.getElementById(id);
@@ -145,17 +145,17 @@ const LandingNavbar = () => {
       hasDropdown: false
     },
     {
-      name: 'Tính năng',
-      id: 'features',
-      onClick: () => scrollToId('features'),
-      isActive: location.pathname === '/' && activeSection === 'features',
-      hasDropdown: false
-    },
-    {
       name: 'Giải pháp',
       id: 'solutions',
       onClick: () => scrollToId('solutions'),
       isActive: location.pathname === '/' && activeSection === 'solutions',
+      hasDropdown: false
+    },
+    {
+      name: 'Tính năng',
+      id: 'features',
+      onClick: () => scrollToId('features'),
+      isActive: location.pathname === '/' && activeSection === 'features',
       hasDropdown: false
     },
     {
