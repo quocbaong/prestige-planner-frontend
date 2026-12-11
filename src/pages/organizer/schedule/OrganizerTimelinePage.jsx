@@ -547,12 +547,6 @@ const OrganizerTimelinePage = () => {
             <span>Lịch trình & Checklist</span>
           </button>
         </div>
-
-        <p className="text-xs text-slate-500 font-medium">
-          {activeTab === 'calendar'
-            ? 'Xem tổng quan các sự kiện trên lịch và bấm vào sự kiện để mở lịch trình chi tiết'
-            : 'Quản lý các mốc lịch trình chạy chương trình và danh sách công việc theo sự kiện'}
-        </p>
       </div>
 
       {activeTab === 'calendar' && (
