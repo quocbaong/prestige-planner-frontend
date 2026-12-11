@@ -1,32 +1,40 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion as Motion, AnimatePresence } from 'framer-motion';
 import logo from '@/assets/logo.png';
-
-const languages = [
-  { code: 'vi', label: 'Tiếng Việt', flag: 'https://flagcdn.com/w40/vn.png' },
-  { code: 'en', label: 'English', flag: 'https://flagcdn.com/w40/us.png' },
-  { code: 'fr', label: 'Français', flag: 'https://flagcdn.com/w40/fr.png' },
-  { code: 'jp', label: '日本語', flag: 'https://flagcdn.com/w40/jp.png' }
-];
 
 const LandingFooter = () => {
   const navigate = useNavigate();
-  const [isLangOpen, setIsLangOpen] = useState(false);
-  const [selectedLang, setSelectedLang] = useState(languages[0]);
+
+  const scrollToSection = (e, id) => {
+    e.preventDefault();
+    const element = document.getElementById(id);
+    if (element) {
+      const navHeight = document.getElementById('landing-navbar')?.offsetHeight || 80;
+      const paddingTop = parseFloat(window.getComputedStyle(element).paddingTop) || 0;
+      const contentGap = 12;
+      const elementTop = element.getBoundingClientRect().top + window.scrollY;
+      const offsetPosition = Math.max(0, elementTop + Math.max(0, paddingTop - contentGap) - navHeight);
+
+      window.scrollTo({
+        top: offsetPosition,
+        behavior: 'smooth'
+      });
+    }
+  };
 
   const footerLinks = {
     product: [
-      { name: 'Tính năng', href: '#features' },
-      { name: 'Giải pháp', href: '#solutions' },
-      { name: 'Bảng giá', href: '#pricing' },
-      { name: 'Yêu cầu Demo', href: '#' },
+      { name: 'Giải pháp', id: 'solutions', href: '#solutions' },
+      { name: 'Tính năng', id: 'features', href: '#features' },
+      { name: 'Sự kiện', id: 'events', href: '#events' },
+      { name: 'Quy trình', id: 'workflow', href: '#workflow' },
     ],
     company: [
       { name: 'Về chúng tôi', href: '#' },
-      { name: 'Tuyển dụng', href: '#' },
-      { name: 'Blog', href: '#' },
-      { name: 'Liên hệ', href: '#' },
+      { name: 'Chính sách bảo mật', href: '#' },
+      { name: 'Điều khoản sử dụng', href: '#' },
+      { name: 'Hỗ trợ', href: '#' },
+      { name: 'FAQ', href: '#' },
     ],
     resources: [
       { name: 'Trung tâm trợ giúp', href: '#' },
@@ -103,14 +111,14 @@ const LandingFooter = () => {
   ];
 
   return (
-    <footer className="bg-white border-t border-slate-100 pt-20 pb-10 px-6 md:px-10 overflow-hidden relative" id="footer">
+    <footer className="bg-white border-t border-slate-100 pt-16 pb-5 px-6 md:px-10 overflow-hidden relative" id="footer">
       <div className="max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-12 lg:gap-8 mb-20">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-12 lg:gap-8 mb-10">
 
           {/* Column 1: Brand */}
           <div className="lg:col-span-4 space-y-6">
-            <div className="cursor-pointer" onClick={() => navigate('/')}>
-              <img src={logo} alt="Prestige Planner" className="h-14 w-auto object-contain" />
+            <div className="cursor-pointer overflow-hidden" onClick={() => navigate('/')}>
+              <img src={logo} alt="Prestige Planner" className="h-14 w-auto max-w-none object-contain -ml-9 -mt-3 -mb-3" />
             </div>
             <p className="text-slate-500 text-[14px] leading-relaxed max-w-xs font-body">
               Nền tảng quản trị sự kiện thông minh hàng đầu, giúp bạn kiến tạo những trải nghiệm đẳng cấp và tự động hóa quy trình chuyên nghiệp.
@@ -135,7 +143,13 @@ const LandingFooter = () => {
             <ul className="space-y-4">
               {footerLinks.product.map(link => (
                 <li key={link.name}>
-                  <a href={link.href} className="text-slate-500 hover:text-[#e4322a] transition-colors text-[14px] font-medium">{link.name}</a>
+                  <a
+                    href={link.href}
+                    onClick={(e) => scrollToSection(e, link.id)}
+                    className="text-slate-500 hover:text-[#e4322a] transition-colors text-[14px] font-medium"
+                  >
+                    {link.name}
+                  </a>
                 </li>
               ))}
             </ul>
@@ -153,90 +167,49 @@ const LandingFooter = () => {
             </ul>
           </div>
 
-          {/* Column 4: Newsletter */}
+          {/* Column 4: Trusted Partners */}
           <div className="lg:col-span-4 space-y-6">
-            <h4 className="text-slate-900 font-headline font-bold text-[13px] uppercase tracking-widest">Đăng ký nhận tin</h4>
+            <h4 className="text-slate-900 font-headline font-bold text-[13px] uppercase tracking-widest">Đối tác tin cậy</h4>
             <p className="text-slate-500 text-[14px] leading-relaxed font-body">
-              Đăng ký để nhận tin tức mới nhất về các xu hướng tổ chức sự kiện và bản cập nhật sản phẩm.
+              Kết nối đồng bộ cùng các đối tác thanh toán và công nghệ hàng đầu.
             </p>
-            <div className="flex gap-2">
-              <input
-                type="email"
-                placeholder="Email của bạn"
-                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-[14px] outline-none focus:border-[#e4322a] focus:bg-white transition-all"
-              />
-              <button className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-[13px] font-bold transition-all shadow-md active:scale-95">
-                Đăng ký
-              </button>
+            <div className="grid grid-cols-2 items-center gap-x-8 gap-y-5">
+              <img src="/images/payos/payos-logo.svg" alt="PayOS" className="h-16 w-auto object-contain -ml-3" />
+              <div className="flex items-center gap-2.5">
+                <svg viewBox="0 0 24 24" className="w-8 h-8 shrink-0" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                  <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6.01-2.19-6.99-5.15H1.01v3.14C3.05 21.2 7.21 24 12 24Z" />
+                  <path fill="#FBBC05" d="M5.01 14.02c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.16H1.01C.37 7.45 0 8.9 0 10.66s.37 3.21 1.01 4.5l4-1.14Z" />
+                  <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.8 1.01 6.84l4 3.14C5.99 7.02 8.75 4.75 12 4.75Z" />
+                </svg>
+                <span className="text-[22px] font-semibold text-slate-700 tracking-tight">Google</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <svg viewBox="0 0 24 24" fillRule="evenodd" className="w-8 h-8 shrink-0" aria-hidden="true">
+                  <path
+                    fill="#0F172A"
+                    d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"
+                  />
+                </svg>
+                <span className="text-[22px] font-semibold text-slate-900 tracking-tight">OpenAI</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <svg viewBox="0 0 24 24" className="w-9 h-9 shrink-0" aria-hidden="true">
+                  <path
+                    fill="#4D6BFE"
+                    d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z"
+                  />
+                </svg>
+                <span className="text-[22px] font-semibold text-[#4D6BFE] tracking-tight">deepseek</span>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-10 border-t border-slate-100 flex flex-col md:flex-row justify-between items-center gap-8">
+        <div className="pt-5 border-t border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="flex flex-wrap justify-center md:justify-start gap-x-6 gap-y-2">
             <span className="text-slate-400 text-[12px]">© 2026 Prestige Planner.</span>
-            {['Chính sách bảo mật', 'Điều khoản sử dụng', 'Cookie'].map(legal => (
-              <a key={legal} href="#" className="text-slate-500 hover:text-[#e4322a] text-[12px] font-medium transition-colors">{legal}</a>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-6 relative">
-            <div className="flex items-center gap-3">
-              <span className="text-slate-900 text-[12px] font-headline font-black uppercase tracking-[0.1em]">Ngôn ngữ:</span>
-              <div
-                className="flex items-center gap-3 px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-[13px] font-bold text-slate-700 cursor-pointer hover:border-[#e4322a] hover:text-[#e4322a] transition-all duration-300 shadow-sm group min-w-[160px] justify-between"
-                onClick={() => setIsLangOpen(!isLangOpen)}
-              >
-                <div className="flex items-center gap-3">
-                  <img
-                    src={selectedLang.flag}
-                    alt={selectedLang.label}
-                    className="w-5 h-auto rounded-sm object-contain shadow-sm"
-                  />
-                  <span className="font-headline">{selectedLang.label}</span>
-                </div>
-                <Motion.span
-                  animate={{ rotate: isLangOpen ? 180 : 0 }}
-                  className="material-symbols-outlined text-[18px] text-slate-400 group-hover:text-[#e4322a]"
-                >
-                  expand_more
-                </Motion.span>
-              </div>
-            </div>
-
-            {/* Dropdown Menu */}
-            <AnimatePresence>
-              {isLangOpen && (
-                <Motion.div
-                  initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                  className="absolute bottom-full right-0 mb-4 w-52 bg-white border border-slate-100 rounded-2xl shadow-2xl p-2 z-50"
-                >
-                  {languages.map((lang) => (
-                    <button
-                      key={lang.code}
-                      onClick={() => {
-                        setSelectedLang(lang);
-                        setIsLangOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-                        selectedLang.code === lang.code
-                          ? 'bg-red-50 text-[#e4322a]'
-                          : 'hover:bg-slate-50 text-slate-600'
-                      }`}
-                    >
-                      <img src={lang.flag} alt={lang.label} className="w-5 h-auto rounded-sm" />
-                      <span className="text-sm font-bold font-headline">{lang.label}</span>
-                      {selectedLang.code === lang.code && (
-                        <span className="material-symbols-outlined ml-auto text-[18px]">check</span>
-                      )}
-                    </button>
-                  ))}
-                </Motion.div>
-              )}
-            </AnimatePresence>
           </div>
         </div>
       </div>
