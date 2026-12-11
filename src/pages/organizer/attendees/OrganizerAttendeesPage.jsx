@@ -389,8 +389,10 @@ const OrganizerAttendeesPage = () => {
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-headline">
                 Danh sách Khách mời
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5 max-w-2xl leading-relaxed">
-                Quản lý và theo dõi thông tin người tham dự cho tất cả các sự kiện hiện đang diễn ra trong hệ thống của bạn.
+              <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5 leading-relaxed">
+                Quản lý và theo dõi thông tin người tham dự cho tất cả các sự kiện hiện đang diễn ra
+                <br />
+                trong hệ thống của bạn.
               </p>
             </div>
           </div>
@@ -848,7 +850,7 @@ const OrganizerAttendeesPage = () => {
                       <div className="relative group">
                         <select
                           value={newAttendee.event}
-                          onChange={(e) => setNewAttendee({...newAttendee, event: e.target.value})}
+                          onChange={(e) => setNewAttendee({ ...newAttendee, event: e.target.value })}
                           className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
                         >
                           {eventsList.filter(ev => ev !== 'Tất cả sự kiện').map(ev => <option key={ev} value={ev}>{ev}</option>)}
