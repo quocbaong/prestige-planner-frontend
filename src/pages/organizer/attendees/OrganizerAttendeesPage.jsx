@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { Eye, Pencil } from 'lucide-react';
+import { Eye, Pencil, Users, Download, UserPlus } from 'lucide-react';
 import { eventService } from '@/services/events/eventService';
 import { registrationService } from '@/services/attendee/registrationService';
 import { invitationService } from '@/services/organizer/invitationService';
@@ -375,28 +375,44 @@ const OrganizerAttendeesPage = () => {
   };
 
   return (
-    <div className="p-8 max-w-[1600px] mx-auto animate-in fade-in duration-700">
+    <div className="p-6 sm:p-8 max-w-[1600px] mx-auto animate-in fade-in duration-700">
       {/* Page Header Area */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-        <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight font-headline mb-1.5">Danh sách Khách mời</h1>
-          <p className="text-slate-500 max-w-2xl text-sm font-medium leading-relaxed">Quản lý và theo dõi thông tin người tham dự cho tất cả các sự kiện hiện đang diễn ra trong hệ thống của bạn.</p>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={handleExport}
-            className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 px-4 py-2.5 rounded-xl font-bold text-sm border border-slate-200 hover:border-slate-300 shadow-xs transition-all active:scale-95 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[19px] text-slate-500">ios_share</span>
-            <span>Xuất danh sách (Excel)</span>
-          </button>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-2 bg-primary hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm hover:shadow transition-all active:scale-95 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[19px]">person_add</span>
-            <span>Thêm khách mời</span>
-          </button>
+      <div className="relative overflow-hidden rounded-[28px] border border-slate-200/80 bg-white p-6 sm:p-7 shadow-sm mb-8">
+        <div className="absolute top-0 right-0 -mt-12 -mr-12 w-56 h-56 bg-gradient-to-br from-indigo-100/50 via-blue-100/25 to-transparent rounded-full blur-2xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 shadow-md shadow-indigo-500/25 flex items-center justify-center text-white shrink-0">
+              <Users className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-headline">
+                Danh sách Khách mời
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5 max-w-2xl leading-relaxed">
+                Quản lý và theo dõi thông tin người tham dự cho tất cả các sự kiện hiện đang diễn ra trong hệ thống của bạn.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 self-start lg:self-center shrink-0">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-50 hover:bg-white border border-slate-200/90 hover:border-indigo-300 text-xs sm:text-sm font-bold text-slate-700 hover:text-indigo-600 shadow-xs transition active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-4 h-4 text-slate-500" />
+              <span>Xuất danh sách (Excel)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-indigo-500/25 transition active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              <UserPlus className="w-4 h-4 text-white" />
+              <span>Thêm khách mời</span>
+            </button>
+          </div>
         </div>
       </div>
 
