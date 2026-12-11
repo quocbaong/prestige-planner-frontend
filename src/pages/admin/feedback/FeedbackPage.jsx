@@ -554,20 +554,6 @@ const FeedbackPage = () => {
               </div>
             )}
           </div>
-
-          {/* Help Center CTA */}
-          <div className="bg-primary rounded-2xl p-6 sm:p-8 shadow-xl shadow-primary/20 relative overflow-hidden group">
-            <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/10 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
-            <div className="relative z-10 space-y-4">
-              <h3 className="text-xl font-black text-white leading-tight">Trung tâm Hỗ trợ Admin</h3>
-              <p className="text-white/80 text-xs sm:text-sm leading-relaxed font-medium">
-                Cần hỗ trợ phối hợp xử lý các sự cố phức tạp hoặc tranh chấp hợp đồng? Kết nối nhanh với bộ phận Pháp lý & Kỹ thuật.
-              </p>
-              <button className="w-full py-3 bg-white/20 hover:bg-white text-white hover:text-primary backdrop-blur-md rounded-xl font-bold text-xs transition-all duration-300 active:scale-95">
-                Liên hệ Pháp lý & Kỹ thuật
-              </button>
-            </div>
-          </div>
         </div>
 
       </div>
