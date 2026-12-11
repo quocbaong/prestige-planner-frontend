@@ -87,6 +87,9 @@ const AdminReportsPage = () => {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [activeTab, setActiveTab] = useState('revenue');
   const [customRange, setCustomRange] = useState({ start: '', end: '' });
+  const [revenueRange, setRevenueRange] = useState('year');
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
+  const [showRevenueRangeMenu, setShowRevenueRangeMenu] = useState(false);
   const [selectedReportedEvent, setSelectedReportedEvent] = useState(null);
   const [actionNotes, setActionNotes] = useState('');
   const [toast, setToast] = useState({ message: '', type: 'success', visible: false });
@@ -234,19 +237,51 @@ const AdminReportsPage = () => {
     };
   }, [events, financeOverview, bookings, feedbacks]);
 
-  // ─── Real Revenue History (Last 6 Months) ──────────────────────────────────
+  // ─── Available Years & Real Revenue History ────────────────────────────────
+  const availableYears = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    const yearSet = new Set([currentYear]);
+    bookings.forEach((b) => {
+      if (b.status === 'CANCELLED') return;
+      const d = b.createdAt ? new Date(b.createdAt) : null;
+      if (d && !isNaN(d.getTime())) {
+        yearSet.add(d.getFullYear());
+      }
+    });
+    return Array.from(yearSet).sort((a, b) => b - a);
+  }, [bookings]);
+
   const revenueHistory = useMemo(() => {
     const now = new Date();
     const months = [];
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push({
-        month: `Tháng ${d.getMonth() + 1}`,
-        year: d.getFullYear(),
-        monthNum: d.getMonth() + 1,
-        revenue: 0,
-        commission: 0,
-      });
+
+    if (revenueRange === 'year') {
+      for (let m = 1; m <= 12; m++) {
+        months.push({
+          month: `T${m}`,
+          fullLabel: `Tháng ${m}/${selectedYear}`,
+          year: selectedYear,
+          monthNum: m,
+          revenue: 0,
+          commission: 0,
+        });
+      }
+    } else {
+      const count = revenueRange === '12m' ? 12 : 6;
+      for (let i = count - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const y = d.getFullYear();
+        const m = d.getMonth() + 1;
+        const shortYear = String(y).slice(-2);
+        months.push({
+          month: y === now.getFullYear() ? `T${m}` : `T${m}/${shortYear}`,
+          fullLabel: `Tháng ${m}/${y}`,
+          year: y,
+          monthNum: m,
+          revenue: 0,
+          commission: 0,
+        });
+      }
     }
 
     bookings.forEach((b) => {
@@ -265,7 +300,7 @@ const AdminReportsPage = () => {
     });
 
     return months;
-  }, [bookings, commissionRatePct]);
+  }, [bookings, commissionRatePct, revenueRange, selectedYear]);
 
   // ─── Real Top Organizers Table ─────────────────────────────────────────────
   const userMap = useMemo(() => {
@@ -750,22 +785,123 @@ const AdminReportsPage = () => {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Monthly Sales Area Chart */}
                 <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
-                  <div className="mb-6 flex justify-between items-center">
+                  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <h3 className="text-lg font-bold text-slate-950">Lịch sử Doanh thu & Tiền Hoa hồng</h3>
                       <p className="text-xs text-slate-400 font-semibold mt-0.5">
                         Biểu đồ tổng doanh thu hợp đồng/vé và {commissionRatePct}% tiền commission thuộc về nền tảng
                       </p>
                     </div>
-                    <div className="flex items-center gap-4 text-xs font-bold">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-3 h-3 rounded bg-primary" />
-                        <span className="text-slate-500">Doanh thu sàn</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-3 h-3 rounded bg-emerald-500" />
-                        <span className="text-slate-500">Hoa hồng hệ thống ({commissionRatePct}%)</span>
-                      </div>
+
+                    <div className="relative shrink-0 self-start">
+                      <button
+                        type="button"
+                        onClick={() => setShowRevenueRangeMenu((prev) => !prev)}
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/90 text-xs font-bold text-slate-700 hover:border-blue-300 hover:bg-white hover:text-[#0066ff] transition active:scale-95 cursor-pointer whitespace-nowrap"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-[#0066ff]" />
+                        <span>
+                          {revenueRange === 'year'
+                            ? `Năm ${selectedYear}`
+                            : revenueRange === '12m'
+                            ? '12 tháng gần nhất'
+                            : '6 tháng gần nhất'}
+                        </span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                            showRevenueRangeMenu ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+
+                      <AnimatePresence>
+                        {showRevenueRangeMenu && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-40"
+                              onClick={() => setShowRevenueRangeMenu(false)}
+                            />
+                            <Motion.div
+                              initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                              animate={{ opacity: 1, y: 0, scale: 1 }}
+                              exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                              transition={{ duration: 0.15 }}
+                              className="absolute right-0 mt-2 w-52 rounded-2xl bg-white border border-slate-200/90 shadow-xl shadow-slate-900/10 p-1.5 z-50 origin-top-right"
+                            >
+                              <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                Theo năm (T1 – T12)
+                              </p>
+                              <div className="space-y-0.5">
+                                {availableYears.map((y) => {
+                                  const active = revenueRange === 'year' && selectedYear === y;
+                                  return (
+                                    <button
+                                      key={y}
+                                      type="button"
+                                      onClick={() => {
+                                        setRevenueRange('year');
+                                        setSelectedYear(y);
+                                        setShowRevenueRangeMenu(false);
+                                      }}
+                                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                                        active
+                                          ? 'bg-blue-50 text-[#0066ff]'
+                                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                      }`}
+                                    >
+                                      <span>Năm {y}</span>
+                                      {active && <Check className="w-3.5 h-3.5 text-[#0066ff]" />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              <div className="h-px bg-slate-100 my-1.5" />
+
+                              <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                Khoảng gần đây
+                              </p>
+                              <div className="space-y-0.5">
+                                {[
+                                  { id: '12m', label: '12 tháng gần nhất' },
+                                  { id: '6m', label: '6 tháng gần nhất' },
+                                ].map((opt) => {
+                                  const active = revenueRange === opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() => {
+                                        setRevenueRange(opt.id);
+                                        setShowRevenueRangeMenu(false);
+                                      }}
+                                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                                        active
+                                          ? 'bg-blue-50 text-[#0066ff]'
+                                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                      }`}
+                                    >
+                                      <span>{opt.label}</span>
+                                      {active && <Check className="w-3.5 h-3.5 text-[#0066ff]" />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </Motion.div>
+                          </>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  </div>
+
+                  <div className="mb-5 flex flex-wrap items-center gap-5 text-xs font-bold">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-primary" />
+                      <span className="text-slate-500">Doanh thu sàn</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                      <span className="text-slate-500">Hoa hồng hệ thống ({commissionRatePct}%)</span>
                     </div>
                   </div>
                   <div className="h-80">
@@ -784,12 +920,14 @@ const AdminReportsPage = () => {
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                         <XAxis
                           dataKey="month"
+                          interval={0}
                           tickLine={false}
                           axisLine={false}
                           tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 'bold' }}
                         />
                         <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} unit="M" />
                         <Tooltip
+                          labelFormatter={(_, payload) => payload?.[0]?.payload?.fullLabel || ''}
                           formatter={(val, name) => [
                             `${Number(val).toLocaleString('vi-VN')} Tr đ`,
                             name
