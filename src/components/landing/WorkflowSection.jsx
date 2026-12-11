@@ -9,8 +9,8 @@ const steps = [
   },
   {
     id: 2,
-    title: 'Mời khách',
-    desc: 'Gửi lời mời và quản lý danh sách đăng ký'
+    title: 'Công bố & Bán vé',
+    desc: 'Công bố sự kiện, mở bán vé và kết nối đối tác'
   },
   {
     id: 3,
@@ -26,8 +26,8 @@ const steps = [
 
 const WorkflowSection = () => {
   return (
-    <section className="py-18 bg-white relative overflow-hidden" id="solutions">
-      <div className="max-w-7xl mx-auto px-6 md:px-12">
+    <section className="py-18 bg-white relative overflow-hidden" id="workflow">
+      <div className="max-w-7xl mx-auto px-6 md:px-12 pt-4">
 
         {/* Header */}
         <div className="text-center mb-10">
