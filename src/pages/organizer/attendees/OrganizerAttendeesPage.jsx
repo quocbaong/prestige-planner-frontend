@@ -170,7 +170,7 @@ const OrganizerAttendeesPage = () => {
               setMetricsByEventId(prev => ({ ...prev, [payload.eventId]: res.data }));
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       }
     });
     return () => {
@@ -341,7 +341,7 @@ const OrganizerAttendeesPage = () => {
         email: newAttendee.email,
         event: selectedEvObj.title,
         status: 'Đang chờ',
-        time: new Date().toLocaleString('vi-VN', {hour: '2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}),
+        time: new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }),
         avatar: null,
         type: 'invitation'
       };
@@ -631,20 +631,18 @@ const OrganizerAttendeesPage = () => {
                     </span>
                   </td>
                   <td className="px-3 py-3.5 whitespace-nowrap text-center">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${
-                      attendee.status === 'Đã Check-in'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
-                        : attendee.status === 'Chưa Check-in' || attendee.status === 'Đang chờ'
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${attendee.status === 'Đã Check-in'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                      : attendee.status === 'Chưa Check-in' || attendee.status === 'Đang chờ'
                         ? 'bg-amber-50 text-amber-700 border-amber-200/70'
                         : 'bg-slate-50 text-slate-600 border-slate-200/70'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        attendee.status === 'Đã Check-in'
-                          ? 'bg-emerald-500'
-                          : attendee.status === 'Chưa Check-in' || attendee.status === 'Đang chờ'
+                      }`}>
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${attendee.status === 'Đã Check-in'
+                        ? 'bg-emerald-500'
+                        : attendee.status === 'Chưa Check-in' || attendee.status === 'Đang chờ'
                           ? 'bg-amber-500 animate-pulse'
                           : 'bg-slate-400'
-                      }`} />
+                        }`} />
                       <span>{attendee.status}</span>
                     </span>
                   </td>
@@ -800,7 +798,7 @@ const OrganizerAttendeesPage = () => {
                 <div className="flex items-center justify-between mb-10">
                   <div>
                     <h2 className="text-3xl font-black text-slate-900 tracking-tight">Thêm khách mời</h2>
-                    <p className="text-slate-500 font-medium mt-1">Điền thông tin để đăng ký thành viên mới</p>
+                    <p className="text-slate-500 font-medium mt-1">Gửi thư mời tham dự sự kiện qua email</p>
                   </div>
                   <button
                     onClick={() => setShowAddModal(false)}
@@ -820,7 +818,7 @@ const OrganizerAttendeesPage = () => {
                       <input
                         required
                         value={newAttendee.name}
-                        onChange={(e) => setNewAttendee({...newAttendee, name: e.target.value})}
+                        onChange={(e) => setNewAttendee({ ...newAttendee, name: e.target.value })}
                         type="text"
                         className="w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none placeholder:text-slate-400"
                         placeholder="Ví dụ: Nguyễn Văn A"
@@ -835,69 +833,56 @@ const OrganizerAttendeesPage = () => {
                       <input
                         required
                         value={newAttendee.email}
-                        onChange={(e) => setNewAttendee({...newAttendee, email: e.target.value})}
+                        onChange={(e) => setNewAttendee({ ...newAttendee, email: e.target.value })}
                         type="email"
                         className="w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none placeholder:text-slate-400"
                         placeholder="nguyenvana@gmail.com"
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-5">
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 mb-2.5 flex items-center gap-2 px-1">
-                          <span className="material-symbols-outlined text-sm text-primary">event</span>
-                          Sự kiện
-                        </label>
-                        <div className="relative group">
-                          <select
-                            value={newAttendee.event}
-                            onChange={(e) => setNewAttendee({...newAttendee, event: e.target.value})}
-                            className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
-                          >
-                            {eventsList.filter(ev => ev !== 'Tất cả sự kiện').map(ev => <option key={ev} value={ev}>{ev}</option>)}
-                          </select>
-                          <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none group-focus-within:text-primary transition-colors text-2xl">
-                            expand_more
-                          </span>
-                        </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 mb-2.5 flex items-center gap-2 px-1">
+                        <span className="material-symbols-outlined text-sm text-primary">event</span>
+                        Sự kiện
+                      </label>
+                      <div className="relative group">
+                        <select
+                          value={newAttendee.event}
+                          onChange={(e) => setNewAttendee({...newAttendee, event: e.target.value})}
+                          className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
+                        >
+                          {eventsList.filter(ev => ev !== 'Tất cả sự kiện').map(ev => <option key={ev} value={ev}>{ev}</option>)}
+                        </select>
+                        <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none group-focus-within:text-primary transition-colors text-2xl">
+                          expand_more
+                        </span>
                       </div>
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 mb-2.5 flex items-center gap-2 px-1">
-                          <span className="material-symbols-outlined text-sm text-primary">style</span>
-                          Loại vé
-                        </label>
-                        <div className="relative group">
-                          <select
-                            value={newAttendee.ticketType}
-                            onChange={(e) => setNewAttendee({...newAttendee, ticketType: e.target.value})}
-                            className="appearance-none w-full bg-slate-50/50 border border-slate-200 rounded-lg py-3 px-4 pr-12 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none cursor-pointer"
-                          >
-                            <option value="Thường">Thường</option>
-                            <option value="VIP">VIP</option>
-                          </select>
-                          <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none group-focus-within:text-primary transition-colors text-2xl">
-                            expand_more
-                          </span>
-                        </div>
-                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-indigo-50/80 border border-indigo-100 px-4 py-3 text-xs font-medium text-indigo-800 leading-relaxed flex items-start gap-2.5">
+                      <span className="material-symbols-outlined text-base text-indigo-600 shrink-0 mt-0.5">info</span>
+                      <span>
+                        Khách mời sẽ nhận email chứa đường dẫn xác nhận tham dự và tự chọn hạng vé/ghế (nếu sự kiện có sơ đồ ghế).
+                      </span>
                     </div>
                   </div>
 
-                  <div className="pt-6 flex gap-4">
+                  <div className="pt-4 flex gap-4">
                     <button
                       type="button"
                       onClick={() => setShowAddModal(false)}
-                      className="flex-1 py-3.5 rounded-lg font-black text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:text-rose-500 hover:border-rose-200 transition-all active:scale-95 flex items-center justify-center gap-2"
+                      className="flex-1 py-3.5 rounded-lg font-black text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:text-rose-500 hover:border-rose-200 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-xl">cancel</span>
                       Hủy bỏ
                     </button>
                     <button
                       type="submit"
-                      className="flex-[1.5] bg-primary text-white py-3.5 rounded-lg font-black shadow-xl shadow-primary/30 hover:scale-[1.03] active:scale-[0.97] transition-all flex items-center justify-center gap-2"
+                      disabled={isSubmitting}
+                      className="flex-[1.5] bg-primary text-white py-3.5 rounded-lg font-black shadow-xl shadow-primary/30 hover:scale-[1.03] active:scale-[0.97] disabled:opacity-60 transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      <span className="material-symbols-outlined text-xl">check_circle</span>
-                      Xác nhận đăng ký
+                      <span className="material-symbols-outlined text-xl">send</span>
+                      {isSubmitting ? 'Đang gửi...' : 'Gửi thư mời'}
                     </button>
                   </div>
                 </form>
@@ -996,18 +981,18 @@ const OrganizerAttendeesPage = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
                       <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest ml-1">Họ và tên</label>
-                      <input required type="text" value={selectedAttendee.name} onChange={e => setSelectedAttendee({...selectedAttendee, name: e.target.value})} className="w-full bg-white border-2 border-slate-300 rounded-[1.5rem] py-4 px-5 text-sm font-black text-slate-900 focus:border-indigo-600 transition-all outline-none" />
+                      <input required type="text" value={selectedAttendee.name} onChange={e => setSelectedAttendee({ ...selectedAttendee, name: e.target.value })} className="w-full bg-white border-2 border-slate-300 rounded-[1.5rem] py-4 px-5 text-sm font-black text-slate-900 focus:border-indigo-600 transition-all outline-none" />
                     </div>
                     <div className="space-y-2">
                       <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest ml-1">Email</label>
-                      <input required type="email" value={selectedAttendee.email} onChange={e => setSelectedAttendee({...selectedAttendee, email: e.target.value})} className="w-full bg-white border-2 border-slate-300 rounded-[1.5rem] py-4 px-5 text-sm font-black text-slate-900 focus:border-indigo-600 transition-all outline-none" />
+                      <input required type="email" value={selectedAttendee.email} onChange={e => setSelectedAttendee({ ...selectedAttendee, email: e.target.value })} className="w-full bg-white border-2 border-slate-300 rounded-[1.5rem] py-4 px-5 text-sm font-black text-slate-900 focus:border-indigo-600 transition-all outline-none" />
                     </div>
                     <div className="space-y-2">
                       <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest ml-1">Sự kiện</label>
                       <div className="relative group">
                         <select
                           value={selectedAttendee.event}
-                          onChange={e => setSelectedAttendee({...selectedAttendee, event: e.target.value})}
+                          onChange={e => setSelectedAttendee({ ...selectedAttendee, event: e.target.value })}
                           className="appearance-none w-full bg-white border-2 border-slate-300 rounded-[1.5rem] py-4 pl-5 pr-12 text-sm font-black text-slate-900 focus:border-indigo-600 transition-all outline-none cursor-pointer"
                         >
                           {eventsList.map(ev => <option key={ev} value={ev}>{ev}</option>)}
@@ -1022,7 +1007,7 @@ const OrganizerAttendeesPage = () => {
                       <div className="relative group">
                         <select
                           value={selectedAttendee.ticketType}
-                          onChange={e => setSelectedAttendee({...selectedAttendee, ticketType: e.target.value})}
+                          onChange={e => setSelectedAttendee({ ...selectedAttendee, ticketType: e.target.value })}
                           className="appearance-none w-full bg-white border-2 border-slate-300 rounded-[1.5rem] py-4 pl-5 pr-12 text-sm font-black text-slate-900 focus:border-indigo-600 transition-all outline-none cursor-pointer"
                         >
                           <option value="Thường">Thường</option>
@@ -1039,7 +1024,7 @@ const OrganizerAttendeesPage = () => {
                 <div className="p-8 bg-slate-50 border-t border-slate-100 flex justify-end gap-5">
                   <button type="button" onClick={() => setIsEditModalOpen(false)} className="px-10 py-4 bg-white border-2 border-slate-200 text-slate-600 font-black text-sm hover:bg-slate-50 transition-all rounded-2xl shadow-sm">Hủy bỏ</button>
                   <button disabled={isSubmitting} className="px-12 py-4 bg-indigo-600 text-white font-black text-sm rounded-2xl hover:bg-indigo-700 transition-all shadow-2xl shadow-indigo-100 flex items-center gap-3 min-w-[200px] justify-center active:scale-95 duration-200">
-                    {isSubmitting ? (<><svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>Đang xử lý...</>) : (<><span className="material-symbols-outlined text-sm">check_circle</span>Lưu thay đổi</>)}
+                    {isSubmitting ? (<><svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" /></svg>Đang xử lý...</>) : (<><span className="material-symbols-outlined text-sm">check_circle</span>Lưu thay đổi</>)}
                   </button>
                 </div>
               </form>

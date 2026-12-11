@@ -61,7 +61,7 @@ const InvitationAcceptPage = () => {
               </span>
               <h2 className="text-3xl font-black text-white tracking-tight">Hẹn gặp bạn tại sự kiện!</h2>
               <p className="text-sm font-bold text-slate-300 leading-relaxed max-w-md mx-auto">
-                Lời mời tham dự sự kiện <span className="text-white font-black">"{invitation.eventTitle}"</span> của bạn đã được ghi nhận thành công trên hệ thống.
+                Lời mời tham dự sự kiện <span className="text-white font-black">"{invitation.eventTitle}"</span> đã được xác nhận. Bạn có thể chọn hạng vé hoặc vị trí ghế (nếu sự kiện có sơ đồ ghế) để hoàn tất đăng ký.
               </p>
             </div>
 
@@ -83,13 +83,25 @@ const InvitationAcceptPage = () => {
               </div>
             </div>
 
-            <button
-              onClick={() => navigate('/events')}
-              className="w-full py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm rounded-2xl transition-all shadow-lg shadow-indigo-600/30 hover:shadow-indigo-600/50 active:scale-95 flex items-center justify-center gap-2"
-            >
-              <span className="material-symbols-outlined text-lg">explore</span>
-              Khám phá thêm sự kiện khác
-            </button>
+            <div className="space-y-3">
+              <button
+                onClick={() => navigate(invitation.eventId ? `/events/${invitation.eventId}` : '/events')}
+                className="w-full py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm rounded-2xl transition-all shadow-lg shadow-indigo-600/30 hover:shadow-indigo-600/50 active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-lg">confirmation_number</span>
+                {invitation.eventId ? 'Chọn vé / Ghế tham dự sự kiện' : 'Khám phá thêm sự kiện khác'}
+              </button>
+
+              {invitation.eventId && (
+                <button
+                  onClick={() => navigate('/events')}
+                  className="w-full py-3.5 bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-xs rounded-2xl transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-base">explore</span>
+                  Khám phá thêm sự kiện khác
+                </button>
+              )}
+            </div>
           </div>
         )}
 
