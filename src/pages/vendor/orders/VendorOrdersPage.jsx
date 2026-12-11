@@ -384,16 +384,6 @@ const VendorOrdersPage = () => {
               Theo dõi tiến độ từ lúc Organizer đặt lịch, kiểm duyệt cọc bảo chứng trên Sàn, điều phối lịch thi công và hoàn tất quyết toán hợp đồng.
             </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={() => navigate('/vendor/chat')}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-bold text-indigo-700 shadow-lg shadow-indigo-950/20 transition-all hover:bg-slate-50 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
-            >
-              <MessageSquare className="h-4 w-4" />
-              Chat với Organizer
-            </button>
-          </div>
         </div>
       </section>
 

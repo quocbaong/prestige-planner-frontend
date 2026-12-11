@@ -2955,7 +2955,7 @@ const ChatPage = ({ role: propRole }) => {
                           key={msg.clientMessageId || msg.id}
                           className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
                         >
-                          <div className={`flex items-end gap-2.5 max-w-xl ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
+                          <div className={`flex items-end gap-2.5 max-w-[78%] sm:max-w-md ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
                             {!isMe && (
                               <img
                                 src={activeConversation.partnerAvatar}
@@ -2964,7 +2964,7 @@ const ChatPage = ({ role: propRole }) => {
                               />
                             )}
 
-                            <div className="space-y-1">
+                            <div className="space-y-1 min-w-0 max-w-full">
                               <div
                                 className={`rounded-2xl p-3.5 text-xs sm:text-sm shadow-xs ${
                                   isRedacted
@@ -3052,7 +3052,7 @@ const ChatPage = ({ role: propRole }) => {
                                 )}
 
                                 {(msg.text || isRedacted) && (
-                                  <p className="leading-relaxed whitespace-pre-wrap break-words">{msg.text}</p>
+                                  <p className="leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.text}</p>
                                 )}
 
                                 {isMasked && (

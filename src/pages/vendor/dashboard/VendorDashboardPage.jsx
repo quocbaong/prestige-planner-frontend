@@ -11,8 +11,7 @@ import {
   TrendingUp,
   Users,
   Layers,
-  Loader2,
-  Plus
+  Loader2
 } from 'lucide-react';
 import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { getBookingStatusMeta, formatBookingDateTime } from '@/services/vendor/bookingStatus';
@@ -264,14 +263,6 @@ const VendorDashboardPage = () => {
             >
               <ShoppingBag className="h-4 w-4" />
               <span>Xem đơn đặt ({bookings.length})</span>
-            </button>
-
-            <button
-              onClick={() => navigate('/vendor/services')}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-xs sm:text-sm font-bold text-indigo-900 shadow-lg shadow-black/15 transition-all hover:bg-slate-50 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
-            >
-              <Plus className="h-4 w-4 text-indigo-600" />
-              <span>Tạo gói dịch vụ</span>
             </button>
           </div>
         </div>

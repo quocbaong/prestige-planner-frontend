@@ -926,7 +926,7 @@ const OrganizerServicesPage = () => {
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            Chợ dịch vụ sàn ({approvedServices.length})
+            Dịch vụ sàn ({approvedServices.length})
           </button>
           <button
             onClick={() => setActiveTab('my_bookings')}
@@ -936,7 +936,7 @@ const OrganizerServicesPage = () => {
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            Gói đã thuê & Trao đổi
+            Đã thuê
             {bookings.length > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-black">
                 {bookings.length}
@@ -951,7 +951,7 @@ const OrganizerServicesPage = () => {
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            Đã lưu quan tâm ({savedServices.length})
+            Đã lưu ({savedServices.length})
           </button>
           <button
             onClick={() => setActiveTab('my_requests')}
@@ -962,7 +962,7 @@ const OrganizerServicesPage = () => {
             }`}
           >
             <ClipboardList className="w-4 h-4 text-amber-500" />
-            Bài đăng tìm dịch vụ
+            Tin tìm dịch vụ
             {myRequests.length > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-black">
                 {myRequests.length}

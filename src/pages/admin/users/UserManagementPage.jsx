@@ -278,10 +278,10 @@ const UserManagementPage = () => {
           return (a.fullName || '').localeCompare(b.fullName || '');
         }
         if (sortBy === 'oldest') {
-          return new Date(a.updatedAt || a.joinedDate || 0) - new Date(b.updatedAt || b.joinedDate || 0);
+          return new Date(a.createdAt || a.updatedAt || a.joinedDate || 0) - new Date(b.createdAt || b.updatedAt || b.joinedDate || 0);
         }
         // Default newest
-        return new Date(b.updatedAt || b.joinedDate || 0) - new Date(a.updatedAt || a.joinedDate || 0);
+        return new Date(b.createdAt || b.updatedAt || b.joinedDate || 0) - new Date(a.createdAt || a.updatedAt || a.joinedDate || 0);
       });
   }, [users, searchTerm, selectedRole, selectedStatus, sortBy]);
 
@@ -546,7 +546,7 @@ const UserManagementPage = () => {
         `"${u.phone || ''}"`,
         `"${u.address || ''}"`,
         `"${u.website || ''}"`,
-        `"${u.updatedAt || u.joinedDate || ''}"`
+        `"${u.createdAt ? new Date(u.createdAt).toLocaleString('vi-VN') : u.updatedAt ? new Date(u.updatedAt).toLocaleString('vi-VN') : (u.joinedDate || '')}"`
       ]);
 
       const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -1285,15 +1285,37 @@ const UserManagementPage = () => {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50/70 border border-slate-100">
-                    <div className="flex items-center gap-2 text-slate-500">
+                  <div className="flex items-center justify-between gap-4 p-3 rounded-2xl bg-slate-50/70 border border-slate-100">
+                    <div className="flex items-center gap-2 text-slate-500 shrink-0">
                       <Calendar className="w-4 h-4 text-slate-400" />
                       <span>Ngày tham gia / Cập nhật:</span>
                     </div>
-                    <span className="font-bold text-slate-700">
-                      {selectedUser.updatedAt
-                        ? new Date(selectedUser.updatedAt).toLocaleDateString('vi-VN')
-                        : selectedUser.joinedDate || 'Gần đây'}
+                    <span className="font-bold text-slate-700 text-right">
+                      {(() => {
+                        const formatDateTime = (value) =>
+                          new Date(value).toLocaleString('vi-VN', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          });
+                        const created = selectedUser.createdAt ? new Date(selectedUser.createdAt) : null;
+                        const updated = selectedUser.updatedAt ? new Date(selectedUser.updatedAt) : null;
+                        const hasValidCreated = created && !Number.isNaN(created.getTime());
+                        const hasValidUpdated = updated && !Number.isNaN(updated.getTime());
+
+                        if (hasValidCreated && hasValidUpdated) {
+                          const diffMs = Math.abs(updated.getTime() - created.getTime());
+                          if (diffMs > 60 * 1000) {
+                            return `${formatDateTime(created)} (Cập nhật: ${formatDateTime(updated)})`;
+                          }
+                          return formatDateTime(created);
+                        }
+                        if (hasValidCreated) return formatDateTime(created);
+                        if (hasValidUpdated) return formatDateTime(updated);
+                        return selectedUser.joinedDate || 'Chưa cập nhật';
+                      })()}
                     </span>
                   </div>
                 </div>

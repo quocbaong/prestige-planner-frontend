@@ -617,15 +617,16 @@ const AdminFinancePage = () => {
 
       {/* Navigation Tabs */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="flex flex-wrap items-center border-b border-slate-100 dark:border-slate-800 px-6 pt-4 gap-4">
+        <div className="flex flex-wrap lg:flex-nowrap items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 sm:px-6 pt-4 gap-2">
           <button
             onClick={() => setActiveTab('payouts')}
-            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+            title="Duyệt Rút Tiền"
+            className={`pb-4 px-1.5 text-[11px] xl:text-xs font-black transition relative flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'payouts' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
-            <Wallet className="w-4 h-4" />
-            Duyệt Rút Tiền ({withdrawals.filter(w => w.status === 'PENDING').length} chờ duyệt)
+            <Wallet className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+            Duyệt rút tiền ({withdrawals.filter(w => w.status === 'PENDING').length})
             {activeTab === 'payouts' && (
               <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
             )}
@@ -633,12 +634,13 @@ const AdminFinancePage = () => {
 
           <button
             onClick={() => setActiveTab('refunds')}
-            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+            title="Hàng đợi Hoàn Tiền"
+            className={`pb-4 px-1.5 text-[11px] xl:text-xs font-black transition relative flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'refunds' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
-            <AlertCircle className="w-4 h-4" />
-            Hàng đợi Hoàn Tiền ({refunds.length})
+            <AlertCircle className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+            Hoàn tiền ({refunds.length})
             {activeTab === 'refunds' && (
               <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
             )}
@@ -646,12 +648,13 @@ const AdminFinancePage = () => {
 
           <button
             onClick={() => setActiveTab('booking-refunds')}
-            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+            title="Khoản booking chờ hoàn"
+            className={`pb-4 px-1.5 text-[11px] xl:text-xs font-black transition relative flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'booking-refunds' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
-            <AlertCircle className="w-4 h-4" />
-            Khoản booking chờ hoàn ({bookingRefunds.length})
+            <AlertCircle className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+            Booking chờ hoàn ({bookingRefunds.length})
             {activeTab === 'booking-refunds' && (
               <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
             )}
@@ -659,12 +662,13 @@ const AdminFinancePage = () => {
 
           <button
             onClick={() => setActiveTab('escrow')}
-            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+            title="Giải phóng Ký Quỹ (Escrow)"
+            className={`pb-4 px-1.5 text-[11px] xl:text-xs font-black transition relative flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'escrow' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
-            <ShieldCheck className="w-4 h-4" />
-            Giải phóng Ký Quỹ (Escrow)
+            <ShieldCheck className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+            Ký quỹ (Escrow)
             {activeTab === 'escrow' && (
               <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
             )}
@@ -672,12 +676,13 @@ const AdminFinancePage = () => {
 
           <button
             onClick={() => setActiveTab('transactions')}
-            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 ${
+            title="Lịch sử Giao dịch"
+            className={`pb-4 px-1.5 text-[11px] xl:text-xs font-black transition relative flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'transactions' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
-            <FileSpreadsheet className="w-4 h-4" />
-            Lịch sử Giao dịch ({transactions.length})
+            <FileSpreadsheet className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+            Lịch sử giao dịch ({transactions.length})
             {activeTab === 'transactions' && (
               <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
             )}
@@ -685,12 +690,13 @@ const AdminFinancePage = () => {
 
           <button
             onClick={() => setActiveTab('shortfalls')}
-            className={`pb-4 px-2 text-xs font-black transition relative flex items-center gap-2 cursor-pointer ${
+            title="Phần còn thiếu chưa thanh toán"
+            className={`pb-4 px-1.5 text-[11px] xl:text-xs font-black transition relative flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'shortfalls' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
-            <AlertCircle className="w-4 h-4" />
-            Phần còn thiếu chưa thanh toán ({shortfalls.length})
+            <AlertCircle className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+            Thiếu thanh toán ({shortfalls.length})
             {activeTab === 'shortfalls' && (
               <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
             )}

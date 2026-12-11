@@ -547,12 +547,6 @@ const OrganizerTimelinePage = () => {
             <span>Lịch trình & Checklist</span>
           </button>
         </div>
-
-        <p className="text-xs text-slate-500 font-medium">
-          {activeTab === 'calendar'
-            ? 'Xem tổng quan các sự kiện trên lịch và bấm vào sự kiện để mở lịch trình chi tiết'
-            : 'Quản lý các mốc lịch trình chạy chương trình và danh sách công việc theo sự kiện'}
-        </p>
       </div>
 
       {activeTab === 'calendar' && (
@@ -569,44 +563,46 @@ const OrganizerTimelinePage = () => {
       {/* ======================================================== */}
       {/* EVENT SWITCHER BAR (BỘ CHỌN SỰ KIỆN) */}
       {/* ======================================================== */}
-      <div className="bg-white rounded-3xl p-5 md:p-6 mb-8 border border-slate-100 shadow-[0_4px_25px_rgba(0,0,0,0.03)] flex items-center gap-4">
-        <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-primary shrink-0 shadow-xs">
-          <span className="material-symbols-outlined text-[24px]">event_available</span>
-        </div>
-        <div className="min-w-0 flex-1 max-w-2xl">
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Xem lịch trình theo sự kiện</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+      <div className="bg-white rounded-2xl px-4 py-3.5 sm:px-5 mb-6 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-primary shrink-0">
+            <span className="material-symbols-outlined text-[20px]">event_available</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              Xem lịch trình theo sự kiện
+            </span>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap">
               {events.length} sự kiện
             </span>
           </div>
+        </div>
 
-          {/* Event Dropdown Selector */}
-          <div className="relative group w-full">
-            <select
-              value={selectedEventId || ''}
-              onChange={(e) => setSelectedEventId(e.target.value)}
-              disabled={loadingEvents || events.length === 0}
-              className="appearance-none w-full bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200 text-slate-900 font-extrabold text-sm sm:text-base rounded-lg py-2.5 pl-4 pr-10 focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer outline-none truncate"
-            >
-              {events.length === 0 ? (
-                <option value="">Chưa có sự kiện nào</option>
-              ) : (
-                events.map(ev => {
-                  const statusText = getEventStatusText(ev);
-                  const dateText = ev.startDate ? new Date(ev.startDate).toLocaleDateString('vi-VN') : 'Chưa định ngày';
-                  return (
-                    <option key={ev.id} value={ev.id}>
-                      {ev.title} — [{statusText}] — {dateText}
-                    </option>
-                  );
-                })
-              )}
-            </select>
-            <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-[22px] group-hover:text-primary transition-colors">
-              unfold_more
-            </span>
-          </div>
+        {/* Event Dropdown Selector */}
+        <div className="relative group flex-1 min-w-0">
+          <select
+            value={selectedEventId || ''}
+            onChange={(e) => setSelectedEventId(e.target.value)}
+            disabled={loadingEvents || events.length === 0}
+            className="appearance-none w-full bg-slate-50 hover:bg-slate-100/80 focus:bg-white border border-slate-200 text-slate-900 font-bold text-sm rounded-xl py-2.5 pl-4 pr-10 focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer outline-none truncate"
+          >
+            {events.length === 0 ? (
+              <option value="">Chưa có sự kiện nào</option>
+            ) : (
+              events.map(ev => {
+                const statusText = getEventStatusText(ev);
+                const dateText = ev.startDate ? new Date(ev.startDate).toLocaleDateString('vi-VN') : 'Chưa định ngày';
+                return (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.title} — [{statusText}] — {dateText}
+                  </option>
+                );
+              })
+            )}
+          </select>
+          <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-[20px] group-hover:text-primary transition-colors">
+            unfold_more
+          </span>
         </div>
       </div>
 
