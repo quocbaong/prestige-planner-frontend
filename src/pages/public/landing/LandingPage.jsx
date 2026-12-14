@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import LandingNavbar from '@/components/common/LandingNavbar';
 import HeroSection from '@/components/landing/HeroSection';
 import DashboardMockupSection from '@/components/landing/DashboardMockupSection';
@@ -45,14 +46,30 @@ const preloadHeroImage = () =>
   });
 
 const LandingPage = () => {
+  const location = useLocation();
   const [isPageReady, setIsPageReady] = useState(
     () => isLandingAssetsReady && areLandingFontsLoaded()
   );
 
   useEffect(() => {
-    // Scroll to top on load/reload
-    window.scrollTo(0, 0);
-  }, []);
+    const targetId = location.state?.scrollTo;
+    if (!targetId) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    const timerId = setTimeout(() => {
+      const element = document.getElementById(targetId);
+      if (element) {
+        const navHeight = document.getElementById('landing-navbar')?.offsetHeight || 80;
+        const paddingTop = parseFloat(window.getComputedStyle(element).paddingTop) || 0;
+        const contentGap = 12;
+        const elementTop = element.getBoundingClientRect().top + window.scrollY;
+        const offsetPosition = Math.max(0, elementTop + Math.max(0, paddingTop - contentGap) - navHeight);
+        window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
+      }
+    }, 80);
+    return () => clearTimeout(timerId);
+  }, [location.state]);
 
   useEffect(() => {
     if (isPageReady) return;

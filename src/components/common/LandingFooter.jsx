@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import logo from '@/assets/logo.png';
 
 const LandingFooter = () => {
@@ -19,6 +19,8 @@ const LandingFooter = () => {
         top: offsetPosition,
         behavior: 'smooth'
       });
+    } else {
+      navigate('/', { state: { scrollTo: id } });
     }
   };
 
@@ -30,11 +32,10 @@ const LandingFooter = () => {
       { name: 'Quy trình', id: 'workflow', href: '#workflow' },
     ],
     company: [
-      { name: 'Về chúng tôi', href: '#' },
-      { name: 'Chính sách bảo mật', href: '#' },
-      { name: 'Điều khoản sử dụng', href: '#' },
-      { name: 'Hỗ trợ', href: '#' },
-      { name: 'FAQ', href: '#' },
+      { name: 'Về chúng tôi', path: '/about' },
+      { name: 'Chính sách bảo mật', path: '/privacy-policy' },
+      { name: 'Điều khoản sử dụng', path: '/terms-of-service' },
+      { name: 'FAQ', path: '/faq' },
     ],
     resources: [
       { name: 'Trung tâm trợ giúp', href: '#' },
@@ -161,7 +162,9 @@ const LandingFooter = () => {
             <ul className="space-y-4">
               {footerLinks.company.map(link => (
                 <li key={link.name}>
-                  <a href={link.href} className="text-slate-500 hover:text-[#e4322a] transition-colors text-[14px] font-medium">{link.name}</a>
+                  <Link to={link.path} className="text-slate-500 hover:text-[#e4322a] transition-colors text-[14px] font-medium">
+                    {link.name}
+                  </Link>
                 </li>
               ))}
             </ul>

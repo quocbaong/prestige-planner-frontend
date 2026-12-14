@@ -38,6 +38,10 @@ const InvitationAcceptPage = lazyPage(() => import('@/pages/public/invitations/I
 // const CheckoutPage = lazyPage(() => import('@/pages/public/payment/CheckoutPage'));
 const OrderSummaryPage = lazyPage(() => import('@/pages/public/order/OrderSummaryPage'));
 const GuestTicketViewPage = lazyPage(() => import('@/pages/public/tickets/GuestTicketViewPage'));
+const AboutPage = lazyPage(() => import('@/pages/public/info/AboutPage'));
+const PrivacyPolicyPage = lazyPage(() => import('@/pages/public/info/PrivacyPolicyPage'));
+const TermsOfServicePage = lazyPage(() => import('@/pages/public/info/TermsOfServicePage'));
+const FaqPage = lazyPage(() => import('@/pages/public/info/FaqPage'));
 
 const DashboardPage = lazyPage(() => import('@/pages/admin/dashboard/DashboardPage'));
 const GlobalEventsPage = lazyPage(() => import('@/pages/admin/events/GlobalEventsPage'));
@@ -147,6 +151,10 @@ const AppRouter = () => {
         <Route path="/order/summary/:registrationId" element={<OrderSummaryPage />} />
         <Route path="/order-summary/:registrationId" element={<OrderSummaryPage />} />
         <Route path="/tickets/guest-view" element={<GuestTicketViewPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms-of-service" element={<TermsOfServicePage />} />
+        <Route path="/faq" element={<FaqPage />} />
 
         {/* Organizer Protected Routes - With Sidebar/Header */}
         <Route path="/admin" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminLayout /></ProtectedRoute>}>
