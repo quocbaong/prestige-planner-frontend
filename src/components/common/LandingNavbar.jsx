@@ -120,6 +120,10 @@ const LandingNavbar = () => {
   };
 
   const scrollToId = (id) => {
+    if (location.pathname !== '/') {
+      navigate('/', { state: { scrollTo: id } });
+      return;
+    }
     const element = document.getElementById(id);
     if (element) {
       setActiveSection(id);
