@@ -132,8 +132,8 @@ const SignUpPage = () => {
         <div className="absolute bottom-[-5%] left-[-5%] w-[350px] h-[350px] bg-purple-400/20 rounded-full blur-[80px]"></div>
 
         <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-8 cursor-pointer" onClick={() => navigate('/')}>
-            <img src={logo} alt="Prestige Planner" className="h-16 w-auto brightness-0 invert" />
+          <div className="flex items-center mb-6 cursor-pointer" onClick={() => navigate('/')}>
+            <img src={logo} alt="Prestige Planner" className="h-24 w-auto -ml-[62px] brightness-0 invert" />
           </div>
 
           <div className="max-w-xl">
@@ -149,7 +149,7 @@ const SignUpPage = () => {
         </div>
 
         <div className="relative z-10 pt-6">
-          <div className="flex items-center gap-4 p-4 xl:p-5 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/15 max-w-md">
+          <div className="flex items-center gap-4 p-4 xl:p-5 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/15 max-w-lg">
             <div className="flex -space-x-3 shrink-0">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="w-11 h-11 rounded-full border-2 border-white/60 overflow-hidden ring-2 ring-white/10 transition-transform hover:scale-110 hover:z-20 cursor-pointer">
@@ -159,10 +159,10 @@ const SignUpPage = () => {
             </div>
             <div>
               <p className="text-sm xl:text-base font-semibold text-white">
-                +2,400 nhà tổ chức sự kiện
+                Cộng đồng tổ chức sự kiện
               </p>
               <p className="text-xs text-indigo-200/90">
-                đã tham gia đồng hành cùng chúng tôi
+                Kết nối Nhà tổ chức, Đối tác &amp; Khách tham gia
               </p>
             </div>
           </div>
@@ -324,7 +324,7 @@ const SignUpPage = () => {
           </form>
 
           <p className="mt-4 text-center text-xs sm:text-sm text-gray-500 font-medium">
-            Đã có tài khoản?{' '}
+            Bạn đã có tài khoản?{' '}
             <Link
               to="/login"
               className="font-bold text-indigo-600 hover:text-indigo-800 underline underline-offset-4 decoration-1 decoration-indigo-200 hover:decoration-indigo-600 transition-all cursor-pointer"
