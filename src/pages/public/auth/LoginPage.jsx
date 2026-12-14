@@ -131,8 +131,8 @@ const LoginPage = () => {
         <div className="absolute bottom-[-5%] left-[-5%] w-[350px] h-[350px] bg-purple-400/20 rounded-full blur-[80px]"></div>
 
         <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-8 cursor-pointer" onClick={() => navigate('/')}>
-            <img src={logo} alt="Prestige Planner" className="h-16 w-auto brightness-0 invert" />
+          <div className="flex items-center mb-6 cursor-pointer" onClick={() => navigate('/')}>
+            <img src={logo} alt="Prestige Planner" className="h-24 w-auto -ml-[62px] brightness-0 invert" />
           </div>
 
           <div className="max-w-xl">
@@ -142,14 +142,14 @@ const LoginPage = () => {
               phi thường.
             </h1>
 
-            <p className="text-indigo-100/80 text-base xl:text-lg leading-relaxed max-w-md">
-              Không gian làm việc cao cấp cho các nhà tổ chức sự kiện và những người tầm nhìn. Quản lý, mở rộng và truyền cảm hứng với độ chính xác tuyệt đối.
+            <p className="text-indigo-100/80 text-base xl:text-lg leading-relaxed max-w-lg">
+              Không gian làm việc cao cấp cho các nhà tổ chức sự&nbsp;kiện và những người tầm nhìn. Quản lý, mở rộng và truyền cảm hứng với độ chính xác tuyệt đối.
             </p>
           </div>
         </div>
 
         <div className="relative z-10 pt-6">
-          <div className="flex items-center gap-4 p-4 xl:p-5 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/15 max-w-md">
+          <div className="flex items-center gap-4 p-4 xl:p-5 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/15 max-w-lg">
             <div className="flex -space-x-3 shrink-0">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="w-11 h-11 rounded-full border-2 border-white/60 overflow-hidden ring-2 ring-white/10 transition-transform hover:scale-110 hover:z-20 cursor-pointer">
@@ -159,10 +159,10 @@ const LoginPage = () => {
             </div>
             <div>
               <p className="text-sm xl:text-base font-semibold text-white">
-                +2,400 nhà tổ chức sự kiện
+                Cộng đồng tổ chức sự kiện
               </p>
               <p className="text-xs text-indigo-200/90">
-                đã tham gia đồng hành cùng chúng tôi
+                Kết nối Nhà tổ chức, Đối tác &amp; Khách tham gia
               </p>
             </div>
           </div>
@@ -234,16 +234,7 @@ const LoginPage = () => {
             </div>
 
             <div className="group">
-              <div className="flex justify-between items-center mb-1.5 px-0.5">
-                <label className="text-xs sm:text-sm font-bold text-gray-700" htmlFor="password">Mật khẩu</label>
-                <button
-                  type="button"
-                  onClick={() => setShowForgotModal(true)}
-                  className="text-xs sm:text-sm font-semibold text-indigo-600 hover:text-indigo-700 transition-colors cursor-pointer"
-                >
-                  Quên mật khẩu?
-                </button>
-              </div>
+              <label className="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 ml-0.5" htmlFor="password">Mật khẩu</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                   <Lock className="h-4.5 w-4.5 text-gray-400 group-focus-within:text-indigo-600 transition-colors" />
@@ -268,11 +259,20 @@ const LoginPage = () => {
               </div>
             </div>
 
-            <div className="flex items-center group cursor-pointer select-none" onClick={() => setRememberMe(!rememberMe)}>
-              <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${rememberMe ? 'bg-indigo-600 border-indigo-600 shadow-sm shadow-indigo-200' : 'bg-gray-50 border-gray-300'}`}>
-                {rememberMe && <Check className="w-3.5 h-3.5 text-white" strokeWidth={3.5} />}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center group cursor-pointer select-none" onClick={() => setRememberMe(!rememberMe)}>
+                <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${rememberMe ? 'bg-indigo-600 border-indigo-600 shadow-sm shadow-indigo-200' : 'bg-gray-50 border-gray-300'}`}>
+                  {rememberMe && <Check className="w-3.5 h-3.5 text-white" strokeWidth={3.5} />}
+                </div>
+                <span className="ml-2.5 text-xs sm:text-sm font-medium text-gray-600">Ghi nhớ</span>
               </div>
-              <span className="ml-2.5 text-xs sm:text-sm font-medium text-gray-600">Ghi nhớ</span>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(true)}
+                className="text-xs sm:text-sm font-semibold text-indigo-600 hover:text-indigo-700 transition-colors cursor-pointer"
+              >
+                Quên mật khẩu?
+              </button>
             </div>
 
             <button
@@ -292,12 +292,12 @@ const LoginPage = () => {
           </form>
 
           <p className="mt-4 text-center text-xs sm:text-sm text-gray-500 font-medium">
-            Chưa có tài khoản?{' '}
+            Bạn chưa có tài khoản?{' '}
             <Link
               to="/signup"
               className="font-bold text-indigo-600 hover:text-indigo-800 underline underline-offset-4 decoration-1 decoration-indigo-200 hover:decoration-indigo-600 transition-all cursor-pointer"
             >
-              Tạo tài khoản
+              Đăng ký ngay
             </Link>
           </p>
         </div>
