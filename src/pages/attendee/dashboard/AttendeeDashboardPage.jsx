@@ -17,7 +17,7 @@ import {
 import { useAuth } from '@/stores/useAuth';
 import { registrationService } from '@/services/attendee/registrationService';
 import { eventService } from '@/services/events/eventService';
-import { attendeeEventPath, eventPath } from '@/lib/eventPath';
+import { eventPath } from '@/lib/eventPath';
 import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
 
 const categoryMap = {
@@ -173,8 +173,16 @@ const AttendeeDashboardPage = () => {
 
   const displayName = user?.fullName || user?.email?.split('@')[0] || 'Hội viên';
 
+  if (loading) {
+    return (
+      <div className="w-full min-h-[60vh] flex items-center justify-center">
+        <div className="w-12 h-12 border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
-    <div className="px-6 lg:px-10 pt-4 lg:pt-6 pb-24 space-y-10 animate-in fade-in duration-500 bg-[#fbfcff] min-h-screen">
+    <div className="px-6 lg:px-10 pt-4 lg:pt-6 pb-24 space-y-10 bg-[#fbfcff] min-h-screen">
 
       {/* 1. Compact Premium Greeting Section */}
       <div className="relative overflow-hidden bg-slate-900 rounded-[36px] p-8 lg:p-12 text-white shadow-xl shadow-indigo-100/20">
@@ -204,7 +212,7 @@ const AttendeeDashboardPage = () => {
                 <p className="text-[11px] font-black text-white/60 uppercase tracking-wider leading-tight">Sự kiện sắp tới</p>
               </div>
               <div className="flex items-baseline gap-2">
-                <h4 className="text-3xl font-black">{loading ? '...' : stats.upcomingCount}</h4>
+                <h4 className="text-3xl font-black">{stats.upcomingCount}</h4>
                 {stats.upcomingCount > 0 && (
                   <span className="text-[9px] font-black text-emerald-400 bg-emerald-400/10 px-1.5 py-0.5 rounded">MỚI</span>
                 )}
@@ -218,7 +226,7 @@ const AttendeeDashboardPage = () => {
                 </div>
                 <p className="text-[11px] font-black text-white/60 uppercase tracking-wider leading-tight">Vé đã sở hữu</p>
               </div>
-              <h4 className="text-3xl font-black">{loading ? '...' : stats.totalTickets}</h4>
+              <h4 className="text-3xl font-black">{stats.totalTickets}</h4>
             </div>
           </div>
         </div>
@@ -259,7 +267,7 @@ const AttendeeDashboardPage = () => {
                   </button>
                 )}
                 <button
-                  onClick={() => navigate('/attendee/explore')}
+                  onClick={() => navigate('/events')}
                   className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 transition-colors"
                 >
                   <span>Khám phá thêm</span>
@@ -277,7 +285,7 @@ const AttendeeDashboardPage = () => {
                   return (
                     <div
                       key={item.id || item.slug}
-                      onClick={() => navigate(attendeeEventPath(item))}
+                      onClick={() => navigate(eventPath(item))}
                       className="bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col sm:flex-row group cursor-pointer"
                     >
                       {/* Left Banner */}
@@ -350,7 +358,7 @@ const AttendeeDashboardPage = () => {
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              navigate(attendeeEventPath(item));
+                              navigate(eventPath(item));
                             }}
                             className="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs py-1.5 px-3.5 rounded-lg shadow-sm shadow-indigo-100 flex items-center transition-all cursor-pointer"
                           >
@@ -374,7 +382,7 @@ const AttendeeDashboardPage = () => {
                   </p>
                 </div>
                 <button
-                  onClick={() => navigate('/attendee/explore')}
+                  onClick={() => navigate('/events')}
                   className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-4 py-2 rounded-xl shadow-sm transition-all inline-flex items-center gap-1.5"
                 >
                   <Compass className="w-3.5 h-3.5" />
@@ -403,13 +411,7 @@ const AttendeeDashboardPage = () => {
               </button>
             </div>
 
-            {loading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {[1, 2].map((i) => (
-                  <div key={i} className="bg-white rounded-2xl border border-slate-100 h-[220px] animate-pulse"></div>
-                ))}
-              </div>
-            ) : recentBookings.length > 0 ? (
+            {recentBookings.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {recentBookings.map((reg) => {
                   const bannerSrc = reg.eventBannerUrl
@@ -422,7 +424,7 @@ const AttendeeDashboardPage = () => {
                     >
                       {/* Left Banner */}
                       <div
-                        onClick={() => navigate(attendeeEventPath({ id: reg.eventId, slug: reg.eventSlug }))}
+                        onClick={() => navigate(eventPath({ id: reg.eventId, slug: reg.eventSlug }))}
                         className="relative sm:w-52 md:w-48 lg:w-52 h-36 sm:h-auto shrink-0 overflow-hidden bg-slate-900 cursor-pointer"
                       >
                         {bannerSrc ? (
@@ -466,7 +468,7 @@ const AttendeeDashboardPage = () => {
                           </div>
 
                           <h4
-                            onClick={() => navigate(attendeeEventPath({ id: reg.eventId, slug: reg.eventSlug }))}
+                            onClick={() => navigate(eventPath({ id: reg.eventId, slug: reg.eventSlug }))}
                             className="text-sm font-bold text-slate-900 tracking-tight leading-snug line-clamp-2 hover:text-indigo-600 cursor-pointer transition-colors"
                             title={reg.eventTitle}
                           >
@@ -505,7 +507,7 @@ const AttendeeDashboardPage = () => {
                 <Ticket className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                 <p className="text-slate-600 font-bold text-xs">Bạn chưa có vé sự kiện nào.</p>
                 <button 
-                  onClick={() => navigate('/attendee/explore')} 
+                  onClick={() => navigate('/events')} 
                   className="text-indigo-600 font-bold text-xs mt-2 hover:underline inline-flex items-center gap-1"
                 >
                   <span>Khám phá sự kiện ngay</span>
@@ -531,7 +533,7 @@ const AttendeeDashboardPage = () => {
               Khám phá các hội thảo, workshop và sự kiện công nghệ đang được quan tâm nhiều nhất.
             </p>
             <button
-              onClick={() => navigate('/attendee/explore')}
+              onClick={() => navigate('/events')}
               className="w-full bg-white text-indigo-600 py-2.5 rounded-xl font-bold text-xs shadow-sm border border-indigo-200/80 hover:bg-indigo-50/50 transition-all flex items-center justify-center gap-2"
             >
               <span>Xem sự kiện nổi bật</span>
