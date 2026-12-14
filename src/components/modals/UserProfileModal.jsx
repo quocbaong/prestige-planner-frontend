@@ -265,7 +265,7 @@ const UserProfileModal = ({ isOpen, onClose, role }) => {
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-sm"
     >
       <div className="relative flex w-full max-w-2xl max-h-[92vh] flex-col rounded-[28px] border border-slate-200 bg-white shadow-2xl overflow-hidden text-slate-800">
         {/* Header Cố định */}
