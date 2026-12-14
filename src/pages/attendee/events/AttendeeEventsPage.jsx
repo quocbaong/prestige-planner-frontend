@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { 
   Calendar, 
   MapPin, 
-  Plus, 
   ArrowRight, 
   QrCode,
   Ticket,
@@ -16,7 +15,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { registrationService } from '@/services/attendee/registrationService';
-import { attendeeEventPath, eventPath } from '@/lib/eventPath';
+import { eventPath } from '@/lib/eventPath';
 
 const categoryMap = {
   MUSIC: { label: 'Âm nhạc', icon: 'music_note' },
@@ -191,10 +190,9 @@ const AttendeeEventsPage = () => {
         </div>
         
         <button 
-          onClick={() => navigate('/attendee/explore')}
-          className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white px-5 py-2.5 rounded-xl font-bold text-xs shadow-sm shadow-indigo-100 hover:shadow-md transition-all whitespace-nowrap"
+          onClick={() => navigate('/events')}
+          className="flex items-center bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white px-5 py-2.5 rounded-xl font-bold text-xs shadow-sm shadow-indigo-100 hover:shadow-md transition-all whitespace-nowrap cursor-pointer"
         >
-          <Plus className="w-4 h-4" />
           <span>Khám phá sự kiện</span>
         </button>
       </div>
@@ -334,7 +332,7 @@ const AttendeeEventsPage = () => {
                   <div>
                     {/* Event Title */}
                     <h3 
-                      onClick={() => navigate(attendeeEventPath({ id: reg.eventId, slug: reg.eventSlug }))}
+                      onClick={() => navigate(eventPath({ id: reg.eventId, slug: reg.eventSlug }))}
                       className="text-base font-bold text-slate-900 leading-snug line-clamp-2 cursor-pointer hover:text-indigo-600 transition-colors mb-3"
                       title={reg.eventTitle}
                     >
@@ -388,7 +386,7 @@ const AttendeeEventsPage = () => {
                     )}
 
                     <button
-                      onClick={() => navigate(attendeeEventPath({ id: reg.eventId, slug: reg.eventSlug }))}
+                      onClick={() => navigate(eventPath({ id: reg.eventId, slug: reg.eventSlug }))}
                       className="text-[11px] font-semibold text-slate-400 hover:text-indigo-600 transition-colors flex items-center justify-center gap-1 py-0.5 cursor-pointer"
                     >
                       <span>Trang thông tin sự kiện</span>
@@ -426,7 +424,7 @@ const AttendeeEventsPage = () => {
             </button>
           ) : (
             <button
-              onClick={() => navigate('/attendee/explore')}
+              onClick={() => navigate('/events')}
               className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer"
             >
               Khám phá sự kiện ngay
@@ -439,7 +437,7 @@ const AttendeeEventsPage = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
         {/* Explore Card */}
         <div 
-          onClick={() => navigate('/attendee/explore')}
+          onClick={() => navigate('/events')}
           className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-indigo-200 transition-all cursor-pointer flex items-center gap-4"
         >
           <div className="w-11 h-11 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center shrink-0">

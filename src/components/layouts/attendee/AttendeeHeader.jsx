@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { Search, Bell, MessageSquare, User as UserIcon, Settings, LogOut, Check, Menu, ChevronRight } from 'lucide-react';
 import NotificationDropdown from '../../common/NotificationDropdown';
@@ -13,6 +13,25 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const profileMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!isProfileMenuOpen) return undefined;
+    const handleOutsideClick = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setIsProfileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isProfileMenuOpen]);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -141,7 +160,7 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
             </div>
 
             {/* User Profile Capsule Trigger and Dropdown */}
-            <div className="relative">
+            <div ref={profileMenuRef} className="relative">
               <button
                 type="button"
                 onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
@@ -161,9 +180,7 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
 
             {/* Floating Dropdown Menu */}
             {isProfileMenuOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} />
-                <div className="absolute right-0 z-50 mt-3 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
+              <div className="absolute right-0 z-50 mt-3 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
                   <div className="flex items-center gap-3 border-b border-slate-100 pb-3 px-1">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-primary to-blue-500 font-bold text-white shadow-md text-base">
                       {getInitials(user?.fullName)}
@@ -236,7 +253,6 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                     </button>
                   </div>
                 </div>
-              </>
             )}
           </div>
         </div>
