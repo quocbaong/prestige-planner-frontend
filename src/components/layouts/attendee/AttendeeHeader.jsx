@@ -49,11 +49,6 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
 
   const unreadCount = notifications.filter(n => n.unread).length;
 
-  const navLinks = [
-    { label: 'Sự kiện của tôi', path: '/attendee/events' },
-    { label: 'Khám phá sự kiện', path: '/attendee/explore' }
-  ];
-
   const handleLogout = async () => {
     await logout();
     navigate('/login');
@@ -102,23 +97,6 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               </span>
             </div>
           </div>
-
-          {/* Middle: Custom Navigation Links for Attendee Header */}
-          <nav className="hidden lg:flex items-center gap-6 xl:gap-8">
-            {navLinks.map((link) => (
-              <button
-                key={link.label}
-                onClick={() => navigate(link.path)}
-                className={`text-sm font-medium transition-all pb-1 border-b-2 cursor-pointer ${
-                  location.pathname === link.path
-                    ? 'text-indigo-600 border-indigo-600 font-semibold'
-                    : 'text-slate-500 border-transparent hover:text-slate-800'
-                }`}
-              >
-                {link.label}
-              </button>
-            ))}
-          </nav>
 
           {/* Right: Actions */}
           <div className="flex items-center gap-2.5">

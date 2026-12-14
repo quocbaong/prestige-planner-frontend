@@ -174,7 +174,7 @@ const AttendeeDashboardPage = () => {
   const displayName = user?.fullName || user?.email?.split('@')[0] || 'Hội viên';
 
   return (
-    <div className="p-6 lg:p-10 space-y-10 animate-in fade-in duration-500 bg-[#fbfcff] min-h-screen pb-24">
+    <div className="px-6 lg:px-10 pt-4 lg:pt-6 pb-24 space-y-10 animate-in fade-in duration-500 bg-[#fbfcff] min-h-screen">
 
       {/* 1. Compact Premium Greeting Section */}
       <div className="relative overflow-hidden bg-slate-900 rounded-[36px] p-8 lg:p-12 text-white shadow-xl shadow-indigo-100/20">
