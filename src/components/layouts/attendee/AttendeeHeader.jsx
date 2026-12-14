@@ -101,13 +101,23 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               <ChevronRight className="h-4 w-4 shrink-0" />
               <span className="font-semibold text-primary truncate">
                 {location.pathname.startsWith('/attendee/events')
+                  ? 'Sự kiện của tôi'
+                  : location.pathname.startsWith('/attendee/explore')
                   ? 'Khám phá sự kiện'
                   : location.pathname.startsWith('/attendee/tickets')
                   ? 'Vé của tôi'
-                  : location.pathname.startsWith('/attendee/saved')
-                  ? 'Sự kiện đã lưu'
+                  : location.pathname.startsWith('/attendee/orders')
+                  ? 'Chi tiết đơn hàng'
+                  : location.pathname.startsWith('/attendee/qr')
+                  ? 'Check-in'
+                  : location.pathname.startsWith('/attendee/reviews')
+                  ? 'Đánh giá'
+                  : location.pathname.startsWith('/attendee/favorites') || location.pathname.startsWith('/attendee/saved')
+                  ? 'Sự kiện yêu thích'
                   : location.pathname.startsWith('/attendee/chat')
                   ? 'Tin nhắn'
+                  : location.pathname.startsWith('/attendee/notifications')
+                  ? 'Thông báo'
                   : location.pathname.startsWith('/attendee/settings')
                   ? 'Cài đặt tài khoản'
                   : location.pathname.startsWith('/attendee/help')
