@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
 import LandingNavbar from '@/components/common/LandingNavbar';
 import LandingFooter from '@/components/common/LandingFooter';
 import dashboardPreview from '@/assets/lading_page.png';
@@ -164,7 +163,7 @@ const AboutPage = () => {
         <section className="max-w-5xl mx-auto px-6 md:px-10 py-14 border-b border-slate-200">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-4 space-y-2">
-              <p className="text-xs font-headline font-bold uppercase tracking-widest text-slate-400">01</p>
+              <p className="text-lg md:text-xl font-headline font-bold uppercase tracking-widest text-slate-400">01</p>
               <h2 className="text-2xl font-headline font-bold text-slate-900 leading-snug">
                 Bài toán & Sứ mệnh hệ thống
               </h2>
@@ -186,7 +185,7 @@ const AboutPage = () => {
         {/* 02: 3 Vai trò trong hệ sinh thái */}
         <section className="max-w-5xl mx-auto px-6 md:px-10 py-14 border-b border-slate-200">
           <div className="mb-10 space-y-2">
-            <p className="text-xs font-headline font-bold uppercase tracking-widest text-slate-400">02</p>
+            <p className="text-lg md:text-xl font-headline font-bold uppercase tracking-widest text-slate-400">02</p>
             <h2 className="text-2xl md:text-3xl font-headline font-bold text-slate-900">
               Ba vai trò trong cùng hệ sinh thái
             </h2>
@@ -212,7 +211,7 @@ const AboutPage = () => {
         {/* 03: Các phân hệ chức năng */}
         <section className="max-w-5xl mx-auto px-6 md:px-10 py-14 border-b border-slate-200">
           <div className="mb-10 space-y-2">
-            <p className="text-xs font-headline font-bold uppercase tracking-widest text-slate-400">03</p>
+            <p className="text-lg md:text-xl font-headline font-bold uppercase tracking-widest text-slate-400">03</p>
             <h2 className="text-2xl md:text-3xl font-headline font-bold text-slate-900">
               Các phân hệ chức năng cốt lõi
             </h2>
@@ -231,7 +230,7 @@ const AboutPage = () => {
         {/* 04: Quy trình vận hành 4 giai đoạn */}
         <section className="max-w-5xl mx-auto px-6 md:px-10 py-14 border-b border-slate-200">
           <div className="mb-10 space-y-2">
-            <p className="text-xs font-headline font-bold uppercase tracking-widest text-slate-400">04</p>
+            <p className="text-lg md:text-xl font-headline font-bold uppercase tracking-widest text-slate-400">04</p>
             <h2 className="text-2xl md:text-3xl font-headline font-bold text-slate-900">
               Quy trình vận hành chuẩn trên nền tảng
             </h2>
@@ -251,7 +250,7 @@ const AboutPage = () => {
         {/* 05: Công nghệ & Đối tác tích hợp */}
         <section className="max-w-5xl mx-auto px-6 md:px-10 py-14 border-b border-slate-200">
           <div className="mb-10 space-y-2">
-            <p className="text-xs font-headline font-bold uppercase tracking-widest text-slate-400">05</p>
+            <p className="text-lg md:text-xl font-headline font-bold uppercase tracking-widest text-slate-400">05</p>
             <h2 className="text-2xl md:text-3xl font-headline font-bold text-slate-900">
               Công nghệ và đối tác tích hợp
             </h2>
@@ -292,7 +291,6 @@ const AboutPage = () => {
                 className="inline-flex items-center gap-2 bg-[#e4322a] hover:bg-[#cc2d26] text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer"
               >
                 Bắt đầu ngay
-                <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
