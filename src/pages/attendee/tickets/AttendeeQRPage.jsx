@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Sun, QrCode, ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Video, Laptop, RefreshCw, WifiOff, Send, AlertCircle } from 'lucide-react';
+import { QrCode, ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Video, Laptop, RefreshCw, WifiOff, Send, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/stores/useAuth';
 import { registrationService } from '@/services/attendee/registrationService';
 import { ticketService, isEventOnline } from '@/services/attendee/ticketService';
@@ -36,7 +36,6 @@ const AttendeeQRPage = () => {
   const [activeTicketIdx, setActiveTicketIdx] = useState(0);
   const [loading, setLoading] = useState(true);
   const [, setError] = useState('');
-  const [isHighContrast, setIsHighContrast] = useState(false);
   const [isNetworkOnline, setIsNetworkOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -297,12 +296,7 @@ const AttendeeQRPage = () => {
   }, [qrState.status, qrState.expiresAt]);
 
   if (loading) {
-    return (
-      <div className="p-8 lg:p-12 flex flex-col items-center justify-center min-h-[500px] gap-4 bg-[#fbfcff]">
-        <div className="w-12 h-12 border-4 border-indigo-500/20 border-t-indigo-600 rounded-full animate-spin"></div>
-        <p className="text-slate-400 text-xs font-bold uppercase tracking-wider">Đang khởi tạo mã check-in...</p>
-      </div>
-    );
+    return <div className="bg-[#fbfcff] min-h-screen" />;
   }
 
   if (registrations.length === 0) {
@@ -345,7 +339,7 @@ const AttendeeQRPage = () => {
   const progressPercent = Math.max(0, Math.min(100, (secondsLeft / progressBase) * 100));
 
   return (
-    <div className={`transition-colors duration-300 ${isHighContrast ? 'bg-white' : 'bg-[#fbfcff]'} min-h-screen pb-20`}>
+    <div className="bg-[#fbfcff] min-h-screen pb-20">
       <div className="max-w-2xl mx-auto py-8 px-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
 
         {/* Navigation back header */}
@@ -614,17 +608,6 @@ const AttendeeQRPage = () => {
             )}
           </div>
         )}
-
-        {/* High contrast toggle for scanner help */}
-        <div className="flex justify-center mb-8">
-          <button
-            onClick={() => setIsHighContrast(!isHighContrast)}
-            className="flex items-center gap-2 border-2 border-slate-300 hover:border-slate-400 bg-white px-5 py-2.5 rounded-xl font-black text-xs text-slate-900 transition-all active:scale-95 shadow-sm"
-          >
-            <Sun className="w-4 h-4 text-amber-500 shrink-0" />
-            <span>{isHighContrast ? "Tắt nền trắng sáng" : "Tăng độ sáng tối đa để quét"}</span>
-          </button>
-        </div>
 
         {/* Live Ticket Details */}
         <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
