@@ -7,7 +7,6 @@ import {
   HelpCircle,
   BookOpen,
   MessageSquare,
-  PhoneCall,
   Search,
   ChevronDown,
   Send,
@@ -320,7 +319,7 @@ const SupportPage = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#f8fafc] font-sans overflow-y-auto no-scrollbar">
+    <div className="flex flex-col min-h-full bg-[#f8fafc] font-sans">
 
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-800 text-white py-14 px-10 relative overflow-hidden flex-shrink-0">
@@ -361,10 +360,10 @@ const SupportPage = () => {
       </div>
 
       {/* Main Grid Content */}
-      <div className="max-w-[1200px] w-full mx-auto px-6 sm:px-10 py-12 grid grid-cols-12 gap-8 items-start">
+      <div className="max-w-[1320px] w-full mx-auto px-6 sm:px-10 py-12 grid grid-cols-12 gap-8 items-start">
 
-        {/* Left Column: FAQ & Interactive Tools & Submitted Tickets (8/12) */}
-        <div className="col-span-12 lg:col-span-8 space-y-8">
+        {/* Left Column: FAQ & Interactive Tools & Submitted Tickets (7/12) */}
+        <div className="col-span-12 lg:col-span-7 space-y-8">
 
           {/* FAQ Section */}
           <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100/50">
@@ -617,8 +616,8 @@ const SupportPage = () => {
           )}
         </div>
 
-        {/* Right Column: Support Form & AI Chatbot Trigger (4/12) */}
-        <div className="col-span-12 lg:col-span-4 space-y-8 lg:sticky lg:top-24">
+        {/* Right Column: Support Form & AI Chatbot Trigger (5/12) */}
+        <div className="col-span-12 lg:col-span-5 space-y-8 lg:sticky lg:top-24">
 
           {/* Submit Support Ticket Form */}
           <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-100/50 space-y-6">
@@ -645,67 +644,58 @@ const SupportPage = () => {
                   value={ticketSubject}
                   onChange={(e) => setTicketSubject(e.target.value)}
                   placeholder="Tóm tắt ngắn gọn vấn đề cần hỗ trợ..."
-                  className="w-full bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
+                  className="w-full bg-slate-50 border border-slate-200/80 rounded-[12px] p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/30 transition-all placeholder:text-slate-400"
                   required
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Danh mục sự cố</label>
-                <select
-                  value={ticketCategory}
-                  onChange={(e) => setTicketCategory(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all cursor-pointer"
-                  required
-                >
-                  <option value="">-- Chọn danh mục --</option>
-                  {getCategories().map((cat) => (
-                    <option key={cat.value} value={cat.value}>{cat.label}</option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={ticketCategory}
+                    onChange={(e) => setTicketCategory(e.target.value)}
+                    className="w-full appearance-none bg-slate-50 border border-slate-200/80 rounded-[12px] py-3.5 pl-3.5 pr-10 text-slate-700 font-bold text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/30 transition-all cursor-pointer"
+                    required
+                  >
+                    <option value="">-- Chọn danh mục --</option>
+                    {getCategories().map((cat) => (
+                      <option key={cat.value} value={cat.value}>{cat.label}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                </div>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Mô tả chi tiết</label>
                 <textarea
-                  rows={4}
+                  rows={6}
                   value={ticketMessage}
                   onChange={(e) => setTicketMessage(e.target.value)}
                   placeholder="Mô tả cụ thể sự cố bạn gặp phải để chúng tôi hỗ trợ nhanh nhất..."
-                  className="w-full bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-slate-700 font-medium text-xs outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/20 transition-all placeholder:text-slate-400"
+                  className="w-full min-h-[150px] bg-slate-50 border border-slate-200/80 rounded-[12px] p-4 text-slate-700 font-medium text-sm leading-relaxed outline-none focus:ring-4 focus:ring-indigo-500/5 focus:bg-white focus:border-indigo-500/30 transition-all placeholder:text-slate-400"
                   required
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={ticketSubmitting}
-                className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white rounded-xl font-black text-[11px] uppercase tracking-wider shadow-lg shadow-indigo-200 transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {ticketSubmitting ? (
-                  <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
-                ) : (
-                  <>
-                    <span>Gửi yêu cầu ngay</span>
-                    <Send className="w-3.5 h-3.5" />
-                  </>
-                )}
-              </button>
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={ticketSubmitting}
+                  className="px-7 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white rounded-[12px] font-black text-[11px] uppercase tracking-wider shadow-lg shadow-indigo-200 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {ticketSubmitting ? (
+                    <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+                  ) : (
+                    <>
+                      <span>Gửi yêu cầu ngay</span>
+                      <Send className="w-3.5 h-3.5" />
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
-          </div>
-
-          {/* Contact Channels */}
-          <div className="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100/50 space-y-4">
-            <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-2">Kênh Liên Hệ Khẩn Cấp</h3>
-            <div className="flex items-center gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-100">
-               <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600">
-                  <PhoneCall className="w-5 h-5" />
-               </div>
-               <div>
-                  <p className="text-[10px] text-slate-400 font-bold uppercase">Hotline 24/7</p>
-                  <p className="text-sm font-black text-slate-800">1900 6868 (Phím 3)</p>
-               </div>
-            </div>
           </div>
         </div>
       </div>
