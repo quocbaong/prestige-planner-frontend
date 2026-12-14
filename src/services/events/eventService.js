@@ -46,6 +46,7 @@ export const eventService = {
 
   // Public Endpoints for Attendees
   getPublicEvents: (params) => api.get('/events', { params }),
+  getPublicEventCities: () => api.get('/events/cities'),
   getPublicFeaturedEvents: () => api.get('/events/featured'),
   getPublicUpcomingEvents: () => api.get('/events/upcoming'),
   getPublicEventDetail: (id) => api.get(`/events/${encodeURIComponent(id)}`),
