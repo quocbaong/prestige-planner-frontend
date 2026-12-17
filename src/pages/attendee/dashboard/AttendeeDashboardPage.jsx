@@ -278,7 +278,7 @@ const AttendeeDashboardPage = () => {
             {/* List of Recently Viewed Events */}
             {recentlyViewed.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {recentlyViewed.slice(0, 6).map((item) => {
+                {recentlyViewed.slice(0, 4).map((item) => {
                   const catInfo = categoryMap[item.category] || categoryMap.OTHER;
                   const priceLabel = getItemPriceLabel(item);
 
@@ -318,7 +318,7 @@ const AttendeeDashboardPage = () => {
                         <div className="p-4 space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
                             <h4
-                              className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug group-hover:text-indigo-600 transition-colors"
+                              className="text-sm font-bold text-slate-900 leading-snug break-words group-hover:text-indigo-600 transition-colors"
                               title={item.title}
                             >
                               {item.title}
@@ -345,10 +345,10 @@ const AttendeeDashboardPage = () => {
                         </div>
 
                         {/* Footer: Price & Buy CTA */}
-                        <div className="px-3.5 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-2">
-                          <div className="min-w-0">
+                        <div className="px-3.5 py-2.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                          <div>
                             <span className="text-[9px] text-slate-400 uppercase font-bold block leading-none mb-0.5">Giá</span>
-                            <span className={`text-xs font-black whitespace-nowrap block truncate ${
+                            <span className={`text-xs font-black whitespace-nowrap block ${
                               priceLabel === 'Miễn phí' ? 'text-emerald-600' : 'text-slate-900'
                             }`}>
                               {priceLabel}
@@ -361,7 +361,7 @@ const AttendeeDashboardPage = () => {
                               e.stopPropagation();
                               navigate(eventPath(item));
                             }}
-                            className="shrink-0 whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[11px] py-1.5 px-3 rounded-xl shadow-sm shadow-indigo-100 inline-flex items-center justify-center transition-all cursor-pointer"
+                            className="shrink-0 whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[11px] py-1.5 px-2.5 rounded-xl shadow-sm shadow-indigo-100 inline-flex items-center justify-center transition-all cursor-pointer"
                           >
                             Mua vé ngay
                           </button>
