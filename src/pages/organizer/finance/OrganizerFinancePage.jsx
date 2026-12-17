@@ -2,16 +2,13 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
-} from 'recharts';
-import {
   Wallet,
   ArrowUpRight,
   ArrowDownLeft,
   Clock,
   CheckCircle2,
   AlertCircle,
-  Layers,
+  Receipt,
   History,
   Download,
   Loader2,
@@ -22,8 +19,10 @@ import {
 import WithdrawalDetailModal from '@/components/modals/WithdrawalDetailModal';
 import StatCard from '@/components/ui/StatCard';
 import { financeService } from '@/services/organizer/financeService';
+import { useAuth } from '@/stores/useAuth';
+import { financeRequests } from './financeRequests';
 import { eventService } from '@/services/events/eventService';
-import { dashboardService } from '@/services/admin/dashboardService';
+import CashFlowChart from './components/CashFlowChart';
 import TransactionHistoryModal from './components/TransactionHistoryModal';
 import WithdrawalModal from './components/WithdrawalModal';
 
@@ -47,6 +46,7 @@ const formatDate = (dateStr) => {
 
 const mapTransactions = (list) => list.filter((t) => t.status === 'SUCCESS').map((t) => ({
   id: t.id,
+  timestamp: Date.parse(t.createdAt) || 0,
   type: t.type === 'TICKET_SALE' || t.type === 'INCOME' ? 'Thu nhập'
     : t.type === 'WITHDRAWAL' ? 'Rút tiền'
     : t.type === 'PLATFORM_FEE' ? 'Phí sàn' : 'Hoàn tiền',
@@ -59,6 +59,7 @@ const mapTransactions = (list) => list.filter((t) => t.status === 'SUCCESS').map
 
 const OrganizerFinancePage = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [isWithdrawalModalOpen, setIsWithdrawalModalOpen] = useState(false);
   const [transactions, setTransactions] = useState([]);
@@ -69,8 +70,12 @@ const OrganizerFinancePage = () => {
   const [withdrawalFilter, setWithdrawalFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'REJECTED'
   const [withdrawalSearchTerm, setWithdrawalSearchTerm] = useState('');
   const [eventsSummary, setEventsSummary] = useState([]);
-  const [revenueData, setRevenueData] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [eventSpending, setEventSpending] = useState(null);
+  const [monthlyRevenue, setMonthlyRevenue] = useState(null);
+  const [dailyRevenue, setDailyRevenue] = useState(null);
+  const [pending, setPending] = useState({
+    transactions: true, monthlyRevenue: true, dailyRevenue: true, expenses: true, withdrawals: true
+  });
   const [eventsLoading, setEventsLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState(null);
   const [selectedWithdrawalDetail, setSelectedWithdrawalDetail] = useState(null);
@@ -116,170 +121,66 @@ const OrganizerFinancePage = () => {
       setDownloadingId(null);
     }
   };
-  const [chartLoading, setChartLoading] = useState(true);
-  const [activeChartTab, setActiveChartTab] = useState('revenue');
   const [activeBottomTab, setActiveBottomTab] = useState('events'); // 'events' | 'withdrawals'
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-  const [timeRange, setTimeRange] = useState('yearly'); // 'yearly' or 'monthly'
-
   const [overview, setOverview] = useState({
     totalRevenue: 0,
     availableBalance: 0,
-    pendingWithdrawals: 0,
-    totalTicketsSold: 0
+    pendingWithdrawals: 0
   });
 
-  const fetchFinanceData = useCallback(async () => {
+  const loadRecords = useCallback((refresh) => {
     const requestId = ++recordsRequestRef.current;
-    setChartLoading(true);
-    setEventsLoading(true);
-    setLoading(true);
-    try {
-      const [overviewRes, transRes, withdrawalsRes, eventsRes, revRes] = await Promise.all([
-        financeService.getOverview().catch(() => ({ data: {} })),
-        financeService.getTransactions().catch(() => null),
-        financeService.getWithdrawals().catch(() => null),
-        eventService.getEvents().catch(() => ({ data: [] })),
-        dashboardService.getRevenue(timeRange === 'yearly' ? 'month' : 'day').catch(() => ({ data: [] }))
-      ]);
+    const requests = financeRequests(user, refresh);
+    const current = () => requestId === recordsRequestRef.current;
 
-      const eventsList = Array.isArray(eventsRes.data) ? eventsRes.data : [];
-      const mappedEvents = eventsList.map((e) => {
-        const rev = e.revenue || 0;
-        return {
-          id: e.id,
-          name: e.title,
-          date: e.startDate ? formatDate(e.startDate) : '--',
-          revenue: rev,
-          tickets: e.currentAttendees || 0,
-          status:
-            e.status === 'PUBLISHED' || e.status === 'ON_SALE'
-              ? 'Đang mở bán'
-              : e.status === 'DRAFT'
-              ? 'Sắp diễn ra'
-              : 'Hoàn thành'
-        };
+    // Commit each series independently. Slower event and balance calls never block the chart.
+    const receive = async (key, apply) => {
+      const value = await requests[key].catch(() => null);
+      if (!current()) return;
+      apply(value);
+      setPending(previous => previous[key] ? { ...previous, [key]: false } : previous);
+    };
+    receive('monthlyRevenue', setMonthlyRevenue);
+    receive('dailyRevenue', setDailyRevenue);
+    receive('transactions', rows => {
+      setTransactionsError(!Array.isArray(rows));
+      if (Array.isArray(rows)) setTransactions(mapTransactions(rows));
+    });
+    receive('withdrawals', rows => {
+      setWithdrawalsError(!Array.isArray(rows));
+      if (Array.isArray(rows)) setWithdrawals(rows);
+    });
+    receive('expenses', setEventSpending);
+
+    financeService.getOverview().then(({ data }) => {
+      if (current()) setOverview({
+        totalRevenue: data?.totalRevenue || 0,
+        availableBalance: data?.availableBalance || 0,
+        pendingWithdrawals: data?.pendingWithdrawals || 0
       });
-      setEventsSummary(mappedEvents);
+    }).catch(error => console.error('Error fetching finance overview:', error));
+  }, [user]);
 
-      const rawOverview = overviewRes.data || {};
-      setOverview((previous) => ({
-        ...(requestId === recordsRequestRef.current ? {
-          totalRevenue: rawOverview.totalRevenue || 0,
-          availableBalance: rawOverview.availableBalance || 0,
-          pendingWithdrawals: rawOverview.pendingWithdrawals || 0
-        } : previous),
-        totalTicketsSold: mappedEvents.reduce((sum, e) => sum + e.tickets, 0)
-      }));
-
-      const transList = Array.isArray(transRes?.data) ? transRes.data.filter((t) => t.status === 'SUCCESS') : [];
-      if (requestId === recordsRequestRef.current) {
-        setTransactionsError(!transRes);
-        setWithdrawalsError(!withdrawalsRes);
-        if (transRes) setTransactions(mapTransactions(transList));
-        if (withdrawalsRes) setWithdrawals(Array.isArray(withdrawalsRes.data) ? withdrawalsRes.data : []);
-      }
-
-      // Build real chart data without fabricating numbers
-      const revList = Array.isArray(revRes.data) ? revRes.data : [];
-      let chartData = [];
-      if (timeRange === 'yearly') {
-        for (let i = 1; i <= 12; i++) {
-          const monthStr = `${selectedYear}-${String(i).padStart(2, '0')}`;
-          const rev = revList
-            .filter((r) => {
-              const k = r.groupKey || r.groupLabel || r.bucket;
-              return k && String(k).slice(0, 7) === monthStr;
-            })
-            .reduce((sum, r) => sum + Number(r.revenue || 0), 0);
-
-          const monthTrans = transList.filter((t) => {
-            if (!t.createdAt) return false;
-            const td = new Date(t.createdAt);
-            return td.getFullYear() === selectedYear && td.getMonth() + 1 === i;
-          });
-          const exp = monthTrans
-            .filter((t) => t.type === 'PLATFORM_FEE' || t.type === 'REFUND' || t.type === 'WITHDRAWAL')
-            .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
-          chartData.push({
-            name: `T${i}`,
-            revenue: rev,
-            expenses: exp
-          });
-        }
-      } else {
-        const today = new Date();
-        for (let i = 29; i >= 0; i--) {
-          const d = new Date();
-          d.setDate(today.getDate() - i);
-          const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-            d.getDate()
-          ).padStart(2, '0')}`;
-
-          const rev = revList
-            .filter((r) => {
-              const k = r.groupKey || r.groupLabel || r.bucket;
-              return k && String(k).slice(0, 10) === dateStr;
-            })
-            .reduce((sum, r) => sum + Number(r.revenue || 0), 0);
-
-          const dayTrans = transList.filter((t) => {
-            if (!t.createdAt) return false;
-            const td = new Date(t.createdAt);
-            return (
-              td.getFullYear() === d.getFullYear() &&
-              td.getMonth() === d.getMonth() &&
-              td.getDate() === d.getDate()
-            );
-          });
-          const exp = dayTrans
-            .filter((t) => t.type === 'PLATFORM_FEE' || t.type === 'REFUND' || t.type === 'WITHDRAWAL')
-            .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-
-          chartData.push({
-            name: `${d.getDate()}/${d.getMonth() + 1}`,
-            revenue: rev,
-            expenses: exp
-          });
-        }
-      }
-      setRevenueData(chartData);
-    } catch (error) {
-      console.error('Error fetching finance data:', error);
-    } finally {
-      setLoading(false);
-      setEventsLoading(false);
-      setChartLoading(false);
-    }
-  }, [selectedYear, timeRange]);
-
-  const refreshRecords = useCallback(async () => {
-    const requestId = ++recordsRequestRef.current;
-    const [transResult, withdrawalResult, overviewResult] = await Promise.allSettled([
-      financeService.getTransactions(),
-      financeService.getWithdrawals(),
-      financeService.getOverview()
-    ]);
-    if (requestId !== recordsRequestRef.current) return;
-    setTransactionsError(transResult.status === 'rejected');
-    setWithdrawalsError(withdrawalResult.status === 'rejected');
-    if (transResult.status === 'fulfilled') {
-      setTransactions(mapTransactions(Array.isArray(transResult.value.data) ? transResult.value.data : []));
-    }
-    if (withdrawalResult.status === 'fulfilled') {
-      setWithdrawals(Array.isArray(withdrawalResult.value.data) ? withdrawalResult.value.data : []);
-    }
-    if (overviewResult.status === 'fulfilled') {
-      const data = overviewResult.value.data || {};
-      setOverview((previous) => ({ ...previous, totalRevenue: data.totalRevenue || 0,
-        availableBalance: data.availableBalance || 0, pendingWithdrawals: data.pendingWithdrawals || 0 }));
-    }
-  }, []);
+  const refreshRecords = useCallback(() => loadRecords(true), [loadRecords]);
 
   useEffect(() => {
-    fetchFinanceData();
-  }, [fetchFinanceData]);
+    loadRecords(false);
+    let active = true;
+    eventService.getEvents().then(({ data }) => {
+      if (!active || !Array.isArray(data)) return;
+      setEventsSummary(data.map(e => ({
+        id: e.id,
+        name: e.title,
+        date: e.startDate ? formatDate(e.startDate) : '--',
+        revenue: e.revenue || 0,
+        tickets: e.currentAttendees || 0,
+        status: e.status === 'PUBLISHED' || e.status === 'ON_SALE'
+          ? 'Đang mở bán' : e.status === 'DRAFT' ? 'Sắp diễn ra' : 'Hoàn thành',
+      })));
+    }).catch(error => console.error('Error fetching finance events:', error))
+      .finally(() => { if (active) setEventsLoading(false); });
+    return () => { active = false; };
+  }, [loadRecords]);
 
   useEffect(() => {
     const refreshIfVisible = () => {
@@ -356,131 +257,27 @@ const OrganizerFinancePage = () => {
           iconColor="text-amber-600"
         />
         <StatCard
-          title="Tổng vé bán ra"
-          value={(overview.totalTicketsSold || 0).toLocaleString('vi-VN')}
-          trend="neutral"
-          trendValue="Tất cả sự kiện"
-          icon={Layers}
-          iconBg="bg-sky-50"
-          iconColor="text-sky-600"
+          title="Chi phí"
+          value={eventSpending
+            ? formatCurrency([...eventSpending.totals.values()].reduce((sum, amount) => sum + amount, 0))
+            : '—'}
+          icon={Receipt}
+          iconBg="bg-rose-50"
+          iconColor="text-rose-600"
         />
       </div>
 
       {/* Chart & Quick Transactions Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Chart */}
-        <div className="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Biểu đồ Dòng tiền
-              </h2>
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-                className="bg-slate-100 dark:bg-slate-800 border-none rounded-lg py-1 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 outline-none cursor-pointer"
-              >
-                {[2024, 2025, 2026].map((y) => (
-                  <option key={y} value={y}>
-                    Năm {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <select
-                value={timeRange}
-                onChange={(e) => setTimeRange(e.target.value)}
-                className="bg-slate-100 dark:bg-slate-800 border-none rounded-lg py-1.5 px-3 text-xs font-bold text-slate-700 dark:text-slate-300 outline-none cursor-pointer"
-              >
-                <option value="yearly">Theo 12 tháng</option>
-                <option value="monthly">30 ngày gần nhất</option>
-              </select>
-              <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                <button
-                  onClick={() => setActiveChartTab('revenue')}
-                  className={`px-3 py-1 text-xs font-black rounded-lg transition ${
-                    activeChartTab === 'revenue'
-                      ? 'bg-white dark:bg-slate-700 text-indigo-600 shadow-sm'
-                      : 'text-slate-500 hover:text-slate-700'
-                  }`}
-                >
-                  Doanh thu
-                </button>
-                <button
-                  onClick={() => setActiveChartTab('expenses')}
-                  className={`px-3 py-1 text-xs font-black rounded-lg transition ${
-                    activeChartTab === 'expenses'
-                      ? 'bg-white dark:bg-slate-700 text-rose-600 shadow-sm'
-                      : 'text-slate-500 hover:text-slate-700'
-                  }`}
-                >
-                  Phí / Đã rút
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="h-[280px] w-full relative">
-            {chartLoading ? (
-              <div className="absolute inset-0 flex items-center justify-center bg-white/60 dark:bg-slate-900/60 backdrop-blur-[2px] z-10 rounded-2xl">
-                <div className="w-8 h-8 border-3 border-indigo-500/20 border-t-indigo-600 rounded-full animate-spin"></div>
-              </div>
-            ) : null}
-
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="5%"
-                      stopColor={activeChartTab === 'revenue' ? '#6366f1' : '#f43f5e'}
-                      stopOpacity={0.3}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor={activeChartTab === 'revenue' ? '#6366f1' : '#f43f5e'}
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" strokeOpacity={0.6} />
-                <XAxis
-                  dataKey="name"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 700 }}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 700 }}
-                  tickFormatter={(val) => `${(val / 1000000).toFixed(0)}M`}
-                />
-                <Tooltip
-                  formatter={(val) => [formatCurrency(val), activeChartTab === 'revenue' ? 'Doanh thu' : 'Chi phí/Rút']}
-                  contentStyle={{
-                    backgroundColor: '#1e293b',
-                    border: 'none',
-                    borderRadius: '16px',
-                    color: '#fff',
-                    fontSize: '12px',
-                    fontWeight: 'bold'
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey={activeChartTab}
-                  stroke={activeChartTab === 'revenue' ? '#6366f1' : '#f43f5e'}
-                  strokeWidth={3}
-                  fillOpacity={1}
-                  fill="url(#colorVal)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+        <CashFlowChart
+          monthlyRevenue={monthlyRevenue}
+          dailyRevenue={dailyRevenue}
+          spending={eventSpending}
+          withdrawals={withdrawals}
+          withdrawalsError={withdrawalsError}
+          pending={pending}
+          onRetry={refreshRecords}
+        />
 
         {/* Recent Transactions List */}
         <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-4 flex flex-col justify-between">
@@ -529,7 +326,7 @@ const OrganizerFinancePage = () => {
                 </span>
               </div>
             ))}
-            {transactions.length === 0 && !loading && !transactionsError && (
+            {transactions.length === 0 && !pending.transactions && !transactionsError && (
               <div className="text-center py-12 text-slate-400 text-xs italic">
                 Chưa có giao dịch phát sinh nào.
               </div>
@@ -580,6 +377,8 @@ const OrganizerFinancePage = () => {
                   <th className="py-4 px-6 font-bold text-slate-400 uppercase">Trạng thái</th>
                   <th className="py-4 px-6 font-bold text-slate-400 uppercase text-center">Vé đã bán</th>
                   <th className="py-4 px-6 font-bold text-slate-400 uppercase text-right">Doanh thu</th>
+                  <th className="py-4 px-6 font-bold text-slate-400 uppercase text-right whitespace-nowrap"
+                      title="Cọc đã quyết toán, tiền vé trích trả dịch vụ và khoản đã đóng bù">Chi phí</th>
                   <th className="py-4 px-6 font-bold text-slate-400 uppercase text-center">Thao tác</th>
                 </tr>
               </thead>
@@ -600,13 +399,16 @@ const OrganizerFinancePage = () => {
                         <div className="h-4 w-24 bg-slate-100 dark:bg-slate-800 rounded ml-auto"></div>
                       </td>
                       <td className="py-4 px-6">
+                        <div className="h-4 w-24 bg-slate-100 dark:bg-slate-800 rounded ml-auto"></div>
+                      </td>
+                      <td className="py-4 px-6">
                         <div className="h-4 w-16 bg-slate-100 dark:bg-slate-800 rounded mx-auto"></div>
                       </td>
                     </tr>
                   ))
                 ) : eventsSummary.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400 italic">
+                    <td colSpan={6} className="py-8 text-center text-slate-400 italic">
                       Bạn chưa tạo sự kiện nào.
                     </td>
                   </tr>
@@ -634,6 +436,11 @@ const OrganizerFinancePage = () => {
                       <td className="py-4 px-6 text-center font-bold font-mono">{ev.tickets}</td>
                       <td className="py-4 px-6 text-right font-black font-mono text-slate-900 dark:text-white">
                         {formatCurrency(ev.revenue)}
+                      </td>
+                      <td className="py-4 px-6 text-right font-black font-mono whitespace-nowrap text-slate-900 dark:text-white">
+                        {eventSpending
+                          ? formatCurrency(eventSpending.totals.get(String(ev.id)) ?? 0)
+                          : <span title="Không tải được chi phí dịch vụ" className="text-slate-400">—</span>}
                       </td>
                       <td className="py-4 px-6 text-center">
                         <button
@@ -838,6 +645,7 @@ const OrganizerFinancePage = () => {
         isOpen={isTransactionModalOpen}
         onClose={() => setIsTransactionModalOpen(false)}
         transactions={transactions}
+        expenses={eventSpending?.rows ?? null}
         loadError={transactionsError}
         onRetry={refreshRecords}
       />
@@ -847,7 +655,7 @@ const OrganizerFinancePage = () => {
         isOpen={isWithdrawalModalOpen}
         onClose={() => setIsWithdrawalModalOpen(false)}
         availableBalance={overview.availableBalance || 0}
-        onSuccess={() => fetchFinanceData()}
+        onSuccess={refreshRecords}
       />
 
       {/* Withdrawal Detail & Proof Modal */}

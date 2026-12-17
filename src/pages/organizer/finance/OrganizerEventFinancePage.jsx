@@ -6,6 +6,8 @@ import {
 } from 'recharts';
 import TransactionHistoryModal from './components/TransactionHistoryModal';
 import { eventService } from '@/services/events/eventService';
+import { serviceExpenses } from './serviceExpenses';
+import { marketplaceService } from '@/services/vendor/marketplaceService';
 import { financeService } from '@/services/organizer/financeService';
 
 const EVENT_STATUS_BADGE = {
@@ -26,24 +28,24 @@ const OrganizerEventFinancePage = () => {
   const [event, setEvent] = useState({ name: 'Đang tải...', date: '---', status: '---', revenue: 0, ticketsSold: 0, maxTickets: 0 });
   const [ticketSales, setTicketSales] = useState([]);
   const [transactions, setTransactions] = useState([]);
-  const [trafficMetrics, setTrafficMetrics] = useState({ pageViews: 0, completedCount: 0 });
+  const [spending, setSpending] = useState(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     const fetchEventFinance = async () => {
       setLoading(true);
       try {
-        const [eventRes, transRes, orderMetricsRes, trafficRes, orderReportRes] = await Promise.allSettled([
+        const [eventRes, transRes, orderMetricsRes, orderReportRes, bookingsRes] = await Promise.allSettled([
           eventService.getEvent(id),
           financeService.getTransactions(),
           financeService.getEventOrderMetrics(id),
-          eventService.getEventTrafficMetrics(id),
-          financeService.getEventOrderReport(id)
+          financeService.getEventOrderReport(id),
+          marketplaceService.getBookings({ eventId: id })
         ]);
+        setSpending(serviceExpenses(bookingsRes.value, id));
 
         const ev = eventRes.status === 'fulfilled' ? eventRes.value.data : {};
         const tTypes = ev.ticketTypes || [];
         const orderMetrics = orderMetricsRes.status === 'fulfilled' ? orderMetricsRes.value.data : null;
-        const traffic = trafficRes.status === 'fulfilled' ? trafficRes.value.data : null;
         const orderReport = orderReportRes.status === 'fulfilled' ? orderReportRes.value.data : null;
 
         // Breakdown mapping from confirmed order items
@@ -107,12 +109,6 @@ const OrganizerEventFinancePage = () => {
 
         setTicketSales(mappedTicketSales);
 
-        const pageViews = traffic?.pageViews != null ? Number(traffic.pageViews) : 0;
-        const completedCount = traffic?.completedCount != null
-          ? Number(traffic.completedCount)
-          : (orderMetrics?.confirmedCount != null ? Number(orderMetrics.confirmedCount) : 0);
-        setTrafficMetrics({ pageViews, completedCount });
-
         const transData = transRes.status === 'fulfilled' && Array.isArray(transRes.value?.data)
           ? transRes.value.data
           : [];
@@ -120,6 +116,7 @@ const OrganizerEventFinancePage = () => {
           .filter(t => String(t.eventId) === String(id) && t.status === 'SUCCESS')
           .map(t => ({
             id: t.id,
+            timestamp: Date.parse(t.createdAt) || 0,
             user: t.userName || t.userEmail || 'Khách hàng',
             ticketType: t.description || (t.eventTitle ? `Giao dịch - ${t.eventTitle}` : 'Mua vé'),
             description: t.description || (t.eventTitle ? `Giao dịch - ${t.eventTitle}` : 'Mua vé'),
@@ -230,18 +227,14 @@ const OrganizerEventFinancePage = () => {
 
         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-xl text-emerald-600 dark:text-emerald-400 shrink-0">visibility</span>
-            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Lượt xem trang</p>
+            <span className="material-symbols-outlined text-xl text-rose-600 dark:text-rose-400 shrink-0">receipt_long</span>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 truncate">Chi phí</p>
           </div>
           <div className="mt-4 flex items-baseline justify-between gap-2">
             <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
-              {loading ? '...' : (trafficMetrics.pageViews || 0).toLocaleString()}
+              {loading ? '...' : spending ? formatNumber(spending.totals.get(String(id)) ?? 0) : '—'}
             </h3>
-            {trafficMetrics.pageViews > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-                {((trafficMetrics.completedCount / trafficMetrics.pageViews) * 100).toFixed(1)}%
-              </span>
-            )}
+            <span className="text-xs sm:text-sm font-semibold text-slate-400 shrink-0">VND</span>
           </div>
         </div>
 
@@ -387,6 +380,7 @@ const OrganizerEventFinancePage = () => {
         isOpen={isTransactionModalOpen}
         onClose={() => setIsTransactionModalOpen(false)}
         transactions={transactions}
+        expenses={spending?.rows ?? null}
       />
     </div>
   );

@@ -14,6 +14,12 @@ const OrganizerSidebar = ({ isCollapsed = false }) => {
   const location = useLocation();
   const { user } = useAuth();
   const chatUnreadCount = useChatUnreadCount(user?.id);
+  const preloadFinance = () => {
+    if (!user || location.pathname === '/organizer/finance') return;
+    import('@/pages/organizer/finance/financeRequests')
+      .then(({ financeRequests }) => financeRequests(user))
+      .catch(() => {}); // Navigation retries if preloading is unavailable.
+  };
   const capabilities = useAiCapabilities();
   const knowledgeEnabled =
     isAiBuildEnabled(import.meta.env) && capabilities?.states?.knowledge?.enabled === true;
@@ -101,6 +107,8 @@ const OrganizerSidebar = ({ isCollapsed = false }) => {
           return (
             <div key={item.label} className="relative group/navitem">
               <button
+                onMouseEnter={item.path === '/organizer/finance' ? preloadFinance : undefined}
+                onFocus={item.path === '/organizer/finance' ? preloadFinance : undefined}
                 onClick={() => navigate(item.path)}
                 title={isCollapsed ? item.label : undefined}
                 className={`relative w-full flex items-center transition-all duration-200 rounded-xl font-bold ${
