@@ -2021,7 +2021,7 @@ const CreateEventPage = () => {
                               4. Thiết lập hạng vé &amp; Giá vé
                             </h3>
                             <p className="text-xs text-slate-500 font-medium">
-                              Cấu hình hạng vé trước khi lưu. Khi bạn bấm gửi duyệt và được Admin duyệt, vé sẽ tự động mở bán.
+                              Cấu hình hạng vé sẵn trước khi lưu. Sau khi Admin duyệt, bạn chỉ cần bấm Mở bán vé là phát hành ngay.
                             </p>
                           </div>
                         </div>
