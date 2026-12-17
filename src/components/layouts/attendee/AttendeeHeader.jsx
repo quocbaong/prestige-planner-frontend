@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { Search, Bell, MessageSquare, User as UserIcon, Settings, LogOut, Check, Menu, ChevronRight } from 'lucide-react';
 import NotificationDropdown from '../../common/NotificationDropdown';
@@ -13,6 +13,25 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const profileMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!isProfileMenuOpen) return undefined;
+    const handleOutsideClick = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setIsProfileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isProfileMenuOpen]);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -49,11 +68,6 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
 
   const unreadCount = notifications.filter(n => n.unread).length;
 
-  const navLinks = [
-    { label: 'Sự kiện của tôi', path: '/attendee/events' },
-    { label: 'Khám phá sự kiện', path: '/attendee/explore' }
-  ];
-
   const handleLogout = async () => {
     await logout();
     navigate('/login');
@@ -87,13 +101,23 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               <ChevronRight className="h-4 w-4 shrink-0" />
               <span className="font-semibold text-primary truncate">
                 {location.pathname.startsWith('/attendee/events')
+                  ? 'Sự kiện của tôi'
+                  : location.pathname.startsWith('/attendee/explore')
                   ? 'Khám phá sự kiện'
                   : location.pathname.startsWith('/attendee/tickets')
                   ? 'Vé của tôi'
-                  : location.pathname.startsWith('/attendee/saved')
-                  ? 'Sự kiện đã lưu'
+                  : location.pathname.startsWith('/attendee/orders')
+                  ? 'Chi tiết đơn hàng'
+                  : location.pathname.startsWith('/attendee/qr')
+                  ? 'Check-in'
+                  : location.pathname.startsWith('/attendee/reviews')
+                  ? 'Đánh giá'
+                  : location.pathname.startsWith('/attendee/favorites') || location.pathname.startsWith('/attendee/saved')
+                  ? 'Sự kiện yêu thích'
                   : location.pathname.startsWith('/attendee/chat')
                   ? 'Tin nhắn'
+                  : location.pathname.startsWith('/attendee/notifications')
+                  ? 'Thông báo'
                   : location.pathname.startsWith('/attendee/settings')
                   ? 'Cài đặt tài khoản'
                   : location.pathname.startsWith('/attendee/help')
@@ -102,23 +126,6 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
               </span>
             </div>
           </div>
-
-          {/* Middle: Custom Navigation Links for Attendee Header */}
-          <nav className="hidden lg:flex items-center gap-6 xl:gap-8">
-            {navLinks.map((link) => (
-              <button
-                key={link.label}
-                onClick={() => navigate(link.path)}
-                className={`text-sm font-medium transition-all pb-1 border-b-2 cursor-pointer ${
-                  location.pathname === link.path
-                    ? 'text-indigo-600 border-indigo-600 font-semibold'
-                    : 'text-slate-500 border-transparent hover:text-slate-800'
-                }`}
-              >
-                {link.label}
-              </button>
-            ))}
-          </nav>
 
           {/* Right: Actions */}
           <div className="flex items-center gap-2.5">
@@ -163,7 +170,7 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
             </div>
 
             {/* User Profile Capsule Trigger and Dropdown */}
-            <div className="relative">
+            <div ref={profileMenuRef} className="relative">
               <button
                 type="button"
                 onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
@@ -183,9 +190,7 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
 
             {/* Floating Dropdown Menu */}
             {isProfileMenuOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} />
-                <div className="absolute right-0 z-50 mt-3 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl animate-fade-in">
+              <div className="absolute right-0 z-50 mt-3 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
                   <div className="flex items-center gap-3 border-b border-slate-100 pb-3 px-1">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-primary to-blue-500 font-bold text-white shadow-md text-base">
                       {getInitials(user?.fullName)}
@@ -258,7 +263,6 @@ const AttendeeHeader = ({ onToggleSidebar, isSidebarOpen = true }) => {
                     </button>
                   </div>
                 </div>
-              </>
             )}
           </div>
         </div>

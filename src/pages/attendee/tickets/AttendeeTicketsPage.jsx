@@ -1107,11 +1107,10 @@ const AttendeeTicketsPage = () => {
           Bạn chưa sở hữu chiếc vé nào. Hãy tham gia ngay các sự kiện âm nhạc, công nghệ và nghệ thuật đỉnh cao để nhận vé điện tử của bạn!
         </p>
         <button
-          onClick={() => navigate('/attendee/explore')}
-          className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-10 py-4.5 rounded-2xl font-black text-sm shadow-xl shadow-indigo-100 transition-all hover:scale-105 active:scale-95 flex items-center gap-2"
+          onClick={() => navigate('/events')}
+          className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-10 py-4.5 rounded-2xl font-black text-sm shadow-xl shadow-indigo-100 transition-all hover:scale-105 active:scale-95 flex items-center cursor-pointer"
         >
           <span>Khám phá sự kiện ngay</span>
-          <ChevronRight className="w-4 h-4" />
         </button>
       </div>
     );
@@ -1157,11 +1156,10 @@ const AttendeeTicketsPage = () => {
 
           <div className="flex items-center gap-2.5 w-full xl:w-auto shrink-0">
             <button
-              onClick={() => navigate('/attendee/explore')}
-              className="flex-1 xl:flex-none flex items-center justify-center gap-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-5 py-2.5 rounded-xl font-bold text-xs transition-all active:scale-95 shadow-md shadow-indigo-100/60"
+              onClick={() => navigate('/events')}
+              className="flex-1 xl:flex-none flex items-center justify-center bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-5 py-2.5 rounded-xl font-bold text-xs transition-all active:scale-95 shadow-md shadow-indigo-100/60 cursor-pointer"
             >
               <span>Khám phá thêm</span>
-              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>

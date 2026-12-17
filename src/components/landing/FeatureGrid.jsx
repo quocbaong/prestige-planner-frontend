@@ -48,11 +48,11 @@ const features = [
 
 const FeatureGrid = () => {
   return (
-    <section className="bg-[#f8fafc] py-24 md:py-32" id="features">
+    <section className="bg-[#f8fafc] py-20 md:py-32" id="features">
       <div className="max-w-7xl mx-auto px-6 md:px-10">
 
         {/* Section Header */}
-        <div className="text-center mb-16 md:mb-20">
+        <div className="text-center mb-14 md:mb-18">
           <Motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}

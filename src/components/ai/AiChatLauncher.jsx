@@ -62,15 +62,15 @@ function AiChatPopup({ open, eventId, onClose, avoidDemoStrip, bottomInset }) {
       onKeyDown={handleKeyDown}
       style={{
         '--ai-safe-b': `max(0.5rem, env(safe-area-inset-bottom), ${bottomInset}px)`,
-        '--ai-safe-r': 'max(1rem, env(safe-area-inset-right))',
+        '--ai-safe-r': 'max(1.75rem, env(safe-area-inset-right))',
       }}
       // The page header is sticky above this layer (z-[100]), so the popup has a FIXED height (550px, never
       // sized by its messages) capped to the space below the header: only a short window makes it shorter.
       className={`fixed ${LAYER} flex flex-col outline-none
         bottom-[var(--ai-safe-b)] left-2 max-h-[calc(100dvh-var(--ai-safe-b)-var(--topbar-height)-0.5rem)] h-[min(85dvh,640px)]
         ${avoidDemoStrip ? 'right-20' : 'right-2'}
-        sm:left-auto sm:h-[550px] sm:bottom-[calc(var(--ai-safe-b)+4.5rem)]
-        sm:max-h-[calc(100dvh-var(--ai-safe-b)-4.5rem-var(--topbar-height)-0.75rem)]
+        sm:left-auto sm:h-[550px] sm:bottom-[calc(var(--ai-safe-b)+5.5rem)]
+        sm:max-h-[calc(100dvh-var(--ai-safe-b)-5.5rem-var(--topbar-height)-0.75rem)]
         ${avoidDemoStrip ? 'sm:right-24 md:right-28' : 'sm:right-[var(--ai-safe-r)]'}`}
     >
       <AiConversationPanel
@@ -158,8 +158,8 @@ export function AiChatLauncher() {
         aria-label={open ? 'Đóng Prestige Planner AI' : 'Mở Prestige Planner AI'}
         aria-expanded={open}
         style={{
-          bottom: 'max(1rem, env(safe-area-inset-bottom))',
-          right: 'max(1rem, env(safe-area-inset-right))',
+          bottom: 'max(1.75rem, env(safe-area-inset-bottom))',
+          right: 'max(1.75rem, env(safe-area-inset-right))',
         }}
         className={`fixed ${LAYER} flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-xl shadow-blue-500/30 transition hover:scale-105 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 ${
           open ? 'max-sm:hidden' : ''
