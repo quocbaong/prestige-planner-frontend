@@ -232,7 +232,6 @@ const CreateEventPage = () => {
     maxPerOrder: 5,
     description: ''
   });
-  const [submitMode, setSubmitMode] = useState('approval'); // 'approval' | 'draft'
 
   const eventTimeWindow = useMemo(() => {
     const startDatePart = form.startDate?.split('T')[0] || '';
@@ -860,33 +859,20 @@ const CreateEventPage = () => {
     }
   };
 
-  const executeCreateAndMaybeSubmit = async (mode) => {
-    if (saveActionInFlightRef.current || loading || retryingBannerUpload) {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (step < 5) {
+      handleStepNext();
       return;
     }
-    const shouldSubmitApproval = mode === 'approval';
-    if (shouldSubmitApproval && !saveSessionRef.current?.eventId) {
-      if (ticketTypes.length === 0) {
-        setError('Vui lòng thiết lập ít nhất 1 hạng vé trước khi gửi Admin duyệt (hoặc chọn Lưu bản nháp).');
-        return;
-      }
-      const hasCover = Boolean(
-        thumbnailFile ||
-          appliedBanner?.imageBlob ||
-          uploadedThumbnail.url ||
-          uploadedBannerUrl
-      );
-      if (!hasCover) {
-        setError('Vui lòng tải lên ảnh bìa sự kiện trước khi gửi Admin duyệt (hoặc chọn Lưu bản nháp).');
-        return;
-      }
+    if (saveActionInFlightRef.current || loading || retryingBannerUpload) {
+      return;
     }
     if (saveSessionRef.current?.eventId) {
       await handleRetryMissingItems();
       return;
     }
     saveActionInFlightRef.current = true;
-    setSubmitMode(mode);
     setLoading(true);
     setError('');
 
@@ -969,9 +955,6 @@ const CreateEventPage = () => {
 
       if (result.status === 'completed') {
         if (!shouldOfferBannerRetry) {
-          if (shouldSubmitApproval && result.session?.eventId) {
-            await eventService.submitApproval(result.session.eventId);
-          }
           setSuccess(true);
           setTimeout(() => {
             navigate(redirectPath);
@@ -991,15 +974,6 @@ const CreateEventPage = () => {
       saveActionInFlightRef.current = false;
       setLoading(false);
     }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (step < 5) {
-      handleStepNext();
-      return;
-    }
-    await executeCreateAndMaybeSubmit(submitMode);
   };
 
   return (
@@ -1033,7 +1007,7 @@ const CreateEventPage = () => {
               { num: 2, title: form.eventFormat === 'ONLINE' ? 'Trực tuyến & Thời gian' : 'Địa điểm & Thời gian', desc: form.eventFormat === 'ONLINE' ? 'Nền tảng & link họp' : 'Hội trường & quy mô' },
               { num: 3, title: 'Lịch trình sự kiện', desc: `${schedules.length} mốc hoạt động` },
               { num: 4, title: 'Vé & Giá vé', desc: `${ticketTypes.length} hạng vé` },
-              { num: 5, title: 'Hình ảnh & Gửi duyệt', desc: 'Banner & xác nhận' },
+              { num: 5, title: 'Hình ảnh & Hoàn tất', desc: 'Banner & xác nhận' },
             ].map((s) => {
               const isPassed = step > s.num;
               const isCurrent = step === s.num;
@@ -2047,7 +2021,7 @@ const CreateEventPage = () => {
                               4. Thiết lập hạng vé &amp; Giá vé
                             </h3>
                             <p className="text-xs text-slate-500 font-medium">
-                              Cấu hình hạng vé trước khi gửi Admin duyệt. Sau khi Admin duyệt, vé sẽ tự động mở bán.
+                              Cấu hình hạng vé trước khi lưu. Khi bạn bấm gửi duyệt và được Admin duyệt, vé sẽ tự động mở bán.
                             </p>
                           </div>
                         </div>
@@ -2269,9 +2243,9 @@ const CreateEventPage = () => {
                         </div>
                         <div>
                           <h3 className="text-base font-black text-slate-900 font-headline">
-                            5. Hình ảnh &amp; Gửi Admin duyệt
+                            5. Hình ảnh &amp; Hoàn tất
                           </h3>
-                          <p className="text-xs text-slate-500 font-medium">Thêm ảnh đại diện, xem lại thông tin và gửi duyệt để tự động mở bán.</p>
+                          <p className="text-xs text-slate-500 font-medium">Thêm ảnh đại diện và xem lại tóm tắt sự kiện trước khi lưu. Bạn có thể bấm gửi duyệt ở màn Quản lý sự kiện.</p>
                         </div>
                       </div>
 
@@ -2427,7 +2401,7 @@ const CreateEventPage = () => {
                             <p className="font-black text-indigo-600">
                               {ticketTypes.length > 0
                                 ? `${ticketTypes.length} hạng vé (${ticketTypes.map(t => `${t.name}: ${Number(t.price) === 0 ? 'Miễn phí' : `${Number(t.price).toLocaleString('vi-VN')} đ`}`).join(' · ')})`
-                                : 'Chưa thiết lập hạng vé (bắt buộc nếu gửi duyệt ngay)'}
+                                : 'Chưa thiết lập hạng vé (có thể thêm sau khi lưu)'}
                             </p>
                           </div>
                         </div>
@@ -2481,44 +2455,30 @@ const CreateEventPage = () => {
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      {!isEventCreated && !isCreateOutcomeUnknown && (
-                        <button
-                          key="save-draft"
-                          type="button"
-                          disabled={loading || retryingBannerUpload}
-                          onClick={() => executeCreateAndMaybeSubmit('draft')}
-                          className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm transition disabled:opacity-50 disabled:pointer-events-none active:scale-95 cursor-pointer"
-                        >
-                          <span>Lưu bản nháp</span>
-                        </button>
+                    <button
+                      key="create-event"
+                      type="submit"
+                      disabled={loading || retryingBannerUpload}
+                      className="flex items-center gap-2 px-8 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-bold text-xs sm:text-sm transition shadow-md shadow-indigo-600/25 disabled:opacity-50 disabled:pointer-events-none active:scale-95 cursor-pointer"
+                    >
+                      {loading ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+                          <span>Đang xử lý...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            {isEventCreated
+                              ? 'Thử lại mục còn thiếu'
+                              : isCreateOutcomeUnknown
+                              ? 'Thử lại tạo sự kiện'
+                              : 'Tạo sự kiện & Lưu cấu hình'}
+                          </span>
+                          <CheckCircle className="w-4 h-4" />
+                        </>
                       )}
-                      <button
-                        key="create-event"
-                        type="submit"
-                        disabled={loading || retryingBannerUpload}
-                        onClick={() => setSubmitMode('approval')}
-                        className="flex items-center gap-2 px-6 sm:px-8 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-bold text-xs sm:text-sm transition shadow-md shadow-indigo-600/25 disabled:opacity-50 disabled:pointer-events-none active:scale-95 cursor-pointer"
-                      >
-                        {loading ? (
-                          <>
-                            <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
-                            <span>Đang xử lý...</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>
-                              {isEventCreated
-                                ? 'Thử lại mục còn thiếu'
-                                : isCreateOutcomeUnknown
-                                ? 'Thử lại tạo sự kiện'
-                                : 'Tạo & Gửi Admin duyệt'}
-                            </span>
-                            <CheckCircle className="w-4 h-4" />
-                          </>
-                        )}
-                      </button>
-                    </div>
+                    </button>
                   )}
                 </div>
               </div>
