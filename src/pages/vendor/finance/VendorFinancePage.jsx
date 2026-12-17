@@ -37,6 +37,7 @@ import { useAuth } from '@/stores/useAuth';
 
 const INCOME_TYPES = new Set(['DEPOSIT', 'REMAINDER', 'SHORTFALL', 'TICKET_SALE', 'INCOME']);
 const OUTFLOW_TYPES = new Set(['WITHDRAWAL', 'REFUND', 'PLATFORM_FEE']);
+const ESCROWED_BOOKING_STATUSES = new Set(['CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'DISPUTED']);
 
 const formatCurrency = (val) => {
   if (val === undefined || val === null) return '0 đ';
@@ -318,6 +319,15 @@ export const VendorFinancePage = () => {
     }
     return { total, count };
   }, [bookings]);
+  // Total deposit currently held in platform escrow (paid deposit, not yet settled/refunded)
+  const escrowedDeposit = useMemo(
+    () =>
+      bookings.reduce(
+        (sum, b) => (ESCROWED_BOOKING_STATUSES.has(b.status) ? sum + (Number(b.depositAmount) || 0) : sum),
+        0
+      ),
+    [bookings]
+  );
 
   // Filtered contracts
   const filteredBookings = useMemo(() => {
@@ -450,6 +460,7 @@ export const VendorFinancePage = () => {
             <StatCard
               title="Tổng doanh thu"
               value={formatCurrency(overview?.totalRevenue)}
+              subtext={escrowedDeposit > 0 ? `Đang ký quỹ: ${formatCurrency(escrowedDeposit)}` : undefined}
               trend="neutral"
               trendValue="Doanh thu gộp"
               icon={Wallet}
