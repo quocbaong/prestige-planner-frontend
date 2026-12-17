@@ -111,6 +111,7 @@ const VendorServicesPage = () => {
   const [services, setServices] = useState([]);
   const [marketRequests, setMarketRequests] = useState([]);
   const [selectedRequestForProposal, setSelectedRequestForProposal] = useState(null);
+  const minimumProposalPrice = Math.max(1, Number(selectedRequestForProposal?.budget || 0));
   const [isSubmittingProposal, setIsSubmittingProposal] = useState(false);
   const [proposalForm, setProposalForm] = useState({
     proposedPrice: '',
@@ -187,8 +188,9 @@ const VendorServicesPage = () => {
 
   const handleSubmitProposal = async (e) => {
     e.preventDefault();
-    if (!proposalForm.proposedPrice || Number(proposalForm.proposedPrice) <= 0) {
-      toast.error('Vui lòng nhập giá chào thầu hợp lệ');
+    const proposedPrice = Number(proposalForm.proposedPrice);
+    if (!Number.isSafeInteger(proposedPrice) || proposedPrice < minimumProposalPrice) {
+      toast.error(`Giá chào thầu phải từ ${formatVND(minimumProposalPrice)} trở lên`);
       return;
     }
     if (!proposalForm.scopeOfWork.trim()) {
@@ -206,7 +208,7 @@ const VendorServicesPage = () => {
         vendorEmail: user?.email || 'vendor@prestige.vn',
         vendorAvatar: user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100',
         vendorRating: 5.0,
-        proposedPrice: Number(proposalForm.proposedPrice),
+        proposedPrice,
         depositAmount: Number(proposalForm.depositAmount) || Math.round(Number(proposalForm.proposedPrice) * 0.3),
         scopeOfWork: proposalForm.scopeOfWork.trim(),
         serviceId: proposalForm.linkedServiceId || null,
@@ -1901,11 +1903,12 @@ const VendorServicesPage = () => {
                     onChange={(e) => {
                       const sId = e.target.value;
                       const matched = services.find((s) => s.id === sId);
+                      const price = Math.max(minimumProposalPrice, Number(matched?.price || 0));
                       setProposalForm((prev) => ({
                         ...prev,
                         linkedServiceId: sId,
-                        proposedPrice: matched ? matched.price : prev.proposedPrice,
-                        depositAmount: matched ? Math.round(matched.price * ((matched.depositRate || 30) / 100)) : prev.depositAmount,
+                        proposedPrice: matched ? price : prev.proposedPrice,
+                        depositAmount: matched ? Math.round(price * ((matched.depositRate || 30) / 100)) : prev.depositAmount,
                         scopeOfWork: matched ? `${matched.name}\nBao gồm: ${matched.includedItems?.join(', ') || ''}\n${matched.description}` : prev.scopeOfWork,
                       }));
                     }}
@@ -1932,8 +1935,8 @@ const VendorServicesPage = () => {
                     <input
                       type="number"
                       required
-                      min={0}
-                      step={50000}
+                      min={minimumProposalPrice}
+                      step={1}
                       placeholder="VD: 22000000"
                       value={proposalForm.proposedPrice}
                       onChange={(e) => {
@@ -1947,6 +1950,9 @@ const VendorServicesPage = () => {
                       }}
                       className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                     />
+                    <p className="text-xs text-slate-500">
+                      Bạn có thể giữ mức {formatVND(minimumProposalPrice)} của nhà tổ chức hoặc nhập giá cao hơn.
+                    </p>
                     {proposalForm.proposedPrice ? (
                       <p className="text-[11px] font-bold text-emerald-600">
                         {formatVND(proposalForm.proposedPrice)}
