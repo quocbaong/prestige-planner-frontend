@@ -183,6 +183,18 @@ export const VendorFinancePage = () => {
     const currentYear = today.getFullYear();
     const currentMonth = today.getMonth();
 
+    const unpaidShortfalls = bookings.filter(
+      (b) => (Number(b.shortfallAmount) || 0) > 0 && !b.shortfallPaidAt
+    );
+
+    const sumDebt = (items) =>
+      Math.round(items.reduce((sum, b) => sum + (Number(b.shortfallAmount) || 0), 0));
+
+    const debtDate = (b) => {
+      const raw = b.settledAt || b.workAcceptedAt || b.updatedAt || b.createdAt;
+      return raw ? new Date(raw) : null;
+    };
+
     const sumBucket = (items) => {
       const revenue = items
         .filter((t) => t.status === 'SUCCESS' && INCOME_TYPES.has(t.type))
@@ -216,9 +228,15 @@ export const VendorFinancePage = () => {
           return td.getFullYear() === y && td.getMonth() === m && td.getDate() === dateNum;
         });
 
+        const dayDebts = unpaidShortfalls.filter((b) => {
+          const bd = debtDate(b);
+          return bd && bd.getFullYear() === y && bd.getMonth() === m && bd.getDate() === dateNum;
+        });
+
         return {
           name: `${dName} (${dateNum}/${m + 1})`,
-          ...sumBucket(dayTransactions)
+          ...sumBucket(dayTransactions),
+          debt: sumDebt(dayDebts)
         };
       });
     }
@@ -243,9 +261,21 @@ export const VendorFinancePage = () => {
           );
         });
 
+        const wDebts = unpaidShortfalls.filter((b) => {
+          const bd = debtDate(b);
+          return (
+            bd &&
+            bd.getFullYear() === currentYear &&
+            bd.getMonth() === currentMonth &&
+            bd.getDate() >= w.start &&
+            bd.getDate() <= w.end
+          );
+        });
+
         return {
           name: w.name,
-          ...sumBucket(wTransactions)
+          ...sumBucket(wTransactions),
+          debt: sumDebt(wDebts)
         };
       });
     }
@@ -258,18 +288,37 @@ export const VendorFinancePage = () => {
         return td.getFullYear() === currentYear && td.getMonth() === idx;
       });
 
+      const monthDebts = unpaidShortfalls.filter((b) => {
+        const bd = debtDate(b);
+        return bd && bd.getFullYear() === currentYear && bd.getMonth() === idx;
+      });
+
       return {
         name: m,
-        ...sumBucket(monthTransactions)
+        ...sumBucket(monthTransactions),
+        debt: sumDebt(monthDebts)
       };
     });
-  }, [rawTransactions, timeRange]);
+  }, [rawTransactions, bookings, timeRange]);
 
   const chartMaxValue = useMemo(
-    () => Math.max(0, ...chartData.flatMap((d) => [d.revenue || 0, d.outflow || 0])),
+    () => Math.max(0, ...chartData.flatMap((d) => [d.revenue || 0, d.outflow || 0, d.debt || 0])),
     [chartData]
   );
 
+  // Outstanding unpaid shortfall owed by organizers on settled bookings
+  const unpaidShortfallStats = useMemo(() => {
+    let total = 0;
+    let count = 0;
+    for (const b of bookings) {
+      const amount = Number(b.shortfallAmount) || 0;
+      if (amount > 0 && !b.shortfallPaidAt) {
+        total += amount;
+        count += 1;
+      }
+    }
+    return { total, count };
+  }, [bookings]);
   // Total deposit currently held in platform escrow (paid deposit, not yet settled/refunded)
   const escrowedDeposit = useMemo(
     () =>
@@ -430,13 +479,18 @@ export const VendorFinancePage = () => {
             />
 
             <StatCard
-              title="Chờ duyệt rút tiền"
-              value={formatCurrency(overview?.pendingWithdrawals)}
-              trend={(Number(overview?.pendingWithdrawals) || 0) > 0 ? 'warning' : 'neutral'}
-              trendValue={(Number(overview?.pendingWithdrawals) || 0) > 0 ? 'Đang xử lý' : 'Đã duyệt hết'}
-              icon={Clock}
-              iconBg="bg-sky-50"
-              iconColor="text-sky-600"
+              title="Doanh thu thiếu hụt"
+              value={formatCurrency(unpaidShortfallStats.total)}
+              subtext={
+                unpaidShortfallStats.count > 0
+                  ? `${unpaidShortfallStats.count} đơn BTC chưa đóng bù`
+                  : undefined
+              }
+              trend={unpaidShortfallStats.total > 0 ? 'warning' : 'neutral'}
+              trendValue={unpaidShortfallStats.count > 0 ? `${unpaidShortfallStats.count} đơn` : undefined}
+              icon={AlertCircle}
+              iconBg={unpaidShortfallStats.total > 0 ? 'bg-rose-50' : 'bg-amber-50'}
+              iconColor={unpaidShortfallStats.total > 0 ? 'text-rose-600' : 'text-amber-600'}
             />
           </div>
 
@@ -501,6 +555,10 @@ export const VendorFinancePage = () => {
                   <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
                   <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
                 </linearGradient>
+                <linearGradient id="vendorDebt" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#e11d48" stopOpacity={0.22} />
+                  <stop offset="95%" stopColor="#e11d48" stopOpacity={0} />
+                </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
               <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
@@ -513,21 +571,26 @@ export const VendorFinancePage = () => {
                 tick={{ fontSize: 12, fill: '#64748b' }}
               />
               <Tooltip
+                itemSorter={(item) => ({ revenue: 1, outflow: 2, debt: 3 }[item.dataKey] ?? 99)}
                 formatter={(val, name) => [
                   formatCurrency(val),
-                  name === 'revenue' ? 'Doanh thu giải ngân' : 'Phí sàn & Rút tiền'
+                  name === 'revenue'
+                    ? 'Doanh thu giải ngân'
+                    : name === 'debt'
+                    ? 'Doanh thu thiếu hụt'
+                    : 'Phí sàn & Rút tiền'
                 ]}
                 labelStyle={{ fontWeight: 'bold', color: '#0f172a' }}
                 contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
               />
               <Area
                 type="monotone"
-                dataKey="revenue"
-                stroke="#4f46e5"
-                strokeWidth={2.5}
+                dataKey="debt"
+                stroke="#e11d48"
+                strokeWidth={2}
                 fillOpacity={1}
-                fill="url(#vendorRev)"
-                name="revenue"
+                fill="url(#vendorDebt)"
+                name="debt"
               />
               <Area
                 type="monotone"
@@ -537,6 +600,15 @@ export const VendorFinancePage = () => {
                 fillOpacity={1}
                 fill="url(#vendorEscrow)"
                 name="outflow"
+              />
+              <Area
+                type="monotone"
+                dataKey="revenue"
+                stroke="#4f46e5"
+                strokeWidth={2.5}
+                fillOpacity={1}
+                fill="url(#vendorRev)"
+                name="revenue"
               />
             </AreaChart>
           </ResponsiveContainer>

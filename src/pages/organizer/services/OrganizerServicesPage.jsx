@@ -768,8 +768,9 @@ const OrganizerServicesPage = () => {
       toast.error('Vui lòng nhập tiêu đề nhu cầu dịch vụ cần tìm');
       return;
     }
-    if (!newRequestForm.budget || Number(newRequestForm.budget) <= 0) {
-      toast.error('Vui lòng nhập ngân sách dự kiến hợp lệ');
+    const budget = Number(newRequestForm.budget);
+    if (!Number.isSafeInteger(budget) || budget < 100000 || budget % 100000 !== 0) {
+      toast.error('Ngân sách phải là bội số của 100.000đ và tối thiểu 100.000đ');
       return;
     }
     if (!newRequestForm.description.trim()) {
@@ -791,7 +792,7 @@ const OrganizerServicesPage = () => {
         eventLocation: selectedEvt.venue || '',
         title: newRequestForm.title.trim(),
         categoryId: newRequestForm.categoryId,
-        budget: Number(newRequestForm.budget),
+        budget,
         attendeeCount: Number(newRequestForm.attendeeCount) || 100,
         description: newRequestForm.description.trim(),
         deadline: newRequestForm.deadline || '',
@@ -2451,13 +2452,14 @@ const OrganizerServicesPage = () => {
                   <input
                     type="number"
                     required
-                    min="1000000"
-                    step="500000"
+                    min="100000"
+                    step="100000"
                     placeholder="VD: 30000000"
                     value={newRequestForm.budget}
                     onChange={(e) => setNewRequestForm(prev => ({ ...prev, budget: e.target.value }))}
                     className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-indigo-600 focus:bg-white focus:border-indigo-500 focus:outline-none"
                   />
+                  <span className="block text-xs text-slate-500">Từ 100.000đ, mỗi bước 100.000đ.</span>
                   {newRequestForm.budget && (
                     <span className="text-[11px] font-bold text-indigo-600 block px-1">
                       ≈ {formatVND(newRequestForm.budget)}

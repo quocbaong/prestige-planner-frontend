@@ -28,6 +28,13 @@ const renderTypeBadge = (type) => {
           Thu nhập
         </span>
       );
+    case 'Chi phí':
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
+          <Receipt className="w-3.5 h-3.5" />
+          Chi phí
+        </span>
+      );
     case 'Rút tiền':
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/70 whitespace-nowrap">
@@ -65,7 +72,7 @@ const formatCurrency = (value) => {
   return `${sign}${Math.abs(num).toLocaleString('vi-VN')} VND`;
 };
 
-const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError, onRetry }) => {
+const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], expenses, loadError, onRetry }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeType, setActiveType] = useState('all');
 
@@ -98,11 +105,17 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError
     URL.revokeObjectURL(url);
   };
 
-  const filteredTransactions = (transactions || []).filter((trx) => {
+  const expenseTab = activeType === 'Chi phí';
+  const missingExpenses = expenses === null && (expenseTab || activeType === 'all');
+  const history = expenses?.length
+    ? [...transactions, ...expenses].sort((a, b) => b.timestamp - a.timestamp)
+    : transactions;
+  const filteredTransactions = history.filter((trx) => {
     const term = searchTerm.toLowerCase().trim();
     const matchesSearch =
       !term ||
       (trx.description && trx.description.toLowerCase().includes(term)) ||
+      trx.bookingId?.toLowerCase().includes(term) ||
       (trx.id && trx.id.toLowerCase().includes(term));
     const matchesType = activeType === 'all' || trx.type === activeType;
     return matchesSearch && matchesType;
@@ -111,6 +124,7 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError
   const filterTabs = [
     { id: 'all', label: 'Tất cả' },
     { id: 'Thu nhập', label: 'Thu nhập' },
+    ...(expenses !== undefined ? [{ id: 'Chi phí', label: 'Chi phí' }] : []),
     { id: 'Rút tiền', label: 'Rút tiền' },
     { id: 'Phí sàn', label: 'Phí sàn' },
     { id: 'Hoàn tiền', label: 'Hoàn tiền' }
@@ -144,19 +158,19 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError
 
         {/* 2. Filters & Actions Area */}
         <div className="px-6 py-3.5 bg-slate-50/70 border-b border-slate-100 flex flex-col gap-3 shrink-0">
-          {loadError && (
+          {(missingExpenses || (loadError && !expenseTab)) && (
             <p role="alert" className="text-xs text-rose-600 flex items-center gap-1.5 font-medium">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>Không thể tải lịch sử giao dịch.</span>
-              <button type="button" onClick={onRetry} className="underline font-bold cursor-pointer">
+              <span>{missingExpenses ? 'Không thể tải chi phí dịch vụ.' : 'Không thể tải lịch sử giao dịch.'}</span>
+              {onRetry && <button type="button" onClick={onRetry} className="underline font-bold cursor-pointer">
                 Thử lại
-              </button>
+              </button>}
             </p>
           )}
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             {/* Filter Pills */}
-            <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs overflow-x-auto">
+            <div className="flex flex-wrap items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs overflow-x-auto">
               {filterTabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -226,7 +240,7 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError
                 };
 
                 return (
-                  <tr key={trx.id} className="group hover:bg-slate-50/70 transition-colors">
+                  <tr key={trx.bookingId ? trx.bookingId + trx.description : trx.id} className="group hover:bg-slate-50/70 transition-colors">
                     {/* Giao dịch */}
                     <td className="py-3.5 px-3">
                       <div className="font-bold text-slate-900 text-xs sm:text-sm group-hover:text-indigo-600 transition-colors leading-snug">
@@ -270,7 +284,7 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError
                 );
               })}
 
-              {filteredTransactions.length === 0 && !loadError && (
+              {filteredTransactions.length === 0 && !missingExpenses && (!loadError || expenseTab) && (
                 <tr>
                   <td colSpan="5" className="py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
@@ -292,6 +306,11 @@ const TransactionHistoryModal = ({ isOpen, onClose, transactions = [], loadError
             <span className="font-extrabold text-slate-900">
               {filteredTransactions.length} giao dịch
             </span>
+            {expenseTab && !missingExpenses && (
+              <span className="ml-3 text-rose-700">
+                Đã chi {filteredTransactions.reduce((sum, trx) => sum - trx.amount, 0).toLocaleString('vi-VN')} đ
+              </span>
+            )}
           </div>
           <button
             type="button"

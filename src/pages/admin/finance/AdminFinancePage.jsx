@@ -33,6 +33,7 @@ import WithdrawalDetailModal from '@/components/modals/WithdrawalDetailModal';
 import StatCard from '@/components/ui/StatCard';
 import BookingRefundsTab from './components/BookingRefundsTab';
 import BookingShortfallsSection from './components/BookingShortfallsSection';
+import BookingEscrowSection from './components/BookingEscrowSection';
 
 const formatCurrency = (val) => {
   if (val === undefined || val === null) return '0 đ';
@@ -57,8 +58,16 @@ const formatDate = (dateStr) => {
 const ESCROW_STATUSES = {
   HELD: { label: 'Đang tạm giữ', className: 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400' },
   RELEASED: { label: 'Đã giải phóng', className: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400' },
-  REFUND_PENDING: { label: 'Chờ hoàn tiền', className: 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400' },
-  REFUNDED: { label: 'Đã hoàn tiền', className: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
+  REFUND_PENDING: { label: 'Đóng băng chờ hoàn', className: 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400' },
+  REFUNDED: { label: 'Đã hoàn trả', className: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
+};
+const TRANSACTION_TYPE_META = {
+  TICKET_SALE: { label: 'Bán vé', className: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300' },
+  BOOKING_DEPOSIT: { label: 'Đặt cọc DV', className: 'bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300' },
+  BOOKING_SHORTFALL: { label: 'Đóng bù DV', className: 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' },
+  PLATFORM_FEE: { label: 'Hoa hồng sàn', className: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' },
+  WITHDRAWAL: { label: 'Rút tiền', className: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' },
+  REFUND: { label: 'Hoàn tiền', className: 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' },
 };
 const isRefundEscrow = (status) => status === 'REFUND_PENDING' || status === 'REFUNDED';
 const getPayeeTypeLabel = (payeeType) => (payeeType === 'VENDOR' ? 'Nhà cung cấp' : 'Nhà tổ chức');
@@ -71,8 +80,16 @@ const AdminFinancePage = () => {
   // Overview metrics
   const [overview, setOverview] = useState({
     totalRevenue: 0,
+    bookingPaymentVolume: 0,
+    bookingDepositTotal: 0,
+    bookingShortfallTotal: 0,
     platformFee: 0,
     pendingWithdrawals: 0,
+    heldTicketEscrow: 0,
+    heldBookingEscrow: 0,
+    heldTicketCount: 0,
+    heldBookingCount: 0,
+    commissionRate: null,
     transactionCount: 0
   });
 
@@ -102,11 +119,17 @@ const AdminFinancePage = () => {
   const [refundNoteInput, setRefundNoteInput] = useState('');
 
   // Escrow Management state
+  const [escrowScope, setEscrowScope] = useState('organizer'); // 'organizer' | 'vendor'
   const [escrowHolds, setEscrowHolds] = useState([]);
   const [escrowFilter, setEscrowFilter] = useState('HELD');
   const [escrowPage, setEscrowPage] = useState(0);
   const [escrowTotalPages, setEscrowTotalPages] = useState(0);
   const [escrowError, setEscrowError] = useState('');
+  const [bookingEscrows, setBookingEscrows] = useState([]);
+  const [bookingEscrowPage, setBookingEscrowPage] = useState(0);
+  const [bookingEscrowTotalPages, setBookingEscrowTotalPages] = useState(0);
+  const [bookingEscrowsLoading, setBookingEscrowsLoading] = useState(false);
+  const [bookingEscrowsError, setBookingEscrowsError] = useState('');
   const [detailEvent, setDetailEvent] = useState(null);
   const [detailHolds, setDetailHolds] = useState([]);
   const [detailPage, setDetailPage] = useState(0);
@@ -167,7 +190,7 @@ const AdminFinancePage = () => {
     } catch (err) {
       setBookingRefunds([]);
       setBookingRefundsError(
-        err.apiError?.message || err.response?.data?.message || 'Không thể tải danh sách khoản booking chờ hoàn.'
+        err.apiError?.message || err.response?.data?.message || 'Không thể tải danh sách hoàn cọc dịch vụ.'
       );
     } finally {
       setBookingRefundsLoading(false);
@@ -183,12 +206,33 @@ const AdminFinancePage = () => {
     } catch (err) {
       setShortfalls([]);
       setShortfallsError(
-        err.apiError?.message || err.response?.data?.message || 'Không thể tải danh sách phần còn thiếu chưa thanh toán.'
+        err.apiError?.message || err.response?.data?.message || 'Không thể tải danh sách công nợ dịch vụ.'
       );
     } finally {
       setShortfallsLoading(false);
     }
   }, []);
+
+  const fetchBookingEscrows = useCallback(async () => {
+    try {
+      setBookingEscrowsLoading(true);
+      setBookingEscrowsError('');
+      const res = await financeService.getBookingEscrows(escrowFilter, bookingEscrowPage);
+      setBookingEscrows(Array.isArray(res.data?.content) ? res.data.content : []);
+      setBookingEscrowTotalPages(res.data?.totalPages || 0);
+    } catch (err) {
+      setBookingEscrows([]);
+      setBookingEscrowsError(
+        err.apiError?.message || err.response?.data?.message || 'Không thể tải danh sách ký quỹ cọc dịch vụ.'
+      );
+    } finally {
+      setBookingEscrowsLoading(false);
+    }
+  }, [escrowFilter, bookingEscrowPage]);
+
+  useEffect(() => {
+    fetchBookingEscrows();
+  }, [fetchBookingEscrows]);
 
   useEffect(() => {
     fetchBookingRefunds();
@@ -495,7 +539,7 @@ const AdminFinancePage = () => {
     try {
       await financeService.settleBooking(bookingId);
       showToast(`Đã quyết toán đơn dịch vụ ${bookingId} thành công!`);
-      await Promise.all([fetchShortfalls(), fetchAllData()]);
+      await Promise.all([fetchShortfalls(), fetchBookingEscrows(), fetchAllData()]);
     } catch (err) {
       showToast(
         err.apiError?.message || err.response?.data?.message || 'Không thể quyết toán đơn dịch vụ.',
@@ -503,6 +547,10 @@ const AdminFinancePage = () => {
       );
     }
   };
+
+  const visibleEscrowHolds = escrowHolds.filter(
+    (h) => h.releaseBlockedReason !== 'Không thể xác minh sự kiện và nhà tổ chức'
+  );
 
   // Filtered withdrawals
   const filteredWithdrawals = withdrawals.filter(w => {
@@ -578,40 +626,43 @@ const AdminFinancePage = () => {
       {/* 4 Financial KPI Cards (Real Data from Ledger) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard
-          title="Tổng doanh thu nền tảng"
+          title="Tổng doanh thu bán vé"
           value={formatCurrency(overview.totalRevenue)}
-          trend="up"
-          trendValue="+18.2%"
+          subtext="Doanh thu vé sự kiện"
           icon={DollarSign}
           iconBg="bg-indigo-50"
           iconColor="text-indigo-600"
         />
         <StatCard
-          title="Hoa hồng sàn đã thu"
-          value={formatCurrency(overview.platformFee)}
-          trend="up"
-          trendValue="Sẵn sàng"
-          icon={ShieldCheck}
-          iconBg="bg-emerald-50"
-          iconColor="text-emerald-600"
+          title="Tiền dịch vụ thu qua PayOS"
+          value={formatCurrency(overview.bookingPaymentVolume || 0)}
+          subtext={<>
+            Cọc: {formatCurrency(overview.bookingDepositTotal)}<br />
+            Đóng bù: {formatCurrency(overview.bookingShortfallTotal)}
+          </>}
+          icon={Building}
+          iconBg="bg-purple-50"
+          iconColor="text-purple-600"
         />
         <StatCard
-          title="Yêu cầu rút chờ duyệt"
-          value={formatCurrency(overview.pendingWithdrawals)}
-          trend={Number(overview.pendingWithdrawals) > 0 ? "warning" : "neutral"}
-          trendValue={Number(overview.pendingWithdrawals) > 0 ? "Cần xử lý" : "Đã duyệt hết"}
-          icon={Clock}
-          iconBg="bg-amber-50"
-          iconColor="text-amber-600"
-        />
-        <StatCard
-          title="Tổng số giao dịch"
-          value={(overview.transactionCount || 0).toLocaleString('vi-VN')}
-          trend="neutral"
-          trendValue="Hoạt động"
+          title="Quỹ ký quỹ đang giữ"
+          value={formatCurrency(Number(overview.heldTicketEscrow || 0) + Number(overview.heldBookingEscrow || 0))}
+          subtext={`Vé: ${formatCurrency(overview.heldTicketEscrow || 0)} · Cọc: ${formatCurrency(overview.heldBookingEscrow || 0)}`}
           icon={Layers}
           iconBg="bg-sky-50"
           iconColor="text-sky-600"
+        />
+        <StatCard
+          title="Hoa hồng sàn đã thu"
+          value={formatCurrency(overview.platformFee)}
+          subtext={
+            overview.commissionRate !== undefined && overview.commissionRate !== null
+              ? `Biểu phí cấu hình: ${overview.commissionRate}%`
+              : 'Lấy theo cài đặt Admin'
+          }
+          icon={ShieldCheck}
+          iconBg="bg-emerald-50"
+          iconColor="text-emerald-600"
         />
       </div>
 
@@ -634,13 +685,13 @@ const AdminFinancePage = () => {
 
           <button
             onClick={() => setActiveTab('refunds')}
-            title="Hàng đợi Hoàn Tiền"
+            title="Hoàn tiền vé"
             className={`pb-4 px-1.5 text-[11px] xl:text-xs font-black transition relative flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'refunds' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
             <AlertCircle className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
-            Hoàn tiền ({refunds.length})
+            Hoàn tiền vé ({refunds.length})
             {activeTab === 'refunds' && (
               <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
             )}
@@ -648,13 +699,13 @@ const AdminFinancePage = () => {
 
           <button
             onClick={() => setActiveTab('booking-refunds')}
-            title="Khoản booking chờ hoàn"
+            title="Hoàn cọc dịch vụ"
             className={`pb-4 px-1.5 text-[11px] xl:text-xs font-black transition relative flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'booking-refunds' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
             <AlertCircle className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
-            Booking chờ hoàn ({bookingRefunds.length})
+            Hoàn cọc dịch vụ ({bookingRefunds.length})
             {activeTab === 'booking-refunds' && (
               <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
             )}
@@ -690,13 +741,13 @@ const AdminFinancePage = () => {
 
           <button
             onClick={() => setActiveTab('shortfalls')}
-            title="Phần còn thiếu chưa thanh toán"
+            title="Công nợ dịch vụ"
             className={`pb-4 px-1.5 text-[11px] xl:text-xs font-black transition relative flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
               activeTab === 'shortfalls' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
             <AlertCircle className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
-            Thiếu thanh toán ({shortfalls.length})
+            Công nợ dịch vụ ({shortfalls.length})
             {activeTab === 'shortfalls' && (
               <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
             )}
@@ -1036,25 +1087,56 @@ const AdminFinancePage = () => {
         {/* TAB 3: ESCROW HOLDS MANAGEMENT */}
         {activeTab === 'escrow' && (
           <div className="p-6 space-y-5">
-            {/* Header / Stats & Filters */}
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-indigo-600" />
-                  Danh sách tiền ký quỹ Escrow
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Quỹ tiền tạm giữ của các đơn vé đã thanh toán. Admin giải phóng khi sự kiện kết thúc thành công để chuyển số dư về ví Ban tổ chức.
-                </p>
+            {/* Header */}
+            <div>
+              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-indigo-600" />
+                Danh sách tiền ký quỹ Escrow
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {escrowScope === 'organizer'
+                  ? 'Quỹ tiền vé sự kiện đang tạm giữ. Admin giải phóng sau khi sự kiện hoàn thành và đã quyết toán hết các đơn dịch vụ liên quan.'
+                  : 'Quỹ tiền đặt cọc thuê dịch vụ của Nhà cung cấp. Hệ thống tự động quyết toán về ví Nhà cung cấp sau khi nghiệm thu theo biểu phí Admin cài đặt.'}
+              </p>
+            </div>
+
+            {/* Filters Bar: Role Filter (left) & Status Filter (right) */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 gap-1">
+                {[
+                  { key: 'organizer', label: 'Nhà tổ chức' },
+                  { key: 'vendor', label: 'Nhà cung cấp dịch vụ' },
+                ].map((scope) => (
+                  <button
+                    key={scope.key}
+                    type="button"
+                    onClick={() => {
+                      setEscrowScope(scope.key);
+                      setDetailEvent(null);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                      escrowScope === scope.key
+                        ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {scope.label}
+                  </button>
+                ))}
               </div>
 
-              {/* Status Filters */}
               <div className="flex flex-wrap gap-2">
                 {Object.entries(ESCROW_STATUSES).map(([key, { label }]) => ({ key, label })).map((tab) => (
                   <button
                     key={tab.key}
-                    onClick={() => { setEscrowPage(0); setDetailEvent(null); setEscrowFilter(tab.key); }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
+                    type="button"
+                    onClick={() => {
+                      setEscrowPage(0);
+                      setBookingEscrowPage(0);
+                      setDetailEvent(null);
+                      setEscrowFilter(tab.key);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                       escrowFilter === tab.key
                         ? 'bg-indigo-600 text-white shadow-sm'
                         : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -1066,137 +1148,190 @@ const AdminFinancePage = () => {
               </div>
             </div>
 
-            {/* Table */}
-            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50/90 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800 uppercase text-[11px] tracking-wide">
-                  <tr>
-                    <th className="py-3.5 px-4">Sự kiện</th>
-                    <th className="py-3.5 px-3 text-center whitespace-nowrap">Khoản</th>
-                    <th className="py-3.5 px-3 text-right whitespace-nowrap">Tạm giữ</th>
-                    <th className="py-3.5 px-3 text-right whitespace-nowrap">Phí sàn</th>
-                    <th className="py-3.5 px-3 text-right whitespace-nowrap">Net về ví BTC</th>
-                    <th className="py-3.5 px-3 text-center whitespace-nowrap">Kết thúc</th>
-                    <th className="py-3.5 px-3 text-center whitespace-nowrap">Trạng thái</th>
-                    <th className="py-3.5 px-4 text-right whitespace-nowrap">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {escrowHolds.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-12 text-center text-slate-400 font-medium">
-                        <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-slate-300 opacity-60" />
-                        {escrowError || 'Không có khoản tiền ký quỹ nào trong danh mục này.'}
-                      </td>
-                    </tr>
-                  ) : (
-                    escrowHolds.map((h) => (
-                      <tr key={h.eventId || 'unidentified'} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition">
-                        <td className="py-3.5 px-4 max-w-[230px]">
-                          <p className="font-bold text-slate-900 dark:text-white truncate" title={h.eventTitle || 'Không xác định'}>
-                            {h.eventTitle || 'Không xác định'}
-                          </p>
-                          {h.eventId && (
-                            <span className="font-mono text-[11px] text-slate-400 block mt-0.5">
-                              #{String(h.eventId).substring(0, 8).toUpperCase()}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                          <span className="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 tabular-nums">
-                            {h.count}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-slate-900 dark:text-white tabular-nums">
-                          {formatCurrency(h.amount)}
-                        </td>
-                        <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
-                          {isRefundEscrow(h.status) ? '—' : formatCurrency(h.feeAmount)}
-                        </td>
-                        <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                          {isRefundEscrow(h.status) ? '—' : formatCurrency(h.netAmount)}
-                        </td>
-                        <td className="py-3.5 px-3 text-center whitespace-nowrap text-slate-500 dark:text-slate-400 tabular-nums">
-                          {h.eventEndDate ? formatDate(h.eventEndDate) : 'Chưa rõ'}
-                        </td>
-                        <td className="py-3.5 px-3 text-center">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${
-                              (ESCROW_STATUSES[h.status] || ESCROW_STATUSES.HELD).className
-                            }`}
-                          >
-                            {ESCROW_STATUSES[h.status]?.label || h.status}
-                          </span>
-                          {h.status === 'HELD' && !h.releaseEligible && h.releaseBlockedReason && (
-                            <span
-                              className="block text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 px-2 py-0.5 rounded font-medium mt-1 leading-snug max-w-[160px] mx-auto"
-                              title={h.releaseBlockedReason}
-                            >
-                              {h.releaseBlockedReason}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => { setDetailHolds([]); setDetailPage(0); setDetailEvent(h); }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/40 text-indigo-600 hover:text-indigo-700 border border-indigo-200 dark:border-indigo-800/60 text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
-                              title="Xem danh sách chi tiết các khoản ký quỹ"
-                            >
-                              <Eye className="w-3.5 h-3.5 shrink-0" />
-                              <span>Chi tiết</span>
-                            </button>
-                            {h.status === 'HELD' && h.releaseEligible && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedEscrowHold(h);
-                                  setEscrowReasonInput('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
-                                }}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm whitespace-nowrap shrink-0 active:scale-95 cursor-pointer"
-                                title="Giải phóng tiền ký quỹ về ví Organizer"
-                              >
-                                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                                <span>Giải phóng</span>
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+            {escrowScope === 'organizer' ? (
+              <>
+                {/* Organizer Ticket Escrow Table */}
+                <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[1000px] table-fixed text-left text-xs">
+                      <colgroup>
+                        <col className="w-[21%]" />
+                        <col className="w-[10%]" />
+                        <col className="w-[10%]" />
+                        <col className="w-[8%]" />
+                        <col className="w-[11%]" />
+                        <col className="w-[12%]" />
+                        <col className="w-[11%]" />
+                        <col className="w-[17%]" />
+                      </colgroup>
+                      <thead className="bg-slate-50/90 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800 uppercase text-[11px] tracking-wide">
+                        <tr>
+                          <th className="py-3.5 px-4">Sự kiện</th>
+                          <th className="py-3.5 px-3 text-right whitespace-nowrap">Tổng vé thu</th>
+                          <th className="py-3.5 px-3 text-right whitespace-nowrap">Trích trả DV</th>
+                          <th className="py-3.5 px-3 text-right whitespace-nowrap">Phí sàn</th>
+                          <th className="py-3.5 px-3 text-right whitespace-nowrap">BTC thực nhận</th>
+                          <th className="py-3.5 px-3 text-center whitespace-nowrap">Kết thúc</th>
+                          <th className="py-3.5 px-3 text-center whitespace-nowrap">Trạng thái</th>
+                          <th className="py-3.5 px-4 text-center whitespace-nowrap">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {visibleEscrowHolds.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="py-12 text-center text-slate-400 font-medium">
+                              <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-slate-300 opacity-60" />
+                              {escrowError || 'Không có khoản tiền ký quỹ vé nào ở trạng thái này.'}
+                            </td>
+                          </tr>
+                        ) : (
+                          visibleEscrowHolds.map((h) => (
+                            <tr key={h.eventId || 'unidentified'} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition">
+                              <td className="py-3.5 px-4 max-w-[230px]">
+                                <p className="font-bold text-slate-900 dark:text-white truncate" title={h.eventTitle || 'Không xác định'}>
+                                  {h.eventTitle || 'Không xác định'}
+                                </p>
+                                {h.eventId && (
+                                  <span className="font-mono text-[11px] text-slate-400 block mt-0.5">
+                                    #{String(h.eventId).substring(0, 8).toUpperCase()}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-slate-900 dark:text-white tabular-nums">
+                                {formatCurrency(h.amount)}
+                              </td>
+                              <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold text-purple-600 dark:text-purple-400 tabular-nums">
+                                {Number(h.consumedAmount || 0) > 0 ? formatCurrency(h.consumedAmount) : '—'}
+                              </td>
+                              <td className="py-3.5 px-3 text-right whitespace-nowrap font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
+                                {isRefundEscrow(h.status) ? '—' : formatCurrency(h.feeAmount)}
+                              </td>
+                              <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                {isRefundEscrow(h.status) ? '—' : formatCurrency(h.netAmount)}
+                              </td>
+                              <td className="py-3.5 px-3 text-center whitespace-nowrap text-slate-500 dark:text-slate-400 tabular-nums">
+                                {h.eventEndDate ? formatDate(h.eventEndDate) : 'Chưa rõ'}
+                              </td>
+                              <td className="py-3.5 px-3 text-center">
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${
+                                    (ESCROW_STATUSES[h.status] || ESCROW_STATUSES.HELD).className
+                                  }`}
+                                >
+                                  {ESCROW_STATUSES[h.status]?.label || h.status}
+                                </span>
+                                {h.status === 'HELD' && !h.releaseEligible && h.releaseBlockedReason && (
+                                  <span
+                                    className="block text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 px-2 py-0.5 rounded font-medium mt-1 leading-snug max-w-[160px] mx-auto"
+                                    title={h.releaseBlockedReason}
+                                  >
+                                    {h.releaseBlockedReason}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                                <div className="inline-flex items-center justify-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => { setDetailHolds([]); setDetailPage(0); setDetailEvent(h); }}
+                                    className="inline-flex items-center px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/40 text-indigo-600 hover:text-indigo-700 border border-indigo-200 dark:border-indigo-800/60 text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0 cursor-pointer active:scale-95"
+                                    title="Xem danh sách chi tiết các khoản ký quỹ"
+                                  >
+                                    <span>Chi tiết</span>
+                                  </button>
+                                  {h.status === 'HELD' && h.releaseEligible && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedEscrowHold(h);
+                                        setEscrowReasonInput('Sự kiện kết thúc thành công, giải phóng tiền cho Organizer');
+                                      }}
+                                      className="inline-flex items-center px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm whitespace-nowrap shrink-0 active:scale-95 cursor-pointer"
+                                      title="Giải phóng tiền ký quỹ về ví Organizer"
+                                    >
+                                      <span>Giải phóng</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
 
-            {/* Pagination */}
-            <div className="flex justify-between items-center pt-2 text-xs text-slate-500 dark:text-slate-400">
-              <span>Trang {escrowPage + 1} / {Math.max(1, escrowTotalPages)}</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={escrowPage === 0 || loading}
-                  onClick={() => setEscrowPage(p => p - 1)}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs"
-                  title="Trang trước"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="font-bold text-slate-700 dark:text-slate-300 px-1">
-                  {escrowPage + 1}
-                </span>
-                <button
-                  type="button"
-                  disabled={loading || escrowPage + 1 >= escrowTotalPages}
-                  onClick={() => setEscrowPage(p => p + 1)}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs"
-                  title="Trang sau"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+                {/* Pagination */}
+                <div className="flex justify-between items-center pt-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span>Trang {escrowPage + 1} / {Math.max(1, escrowTotalPages)}</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={escrowPage === 0 || loading}
+                      onClick={() => setEscrowPage(p => p - 1)}
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs"
+                      title="Trang trước"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span className="font-bold text-slate-700 dark:text-slate-300 px-1">
+                      {escrowPage + 1}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={loading || escrowPage + 1 >= escrowTotalPages}
+                      onClick={() => setEscrowPage(p => p + 1)}
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs"
+                      title="Trang sau"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {isRefundEscrow(escrowFilter) && (
+                  <div className="rounded-2xl border border-rose-200/80 dark:border-rose-900/50 bg-rose-50/70 dark:bg-rose-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-medium">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>
+                        Đây là sổ đối soát các khoản tiền vé đã tách khỏi diện giải ngân cho Ban tổ chức (chế độ chỉ xem). Để xác nhận chuyển khoản hoàn tiền vé cho Khách hàng, thao tác tại tab <strong>Hoàn tiền vé</strong>.
+                      </span>
+                    </div>
+                    {escrowFilter === 'REFUND_PENDING' && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('refunds')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition cursor-pointer shrink-0"
+                      >
+                        <span>Mở tab Hoàn tiền vé</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <BookingEscrowSection
+                rows={bookingEscrows}
+                loading={bookingEscrowsLoading}
+                error={bookingEscrowsError}
+                statusFilter={escrowFilter}
+                page={bookingEscrowPage}
+                totalPages={bookingEscrowTotalPages}
+                escrowStatuses={ESCROW_STATUSES}
+                isRefundEscrow={isRefundEscrow}
+                commissionRate={overview.commissionRate}
+                onPageChange={setBookingEscrowPage}
+                onSettleBooking={handleSettleBooking}
+                onOpenBookingRefunds={() => {
+                  setBookingRefundFilter('REFUND_PENDING');
+                  setActiveTab('booking-refunds');
+                }}
+                formatCurrency={formatCurrency}
+                formatDate={formatDate}
+              />
+            )}
           </div>
         )}
 
@@ -1204,26 +1339,19 @@ const AdminFinancePage = () => {
         {activeTab === 'transactions' && (
           <div className="p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex gap-2">
-                {['ALL', 'TICKET_SALE', 'PLATFORM_FEE', 'WITHDRAWAL', 'REFUND'].map((st) => (
+              <div className="flex flex-wrap gap-2">
+                {['ALL', 'TICKET_SALE', 'BOOKING_DEPOSIT', 'BOOKING_SHORTFALL', 'PLATFORM_FEE', 'WITHDRAWAL', 'REFUND'].map((st) => (
                   <button
                     key={st}
+                    type="button"
                     onClick={() => setTrxFilter(st)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                       trxFilter === st
                         ? 'bg-indigo-600 text-white shadow-sm'
                         : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    {st === 'ALL'
-                      ? 'Tất cả'
-                      : st === 'TICKET_SALE'
-                      ? 'Bán vé'
-                      : st === 'PLATFORM_FEE'
-                      ? 'Hoa hồng sàn'
-                      : st === 'WITHDRAWAL'
-                      ? 'Rút tiền'
-                      : 'Hoàn tiền'}
+                    {st === 'ALL' ? 'Tất cả' : TRANSACTION_TYPE_META[st]?.label || st}
                   </button>
                 ))}
               </div>
@@ -1270,16 +1398,10 @@ const AdminFinancePage = () => {
                         <td className="py-3.5 px-4">
                           <span
                             className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase ${
-                              t.type === 'TICKET_SALE'
-                                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300'
-                                : t.type === 'PLATFORM_FEE'
-                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                                : t.type === 'WITHDRAWAL'
-                                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-                                : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                              TRANSACTION_TYPE_META[t.type]?.className || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                             }`}
                           >
-                            {t.type}
+                            {TRANSACTION_TYPE_META[t.type]?.label || t.type}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 max-w-xs truncate text-slate-800 dark:text-slate-200">
@@ -1758,23 +1880,29 @@ const AdminFinancePage = () => {
               </div>
 
               {/* Summary Strip */}
-              <div className="px-6 py-3 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="px-6 py-3 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                 <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2.5 border border-slate-100 dark:border-slate-800">
                   <span className="text-[11px] text-slate-400 block">Số khoản ký quỹ</span>
                   <span className="font-black text-slate-900 dark:text-white text-sm tabular-nums">{detailEvent.count}</span>
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2.5 border border-slate-100 dark:border-slate-800">
-                  <span className="text-[11px] text-slate-400 block">Tổng tiền tạm giữ</span>
+                  <span className="text-[11px] text-slate-400 block">Tổng tiền vé thu</span>
                   <span className="font-black text-slate-900 dark:text-white text-sm tabular-nums">{formatCurrency(detailEvent.amount)}</span>
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2.5 border border-slate-100 dark:border-slate-800">
-                  <span className="text-[11px] text-slate-400 block">Phí sàn (ước tính)</span>
+                  <span className="text-[11px] text-slate-400 block">Đã trích trả DV</span>
+                  <span className="font-black text-purple-600 dark:text-purple-400 text-sm tabular-nums">
+                    {Number(detailEvent.consumedAmount || 0) > 0 ? formatCurrency(detailEvent.consumedAmount) : '—'}
+                  </span>
+                </div>
+                <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2.5 border border-slate-100 dark:border-slate-800">
+                  <span className="text-[11px] text-slate-400 block">Phí sàn</span>
                   <span className="font-black text-amber-600 dark:text-amber-400 text-sm tabular-nums">
                     {isRefundEscrow(detailEvent.status) ? '—' : formatCurrency(detailEvent.feeAmount)}
                   </span>
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl px-3.5 py-2.5 border border-slate-100 dark:border-slate-800">
-                  <span className="text-[11px] text-slate-400 block">Net về ví BTC</span>
+                  <span className="text-[11px] text-slate-400 block">BTC thực nhận</span>
                   <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm tabular-nums">
                     {isRefundEscrow(detailEvent.status) ? '—' : formatCurrency(detailEvent.netAmount)}
                   </span>
@@ -1809,6 +1937,7 @@ const AdminFinancePage = () => {
                           <th className="py-3 px-3 whitespace-nowrap">Đối tượng</th>
                           <th className="py-3 px-3">Mã đăng ký</th>
                           <th className="py-3 px-3 text-right whitespace-nowrap">Số tiền</th>
+                          <th className="py-3 px-3 text-right whitespace-nowrap">Trích trả DV</th>
                           <th className="py-3 px-3 text-right whitespace-nowrap">Phí sàn</th>
                           <th className="py-3 px-3 text-right whitespace-nowrap">Thực nhận</th>
                           <th className="py-3 px-3.5 text-center whitespace-nowrap">Ngày tạm giữ</th>
@@ -1861,6 +1990,9 @@ const AdminFinancePage = () => {
                             </td>
                             <td className="py-3 px-3 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap tabular-nums">
                               {formatCurrency(h.amount)}
+                            </td>
+                            <td className="py-3 px-3 text-right font-semibold text-purple-600 dark:text-purple-400 whitespace-nowrap tabular-nums">
+                              {Number(h.consumedAmount || 0) > 0 ? formatCurrency(h.consumedAmount) : '—'}
                             </td>
                             <td className="py-3 px-3 text-right font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap tabular-nums">
                               {isRefundEscrow(h.status) ? '—' : formatCurrency(h.feeAmount)}

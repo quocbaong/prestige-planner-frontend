@@ -30,7 +30,7 @@ const BookingShortfallsSection = ({
         <div>
           <h2 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-amber-600" />
-            Phần còn thiếu chưa thanh toán ({rows.length})
+            Công nợ dịch vụ ({rows.length})
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Các đơn dịch vụ đã nghiệm thu nhưng tiền vé của sự kiện không đủ bù phần còn lại, đang chờ nhà tổ chức thanh toán bù.
@@ -80,7 +80,7 @@ const BookingShortfallsSection = ({
                 {loading && rows.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-10 text-center text-slate-400">
-                      Đang tải danh sách phần còn thiếu chưa thanh toán...
+                      Đang tải danh sách công nợ dịch vụ...
                     </td>
                   </tr>
                 ) : rows.length === 0 ? (
