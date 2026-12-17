@@ -924,7 +924,7 @@ const GlobalEventsPage = () => {
         eventName={confirmModal.eventName}
         message={
           confirmModal.actionType === 'approve'
-            ? `Bạn có chắc chắn muốn phê duyệt sự kiện [${confirmModal.eventName}] không?`
+            ? `Bạn có chắc chắn muốn phê duyệt sự kiện [${confirmModal.eventName}]? Sau khi duyệt, sự kiện có hạng vé sẽ tự động phát hành và mở bán vé ngay.`
             : confirmModal.actionType === 'suspend'
             ? `Bạn có chắc chắn muốn đình chỉ sự kiện [${confirmModal.eventName}] không?`
             : `Bạn có chắc chắn muốn từ chối sự kiện [${confirmModal.eventName}] không?`
