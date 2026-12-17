@@ -22,6 +22,7 @@ import {
   HelpCircle,
   Plus,
   Clock,
+  Pencil,
   Trash2,
   User,
   ListOrdered,
@@ -36,6 +37,7 @@ import { eventService } from '@/services/events/eventService';
 import { scheduleService } from '@/services/organizer/scheduleService';
 import { timelineService } from '@/services/organizer/timelineService';
 import { checklistService } from '@/services/organizer/checklistService';
+import { ticketIssue, scheduleIssue, scheduleEdit, scheduleEntry } from '@/components/ai/copilot/eventFacts.js';
 import { ticketTypeService } from '@/services/organizer/ticketTypeService';
 import {
   prepareSaveSession,
@@ -224,7 +226,7 @@ const CreateEventPage = () => {
   });
 
   // Ticket types state (Step 4)
-  const [ticketTypes, setTicketTypes] = useState([]);
+  const [ticketTypes, setTicketTypes] = useState(() => initialAiDraft?.ticketTypes || []);
   const [newTicket, setNewTicket] = useState({
     name: '',
     price: '',
@@ -245,7 +247,7 @@ const CreateEventPage = () => {
 
   // Keep the new-schedule time inputs aligned with the event start/end time configured in Step 2
   useEffect(() => {
-    if (!eventTimeWindow.startClock) return;
+    if (!eventTimeWindow.startClock || newSchedule.id) return;
     if (schedules.length === 0 && !newSchedule.title.trim()) {
       const slot = computeScheduleSlot(eventTimeWindow.startClock, eventTimeWindow.maxClock);
       setNewSchedule(prev =>
@@ -275,6 +277,7 @@ const CreateEventPage = () => {
     eventTimeWindow.isSameDay,
     eventTimeWindow.maxClock,
     schedules.length,
+    newSchedule.id,
     newSchedule.title,
     newSchedule.startTime,
     newSchedule.endTime,
@@ -383,6 +386,7 @@ const CreateEventPage = () => {
         setAiAssumptions(Array.isArray(draft.assumptions) ? draft.assumptions : []);
         setForm(draft.form);
         setSchedules(draft.schedules);
+        setTicketTypes(draft.ticketTypes);
         setTimelines(draft.timelines);
         setChecklistItems(draft.checklistItems);
         if (draft.chosenBanner?.imageBlob) {
@@ -526,64 +530,43 @@ const CreateEventPage = () => {
   };
 
   // Add schedule item to local list
+  const clearScheduleEditor = (clock = eventTimeWindow.startClock) => {
+    setNewSchedule({
+      ...computeScheduleSlot(clock, eventTimeWindow.maxClock),
+      title: '', description: '', speaker: '', location: '', icon: 'schedule',
+    });
+  };
+
   const handleAddScheduleItem = () => {
     if (isSaveLocked || loading) return;
-    if (!newSchedule.title.trim()) {
-      setError('Vui lòng nhập tiêu đề mục làm việc');
-      return;
-    }
+    if (!newSchedule.title.trim()) return setError('Vui lòng nhập tiêu đề hoạt động');
     if (!newSchedule.startTime || !newSchedule.endTime) {
-      setError('Vui lòng chọn thời gian bắt đầu và kết thúc');
-      return;
+      return setError('Vui lòng chọn thời gian bắt đầu và kết thúc');
     }
-    const startMins = clockToMinutes(newSchedule.startTime);
-    const endMins = clockToMinutes(newSchedule.endTime);
-    if (startMins !== null && endMins !== null && startMins >= endMins) {
-      setError('Giờ bắt đầu phải trước giờ kết thúc');
-      return;
-    }
-    if (eventTimeWindow.isSameDay && eventTimeWindow.startClock && eventTimeWindow.endClock) {
-      const evStartMins = clockToMinutes(eventTimeWindow.startClock);
-      const evEndMins = clockToMinutes(eventTimeWindow.endClock);
-      if (
-        startMins !== null &&
-        endMins !== null &&
-        evStartMins !== null &&
-        evEndMins !== null &&
-        (startMins < evStartMins || endMins > evEndMins)
-      ) {
-        setError(`Mốc thời gian lịch trình phải nằm trong khung giờ sự kiện (${eventTimeWindow.startClock} - ${eventTimeWindow.endClock})`);
-        return;
-      }
-    }
+    const item = scheduleEntry(eventTimeWindow.isSameDay
+      ? { ...newSchedule, day: form.startDate.slice(0, 10), endDay: form.startDate.slice(0, 10) }
+      : newSchedule, form);
+    const issue = scheduleIssue([item], form);
+    if (issue) return setError(issue);
     setError('');
-    setSchedules(prev => [
-      ...prev,
-      {
-        ...newSchedule,
-        id: `sch-${Date.now()}`
-      }
-    ]);
-    const nextSlot = computeScheduleSlot(newSchedule.endTime, eventTimeWindow.maxClock);
-    setNewSchedule({
-      ...nextSlot,
-      title: '',
-      description: '',
-      speaker: '',
-      location: '',
-      icon: 'schedule'
-    });
+    const updated = item.id
+      ? schedules.map(s => s.id === item.id ? item : s)
+      : [...schedules, { ...item, id: 'sch-' + Date.now() }];
+    setSchedules(updated.sort((a, b) => vnWallTimeToMs(a.startTime) - vnWallTimeToMs(b.startTime)));
+    clearScheduleEditor(newSchedule.endTime);
     resetRekeyableSession();
   };
 
   const handleClearSchedules = () => {
     if (loading || isSaveLocked) return;
     setSchedules([]);
+    clearScheduleEditor();
     resetRekeyableSession();
   };
 
   const handleRemoveScheduleItem = (id) => {
     if (loading || isSaveLocked) return;
+    if (newSchedule.id === id) clearScheduleEditor();
     setSchedules(prev => prev.filter(s => s.id !== id));
     resetRekeyableSession();
   };
@@ -652,6 +635,7 @@ const CreateEventPage = () => {
   const handleStepNext = () => {
     // Validation for Step 1
     if (step === 1) {
+      if (!form.eventFormat) return setError('Vui lòng chọn tổ chức trực tiếp hoặc trực tuyến');
       if (!form.title.trim()) return setError('Vui lòng nhập tên sự kiện');
       if (!form.description.trim()) return setError('Vui lòng nhập mô tả');
       setError('');
@@ -699,11 +683,16 @@ const CreateEventPage = () => {
 
     // Validation for Step 3 (Lịch trình)
     if (step === 3) {
+      if (newSchedule.id) return setError('Hãy lưu hoặc hủy chỉnh sửa hoạt động trước khi tiếp tục.');
+      const issue = scheduleIssue(schedules, form);
+      if (issue) return setError(issue);
       setError('');
     }
 
     // Validation for Step 4 (Vé & Giá vé)
     if (step === 4) {
+      const issue = ticketIssue(ticketTypes, form.maxAttendees);
+      if (issue) return setError(issue);
       setError('');
     }
 
@@ -867,6 +856,11 @@ const CreateEventPage = () => {
     }
     if (saveActionInFlightRef.current || loading || retryingBannerUpload) {
       return;
+    }
+    if (!saveSessionRef.current?.eventId) {
+      const issue = scheduleIssue(schedules, form) || ticketIssue(ticketTypes, form.maxAttendees);
+      if (issue) return setError(issue);
+      if (!form.eventFormat) return setError('Vui lòng chọn hình thức tổ chức ở bước 1');
     }
     if (saveSessionRef.current?.eventId) {
       await handleRetryMissingItems();
@@ -1834,9 +1828,7 @@ const CreateEventPage = () => {
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">
                                           <Clock className="w-3 h-3" />
-                                          {formatScheduleDayLabel(item, schedules) && (
-                                            <span>{formatScheduleDayLabel(item, schedules)} ·</span>
-                                          )}
+                                          <span>{formatScheduleDayLabel(item, schedules, true)} ·</span>
                                           {item.startTime?.includes('T')
                                             ? new Date(item.startTime).toLocaleTimeString('vi-VN', { timeZone: VN_TIMEZONE, hour: '2-digit', minute: '2-digit' })
                                             : (item.startTime || item.startClock || '')}
@@ -1873,6 +1865,20 @@ const CreateEventPage = () => {
                                 <button
                                   type="button"
                                   disabled={loading || isSaveLocked}
+                                  onClick={() => {
+                                    setError('');
+                                    setNewSchedule(scheduleEdit(item, form));
+                                    document.getElementById('schedule-editor')?.scrollIntoView({ block: 'center' });
+                                  }}
+                                  className="ml-auto p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-[8px] transition disabled:opacity-40 cursor-pointer shrink-0"
+                                  title="Sửa mốc lịch trình"
+                                  aria-label="Sửa mốc lịch trình"
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={loading || isSaveLocked}
                                   onClick={() => handleRemoveScheduleItem(item.id)}
                                   className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition disabled:opacity-40 cursor-pointer shrink-0"
                                   title="Xóa mốc lịch trình"
@@ -1886,13 +1892,30 @@ const CreateEventPage = () => {
                       </div>
 
                       {/* Form to Add Schedule Item */}
-                      <div className="p-5 rounded-2xl bg-indigo-50/40 border border-indigo-100 space-y-3.5">
+                      <div id="schedule-editor" className="p-5 rounded-2xl bg-indigo-50/40 border border-indigo-100 space-y-3.5">
                         <h4 className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
                           <Plus className="w-4 h-4 text-indigo-600" />
-                          Thêm mục hoạt động mới vào lịch trình
+                          {newSchedule.id ? 'Chỉnh sửa hoạt động' : 'Thêm mục hoạt động mới vào lịch trình'}
                         </h4>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          {!eventTimeWindow.isSameDay && ['day', 'endDay'].map(key => (
+                            <label key={key} className="text-xs font-semibold text-slate-700">
+                              {key === 'day' ? 'Ngày bắt đầu hoạt động' : 'Ngày kết thúc hoạt động'}
+                              <input type="date" disabled={isSaveLocked || loading}
+                                min={form.startDate.slice(0, 10)} max={form.endDate.slice(0, 10)}
+                                value={newSchedule[key] || newSchedule.day || form.startDate.slice(0, 10)}
+                                className="block mt-1 w-full rounded-xl border border-slate-200 bg-white p-3"
+                                onChange={e => {
+                                  const date = e.target.value;
+                                  setNewSchedule(prev => ({
+                                    ...prev, [key]: date,
+                                    ...(key === 'day' && (!prev.endDay || prev.day === prev.endDay)
+                                      ? { endDay: date } : {}),
+                                  }));
+                                }} />
+                            </label>
+                          ))}
                           {/* Start Time */}
                           <div className="space-y-1">
                             <label className="text-xs font-bold text-slate-700 ml-0.5">
@@ -1987,6 +2010,10 @@ const CreateEventPage = () => {
                         </div>
 
                         <div className="flex justify-end pt-1">
+                          {newSchedule.id && (
+                            <button type="button" className="mr-4 text-xs font-semibold"
+                              onClick={() => { clearScheduleEditor(); setError(''); }}>Hủy sửa</button>
+                          )}
                           <button
                             type="button"
                             disabled={isSaveLocked || loading}
@@ -1994,7 +2021,7 @@ const CreateEventPage = () => {
                             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/25 transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 cursor-pointer"
                           >
                             <Plus className="w-4 h-4" />
-                            <span>Thêm vào lịch trình</span>
+                            <span>{newSchedule.id ? 'Lưu thay đổi' : 'Thêm vào lịch trình'}</span>
                           </button>
                         </div>
                       </div>
@@ -2061,7 +2088,37 @@ const CreateEventPage = () => {
                           </div>
                         ) : (
                           <div className="space-y-2.5">
-                            {ticketTypes.map((tt, idx) => (
+                            {ticketTypes.map((tt, idx) => tt.fromAi ? (
+                              <fieldset key={tt.id} disabled={loading || isSaveLocked}
+                                className="rounded-2xl bg-indigo-50/60 border border-indigo-100 p-4">
+                                <legend className="text-xs text-indigo-800 font-semibold">Vé từ mô tả · Kiểm tra trước khi lưu</legend>
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                  {[
+                                    ['name', 'Hạng vé'], ['price', 'Giá (đ)'],
+                                    ['totalQuantity', 'Số lượng'], ['maxPerOrder', 'Tối đa / đơn'],
+                                  ].map(([key, label]) => (
+                                    <label key={key} className="text-xs font-semibold text-slate-700">
+                                      {label}
+                                      <input type={key === 'name' ? 'text' : 'number'}
+                                        min={key === 'price' ? 0 : 1} step="1"
+                                        placeholder="Cần bổ sung" value={tt[key]}
+                                        className="mt-1.5 block w-full h-10 border border-slate-200 rounded-[8px] px-3 py-2 bg-white"
+                                        onChange={(e) => {
+                                          const raw = e.target.value;
+                                          const value = key === 'name' || raw === '' ? raw : Number(raw);
+                                          setTicketTypes(prev => prev.map(t => t.id === tt.id ? { ...t, [key]: value } : t));
+                                          resetRekeyableSession();
+                                        }} />
+                                    </label>
+                                  ))}
+                                </div>
+                                <div className="flex justify-between mt-2 text-xs">
+                                  <span>Nhập giá 0 nếu miễn phí. Mặc định tối đa 5 vé/đơn.</span>
+                                  <button type="button" className="font-semibold text-rose-600"
+                                    onClick={() => handleRemoveTicketType(tt.id)}>Xóa hạng vé</button>
+                                </div>
+                              </fieldset>
+                            ) : (
                               <div
                                 key={tt.id || idx}
                                 className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between gap-4"
@@ -2315,7 +2372,7 @@ const CreateEventPage = () => {
                       </div>
 
                       {appliedBanner && (
-                        <div className="flex items-center justify-between gap-4 rounded-xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-3">
+                        <div className="flex items-center justify-between gap-4 rounded-[10px] border border-indigo-200/80 bg-indigo-50/60 px-4 py-3">
                           <div className="min-w-0" aria-live="polite">
                             <p className="truncate text-xs font-bold text-indigo-950">
                               Banner AI đã áp dụng ({AI_GENERATED_LABEL})
@@ -2328,7 +2385,7 @@ const CreateEventPage = () => {
                             type="button"
                             disabled={loading || retryingBannerUpload || isSaveLocked}
                             onClick={handleClearAppliedBanner}
-                            className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                            className="shrink-0 rounded-[8px] px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
                           >
                             Bỏ banner AI
                           </button>
@@ -2336,18 +2393,18 @@ const CreateEventPage = () => {
                       )}
 
                       {/* Summary Overview Card */}
-                      <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                      <div className="p-5 rounded-[12px] bg-slate-50 border border-slate-200/80 space-y-3">
                         <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
                           <CheckCircle className="w-4 h-4 text-emerald-600" />
                           Tóm tắt thông tin sự kiện sắp tạo
                         </h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                          <div className="p-2.5 rounded-xl bg-white border border-slate-100">
+                          <div className="p-2.5 rounded-[8px] bg-white border border-slate-100">
                             <span className="text-slate-400 block mb-0.5 font-medium">Tên sự kiện:</span>
                             <p className="font-bold text-slate-900 truncate">{form.title || 'Chưa đặt tên'}</p>
                           </div>
 
-                          <div className="p-2.5 rounded-xl bg-white border border-slate-100">
+                          <div className="p-2.5 rounded-[8px] bg-white border border-slate-100">
                             <span className="text-slate-400 block mb-0.5 font-medium">Hình thức tổ chức:</span>
                             <div className="flex items-center gap-1.5 mt-0.5">
                               {form.eventFormat === 'ONLINE' ? (
@@ -2364,7 +2421,7 @@ const CreateEventPage = () => {
                             </div>
                           </div>
 
-                          <div className="p-2.5 rounded-xl bg-white border border-slate-100">
+                          <div className="p-2.5 rounded-[8px] bg-white border border-slate-100">
                             <span className="text-slate-400 block mb-0.5 font-medium">
                               {form.eventFormat === 'ONLINE' ? 'Nền tảng & Phòng họp:' : 'Địa điểm tổ chức:'}
                             </span>
@@ -2375,32 +2432,32 @@ const CreateEventPage = () => {
                             </p>
                           </div>
 
-                          <div className="p-2.5 rounded-xl bg-white border border-slate-100">
+                          <div className="p-2.5 rounded-[8px] bg-white border border-slate-100">
                             <span className="text-slate-400 block mb-0.5 font-medium">Quy mô tối đa:</span>
                             <p className="font-bold text-slate-900">
                               {form.maxAttendees ? `${Number(form.maxAttendees).toLocaleString('vi-VN')} người tham dự` : 'Chưa giới hạn'}
                             </p>
                           </div>
 
-                          <div className="p-2.5 rounded-xl bg-white border border-slate-100">
+                          <div className="p-2.5 rounded-[8px] bg-white border border-slate-100">
                             <span className="text-slate-400 block mb-0.5 font-medium">Thời gian bắt đầu:</span>
                             <p className="font-bold text-slate-900">
                               {formatEventStartDisplay(form.startDate) || '—'}
                             </p>
                           </div>
 
-                          <div className="p-2.5 rounded-xl bg-white border border-slate-100">
+                          <div className="p-2.5 rounded-[8px] bg-white border border-slate-100">
                             <span className="text-slate-400 block mb-0.5 font-medium">Lịch trình làm việc:</span>
                             <p className="font-black text-indigo-600">
                               {schedules.length > 0 ? `${schedules.length} mốc hoạt động đã tạo` : 'Chưa thiết lập (có thể thêm sau)'}
                             </p>
                           </div>
 
-                          <div className="p-2.5 rounded-xl bg-white border border-slate-100 sm:col-span-2">
+                          <div className="p-2.5 rounded-[8px] bg-white border border-slate-100 sm:col-span-2">
                             <span className="text-slate-400 block mb-0.5 font-medium">Hạng vé &amp; Giá vé:</span>
                             <p className="font-black text-indigo-600">
                               {ticketTypes.length > 0
-                                ? `${ticketTypes.length} hạng vé (${ticketTypes.map(t => `${t.name}: ${Number(t.price) === 0 ? 'Miễn phí' : `${Number(t.price).toLocaleString('vi-VN')} đ`}`).join(' · ')})`
+                                ? `${ticketTypes.length} hạng vé (${ticketTypes.map(t => `${t.name}: ${t.price === '' ? 'Chưa có giá' : Number(t.price) === 0 ? 'Miễn phí' : `${Number(t.price).toLocaleString('vi-VN')} đ`}`).join(' · ')})`
                                 : 'Chưa thiết lập hạng vé (có thể thêm sau khi lưu)'}
                             </p>
                           </div>
@@ -2413,7 +2470,7 @@ const CreateEventPage = () => {
                       </div>
 
                       {fromAi && aiAssumptions.length > 0 && (
-                        <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-1.5 text-xs">
+                        <div className="p-4 rounded-[12px] bg-amber-50/80 border border-amber-200 space-y-1.5 text-xs">
                           <div className="flex items-center gap-2 font-bold text-amber-900">
                             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                             <span>AI đã tự giả định — kiểm tra lại</span>
@@ -2593,7 +2650,7 @@ const CreateEventPage = () => {
                     {/* Progress tip badge */}
                     <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
                       <span>Lịch trình: <strong className="text-slate-700">{schedules.length}</strong> mốc</span>
-                      <span className="text-indigo-600 font-bold">Bước {step}/4</span>
+                      <span className="text-indigo-600 font-bold">Bước {step}/5</span>
                     </div>
                   </div>
                 </div>

@@ -964,15 +964,14 @@ test('Decision 35d-5: applyCopilotPreview normalizes checklist dueAt via vnTime 
 test('AI create wave planning respects 2 concurrent text generations and banner wave 3', () => {
   const allWaves = planAiCreateWaves(AI_CREATE_TYPES);
   assert.deepEqual(allWaves, [
-    { wave: 1, types: ['EVENT_DRAFT', 'SCHEDULE'] },
-    { wave: 2, types: ['TIMELINE', 'CHECKLIST'] },
-    { wave: 3, types: ['BANNER'] },
+    { wave: 1, types: ['EVENT_DRAFT'] },
+    { wave: 2, types: ['SCHEDULE', 'TIMELINE'] },
+    { wave: 3, types: ['CHECKLIST', 'BANNER'] },
   ]);
 
   const partial = planAiCreateWaves(['CHECKLIST', 'BANNER']);
   assert.deepEqual(partial, [
-    { wave: 2, types: ['CHECKLIST'] },
-    { wave: 3, types: ['BANNER'] },
+    { wave: 3, types: ['CHECKLIST', 'BANNER'] },
   ]);
 
   assert.deepEqual(planAiCreateWaves([]), []);
@@ -1650,7 +1649,7 @@ test('eventFormat preview, apply, mergeWave1Form, and buildAiHandoffDraft handle
   assert.equal(offlineHandoff.form.eventFormat, 'OFFLINE');
   assert.ok(offlineHandoff.aiPrefilledFields.includes('eventFormat'));
 
-  // null -> omitted from preview, keeps default OFFLINE, not marked as AI-prefilled
+  // null -> omitted from preview, asks organizer to choose, not marked as AI-prefilled
   const nullFormatGen = {
     ...onlineGen,
     id: 'g-null-fmt',
@@ -1668,7 +1667,7 @@ test('eventFormat preview, apply, mergeWave1Form, and buildAiHandoffDraft handle
     brief: 'Sự kiện cho 50 người',
     generationsByType: { EVENT_DRAFT: nullFormatGen },
   });
-  assert.equal(nullHandoff.form.eventFormat, 'OFFLINE');
+  assert.equal(nullHandoff.form.eventFormat, '');
   assert.equal(nullHandoff.aiPrefilledFields.includes('eventFormat'), false);
 });
 

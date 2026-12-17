@@ -1,3 +1,4 @@
+import { draftTickets } from './eventFacts.js';
 import { toVnWallTime, vnParts, vnWallTimeToIso, vnWallTimeToMs } from '../../../lib/vnTime.js';
 import {
   EVENT_FACTS_MAX_CHARS,
@@ -464,9 +465,9 @@ export function scheduleSpansDays(items = []) {
  * Day label for one schedule item inside a list: "" for single-day lists, "DD/MM" once the
  * item has a real date, otherwise "Ngày N" from dayOffset.
  */
-export function formatScheduleDayLabel(item, items = []) {
+export function formatScheduleDayLabel(item, items = [], showDate = false) {
   const offset = normalizeDayOffset(item?.dayOffset);
-  if (!scheduleSpansDays(items) && offset === 0) return '';
+  if (!showDate && !scheduleSpansDays(items) && offset === 0) return '';
   const ymd = extractVnDatePart(item?.startTime || '');
   if (ymd) return `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
   return `Ngày ${offset + 1}`;
@@ -500,13 +501,18 @@ export function reanchorAiScheduleItems(schedules = [], nextStartDate = '') {
         ...item,
         startClock,
         endClock,
+        endsNextDay: item.endsNextDay || (endClock < startClock && Boolean(item.endTime)),
         startTime: null,
         endTime: null,
       };
     }
 
     const startTime = anchorClockToVnIso(ymd, startClock, item.dayOffset);
-    const endTime = anchorClockToVnIso(ymd, endClock, item.dayOffset);
+    const overnight = endClock < startClock && (
+      item.endsNextDay || (item.startTime && item.endTime &&
+        extractVnDatePart(item.startTime) !== extractVnDatePart(item.endTime))
+    );
+    const endTime = anchorClockToVnIso(ymd, endClock, normalizeDayOffset(item.dayOffset) + (overnight ? 1 : 0));
     if (!startTime || !endTime) return item;
 
     return {
@@ -1536,14 +1542,14 @@ export const AI_TEXT_DAILY_LIMIT = 30;
 export const AI_BANNER_DAILY_LIMIT = 5;
 
 const WAVE_GROUPS = Object.freeze([
-  Object.freeze({ wave: 1, types: Object.freeze(['EVENT_DRAFT', 'SCHEDULE']) }),
-  Object.freeze({ wave: 2, types: Object.freeze(['TIMELINE', 'CHECKLIST']) }),
-  Object.freeze({ wave: 3, types: Object.freeze(['BANNER']) }),
+  Object.freeze({ wave: 1, types: Object.freeze(['EVENT_DRAFT']) }),
+  Object.freeze({ wave: 2, types: Object.freeze(['SCHEDULE', 'TIMELINE']) }),
+  Object.freeze({ wave: 3, types: Object.freeze(['CHECKLIST', 'BANNER']) }),
 ]);
 
 /**
  * Plans execution waves respecting the backend limit of 2 concurrent text generations per user:
- * wave 1: EVENT_DRAFT + SCHEDULE; wave 2: TIMELINE + CHECKLIST; wave 3: BANNER.
+ * Resolve the event window before requesting an agenda.
  */
 export function planAiCreateWaves(selectedTypes = []) {
   const selected = new Set(Array.isArray(selectedTypes) ? selectedTypes : []);
@@ -1739,7 +1745,7 @@ const HEADCOUNT_COUNT = String.raw`\d{1,3}(?:[.,]\d{3})+|\d+`;
 const HEADCOUNT_NOUNS = String.raw`người(?:\s+tham\s+(?:dự|gia))?|khách(?:\s+mời)?|sinh\s+viên|học\s+sinh|học\s+viên|giáo\s+viên|giảng\s+viên|đại\s+biểu|thành\s+viên|phụ\s+huynh|nhân\s+viên|vận\s+động\s+viên|bạn\s+trẻ|chỗ(?:\s+ngồi)?|attendees?|people|guests?|participants?|students?|teachers?|delegates?|members?|seats?`;
 const HEADCOUNT_PATTERN = new RegExp(
   String.raw`(?<![\p{L}\d/.:,-])(?:(?:${HEADCOUNT_COUNT})\s*(?:-|–|đến|to)\s*)?(${HEADCOUNT_COUNT})\s+(?:${HEADCOUNT_NOUNS})(?![\p{L}])` +
-    String.raw`|(?<![\p{L}])(?:quy\s+mô|tối\s+đa|sức\s+chứa|capacity|up\s+to)\s*(?:khoảng\s+|about\s+)?:?\s*(${HEADCOUNT_COUNT})(?![\d\p{L}])`,
+    String.raw`|(?<![\p{L}])(?:quy\s+mô|tối\s+đa|sức\s+chứa|capacity|up\s+to)\s*(?:khoảng\s+|about\s+)?:?\s*(${HEADCOUNT_COUNT})(?![\d\p{L}]|[.,]\d|\s*(?:vé|tickets?)(?!\p{L}))`,
   'iu'
 );
 
@@ -1799,7 +1805,7 @@ export function buildAiHandoffDraft({
       title: '',
       description: '',
       category: 'TECH',
-      eventFormat: 'OFFLINE',
+      eventFormat: '',
       tags: [],
       venue: '',
       address: '',
@@ -1836,6 +1842,11 @@ export function buildAiHandoffDraft({
     state = { ...state, form: applied.form };
   }
 
+  // Older artifacts did not include eventFormat. Respect an explicit null or a deselection.
+  if (!state.form.eventFormat && draftGen?.artifact && !('eventFormat' in draftGen.artifact)
+      && (state.form.venue || state.form.address)) {
+    state.form.eventFormat = 'OFFLINE';
+  }
   for (const listType of ['SCHEDULE', 'TIMELINE', 'CHECKLIST']) {
     const gen = generationsByType?.[listType];
     if (!gen || gen.status !== 'SUCCEEDED' || !gen.artifact) continue;
@@ -1868,6 +1879,7 @@ export function buildAiHandoffDraft({
     schedules: state.schedules,
     timelines: state.timelines,
     checklistItems: state.checklistItems,
+    ticketTypes: draftTickets(draftGen),
     chosenBanner: chosenBanner || null,
     fromAi: true,
     vagueTimeHint,

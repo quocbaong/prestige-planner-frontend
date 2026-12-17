@@ -262,6 +262,17 @@ export function createAiCopilotApi(httpClient, { aiEnabled = true } = {}) {
   }
 
   return {
+    async previewBrief(brief, timezone) {
+      assertAiEnabled();
+      const body = buildCreateGenerationBody({ type: 'EVENT_DRAFT', brief, locale: 'vi-VN', timezone });
+      try {
+        const response = await httpClient.post('/ai/organizer/generations/preview', body);
+        return response.data;
+      } catch (error) {
+        wrapRequestError(error);
+      }
+    },
+
     async createGeneration(input, idempotencyKey) {
       assertAiEnabled();
       const body = buildCreateGenerationBody(input);
