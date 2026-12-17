@@ -377,10 +377,10 @@ const VendorSettingsPage = () => {
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700">Giới thiệu về năng lực cung cấp dịch vụ</label>
                 <textarea
-                  rows={4}
+                  rows={6}
                   value={profileData.bio}
                   onChange={(e) => setProfileData({ ...profileData, bio: e.target.value })}
-                  className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white leading-relaxed"
+                  className="w-full min-h-[160px] resize-y rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 leading-relaxed"
                 />
               </div>
 

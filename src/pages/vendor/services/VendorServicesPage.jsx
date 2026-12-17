@@ -1162,7 +1162,7 @@ const VendorServicesPage = () => {
       {/* ======================================================== */}
       {isRegisterModalOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-sm animate-fade-in">
-          <div className="relative flex w-full max-w-3xl max-h-[90vh] flex-col rounded-[28px] border border-slate-200 bg-white shadow-2xl overflow-hidden">
+          <div className="relative flex w-full max-w-4xl max-h-[90vh] flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
             {/* Header Cố định */}
             <div className="flex items-start justify-between border-b border-slate-100 bg-white px-6 py-5 sm:px-8 shrink-0">
               <div className="space-y-1">
@@ -1425,11 +1425,11 @@ const VendorServicesPage = () => {
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-700">Mô tả tổng quan dịch vụ</label>
                   <textarea
-                    rows={3}
+                    rows={6}
                     placeholder="Giới thiệu điểm mạnh, kinh nghiệm thực hiện và tiêu chuẩn phục vụ..."
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                    className="w-full min-h-[160px] resize-y rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-relaxed outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
 
@@ -1439,11 +1439,11 @@ const VendorServicesPage = () => {
                     Hạng mục bàn giao / Thiết bị kèm theo (mỗi dòng 1 hạng mục)
                   </label>
                   <textarea
-                    rows={3}
+                    rows={6}
                     placeholder="04 Loa Line Array RCF&#10;Bàn mixer Behringer X32&#10;02 Kỹ thuật viên sound engineer trực tiếp"
                     value={formData.includedItemsInput}
                     onChange={(e) => setFormData({ ...formData, includedItemsInput: e.target.value })}
-                    className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
+                    className="w-full min-h-[160px] resize-y rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-relaxed outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
               </div>
@@ -1700,7 +1700,7 @@ const VendorServicesPage = () => {
       {/* ======================================================== */}
       {editingService && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-sm animate-fade-in">
-          <div className="relative flex w-full max-w-2xl max-h-[90vh] flex-col rounded-[28px] border border-slate-200 bg-white shadow-2xl overflow-hidden">
+          <div className="relative flex w-full max-w-3xl max-h-[90vh] flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
             {/* Header Cố định */}
             <div className="flex items-start justify-between border-b border-slate-100 bg-white px-6 py-5 sm:px-8 shrink-0">
               <div>
@@ -1810,10 +1810,10 @@ const VendorServicesPage = () => {
                 <div>
                   <label className="text-xs font-bold text-slate-700">Mô tả dịch vụ</label>
                   <textarea
-                    rows={3}
+                    rows={6}
                     value={editingService.description}
                     onChange={(e) => setEditingService({ ...editingService, description: e.target.value })}
-                    className="mt-1 w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-primary"
+                    className="mt-1 w-full min-h-[160px] resize-y rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-relaxed outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
               </div>
@@ -1845,7 +1845,7 @@ const VendorServicesPage = () => {
       {/* ======================================================== */}
       {selectedRequestForProposal && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-sm animate-fade-in">
-          <div className="relative flex w-full max-w-2xl max-h-[90vh] flex-col rounded-[28px] border border-slate-200 bg-white shadow-2xl overflow-hidden">
+          <div className="relative flex w-full max-w-3xl max-h-[90vh] flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-slate-100 bg-white px-6 py-5 sm:px-8 shrink-0">
               <div className="space-y-1">
@@ -1987,11 +1987,11 @@ const VendorServicesPage = () => {
                   </label>
                   <textarea
                     required
-                    rows={4}
+                    rows={7}
                     placeholder="VD: - Cung cấp dàn Line Array 4 sub, 4 top&#10;- Màn hình LED P3 cabin nhôm đúc 6m x 3.5m hiển thị sắc nét&#10;- 4 Mic Shure ULX-D chính hãng&#10;- 2 Kỹ sư âm thanh & ánh sáng trực 8h-18h..."
                     value={proposalForm.scopeOfWork}
                     onChange={(e) => setProposalForm({ ...proposalForm, scopeOfWork: e.target.value })}
-                    className="w-full rounded-none border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 leading-relaxed"
+                    className="w-full min-h-[180px] resize-y rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10 leading-relaxed"
                   />
                   <p className="text-[11px] text-slate-400">
                     Hãy nêu rõ giải pháp kỹ thuật, nhân sự túc trực và cam kết bàn giao đúng giờ để nâng cao tỷ lệ được Nhà tổ chức chọn thầu.
