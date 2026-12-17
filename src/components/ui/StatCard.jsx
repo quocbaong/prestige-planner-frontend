@@ -34,7 +34,7 @@ const StatCard = ({
   const showRating = rating !== undefined && rating !== null;
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-start">
       {/* Top row: Icon + Title */}
       <div className="flex items-center gap-3">
         {Icon && (

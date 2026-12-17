@@ -114,7 +114,7 @@ const BookingRefundsTab = ({
               {loading && rows.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
-                    Đang tải danh sách khoản booking chờ hoàn...
+                    Đang tải danh sách hoàn cọc dịch vụ...
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
