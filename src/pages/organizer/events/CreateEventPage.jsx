@@ -107,6 +107,37 @@ function formatEventStartDisplay(startDate) {
   });
 }
 
+function extractClockFromDateTime(dt) {
+  if (!dt || typeof dt !== 'string' || !dt.includes('T')) return '';
+  const timePart = dt.split('T')[1] || '';
+  return timePart.slice(0, 5);
+}
+
+function clockToMinutes(clock) {
+  if (!clock || !/^\d{2}:\d{2}$/.test(clock)) return null;
+  const [h, m] = clock.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function minutesToClock(mins) {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, mins));
+  const h = String(Math.floor(clamped / 60)).padStart(2, '0');
+  const m = String(clamped % 60).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+function computeScheduleSlot(startClock, maxClock = '23:59') {
+  const startMins = clockToMinutes(startClock);
+  if (startMins === null) return { startTime: '08:00', endTime: '09:00' };
+  const maxMins = clockToMinutes(maxClock) ?? 23 * 60 + 59;
+  const safeStartMins = Math.min(startMins, maxMins);
+  const safeEndMins = Math.min(maxMins, safeStartMins + 60);
+  return {
+    startTime: minutesToClock(safeStartMins),
+    endTime: minutesToClock(Math.max(safeStartMins, safeEndMins)),
+  };
+}
+
 const CreateEventPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -189,6 +220,53 @@ const CreateEventPage = () => {
     location: '',
     icon: 'schedule'
   });
+
+  const eventTimeWindow = useMemo(() => {
+    const startDatePart = form.startDate?.split('T')[0] || '';
+    const endDatePart = form.endDate?.split('T')[0] || '';
+    const startClock = extractClockFromDateTime(form.startDate);
+    const endClock = extractClockFromDateTime(form.endDate);
+    const isSameDay = Boolean(startDatePart && endDatePart && startDatePart === endDatePart);
+    const maxClock = isSameDay && endClock ? endClock : '23:59';
+    return { startClock, endClock, isSameDay, maxClock };
+  }, [form.startDate, form.endDate]);
+
+  // Keep the new-schedule time inputs aligned with the event start/end time configured in Step 2
+  useEffect(() => {
+    if (!eventTimeWindow.startClock) return;
+    if (schedules.length === 0 && !newSchedule.title.trim()) {
+      const slot = computeScheduleSlot(eventTimeWindow.startClock, eventTimeWindow.maxClock);
+      setNewSchedule(prev =>
+        prev.startTime === slot.startTime && prev.endTime === slot.endTime
+          ? prev
+          : { ...prev, ...slot }
+      );
+      return;
+    }
+    if (eventTimeWindow.isSameDay && eventTimeWindow.endClock && !newSchedule.title.trim()) {
+      const evStart = clockToMinutes(eventTimeWindow.startClock);
+      const evEnd = clockToMinutes(eventTimeWindow.endClock);
+      const curStart = clockToMinutes(newSchedule.startTime);
+      const curEnd = clockToMinutes(newSchedule.endTime);
+      if (
+        evStart !== null &&
+        evEnd !== null &&
+        (curStart === null || curEnd === null || curStart < evStart || curEnd > evEnd)
+      ) {
+        const slot = computeScheduleSlot(eventTimeWindow.startClock, eventTimeWindow.maxClock);
+        setNewSchedule(prev => ({ ...prev, ...slot }));
+      }
+    }
+  }, [
+    eventTimeWindow.startClock,
+    eventTimeWindow.endClock,
+    eventTimeWindow.isSameDay,
+    eventTimeWindow.maxClock,
+    schedules.length,
+    newSchedule.title,
+    newSchedule.startTime,
+    newSchedule.endTime,
+  ]);
 
   // Image preview state
   const [thumbnailFile, setThumbnailFile] = useState(null);
@@ -446,6 +524,26 @@ const CreateEventPage = () => {
       setError('Vui lòng chọn thời gian bắt đầu và kết thúc');
       return;
     }
+    const startMins = clockToMinutes(newSchedule.startTime);
+    const endMins = clockToMinutes(newSchedule.endTime);
+    if (startMins !== null && endMins !== null && startMins >= endMins) {
+      setError('Giờ bắt đầu phải trước giờ kết thúc');
+      return;
+    }
+    if (eventTimeWindow.isSameDay && eventTimeWindow.startClock && eventTimeWindow.endClock) {
+      const evStartMins = clockToMinutes(eventTimeWindow.startClock);
+      const evEndMins = clockToMinutes(eventTimeWindow.endClock);
+      if (
+        startMins !== null &&
+        endMins !== null &&
+        evStartMins !== null &&
+        evEndMins !== null &&
+        (startMins < evStartMins || endMins > evEndMins)
+      ) {
+        setError(`Mốc thời gian lịch trình phải nằm trong khung giờ sự kiện (${eventTimeWindow.startClock} - ${eventTimeWindow.endClock})`);
+        return;
+      }
+    }
     setError('');
     setSchedules(prev => [
       ...prev,
@@ -454,9 +552,9 @@ const CreateEventPage = () => {
         id: `sch-${Date.now()}`
       }
     ]);
+    const nextSlot = computeScheduleSlot(newSchedule.endTime, eventTimeWindow.maxClock);
     setNewSchedule({
-      startTime: newSchedule.endTime || '09:00',
-      endTime: '10:00',
+      ...nextSlot,
       title: '',
       description: '',
       speaker: '',
@@ -1613,6 +1711,14 @@ const CreateEventPage = () => {
                             </p>
                           </div>
                         </div>
+                        {eventTimeWindow.startClock && eventTimeWindow.endClock && (
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-bold">
+                            <Clock className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              Khung giờ sự kiện: {eventTimeWindow.startClock} - {eventTimeWindow.endClock}
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       {/* Existing Schedules Timeline List */}
@@ -1723,6 +1829,8 @@ const CreateEventPage = () => {
                             <input
                               type="time"
                               disabled={isSaveLocked || loading}
+                              min={eventTimeWindow.isSameDay ? eventTimeWindow.startClock : undefined}
+                              max={eventTimeWindow.isSameDay ? eventTimeWindow.endClock : undefined}
                               value={newSchedule.startTime}
                               onChange={(e) => setNewSchedule(prev => ({ ...prev, startTime: e.target.value }))}
                               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
@@ -1737,6 +1845,8 @@ const CreateEventPage = () => {
                             <input
                               type="time"
                               disabled={isSaveLocked || loading}
+                              min={eventTimeWindow.isSameDay ? eventTimeWindow.startClock : undefined}
+                              max={eventTimeWindow.isSameDay ? eventTimeWindow.endClock : undefined}
                               value={newSchedule.endTime}
                               onChange={(e) => setNewSchedule(prev => ({ ...prev, endTime: e.target.value }))}
                               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-xs font-bold text-slate-800 shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
