@@ -66,6 +66,7 @@ import {
   extractBannerImages,
   mapBannerError,
 } from '@/components/ai/copilot/banner/bannerState.js';
+import { briefAnswers, confirmedForm } from '@/components/ai/copilot/eventFacts.js';
 import { VN_TIMEZONE } from '@/lib/vnTime.js';
 
 const ACTIVE_STATUSES = new Set(['QUEUED', 'RUNNING']);
@@ -73,7 +74,7 @@ const ACTIVE_STATUSES = new Set(['QUEUED', 'RUNNING']);
 const MANUAL_AI_TYPES = ['EVENT_DRAFT', 'SCHEDULE', 'BANNER'];
 
 const TYPE_META = [
-  { type: 'EVENT_DRAFT', label: 'Thông tin sự kiện', desc: 'Tên sự kiện, mô tả, hạng mục, địa điểm & thời gian', icon: FileText },
+  { type: 'EVENT_DRAFT', label: 'Thông tin sự kiện', desc: 'Tên sự kiện, mô tả, hạng mục, địa điểm, thời gian & hạng vé', icon: FileText },
   { type: 'SCHEDULE', label: 'Lịch trình', desc: 'Các phiên và khung giờ diễn ra trong sự kiện', icon: Clock },
   { type: 'BANNER', label: 'Banner', desc: '4 phương án ảnh bìa sự kiện (chọn 1 ảnh)', icon: ImageIcon },
 ];
@@ -132,6 +133,8 @@ export default function AiCreateEventPage() {
     () => initialSnapshot?.bannerImagePrompt || ''
   );
   const [validationError, setValidationError] = useState('');
+  const [answers, setAnswers] = useState(null);
+  const [confirmed, setConfirmed] = useState(() => initialSnapshot?.formInputs || {});
 
   // 3 checkboxes matching manual event creation, all ON by default
   const [selectedTypes, setSelectedTypes] = useState(() => new Set(MANUAL_AI_TYPES));
@@ -198,7 +201,7 @@ export default function AiCreateEventPage() {
     if (!urlG) return;
     writeAiCreateSnapshot(urlG, {
       brief,
-      formInputs: {},
+      formInputs: confirmed,
       bannerImagePrompt,
       deselectedFieldKeys,
       deselectedItemsByType,
@@ -206,6 +209,7 @@ export default function AiCreateEventPage() {
     });
   }, [
     urlG,
+    confirmed,
     brief,
     bannerImagePrompt,
     deselectedFieldKeys,
@@ -475,7 +479,7 @@ export default function AiCreateEventPage() {
           genIdsByTypeRef.current[type] = created.id;
         }
         setByType((prev) => ({ ...prev, [type]: nextEntry }));
-        syncUrlParams(type === 'BANNER' ? '' : selectedBannerImageId);
+        syncUrlParams(type === 'BANNER' || !genIdsByTypeRef.current.BANNER ? '' : selectedBannerImageId);
 
         if (ACTIVE_STATUSES.has(created.status) && created.id) {
           return await pollUntilTerminal(created.id, type);
@@ -529,18 +533,39 @@ export default function AiCreateEventPage() {
 
     setValidationError('');
     setRunningAll(true);
+    let facts = {};
+    if (selectedTypes.has('EVENT_DRAFT') || selectedTypes.has('SCHEDULE')) {
+      try {
+        const input = answers || briefAnswers(await copilotApi.previewBrief(trimmed, VN_TIMEZONE));
+        if (!mountedRef.current) return;
+        const result = confirmedForm(input, selectedTypes.has('SCHEDULE'));
+        if (result.error) {
+          setAnswers(input);
+          setValidationError(result.error);
+          setRunningAll(false);
+          return;
+        }
+        facts = result.form;
+      } catch (error) {
+        setValidationError(mapAiError(error).message || 'Không thể đọc mô tả. Vui lòng thử lại.');
+        setRunningAll(false);
+        return;
+      }
+    }
+    setAnswers(null);
+    setConfirmed(facts);
+    genIdsByTypeRef.current = {};
+    setSearchParams({}, { replace: true });
     setDeselectedFieldKeys(new Set());
     setDeselectedItemsByType({
       SCHEDULE: new Set(),
       TIMELINE: new Set(),
       CHECKLIST: new Set(),
     });
-    if (selectedTypes.has('BANNER')) {
-      revokeBannerUrls();
-      setBannerImages([]);
-      setBannerImagesError('');
-      setSelectedBannerImageId('');
-    }
+    revokeBannerUrls();
+    setBannerImages([]);
+    setBannerImagesError('');
+    setSelectedBannerImageId('');
     setByType(() => {
       const initial = {};
       for (const type of MANUAL_AI_TYPES) {
@@ -553,7 +578,7 @@ export default function AiCreateEventPage() {
 
     try {
       const waves = planAiCreateWaves(Array.from(selectedTypes));
-      let mergedForm = {};
+      let mergedForm = facts;
 
       for (const waveObj of waves) {
         if (!mountedRef.current) break;
@@ -573,11 +598,24 @@ export default function AiCreateEventPage() {
     }
   };
 
+  const bannerExhausted = quota?.banner?.remaining === 0;
   const handleRetryType = async (type) => {
-    const mergedForm = mergeWave1Form({}, byType.EVENT_DRAFT?.generation);
+    if (type === 'BANNER' && bannerExhausted) return;
+    const mergedForm = mergeWave1Form(confirmed, byType.EVENT_DRAFT?.generation);
+    if (type === 'SCHEDULE' && (!mergedForm.startDate || !mergedForm.endDate)) {
+      setValidationError('Vui lòng bổ sung khung giờ trong mô tả trước khi tạo lại lịch trình.');
+      return;
+    }
+    if (type === 'BANNER') {
+      revokeBannerUrls();
+      setBannerImages([]);
+      setSelectedBannerImageId('');
+    }
+    setRunningAll(true);
     try {
       await runSingleType(type, mergedForm);
     } finally {
+      setRunningAll(false);
       refreshQuota();
     }
   };
@@ -610,8 +648,8 @@ export default function AiCreateEventPage() {
   };
 
   const mergedFormForPreview = useMemo(
-    () => mergeWave1Form({}, byType.EVENT_DRAFT?.generation),
-    [byType.EVENT_DRAFT?.generation]
+    () => mergeWave1Form(confirmed, byType.EVENT_DRAFT?.generation),
+    [confirmed, byType.EVENT_DRAFT?.generation]
   );
 
   const previews = useMemo(() => {
@@ -656,6 +694,9 @@ export default function AiCreateEventPage() {
     [byType, bannerImages]
   );
 
+  // The draft preview owns selectable fields. Only carry answers directly for schedule-only runs.
+  const handoffInputs = previews.EVENT_DRAFT ? {} : confirmed;
+
   const buildDraftPayload = (overrideInputs = {}) => {
     const generationsByType = {};
     for (const type of MANUAL_AI_TYPES) {
@@ -687,7 +728,7 @@ export default function AiCreateEventPage() {
     }
 
     return buildAiHandoffDraft({
-      baseForm: overrideInputs,
+      baseForm: { ...handoffInputs, ...overrideInputs },
       generationsByType,
       selectedFieldKeys,
       selectedItemIdsByType,
@@ -704,7 +745,7 @@ export default function AiCreateEventPage() {
       params.set('g', encoded);
       writeAiCreateSnapshot(encoded, {
         brief,
-        formInputs: {},
+        formInputs: handoffInputs,
         bannerImagePrompt,
         deselectedFieldKeys,
         deselectedItemsByType,
@@ -797,16 +838,17 @@ export default function AiCreateEventPage() {
 
             <textarea
               id="ai-create-brief"
-              rows={4}
+              rows={5}
               maxLength={COPILOT_BRIEF_MAX_CHARS}
               value={brief}
               disabled={runningAll}
               onChange={(e) => {
                 setBrief(e.target.value);
+                setAnswers(null);
                 if (validationError) setValidationError('');
               }}
               placeholder="Ví dụ: Tổ chức workshop thực hành AI cho 80 sinh viên thiết kế tại TP.HCM, kéo dài 1 buổi sáng gồm 3 phiên thực hành..."
-              className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-sm text-slate-800 placeholder-slate-400 resize-y transition disabled:bg-slate-100"
+              className="w-full min-h-[136px] px-4 py-3.5 rounded-[10px] border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none text-sm text-slate-800 placeholder-slate-400 resize-y transition disabled:bg-slate-100"
             />
 
             <div className="flex items-start gap-2 pt-1 text-[11px] text-slate-500">
@@ -892,15 +934,47 @@ export default function AiCreateEventPage() {
                 </div>
                 <textarea
                   id="ai-banner-prompt"
-                  rows={2}
+                  rows={3}
                   maxLength={BANNER_IMAGE_PROMPT_MAX_CHARS}
                   disabled={runningAll}
                   value={bannerImagePrompt}
                   onChange={(e) => setBannerImagePrompt(e.target.value)}
                   placeholder="Ví dụ: Phong cách tối giản, tông màu xanh dương đậm và ánh sáng neon hiện đại..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none resize-none transition disabled:bg-slate-100"
+                  className="w-full min-h-[88px] px-3.5 py-3 rounded-[10px] border border-slate-200 bg-slate-50/50 focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none resize-none transition disabled:bg-slate-100"
                 />
               </div>
+            )}
+
+            {answers && (
+              <fieldset disabled={runningAll} className="rounded-[12px] bg-indigo-50 p-4 space-y-3">
+                <legend className="text-sm font-bold text-indigo-900">Xác nhận thông tin trước khi tạo</legend>
+                <div className="flex flex-wrap gap-4 text-sm">
+                  {['OFFLINE', 'ONLINE'].map((mode) => (
+                    <label key={mode} className="flex items-center gap-2">
+                      <input type="radio" name="eventFormat" checked={answers.eventFormat === mode}
+                        onChange={() => { setAnswers({ ...answers, eventFormat: mode }); setValidationError(''); }} />
+                      {mode === 'OFFLINE' ? 'Trực tiếp' : 'Trực tuyến'}
+                    </label>
+                  ))}
+                </div>
+                {(selectedTypes.has('SCHEDULE') || answers.startClock || answers.endClock) && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {[['startDay', 'Ngày bắt đầu'], ['startClock', 'Giờ bắt đầu'],
+                      ['endDay', 'Ngày kết thúc'], ['endClock', 'Giờ kết thúc']].map(([key, label]) => (
+                      <label key={key} className="text-xs font-semibold text-slate-700">{label}
+                        <input className="block mt-1.5 w-full h-11 rounded-[8px] px-3 py-2.5 bg-white border border-indigo-100 text-sm"
+                          type={key.endsWith('Day') ? 'date' : 'time'} value={answers[key]}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            const sameDay = key === 'startDay' && (!answers.endDay || answers.endDay === answers.startDay);
+                            setAnswers({ ...answers, [key]: value, ...(sameDay ? { endDay: value } : {}) });
+                            setValidationError('');
+                          }} />
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
             )}
 
             {validationError && (
@@ -921,7 +995,7 @@ export default function AiCreateEventPage() {
               <button
                 type="submit"
                 disabled={
-                  runningAll || !brief.trim() || selectedTypes.size === 0 || quotaStatus.blocked
+                  runningAll || hydratingFromUrl || Object.values(byType).some(x => ACTIVE_STATUSES.has(x.status)) || !brief.trim() || selectedTypes.size === 0 || quotaStatus.blocked
                 }
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-indigo-600/20 transition disabled:opacity-50 disabled:pointer-events-none cursor-pointer active:scale-95"
               >
@@ -989,16 +1063,19 @@ export default function AiCreateEventPage() {
                     {type === 'BANNER' && !isBusy && (
                       <button
                         type="button"
+                        disabled={runningAll || bannerExhausted}
+                        title={bannerExhausted ? 'Đã hết lượt tạo banner hôm nay' : undefined}
                         onClick={() => handleRetryType('BANNER')}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Tạo lại (tốn 1 lượt banner)</span>
+                        <span>{bannerExhausted ? 'Đã hết lượt banner' : 'Tạo lại (tốn 1 lượt banner)'}</span>
                       </button>
                     )}
                     {isFailed && type !== 'BANNER' && (
                       <button
                         type="button"
+                        disabled={runningAll}
                         onClick={() => handleRetryType(type)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer"
                       >
@@ -1133,6 +1210,20 @@ export default function AiCreateEventPage() {
                         </label>
                       );
                     })}
+                  </div>
+                )}
+
+                {type === 'EVENT_DRAFT' && entry.generation?.artifact?.ticketTypes?.length > 0 && (
+                  <div className="rounded-[10px] bg-indigo-50/70 p-4 text-sm">
+                    <h3 className="font-bold text-indigo-900">Hạng vé</h3>
+                    {entry.generation.artifact.ticketTypes.map((ticket, index) => (
+                      <div key={index} className="grid grid-cols-3 gap-2 py-2 border-b border-indigo-100">
+                        <strong>{ticket.name}</strong>
+                        <span>{ticket.price == null ? 'Chưa có giá' : ticket.price === 0 ? 'Miễn phí' : ticket.price.toLocaleString('vi-VN') + ' đ'}</span>
+                        <span>{ticket.totalQuantity == null ? 'Chưa có số lượng' : ticket.totalQuantity + ' vé'}</span>
+                      </div>
+                    ))}
+                    <p className="mt-2 text-xs">Kiểm tra, bổ sung hoặc xóa hạng vé tại bước 4 trước khi lưu.</p>
                   </div>
                 )}
 
