@@ -470,15 +470,20 @@ const OrganizerEventsPage = () => {
   };
 
   const handlePublish = async (event) => {
-    setSetupTicketsLoading(true);
-    setModalConfig({ isOpen: true, type: 'setup_tickets', event });
     try {
       const res = await ticketTypeService.getTicketTypes(event.id);
-      setTicketTypes(res.data || []);
-    } catch {
-      showNotification('Không thể lấy danh sách loại vé', 'error');
-    } finally {
-      setSetupTicketsLoading(false);
+      const existingTypes = Array.isArray(res.data) ? res.data : [];
+      if (existingTypes.length > 0) {
+        const publishRes = await eventService.publishEvent(event.id, {});
+        setEvents(prev => prev.map(ev => ev.id === event.id ? mapEventFromApi(publishRes.data) : ev));
+        showNotification(`Đã mở bán vé cho sự kiện: ${event.name}`, 'success');
+        return;
+      }
+      setTicketTypes([]);
+      setModalConfig({ isOpen: true, type: 'setup_tickets', event });
+    } catch (err) {
+      const msg = apiErrorMessage(err, 'Không thể mở bán vé');
+      showNotification(msg, 'error');
     }
   };
 

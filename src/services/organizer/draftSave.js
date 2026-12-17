@@ -130,6 +130,7 @@ export function createSaveSession({
   schedules = [],
   timelines = [],
   checklistItems = [],
+  ticketTypes = [],
   eventDateStr,
 } = {}) {
   const normalizedSessionId = sanitizeKeySegment(sessionId).slice(0, 24) || generateSessionId();
@@ -236,6 +237,36 @@ export function createSaveSession({
     });
   });
 
+  (Array.isArray(ticketTypes) ? ticketTypes : []).forEach((tt, idx) => {
+    if (!tt || typeof tt.name !== 'string' || !tt.name.trim()) return;
+    const totalQuantity = parseInt(tt.totalQuantity, 10);
+    if (!Number.isFinite(totalQuantity) || totalQuantity <= 0) return;
+    const clientItemId = String(tt.clientItemId || tt.id || `tt-${idx}`);
+    const key = ensureUniqueKey(
+      buildItemIdempotencyKey('ticket', normalizedSessionId, clientItemId),
+      usedKeys
+    );
+    const payload = {
+      name: tt.name.trim(),
+      price: Number(tt.price) || 0,
+      totalQuantity,
+      maxPerOrder: Math.max(1, parseInt(tt.maxPerOrder || 5, 10) || 5),
+    };
+    if (tt.description?.trim()) payload.description = tt.description.trim();
+    if (tt.saleStartDate) payload.saleStartDate = tt.saleStartDate;
+    if (tt.saleEndDate) payload.saleEndDate = tt.saleEndDate;
+
+    items.push({
+      kind: 'ticketType',
+      clientItemId,
+      key,
+      status: 'pending',
+      ownerId: null,
+      payload,
+      error: null,
+    });
+  });
+
   return {
     sessionId: normalizedSessionId,
     eventKey,
@@ -308,6 +339,7 @@ export function prepareSaveSession({
   schedules = [],
   timelines = [],
   checklistItems = [],
+  ticketTypes = [],
   eventDateStr,
 } = {}) {
   if (currentSession && !canRekeySaveSession(currentSession)) {
@@ -318,6 +350,7 @@ export function prepareSaveSession({
     schedules,
     timelines,
     checklistItems,
+    ticketTypes,
     eventDateStr,
   });
 }
@@ -367,6 +400,9 @@ async function sendChildItem(eventId, item, services) {
   }
   if (item.kind === 'checklist') {
     return services.checklistService.createChecklistItem(eventId, item.payload, item.key);
+  }
+  if (item.kind === 'ticketType') {
+    return services.ticketTypeService.createTicketType(eventId, item.payload, item.key);
   }
   throw new Error(`Unsupported draft item kind: ${item.kind}`);
 }
