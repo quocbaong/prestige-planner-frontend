@@ -7,6 +7,8 @@ import {
   formatTransferLocked,
   getTransferErrorMessage,
   getSecondsRemaining,
+  resolveLocalExpiresAtMs,
+  isQrStale,
 } from './dynamicQr.js';
 import { normalizeApiError } from '../errorMessages.js';
 
@@ -45,6 +47,25 @@ test('nextRefreshDelayMs clamps invalid jitter samples and bounds the default de
   assert.equal(nextRefreshDelayMs(response, 0, () => 2), 64500);
   const delay = nextRefreshDelayMs(response);
   assert.ok(delay >= 61000 && delay <= 64500);
+});
+
+test('resolveLocalExpiresAtMs anchors server TTL to the device clock and falls back to expiry', () => {
+  const now = Date.parse('2026-11-24T10:00:20Z');
+  const expiresAt = '2026-11-24T10:01:00Z';
+  assert.equal(resolveLocalExpiresAtMs({ ttlSeconds: 60, expiresAt }, now), now + 60000);
+  assert.equal(resolveLocalExpiresAtMs({ ttlSeconds: 0, expiresAt }, now), now + 40000);
+  assert.equal(resolveLocalExpiresAtMs({ ttlSeconds: Infinity, expiresAt: now }, now), now);
+  assert.equal(resolveLocalExpiresAtMs({ expiresAt: 'invalid' }), null);
+  assert.equal(resolveLocalExpiresAtMs(null), null);
+});
+
+test('isQrStale clears a QR exactly eight seconds after expiry', () => {
+  const expiry = Date.parse('2026-11-24T10:01:00Z');
+  assert.equal(isQrStale(expiry, expiry + 7999), false);
+  assert.equal(isQrStale(expiry, expiry + 8000), true);
+  assert.equal(isQrStale(new Date(expiry).toISOString(), expiry + 8001), true);
+  assert.equal(isQrStale(null), false);
+  assert.equal(isQrStale('invalid'), false);
 });
 
 test('getSecondsRemaining computes remaining whole seconds from expiresAt', () => {

@@ -3,6 +3,8 @@ const MIN_REFRESH_DELAY_MS = 1000;
 // scanner still accepts the previous one for the first 10 s of the new step, so a slightly late swap is safe.
 export const AFTER_EXPIRY_MARGIN_MS = 1000;
 export const REFRESH_JITTER_MAX_MS = 3500;
+export const STALE_QR_GRACE_MS = 8000;
+export const NETWORK_RETRY_DELAY_MS = 5000;
 
 function formatHourMinute(value) {
   if (value == null || value === '') return null;
@@ -35,6 +37,20 @@ export function nextRefreshDelayMs(response, nowMs = Date.now(), random = Math.r
   const unit = Math.min(1, Math.max(0, Number(random?.() ?? 0) || 0));
   const jitterMs = Math.round(unit * REFRESH_JITTER_MAX_MS);
   return Math.max(MIN_REFRESH_DELAY_MS, Math.round(remainingMs + AFTER_EXPIRY_MARGIN_MS + jitterMs));
+}
+
+export function resolveLocalExpiresAtMs(response, nowMs = Date.now()) {
+  if (typeof response?.ttlSeconds === 'number' && Number.isFinite(response.ttlSeconds) && response.ttlSeconds > 0) {
+    return nowMs + response.ttlSeconds * 1000;
+  }
+  if (response?.expiresAt == null) return null;
+  const expiresMs = typeof response.expiresAt === 'number' ? response.expiresAt : Date.parse(response.expiresAt);
+  return Number.isFinite(expiresMs) ? expiresMs : null;
+}
+
+export function isQrStale(expiresAt, nowMs = Date.now(), graceMs = STALE_QR_GRACE_MS) {
+  const expiresMs = typeof expiresAt === 'number' ? expiresAt : Date.parse(expiresAt ?? '');
+  return Number.isFinite(expiresMs) && nowMs >= expiresMs + graceMs;
 }
 
 export function getSecondsRemaining(expiresAt, nowMs = Date.now()) {

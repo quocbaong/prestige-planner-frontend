@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { ticketService, isEventOnline } from '@/services/attendee/ticketService';
 import { eventService } from '@/services/events/eventService';
-import { nextRefreshDelayMs, getSecondsRemaining } from '@/lib/checkin/dynamicQr';
+import { nextRefreshDelayMs, getSecondsRemaining, resolveLocalExpiresAtMs, isQrStale, NETWORK_RETRY_DELAY_MS } from '@/lib/checkin/dynamicQr';
 import {
   mapGuestQrResponse,
   mapGuestQrError,
@@ -40,9 +40,25 @@ const GuestTicketViewPage = () => {
   const [eventInfo, setEventInfo] = useState(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [refreshNonce, setRefreshNonce] = useState(0);
+  const [isTabVisible, setIsTabVisible] = useState(() =>
+    typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'
+  );
 
   useEffect(() => {
-    if (!token) return undefined;
+    const handleVisibilityChange = () => {
+      const visible = document.visibilityState !== 'hidden';
+      if (visible) {
+        setViewState((prev) => prev.kind === 'ACTIVE' && isQrStale(prev.expiresAt)
+          ? { ...prev, kind: 'LOADING', payload: '', expiresAt: null } : prev);
+      }
+      setIsTabVisible(visible);
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
+
+  useEffect(() => {
+    if (!token || !isTabVisible) return undefined;
 
     let cancelled = false;
     let refreshTimer = null;
@@ -54,16 +70,17 @@ const GuestTicketViewPage = () => {
 
         const mapped = mapGuestQrResponse(res?.data);
         if (mapped.kind === 'ACTIVE') {
+          const localExpiresAt = resolveLocalExpiresAtMs(res?.data);
           setViewState({
             kind: 'ACTIVE',
             ticket: mapped.ticket,
             payload: mapped.payload,
             ttlSeconds: mapped.ttlSeconds,
-            expiresAt: mapped.expiresAt,
+            expiresAt: localExpiresAt,
             checkedInAt: null,
             message: '',
           });
-          setSecondsLeft(getSecondsRemaining(mapped.expiresAt));
+          setSecondsLeft(getSecondsRemaining(localExpiresAt));
           refreshTimer = setTimeout(fetchGuestQr, nextRefreshDelayMs(res?.data));
         } else if (mapped.kind === 'USED') {
           setViewState({
@@ -89,6 +106,7 @@ const GuestTicketViewPage = () => {
       } catch (err) {
         if (cancelled) return;
         const mappedErr = mapGuestQrError(err);
+        if (mappedErr.kind === 'NETWORK') refreshTimer = setTimeout(fetchGuestQr, NETWORK_RETRY_DELAY_MS);
         setViewState((prev) => ({
           kind: mappedErr.kind,
           ticket: mappedErr.kind === 'NETWORK' ? prev.ticket : null,
@@ -107,7 +125,7 @@ const GuestTicketViewPage = () => {
       cancelled = true;
       if (refreshTimer) clearTimeout(refreshTimer);
     };
-  }, [token, refreshNonce]);
+  }, [token, refreshNonce, isTabVisible]);
 
   const eventId = viewState.ticket?.eventId || null;
 
@@ -134,15 +152,22 @@ const GuestTicketViewPage = () => {
   }, [eventId]);
 
   useEffect(() => {
-    if (viewState.kind !== 'ACTIVE' || !viewState.expiresAt) {
+    if (!isTabVisible || viewState.kind !== 'ACTIVE' || viewState.expiresAt == null) {
       return undefined;
     }
     const update = () => {
+      if (isQrStale(viewState.expiresAt)) {
+        setViewState((prev) => prev.expiresAt === viewState.expiresAt
+          ? { ...prev, kind: 'LOADING', payload: '', expiresAt: null } : prev);
+        setRefreshNonce((n) => n + 1);
+        return;
+      }
       setSecondsLeft(getSecondsRemaining(viewState.expiresAt));
     };
+    update();
     const interval = setInterval(update, 1000);
     return () => clearInterval(interval);
-  }, [viewState.kind, viewState.expiresAt]);
+  }, [viewState.kind, viewState.expiresAt, isTabVisible]);
 
   const effectiveState = token
     ? viewState
