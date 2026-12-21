@@ -94,6 +94,8 @@ test('mapQrError maps backend conflict, forbidden and network errors', () => {
   assert.deepEqual(mapQrError({ code: 'ERR_NETWORK', message: 'Network Error' }), {
     kind: 'NETWORK',
   });
+  assert.deepEqual(mapQrError({ response: { status: 429 } }), { kind: 'NETWORK' });
+  assert.deepEqual(mapQrError({ apiError: { status: 400, code: 'GATEWAY_RATE_LIMITED' } }), { kind: 'NETWORK' });
 });
 
 test('formatCheckedIn formats local HH:mm or falls back cleanly', () => {

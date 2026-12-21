@@ -90,4 +90,7 @@ test('mapGuestQrError maps 410 revoked, 400 invalid, and network errors', () => 
 
   const serverDown = mapGuestQrError({ apiError: { status: 503, code: 'SERVICE_UNAVAILABLE' } });
   assert.equal(serverDown.kind, 'NETWORK');
+  const busy = { kind: 'NETWORK', message: 'Hệ thống đang bận, vui lòng thử lại sau giây lát.' };
+  assert.deepEqual(mapGuestQrError({ response: { status: 429 } }), busy);
+  assert.deepEqual(mapGuestQrError({ apiError: { status: 400, code: 'GATEWAY_RATE_LIMITED' } }), busy);
 });

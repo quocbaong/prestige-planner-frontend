@@ -57,6 +57,8 @@ export function mapQrError(err) {
   if (
     !err ||
     status === 0 ||
+    status === 429 ||
+    code === 'GATEWAY_RATE_LIMITED' ||
     code === 'ERR_NETWORK' ||
     code === 'ECONNABORTED' ||
     status >= 500
