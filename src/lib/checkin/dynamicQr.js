@@ -1,7 +1,8 @@
 const MIN_REFRESH_DELAY_MS = 1000;
 // Ask again just after the step ends, never before: the server cannot issue the next code early, and the
 // scanner still accepts the previous one for the first 10 s of the new step, so a slightly late swap is safe.
-const AFTER_EXPIRY_MARGIN_MS = 1000;
+export const AFTER_EXPIRY_MARGIN_MS = 1000;
+export const REFRESH_JITTER_MAX_MS = 3500;
 
 function formatHourMinute(value) {
   if (value == null || value === '') return null;
@@ -12,7 +13,7 @@ function formatHourMinute(value) {
   return `${hh}:${mm}`;
 }
 
-export function nextRefreshDelayMs(response, nowMs = Date.now()) {
+export function nextRefreshDelayMs(response, nowMs = Date.now(), random = Math.random) {
   let remainingMs = null;
 
   // ttlSeconds is measured on the server clock, so it is immune to a skewed device clock; expiresAt is not.
@@ -28,10 +29,12 @@ export function nextRefreshDelayMs(response, nowMs = Date.now()) {
     }
   }
 
-  if (remainingMs === null || !Number.isFinite(remainingMs)) {
+  if (remainingMs === null || !Number.isFinite(remainingMs) || remainingMs <= 0) {
     return MIN_REFRESH_DELAY_MS;
   }
-  return Math.max(MIN_REFRESH_DELAY_MS, Math.round(remainingMs + AFTER_EXPIRY_MARGIN_MS));
+  const unit = Math.min(1, Math.max(0, Number(random?.() ?? 0) || 0));
+  const jitterMs = Math.round(unit * REFRESH_JITTER_MAX_MS);
+  return Math.max(MIN_REFRESH_DELAY_MS, Math.round(remainingMs + AFTER_EXPIRY_MARGIN_MS + jitterMs));
 }
 
 export function getSecondsRemaining(expiresAt, nowMs = Date.now()) {

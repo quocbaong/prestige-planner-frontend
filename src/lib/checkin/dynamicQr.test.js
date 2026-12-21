@@ -10,25 +10,41 @@ import {
 } from './dynamicQr.js';
 import { normalizeApiError } from '../errorMessages.js';
 
-test('nextRefreshDelayMs asks again 1s after the step ends, preferring the server ttl', () => {
+test('nextRefreshDelayMs asks again 1s after expiry with zero jitter, preferring the server ttl', () => {
   const now = Date.parse('2026-11-24T10:00:00.000Z');
 
   assert.equal(
-    nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:45.000Z', ttlSeconds: 45 }, now),
+    nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:45.000Z', ttlSeconds: 45 }, now, () => 0),
     46000
   );
 
   // A device clock 2 s ahead of the server must not make the page ask before the server has a new code.
   assert.equal(
-    nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:02.000Z', ttlSeconds: 4 }, now),
+    nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:02.000Z', ttlSeconds: 4 }, now, () => 0),
     5000
   );
 
-  assert.equal(nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:10.000Z' }, now), 11000);
-  assert.equal(nextRefreshDelayMs({ expiresAt: '2026-11-24T09:59:50.000Z' }, now), 1000);
-  assert.equal(nextRefreshDelayMs({ ttlSeconds: 0 }, now), 1000);
-  assert.equal(nextRefreshDelayMs({ ttlSeconds: 15 }, now), 16000);
-  assert.equal(nextRefreshDelayMs(null, now), 1000);
+  assert.equal(nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:10.000Z' }, now, () => 0), 11000);
+  assert.equal(nextRefreshDelayMs({ expiresAt: '2026-11-24T09:59:50.000Z' }, now, () => 1), 1000);
+  assert.equal(nextRefreshDelayMs({ ttlSeconds: 0 }, now, () => 1), 1000);
+  assert.equal(nextRefreshDelayMs({ ttlSeconds: 15 }, now, () => 0), 16000);
+  assert.equal(nextRefreshDelayMs(null, now, () => 1), 1000);
+});
+
+test('nextRefreshDelayMs spreads refreshes across 1 to 4.5 seconds after expiry', () => {
+  const response = { ttlSeconds: 60 };
+  assert.equal(nextRefreshDelayMs(response, 0, () => 0), 61000);
+  assert.equal(nextRefreshDelayMs(response, 0, () => 0.5), 62750);
+  assert.equal(nextRefreshDelayMs(response, 0, () => 1), 64500);
+});
+
+test('nextRefreshDelayMs clamps invalid jitter samples and bounds the default delay', () => {
+  const response = { ttlSeconds: 60 };
+  assert.equal(nextRefreshDelayMs(response, 0, () => -1), 61000);
+  assert.equal(nextRefreshDelayMs(response, 0, () => NaN), 61000);
+  assert.equal(nextRefreshDelayMs(response, 0, () => 2), 64500);
+  const delay = nextRefreshDelayMs(response);
+  assert.ok(delay >= 61000 && delay <= 64500);
 });
 
 test('getSecondsRemaining computes remaining whole seconds from expiresAt', () => {
