@@ -231,7 +231,7 @@ const BookingComplianceModal = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-      <div className="w-full max-w-3xl max-h-[90vh] overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-200 flex flex-col">
+      <div className="w-full max-w-3xl max-h-[90vh] overflow-hidden rounded-[10px] bg-white shadow-2xl border border-slate-200 flex flex-col">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 bg-slate-50/70">
           <div>
@@ -249,7 +249,7 @@ const BookingComplianceModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-500 hover:text-slate-800 cursor-pointer"
+            className="w-8 h-8 rounded-[10px] border border-slate-200 bg-white flex items-center justify-center text-slate-500 hover:text-slate-800 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -300,7 +300,7 @@ const BookingComplianceModal = ({
           ) : activeTab === 'survey' ? (
             <form onSubmit={handleSaveSurvey} className="space-y-4">
               {survey?.surveyStatus === 'REVISION_NEEDED' && survey?.vendorNote && (
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+                <div className="p-3.5 rounded-[10px] bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div>
                     <p className="font-bold">Yêu cầu bổ sung từ Đối tác:</p>
@@ -310,7 +310,7 @@ const BookingComplianceModal = ({
               )}
 
               {isOrganizer && (
-                <label className="flex items-center gap-2.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <label className="flex items-center gap-2.5 p-3.5 rounded-[10px] bg-slate-50 border border-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     disabled={!canEditSurvey}
@@ -337,7 +337,7 @@ const BookingComplianceModal = ({
                       disabled={!canEditSurvey}
                       value={surveyForm.venueType}
                       onChange={(e) => setSurveyForm((prev) => ({ ...prev, venueType: e.target.value }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white disabled:bg-slate-50"
+                      className="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-xs font-semibold bg-white disabled:bg-slate-50"
                     >
                       <option value="Trong nhà (Indoor)">Trong nhà (Indoor)</option>
                       <option value="Ngoài trời (Outdoor)">Ngoài trời (Outdoor)</option>
@@ -355,7 +355,7 @@ const BookingComplianceModal = ({
                       placeholder="VD: 10m x 6m, trần cao 4.5m"
                       value={surveyForm.dimensions}
                       onChange={(e) => setSurveyForm((prev) => ({ ...prev, dimensions: e.target.value }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium disabled:bg-slate-50"
+                      className="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-xs font-medium disabled:bg-slate-50"
                     />
                   </div>
 
@@ -370,7 +370,7 @@ const BookingComplianceModal = ({
                       placeholder="VD: Điện 3 pha, tủ 63A cách sân khấu 15m"
                       value={surveyForm.powerSupply}
                       onChange={(e) => setSurveyForm((prev) => ({ ...prev, powerSupply: e.target.value }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium disabled:bg-slate-50"
+                      className="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-xs font-medium disabled:bg-slate-50"
                     />
                   </div>
 
@@ -385,7 +385,7 @@ const BookingComplianceModal = ({
                       placeholder="VD: Có thang hàng tải 1.5 tấn, bãi đỗ xe tải"
                       value={surveyForm.accessLogistics}
                       onChange={(e) => setSurveyForm((prev) => ({ ...prev, accessLogistics: e.target.value }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium disabled:bg-slate-50"
+                      className="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-xs font-medium disabled:bg-slate-50"
                     />
                   </div>
 
@@ -400,7 +400,7 @@ const BookingComplianceModal = ({
                       placeholder="VD: 14:00 - 18:00 ngày trước sự kiện"
                       value={surveyForm.setupTime}
                       onChange={(e) => setSurveyForm((prev) => ({ ...prev, setupTime: e.target.value }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium disabled:bg-slate-50"
+                      className="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-xs font-medium disabled:bg-slate-50"
                     />
                   </div>
 
@@ -415,7 +415,7 @@ const BookingComplianceModal = ({
                       placeholder="VD: 22:00 - 24:00 sau sự kiện"
                       value={surveyForm.teardownTime}
                       onChange={(e) => setSurveyForm((prev) => ({ ...prev, teardownTime: e.target.value }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium disabled:bg-slate-50"
+                      className="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-xs font-medium disabled:bg-slate-50"
                     />
                   </div>
 
@@ -427,7 +427,7 @@ const BookingComplianceModal = ({
                       placeholder="Lưu ý thêm về âm thanh, ánh sáng, quy định tòa nhà..."
                       value={surveyForm.technicalNotes}
                       onChange={(e) => setSurveyForm((prev) => ({ ...prev, technicalNotes: e.target.value }))}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium disabled:bg-slate-50 resize-none"
+                      className="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-xs font-medium disabled:bg-slate-50 resize-none"
                     />
                   </div>
                 </div>
@@ -438,7 +438,7 @@ const BookingComplianceModal = ({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[10px] bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
                   >
                     {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                     <span>{surveyForm.requiresSurvey ? 'Gửi phiếu khảo sát' : 'Xác nhận bỏ qua khảo sát'}</span>
@@ -447,7 +447,7 @@ const BookingComplianceModal = ({
               )}
 
               {canReviewSurvey && (
-                <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 space-y-3">
+                <div className="p-4 rounded-[10px] bg-indigo-50/50 border border-indigo-100 space-y-3">
                   <label className="text-xs font-bold text-indigo-950 block">
                     Xác nhận của Đối tác dịch vụ
                   </label>
@@ -456,14 +456,14 @@ const BookingComplianceModal = ({
                     placeholder="Ghi chú xác nhận hoặc nội dung cần Nhà tổ chức bổ sung (bắt buộc nếu từ chối)..."
                     value={vendorReviewNote}
                     onChange={(e) => setVendorReviewNote(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                    className="w-full px-3.5 py-2 rounded-[10px] border border-slate-200 bg-white text-xs"
                   />
                   <div className="flex flex-wrap justify-end gap-2">
                     <button
                       type="button"
                       disabled={submitting}
                       onClick={() => handleVendorReviewSurvey(false)}
-                      className="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100 cursor-pointer"
+                      className="px-4 py-2 rounded-[10px] border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100 cursor-pointer"
                     >
                       Yêu cầu bổ sung
                     </button>
@@ -471,7 +471,7 @@ const BookingComplianceModal = ({
                       type="button"
                       disabled={submitting}
                       onClick={() => handleVendorReviewSurvey(true)}
-                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-[10px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Xác nhận đủ điều kiện thi công</span>
@@ -483,13 +483,13 @@ const BookingComplianceModal = ({
           ) : (
             <div className="space-y-4">
               {!surveyCompleted && (
-                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+                <div className="p-3.5 rounded-[10px] bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>Hai bên cần hoàn tất xác nhận Phiếu khảo sát mặt bằng ở tab 1 trước khi ký hợp đồng.</span>
                 </div>
               )}
 
-              <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-4 text-xs text-slate-700">
+              <div className="p-5 rounded-[10px] border border-slate-200 bg-slate-50/60 space-y-4 text-xs text-slate-700">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
                   <div>
                     <p className="text-[11px] text-slate-400 font-bold uppercase">Số hợp đồng</p>
@@ -499,7 +499,7 @@ const BookingComplianceModal = ({
                     type="button"
                     onClick={handleDownloadPdf}
                     disabled={downloadingPdf}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-xs shadow-2xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-xs shadow-2xs cursor-pointer"
                   >
                     {downloadingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-indigo-600" />}
                     <span>Tải hợp đồng PDF</span>
@@ -507,15 +507,15 @@ const BookingComplianceModal = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                  <div className="p-3 rounded-[10px] bg-white border border-slate-200/80">
                     <span className="text-[11px] text-slate-400 block">Tổng giá trị</span>
                     <strong className="text-sm text-slate-900">{formatVND(contract?.quotedPrice)}</strong>
                   </div>
-                  <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                  <div className="p-3 rounded-[10px] bg-white border border-slate-200/80">
                     <span className="text-[11px] text-slate-400 block">Tiền cọc ký quỹ</span>
                     <strong className="text-sm text-emerald-600">{formatVND(contract?.depositAmount)}</strong>
                   </div>
-                  <div className="p-3 rounded-xl bg-white border border-slate-200/80">
+                  <div className="p-3 rounded-[10px] bg-white border border-slate-200/80">
                     <span className="text-[11px] text-slate-400 block">Còn lại sau nghiệm thu</span>
                     <strong className="text-sm text-indigo-600">{formatVND(contract?.remainderAmount)}</strong>
                   </div>
@@ -523,20 +523,20 @@ const BookingComplianceModal = ({
 
                 <div>
                   <p className="font-bold text-slate-900 mb-1">Phạm vi công việc</p>
-                  <p className="leading-relaxed bg-white p-3 rounded-xl border border-slate-200/80">
+                  <p className="whitespace-pre-line leading-relaxed bg-white p-3 rounded-[10px] border border-slate-200/80">
                     {contract?.scopeOfWork}
                   </p>
                 </div>
 
                 <div>
                   <p className="font-bold text-slate-900 mb-1">Điều khoản cam kết &amp; Ký quỹ sàn</p>
-                  <pre className="whitespace-pre-wrap font-sans leading-relaxed bg-white p-3 rounded-xl border border-slate-200/80 text-slate-600">
+                  <pre className="whitespace-pre-wrap font-sans leading-relaxed bg-white p-3 rounded-[10px] border border-slate-200/80 text-slate-600">
                     {contract?.termsSummary}
                   </pre>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className={`p-3.5 rounded-xl border ${contract?.organizerSigned ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-slate-200'}`}>
+                  <div className={`p-3.5 rounded-[10px] border ${contract?.organizerSigned ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-slate-200'}`}>
                     <p className="font-bold text-slate-900">Đại diện Bên A (Nhà tổ chức)</p>
                     {contract?.organizerSigned ? (
                       <p className="text-emerald-700 font-semibold mt-1">
@@ -546,7 +546,7 @@ const BookingComplianceModal = ({
                       <p className="text-slate-400 mt-1">Chưa ký xác nhận</p>
                     )}
                   </div>
-                  <div className={`p-3.5 rounded-xl border ${contract?.vendorSigned ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-slate-200'}`}>
+                  <div className={`p-3.5 rounded-[10px] border ${contract?.vendorSigned ? 'bg-emerald-50/70 border-emerald-200' : 'bg-white border-slate-200'}`}>
                     <p className="font-bold text-slate-900">Đại diện Bên B (Đối tác dịch vụ)</p>
                     {contract?.vendorSigned ? (
                       <p className="text-emerald-700 font-semibold mt-1">
@@ -560,7 +560,7 @@ const BookingComplianceModal = ({
               </div>
 
               {canSignContract && (
-                <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 space-y-3">
+                <div className="p-4 rounded-[10px] bg-indigo-50/50 border border-indigo-100 space-y-3">
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-indigo-950">
                       Họ tên người đại diện ký xác nhận <span className="text-rose-500">*</span>
@@ -570,7 +570,7 @@ const BookingComplianceModal = ({
                       placeholder="Nhập đầy đủ họ tên..."
                       value={signerName}
                       onChange={(e) => setSignerName(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold"
+                      className="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 bg-white text-xs font-bold"
                     />
                   </div>
                   <label className="flex items-start gap-2 cursor-pointer text-xs text-slate-700">
@@ -589,7 +589,7 @@ const BookingComplianceModal = ({
                       type="button"
                       disabled={submitting}
                       onClick={handleSignContract}
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[10px] bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
                     >
                       {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSignature className="w-4 h-4" />}
                       <span>Ký xác nhận điện tử</span>
