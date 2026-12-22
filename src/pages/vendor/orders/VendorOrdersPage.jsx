@@ -3,12 +3,18 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import StatCard from '@/components/ui/StatCard';
 import ConfirmActionModal from '@/components/modals/ConfirmActionModal';
+import BookingComplianceModal, {
+  getContractBadgeMeta,
+  getSurveyBadgeMeta,
+} from '@/components/modals/BookingComplianceModal';
 import {
   ShoppingBag,
   Search,
   Filter,
   Calendar,
+  ClipboardCheck,
   Clock,
+  FileSignature,
   MapPin,
   Phone,
   MessageSquare,
@@ -173,7 +179,10 @@ const mapBookingToOrder = (b, servicesMap = {}) => {
       disputeResolutionNote: b.disputeResolutionNote || null,
       paymentStatus,
       setupDeadline,
-      note: cleanNotes || notesText
+      note: cleanNotes || notesText,
+      serviceName: b.serviceName || svc.name || 'Gói dịch vụ sự kiện',
+      surveyStatus: b.surveyStatus || null,
+      contractStatus: b.contractStatus || null,
     };
 };
 
@@ -189,6 +198,7 @@ const VendorOrdersPage = () => {
 
   // Modals
   const [selectedDetailOrder, setSelectedDetailOrder] = useState(null);
+  const [complianceModal, setComplianceModal] = useState({ isOpen: false, order: null, tab: 'survey' });
 
   // Load real orders from backend
   const loadOrders = useCallback(async () => {
@@ -658,12 +668,40 @@ const VendorOrdersPage = () => {
               )}
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                <div className="flex items-center gap-2 text-xs text-slate-500">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <ShieldCheck className="h-4 w-4 text-indigo-500" />
                   <span>{order.paymentStatus}</span>
+                  {order.surveyStatus && (
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getSurveyBadgeMeta(order.surveyStatus).badge}`}>
+                      <ClipboardCheck className="h-3 w-3" />
+                      {getSurveyBadgeMeta(order.surveyStatus).label}
+                    </span>
+                  )}
+                  {order.contractStatus && (
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getContractBadgeMeta(order.contractStatus).badge}`}>
+                      <FileSignature className="h-3 w-3" />
+                      {getContractBadgeMeta(order.contractStatus).label}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {(order.surveyStatus || order.contractStatus) && order.status !== 'CANCELLED' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setComplianceModal({
+                          isOpen: true,
+                          order,
+                          tab: order.surveyStatus === 'SUBMITTED' ? 'survey' : 'contract',
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
+                    >
+                      <FileSignature className="h-3.5 w-3.5" />
+                      Khảo sát &amp; Hợp đồng
+                    </button>
+                  )}
                   <button
                     onClick={() => setSelectedDetailOrder(order)}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
@@ -1029,6 +1067,15 @@ const VendorOrdersPage = () => {
         message={cancelConfirmData?.confirmMessage}
         confirmText="Xác nhận"
         isLoading={isCancellingOrder}
+      />
+      <BookingComplianceModal
+        isOpen={complianceModal.isOpen}
+        initialTab={complianceModal.tab}
+        booking={complianceModal.order}
+        role="VENDOR"
+        currentUserName={user?.fullName || user?.name || ''}
+        onClose={() => setComplianceModal({ isOpen: false, order: null, tab: 'survey' })}
+        onUpdated={loadOrders}
       />
     </div>
   );
