@@ -2037,6 +2037,7 @@ export function writeAiCreateSnapshot(
     pruneExpiredSnapshots(storage, now);
     const payload = {
       savedAt: now,
+      ...(snapshot?.bannerSets ? { bannerSets: snapshot.bannerSets } : {}),
       brief: typeof snapshot?.brief === 'string' ? snapshot.brief : '',
       formInputs:
         snapshot?.formInputs && typeof snapshot.formInputs === 'object'
@@ -2081,6 +2082,7 @@ export function readAiCreateSnapshot(
       return null;
     }
     return {
+      ...(Array.isArray(parsed.bannerSets?.versions) ? { bannerSets: parsed.bannerSets } : {}),
       brief: typeof parsed.brief === 'string' ? parsed.brief : '',
       formInputs:
         parsed.formInputs && typeof parsed.formInputs === 'object' && !Array.isArray(parsed.formInputs)

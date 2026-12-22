@@ -1,3 +1,4 @@
+import { formatBannerVenue } from '@/components/ai/copilot/banner/bannerBrief.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -2428,7 +2429,7 @@ const CreateEventPage = () => {
                             <p className="font-bold text-slate-900 truncate">
                               {form.eventFormat === 'ONLINE'
                                 ? `${(ONLINE_PLATFORMS.find(p => p.value === form.onlinePlatform) || ONLINE_PLATFORMS[0]).label} • ${form.meetingUrl?.trim() ? 'Phòng họp đã cấu hình (bảo mật)' : 'Chưa cấu hình link'}`
-                                : (form.venue ? `${form.venue}, ${form.city}` : 'Chưa có')}
+                                : (form.venue ? formatBannerVenue(form.venue, form.city) : 'Chưa có')}
                             </p>
                           </div>
 
@@ -2630,7 +2631,7 @@ const CreateEventPage = () => {
                           <>
                             <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                             <span className="truncate">
-                              {form.venue ? `${form.venue}${form.city ? `, ${form.city}` : ''}` : 'Chưa nhập địa điểm'}
+                              {form.venue ? formatBannerVenue(form.venue, form.city) : 'Chưa nhập địa điểm'}
                             </span>
                           </>
                         )}

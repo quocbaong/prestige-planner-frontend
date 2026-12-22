@@ -179,6 +179,17 @@ export function buildCreateGenerationBody(input = {}) {
     timezone: resolvedTimezone.trim(),
   };
 
+  if (type === 'BANNER') {
+    for (const key of ['backgroundId', 'improveFrom']) {
+      if (input[key] == null) continue;
+      if (typeof input[key] !== 'string' ||
+          !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(input[key])) {
+        throwInputInvalid(key, 'INVALID_UUID');
+      }
+      body[key] = input[key];
+    }
+  }
+
   if (eventId !== undefined && eventId !== null) {
     if (typeof eventId !== 'string' || eventId.trim().length < 1) {
       throwInputInvalid('eventId', 'INVALID_EVENT_ID');
@@ -354,6 +365,24 @@ export function createAiCopilotApi(httpClient, { aiEnabled = true } = {}) {
       } catch (error) {
         wrapRequestError(error);
       }
+    },
+
+    async uploadBackground(file) {
+      assertAiEnabled();
+      try {
+        const response = await httpClient.put('/ai/organizer/generations/backgrounds', file, {
+          headers: { 'Content-Type': file.type }, timeout: 60000,
+        });
+        return response.data;
+      } catch (error) {
+        wrapRequestError(error);
+      }
+    },
+
+    async getBackground(id) {
+      assertAiEnabled();
+      const url = '/ai/organizer/generations/backgrounds/' + encodeURIComponent(id);
+      return (await httpClient.get(url, { responseType: 'blob' })).data;
     },
 
     async fetchGenerationImage(url) {
