@@ -51,6 +51,7 @@ import { formatVendorSlaBadge } from '@/services/core/chatService';
 import { useAuth } from '@/stores/useAuth';
 import { validateSetupTimeSufficiency } from '@/lib/leadTimeHelper';
 import OrganizerBookingCard from './components/OrganizerBookingCard';
+import BookingComplianceModal from '@/components/modals/BookingComplianceModal';
 import BookingDisputeModal from './components/BookingDisputeModal';
 import { SERVICE_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
@@ -591,6 +592,7 @@ const OrganizerServicesPage = () => {
   const [actionBookingId, setActionBookingId] = useState(null);
   const [disputeModalBooking, setDisputeModalBooking] = useState(null);
   const [disputeReason, setDisputeReason] = useState('');
+  const [complianceModal, setComplianceModal] = useState({ isOpen: false, booking: null, tab: 'survey' });
   const [isSubmittingDispute, setIsSubmittingDispute] = useState(false);
 
   useEffect(() => {
@@ -1275,6 +1277,9 @@ const OrganizerServicesPage = () => {
                   onPayShortfall={handlePayShortfall}
                   onAcceptWork={handleAcceptWork}
                   onOpenDispute={handleOpenDisputeModal}
+                  onOpenCompliance={(target, tab) =>
+                    setComplianceModal({ isOpen: true, booking: target, tab })
+                  }
                   onOpenReview={(target) => {
                     setReviewModalBooking(target);
                     setReviewRating(5);
@@ -2720,6 +2725,16 @@ const OrganizerServicesPage = () => {
           }
         }}
         onSubmit={handleSubmitDispute}
+      />
+
+      <BookingComplianceModal
+        isOpen={complianceModal.isOpen}
+        initialTab={complianceModal.tab}
+        booking={complianceModal.booking}
+        role="ORGANIZER"
+        currentUserName={user?.fullName || user?.name || ''}
+        onClose={() => setComplianceModal({ isOpen: false, booking: null, tab: 'survey' })}
+        onUpdated={refreshBookings}
       />
 
       <ConfirmActionModal

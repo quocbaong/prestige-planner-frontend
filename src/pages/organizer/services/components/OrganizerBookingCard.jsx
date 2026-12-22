@@ -4,14 +4,21 @@ import {
   Building2,
   CalendarCheck,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   CreditCard,
+  FileSignature,
   MapPin,
   MessageSquare,
   ShieldAlert,
   Star,
   X,
 } from 'lucide-react';
+import {
+  getContractBadgeMeta,
+  getSurveyBadgeMeta,
+  isSurveyReady,
+} from '@/components/modals/BookingComplianceModal';
 import {
   acceptanceRemaining,
   canCancel,
@@ -38,6 +45,7 @@ const OrganizerBookingCard = ({
   onOpenReview,
   onOpenChat,
   onCancel,
+  onOpenCompliance,
 }) => {
   const statusCfg = getBookingStatusMeta(booking);
   const isCancelled = booking.status === 'CANCELLED';
@@ -45,6 +53,11 @@ const OrganizerBookingCard = ({
     ? acceptanceRemaining(booking.acceptanceDeadline, nowMs)
     : null;
   const openShortfall = hasOpenShortfall(booking);
+  const surveyReady = !booking.surveyStatus || isSurveyReady(booking.surveyStatus);
+  const contractSigned = !booking.contractStatus || booking.contractStatus === 'SIGNED';
+  const readyForDeposit = surveyReady && contractSigned;
+  const surveyMeta = booking.surveyStatus ? getSurveyBadgeMeta(booking.surveyStatus) : null;
+  const contractMeta = booking.contractStatus ? getContractBadgeMeta(booking.contractStatus) : null;
   const showCancel = canCancel(booking, nowMs);
   const hasResolutionInfo = Boolean(booking.disputeResolutionNote || booking.disputeResolution);
 
@@ -95,6 +108,23 @@ const OrganizerBookingCard = ({
             <span className="truncate"><strong>Địa điểm:</strong> {booking.eventLocation}</span>
           </div>
         </div>
+
+        {(surveyMeta || contractMeta) && !isCancelled && (
+          <div className="flex flex-wrap items-center gap-2">
+            {surveyMeta && (
+              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${surveyMeta.badge}`}>
+                <ClipboardCheck className="h-3 w-3" />
+                {surveyMeta.label}
+              </span>
+            )}
+            {contractMeta && (
+              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${contractMeta.badge}`}>
+                <FileSignature className="h-3 w-3" />
+                {contractMeta.label}
+              </span>
+            )}
+          </div>
+        )}
 
         {booking.notes && (() => {
           const notesText = booking.notes || '';
@@ -215,14 +245,33 @@ const OrganizerBookingCard = ({
 
         <div className="flex flex-wrap items-center gap-2">
           {booking.status === 'ACCEPTED' && (
+            <div className="flex flex-col items-start lg:items-end gap-1">
+              <button
+                type="button"
+                disabled={isBusy || !readyForDeposit}
+                onClick={() => onPayDeposit(booking)}
+                title={!readyForDeposit ? 'Hoàn tất khảo sát mặt bằng & ký hợp đồng điện tử trước khi cọc' : ''}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                {isBusy ? 'Đang chuyển...' : 'Thanh toán cọc'}
+              </button>
+              {!readyForDeposit && (
+                <span className="text-[11px] font-semibold text-amber-700">
+                  Cần chốt khảo sát &amp; ký hợp đồng trước khi cọc
+                </span>
+              )}
+            </div>
+          )}
+
+          {(booking.surveyStatus || booking.contractStatus) && !isCancelled && (
             <button
               type="button"
-              disabled={isBusy}
-              onClick={() => onPayDeposit(booking)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={() => onOpenCompliance?.(booking, surveyReady ? 'contract' : 'survey')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
             >
-              <CreditCard className="h-3.5 w-3.5" />
-              {isBusy ? 'Đang chuyển...' : 'Thanh toán cọc'}
+              {surveyReady ? <FileSignature className="h-3.5 w-3.5 text-indigo-600" /> : <ClipboardCheck className="h-3.5 w-3.5 text-indigo-600" />}
+              <span>{surveyReady ? 'Hợp đồng & Khảo sát' : 'Khảo sát & Hợp đồng'}</span>
             </button>
           )}
 

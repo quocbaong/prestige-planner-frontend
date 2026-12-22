@@ -290,6 +290,41 @@ export const marketplaceService = {
     return response.data;
   },
 
+  // Site Survey Checklist & Technical Conditions
+  getBookingSurvey: async (id) => {
+    const response = await api.get(`/marketplace/bookings/${id}/survey`);
+    return response.data;
+  },
+
+  submitBookingSurvey: async (id, data) => {
+    const response = await api.put(`/marketplace/bookings/${id}/survey`, data);
+    notifyBookingUpdate();
+    return response.data;
+  },
+
+  reviewBookingSurvey: async (id, approved, vendorNote = '') => {
+    const response = await api.post(`/marketplace/bookings/${id}/survey/review`, { approved, vendorNote });
+    notifyBookingUpdate();
+    return response.data;
+  },
+
+  // Electronic Contract & PDF
+  getBookingContract: async (id) => {
+    const response = await api.get(`/marketplace/bookings/${id}/contract`);
+    return response.data;
+  },
+
+  signBookingContract: async (id, data) => {
+    const response = await api.post(`/marketplace/bookings/${id}/contract/sign`, data);
+    notifyBookingUpdate();
+    return response.data;
+  },
+
+  downloadBookingContractPdf: async (id) => {
+    const response = await api.get(`/marketplace/bookings/${id}/contract/pdf`, { responseType: 'blob' });
+    return response.data;
+  },
+
   // Organizer: Accept completed work
   acceptWork: async (id) => {
     const response = await api.post(`/marketplace/bookings/${id}/accept-work`);
