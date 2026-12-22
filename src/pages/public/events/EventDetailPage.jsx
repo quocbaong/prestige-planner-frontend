@@ -18,6 +18,7 @@ import { bookingAvailability } from '@/lib/booking';
 import { eventPath, attendeeEventPath } from '@/lib/eventPath';
 import { apiErrorMessage } from '@/lib/errorMessages';
 import SeatSelectionModal from './components/SeatSelectionModal';
+import { isSeatedEvent } from '@/lib/seatMap/simpleSeatMap';
 import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/eventImage';
 
 const categoryMap = {
@@ -567,9 +568,11 @@ const EventDetailPage = () => {
     return `Từ ${formatCurrency(minPrice)}`;
   };
 
+  const hasSeatMap = isSeatedEvent(event);
+
   const getTotalAmount = () => {
     if (!event || !event.ticketTypes) return 0;
-    if (!isOnline) {
+    if (hasSeatMap) {
       if (selectedSeats.length === 0) return 0;
       return selectedSeats.reduce((sum, s) => {
         const tierPrice = s.tier?.price !== undefined ? Number(s.tier.price) : null;
@@ -583,13 +586,13 @@ const EventDetailPage = () => {
     return Number(selectedTicket.price || 0) * ticketQuantity;
   };
 
-  const effectiveQuantity = !isOnline && selectedSeats.length === 0 ? 1 : ticketQuantity;
+  const effectiveQuantity = hasSeatMap && selectedSeats.length === 0 ? 1 : ticketQuantity;
   const availability = bookingAvailability(event, selectedTicketTypeId, effectiveQuantity);
   const goToLogin = () => navigate('/login', { state: {
     from: location.pathname,
     booking: {
       ticketTypeId: selectedTicketTypeId,
-      quantity: !isOnline ? selectedSeats.length : ticketQuantity,
+      quantity: hasSeatMap ? selectedSeats.length : ticketQuantity,
       selectedSeats
     },
   } });
@@ -620,14 +623,14 @@ const EventDetailPage = () => {
       return;
     }
 
-    // Require seat selection for offline events before proceeding
-    if (!isOnline && selectedSeats.length === 0) {
-      setRegError('Sự kiện trực tiếp yêu cầu chọn chỗ ngồi. Vui lòng mở sơ đồ để chọn ghế trước khi đặt vé.');
+    // Require seat selection ONLY when event has a surveyed seat map
+    if (hasSeatMap && selectedSeats.length === 0) {
+      setRegError('Sự kiện này yêu cầu chọn vị trí ghế trên sơ đồ trước khi đặt vé.');
       setIsSeatModalOpen(true);
       return;
     }
 
-    const effectiveQty = !isOnline ? selectedSeats.length : ticketQuantity;
+    const effectiveQty = hasSeatMap ? selectedSeats.length : ticketQuantity;
     const currentAvailability = bookingAvailability(event, selectedTicketTypeId, effectiveQty);
     if (!currentAvailability.canRegister) {
       setRegError(currentAvailability.reason);
@@ -635,26 +638,26 @@ const EventDetailPage = () => {
     }
 
     if (!selectedTicketTypeId || effectiveQty <= 0) {
-      setRegError(!isOnline ? 'Vui lòng chọn ghế trước khi đặt vé.' : 'Vui lòng chọn loại vé và số lượng.');
+      setRegError(hasSeatMap ? 'Vui lòng chọn ghế trước khi đặt vé.' : 'Vui lòng chọn loại vé và số lượng.');
       return;
     }
 
     try {
       setFlowState('registering');
       setRegError('');
-      const seatInfo = selectedSeats.length > 0 ? `Ghế: ${selectedSeats.map(s => s.id).join(', ')}` : '';
-      const combinedNotes = [notes, seatInfo].filter(Boolean).join(' | ');
 
       let ticketsPayload;
-      if (!isOnline && selectedSeats.length > 0) {
-        const counts = {};
-        selectedSeats.forEach(s => {
+      if (hasSeatMap && selectedSeats.length > 0) {
+        const grouped = {};
+        selectedSeats.forEach((s) => {
           const tid = s.tier?.id || selectedTicketTypeId;
-          counts[tid] = (counts[tid] || 0) + 1;
+          if (!grouped[tid]) grouped[tid] = [];
+          grouped[tid].push(s.seatKey || s.id);
         });
-        ticketsPayload = Object.entries(counts).map(([ticketTypeId, qty]) => ({
+        ticketsPayload = Object.entries(grouped).map(([ticketTypeId, seatKeys]) => ({
           ticketTypeId,
-          quantity: qty
+          quantity: seatKeys.length,
+          seatKeys,
         }));
       } else {
         ticketsPayload = [
@@ -667,7 +670,7 @@ const EventDetailPage = () => {
 
       const payload = {
         tickets: ticketsPayload,
-        notes: combinedNotes || undefined
+        notes: notes?.trim() || undefined
       };
       const response = await registrationService.register(event.id, payload, idempotencyKey);
       const regDetail = response.data;
@@ -723,6 +726,24 @@ const EventDetailPage = () => {
       setFlowState('payment_pending');
     } catch (err) {
       console.error('Registration failed:', err);
+      const errData = err?.response?.data;
+      if (err?.response?.status === 409 && errData?.code === 'SEAT_ALREADY_TAKEN') {
+        const conflictKeys = new Set(Array.isArray(errData.seatKeys) ? errData.seatKeys : []);
+        const conflictLabels = Array.isArray(errData.seatLabels) && errData.seatLabels.length > 0
+          ? errData.seatLabels
+          : Array.from(conflictKeys);
+        if (conflictKeys.size > 0) {
+          setSelectedSeats((prev) => prev.filter((s) => !conflictKeys.has(s.seatKey || s.id)));
+        }
+        setIdempotencyKey(crypto.randomUUID());
+        setRegError(
+          conflictLabels.length > 0
+            ? `Ghế ${conflictLabels.join(', ')} vừa có người khác chọn. Các ghế này đã được bỏ chọn, vui lòng chọn ghế khác.`
+            : 'Một số ghế bạn chọn vừa có người đặt trước. Vui lòng chọn ghế khác.'
+        );
+        setFlowState('selection');
+        return;
+      }
       setRegError(apiErrorMessage(err, 'Có lỗi xảy ra khi đăng ký vé.'));
       setFlowState('selection');
     }
@@ -1036,7 +1057,7 @@ const EventDetailPage = () => {
                         exit={{ opacity: 0, y: -10 }}
                       >
                         {(() => {
-                          const isSelectionConfirmed = !isOnline ? selectedSeats.length > 0 : hasOnlineConfirmed;
+                          const isSelectionConfirmed = hasSeatMap ? selectedSeats.length > 0 : hasOnlineConfirmed;
                           const selectedTicket = event.ticketTypes?.find(tt => tt.id === selectedTicketTypeId) || event.ticketTypes?.[0];
 
                           if (!isSelectionConfirmed) {
@@ -1123,7 +1144,7 @@ const EventDetailPage = () => {
                                       type="button"
                                       onClick={() => {
                                         setRegError('');
-                                        if (!isOnline) {
+                                        if (hasSeatMap) {
                                           setIsSeatModalOpen(true);
                                         } else {
                                           setIsOnlineTicketModalOpen(true);
@@ -1204,18 +1225,18 @@ const EventDetailPage = () => {
                                       Số lượng
                                     </span>
                                     <span className="inline-block px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-black text-slate-900">
-                                      {!isOnline ? `${selectedSeats.length} vé` : `${ticketQuantity} vé`}
+                                      {hasSeatMap ? `${selectedSeats.length} vé` : `${ticketQuantity} vé`}
                                     </span>
                                   </div>
                                 </div>
 
-                                {/* Chỗ ngồi (Offline) */}
-                                {!isOnline && selectedSeats.length > 0 && (
+                                {/* Chỗ ngồi (Sự kiện có sơ đồ ghế) */}
+                                {hasSeatMap && selectedSeats.length > 0 && (
                                   <div className="pt-3 border-t border-slate-200/60">
                                     <div className="flex items-center justify-between mb-2">
                                       <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
                                         <Armchair className="w-3.5 h-3.5 text-[#5c46e5]" />
-                                        Ghế đã giữ ({selectedSeats.length}):
+                                        Ghế đang chọn ({selectedSeats.length}):
                                       </span>
                                       <button
                                         type="button"
@@ -1229,18 +1250,18 @@ const EventDetailPage = () => {
                                     <div className="flex flex-wrap gap-1.5">
                                       {selectedSeats.map(s => (
                                         <span
-                                          key={s.id}
+                                          key={s.seatKey || s.id}
                                           className="px-2.5 py-1 rounded-xl bg-indigo-600 text-white font-mono text-xs font-bold shadow-xs"
                                         >
-                                          {s.id}
+                                          {s.label || s.seatKey || s.id}
                                         </span>
                                       ))}
                                     </div>
                                   </div>
                                 )}
 
-                                {/* Đổi vé cho Online */}
-                                {isOnline && (
+                                {/* Đổi vé cho sự kiện chọn số lượng */}
+                                {!hasSeatMap && (
                                   <div className="pt-2 text-right border-t border-slate-200/60">
                                     <button
                                       type="button"
@@ -1497,8 +1518,8 @@ const EventDetailPage = () => {
 
       {!isAppSpace && <LandingFooter />}
 
-      {/* Seat Selection Modal (Only for Offline / In-Person Events) */}
-      {!isOnline && (
+      {/* Seat Selection Modal (Only for Offline events with a surveyed Seat Map) */}
+      {hasSeatMap && (
         <SeatSelectionModal
           isOpen={isSeatModalOpen}
           onClose={() => setIsSeatModalOpen(false)}
@@ -1511,8 +1532,8 @@ const EventDetailPage = () => {
         />
       )}
 
-      {/* Online Ticket Selection Modal */}
-      {isOnline && isOnlineTicketModalOpen && typeof document !== 'undefined' && createPortal(
+      {/* Quantity Selection Modal (Online events & Offline GA events without seat map) */}
+      {!hasSeatMap && isOnlineTicketModalOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-white rounded-[32px] w-full max-w-md p-6 sm:p-8 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">

@@ -13,6 +13,12 @@ const CONFLICT_MESSAGES = {
   ATTENDEE_LIMIT_EXCEEDED: 'Sự kiện đã đạt số người tham dự tối đa.',
   FULFILLMENT_CAPACITY_CONFLICT: 'Không còn đủ vé để hoàn tất đăng ký. Vui lòng chọn lại số lượng.',
   TICKET_ISSUANCE_PAYLOAD_MISMATCH: 'Đăng ký chưa hoàn tất. Vui lòng thử lại.',
+  SEAT_ALREADY_TAKEN: 'Một số ghế bạn chọn đã có người đặt trước. Vui lòng chọn ghế khác.',
+  SEAT_SELECTION_REQUIRED: 'Sự kiện này yêu cầu chọn vị trí ghế trên sơ đồ trước khi đặt vé.',
+  SEAT_COUNT_MISMATCH: 'Số lượng ghế đã chọn không khớp với số lượng vé.',
+  SEAT_UNAVAILABLE: 'Ghế bạn chọn hiện không mở bán.',
+  SEAT_TIER_MISMATCH: 'Ghế bạn chọn không thuộc hạng vé tương ứng.',
+  SEAT_INVALID: 'Thông tin ghế không hợp lệ.',
   // 503 from order-service: ticket or payment service too slow or down; the booking was rolled back.
   ORDER_DEPENDENCY_UNAVAILABLE: 'Hệ thống đang bận, vui lòng thử lại.',
 };

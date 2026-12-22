@@ -5,7 +5,8 @@ export const DUPLICATE_SCAN_WINDOW_MS = 3000;
 export function mapCheckinResponse(data) {
   const holderName = data?.holderName?.trim() || 'Khách tham dự';
   const ticketTypeName = data?.ticketTypeName?.trim() || '';
-  const detail = ticketTypeName ? `${holderName} • ${ticketTypeName}` : holderName;
+  const seatLabel = data?.seatLabel?.trim() || data?.seatKey?.trim() || '';
+  const detail = [holderName, ticketTypeName, seatLabel].filter(Boolean).join(' • ');
 
   return {
     tone: 'green',

@@ -16,6 +16,8 @@ function extractTicketSummary(data) {
     holderEmail: data?.holderEmail ?? '',
     status: data?.status ?? '',
     checkedInAt: data?.checkedInAt ?? null,
+    seatKey: data?.seatKey ?? '',
+    seatLabel: data?.seatLabel ?? '',
   };
 }
 

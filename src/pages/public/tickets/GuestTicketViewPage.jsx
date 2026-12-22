@@ -255,6 +255,12 @@ const GuestTicketViewPage = () => {
               {eventTitle}
             </h1>
 
+            {(ticket?.seatLabel || ticket?.seatKey) && (
+              <div className="mb-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-black">
+                <span>Vị trí ghế: {ticket.seatLabel || ticket.seatKey}</span>
+              </div>
+            )}
+
             <div className="space-y-1.5 text-xs text-slate-300 font-medium">
               <div className="flex items-center gap-2">
                 <Calendar className="w-3.5 h-3.5 text-indigo-400 shrink-0" />

@@ -68,6 +68,7 @@ const AttendeeSettingsPage = lazyPage(() => import('@/pages/attendee/settings/At
 
 const OrganizerDashboardPage = lazyPage(() => import('@/pages/organizer/dashboard/OrganizerDashboardPage'));
 const OrganizerEventsPage = lazyPage(() => import('@/pages/organizer/events/OrganizerEventsPage'));
+const OrganizerVenuesPage = lazyPage(() => import('@/pages/organizer/venues/OrganizerVenuesPage'));
 const OrganizerEventDetailPage = lazyPage(() => import('@/pages/organizer/events/OrganizerEventDetailPage'));
 const OrganizerCheckinPage = lazyPage(() => import('@/pages/organizer/checkin/OrganizerCheckinPage'));
 const OrganizerAttendeesPage = lazyPage(() => import('@/pages/organizer/attendees/OrganizerAttendeesPage'));
@@ -197,6 +198,7 @@ const AppRouter = () => {
           <Route index element={<Navigate to="/organizer/dashboard" replace />} />
           <Route path="dashboard" element={<OrganizerDashboardPage />} />
           <Route path="events" element={<OrganizerEventsPage />} />
+          <Route path="venues" element={<OrganizerVenuesPage />} />
           <Route path="check-in" element={<OrganizerCheckinPage />} />
           <Route path="events/create" element={<CreateEventPage />} />
           <Route path="events/create/ai" element={<AiCreateEventPage />} />
