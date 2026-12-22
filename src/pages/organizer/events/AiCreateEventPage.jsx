@@ -17,6 +17,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import api from '@/lib/axios';
+import BannerBackground from '@/components/ai/copilot/banner/BannerBackground.jsx';
+import { useBannerSets } from '@/components/ai/copilot/banner/useBannerSets.js';
 import { useAuth } from '@/stores/useAuth';
 import { useAiCapabilities } from '@/hooks/useAiCapabilities.js';
 import { isAiBuildEnabled } from '@/services/ai/aiFlags.js';
@@ -63,7 +65,6 @@ import {
 import {
   AI_GENERATED_LABEL,
   bannerSelectionFromGeneration,
-  extractBannerImages,
   mapBannerError,
 } from '@/components/ai/copilot/banner/bannerState.js';
 import { briefAnswers, confirmedForm } from '@/components/ai/copilot/eventFacts.js';
@@ -155,22 +156,19 @@ export default function AiCreateEventPage() {
   }));
 
   // Banner fetched images (pick 1 of 4)
-  const [bannerImages, setBannerImages] = useState([]);
-  const [bannerImagesLoading, setBannerImagesLoading] = useState(false);
-  const [bannerImagesError, setBannerImagesError] = useState('');
-  const [selectedBannerImageId, setSelectedBannerImageId] = useState(
-    () => searchParams.get('b') || initialSnapshot?.selectedBannerImageId || ''
-  );
+  const banners = useBannerSets(copilotApi, initialSnapshot?.bannerSets,
+    searchParams.get('b') || initialSnapshot?.selectedBannerImageId || '');
+  const { sets: bannerSets, append: fetchBannerBlobs, view: bannerView } = banners;
+  const { images: bannerImages = [], loading: bannerImagesLoading, error: bannerImagesError } = bannerView;
+  const selectedBannerImageId = banners.selected?.image.imageId || '';
+  const selectedSetIndex = bannerSets.versions.findIndex(v => v.id === bannerSets.selected);
 
-  const objectUrlsRef = useRef([]);
   const mountedRef = useRef(true);
   const genIdsByTypeRef = useRef({});
   const hydratedUrlKeyRef = useRef('');
   const ownUrlKeysRef = useRef(new Set());
   const pollTokenByTypeRef = useRef({});
   const pollingOptionsRef = useRef(pollingOptions);
-  const urlBRef = useRef(searchParams.get('b') || '');
-
   useEffect(() => {
     pollingOptionsRef.current = pollingOptions;
   }, [pollingOptions]);
@@ -191,11 +189,6 @@ export default function AiCreateEventPage() {
   }, [copilotEnabled, refreshQuota]);
 
   const urlG = searchParams.get('g') || '';
-  const urlB = searchParams.get('b') || '';
-  useEffect(() => {
-    urlBRef.current = urlB || initialSnapshot?.selectedBannerImageId || '';
-  }, [urlB, initialSnapshot]);
-
   // Keep the localStorage snapshot (24 h, shared across tabs) in sync with ?g= so reload preserves user inputs & deselections
   useEffect(() => {
     if (!urlG) return;
@@ -205,7 +198,8 @@ export default function AiCreateEventPage() {
       bannerImagePrompt,
       deselectedFieldKeys,
       deselectedItemsByType,
-      selectedBannerImageId,
+      selectedBannerImageId: selectedBannerImageId || (banners.restoring ? initialSnapshot?.selectedBannerImageId : ''),
+      bannerSets,
     });
   }, [
     urlG,
@@ -214,23 +208,13 @@ export default function AiCreateEventPage() {
     bannerImagePrompt,
     deselectedFieldKeys,
     deselectedItemsByType,
-    selectedBannerImageId,
+    selectedBannerImageId, bannerSets, banners.restoring, initialSnapshot,
   ]);
-
-  const revokeBannerUrls = useCallback(() => {
-    for (const url of objectUrlsRef.current) {
-      URL.revokeObjectURL(url);
-    }
-    objectUrlsRef.current = [];
-  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      revokeBannerUrls();
-    };
-  }, [revokeBannerUrls]);
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const syncUrlParams = useCallback(
     (nextBannerId) => {
@@ -245,50 +229,6 @@ export default function AiCreateEventPage() {
       setSearchParams(nextParams, { replace: true });
     },
     [setSearchParams]
-  );
-
-  const fetchBannerBlobs = useCallback(
-    async (bannerGen, preferredImageId = '') => {
-      if (!bannerGen || bannerGen.status !== 'SUCCEEDED' || !bannerGen.id) return;
-      const extracted = extractBannerImages(bannerGen);
-      const metas = extracted.images.slice(0, 4);
-      if (metas.length === 0) {
-        setBannerImages([]);
-        const err = mapBannerError(bannerGen);
-        if (err) setBannerImagesError(err.message);
-        return;
-      }
-
-      setBannerImagesLoading(true);
-      setBannerImagesError('');
-      revokeBannerUrls();
-
-      const results = await Promise.allSettled(
-        metas.map(async (meta) => {
-          const blob = await copilotApi.fetchGenerationImage(meta.url);
-          const url = URL.createObjectURL(blob);
-          objectUrlsRef.current.push(url);
-          return { ...meta, blob, objectUrl: url };
-        })
-      );
-
-      if (!mountedRef.current) return;
-      const loaded = results
-        .filter((r) => r.status === 'fulfilled' && r.value?.blob)
-        .map((r) => r.value);
-
-      setBannerImages(loaded);
-      setBannerImagesLoading(false);
-
-      if (loaded.length === 0) {
-        setBannerImagesError('Không thể tải ảnh banner. Bạn có thể bấm Tạo lại.');
-      } else {
-        const chosenId =
-          loaded.find((img) => img.imageId === preferredImageId)?.imageId || loaded[0].imageId;
-        setSelectedBannerImageId(chosenId);
-      }
-    },
-    [copilotApi, revokeBannerUrls]
   );
 
   const pollUntilTerminal = useCallback(
@@ -407,7 +347,7 @@ export default function AiCreateEventPage() {
       setHydratingFromUrl(false);
 
       if (succeededBanner) {
-        fetchBannerBlobs(succeededBanner, urlBRef.current);
+        fetchBannerBlobs(succeededBanner);
       }
       for (const active of activeToPoll) {
         pollUntilTerminal(active.id, active.type);
@@ -421,7 +361,7 @@ export default function AiCreateEventPage() {
   }, [urlG, copilotApi, fetchBannerBlobs, pollUntilTerminal]);
 
   const runSingleType = useCallback(
-    async (type, effectiveForm) => {
+    async (type, effectiveForm, improveFrom) => {
       setByType((prev) => ({
         ...prev,
         [type]: {
@@ -434,7 +374,12 @@ export default function AiCreateEventPage() {
       try {
         let body;
         if (type === 'BANNER') {
-          const bannerForm = bannerFormFromBrief(effectiveForm, brief);
+          // Standalone banners still need structured facts. Preview is local and quota-free.
+          const facts = !effectiveForm?.title?.trim() && !improveFrom
+            ? await copilotApi.previewBrief(brief.trim(), VN_TIMEZONE)
+            : {};
+          if (!mountedRef.current) return null;
+          const bannerForm = bannerFormFromBrief(effectiveForm, brief, facts);
           const bannerBriefText = buildBannerBrief(bannerForm, bannerImagePrompt);
           const bannerConstraints = buildBannerConstraints(bannerForm);
           body = buildCreateGenerationBody({
@@ -443,6 +388,8 @@ export default function AiCreateEventPage() {
             locale: 'vi-VN',
             timezone: VN_TIMEZONE,
             constraints: bannerConstraints,
+            backgroundId: bannerSets.background?.id,
+            improveFrom,
           });
         } else {
           const constraints = buildConstraintsForType(
@@ -479,7 +426,7 @@ export default function AiCreateEventPage() {
           genIdsByTypeRef.current[type] = created.id;
         }
         setByType((prev) => ({ ...prev, [type]: nextEntry }));
-        syncUrlParams(type === 'BANNER' || !genIdsByTypeRef.current.BANNER ? '' : selectedBannerImageId);
+        syncUrlParams(genIdsByTypeRef.current.BANNER ? selectedBannerImageId : '');
 
         if (ACTIVE_STATUSES.has(created.status) && created.id) {
           return await pollUntilTerminal(created.id, type);
@@ -505,6 +452,7 @@ export default function AiCreateEventPage() {
     [
       brief,
       bannerImagePrompt,
+      bannerSets.background,
       copilotApi,
       pollUntilTerminal,
       fetchBannerBlobs,
@@ -562,10 +510,7 @@ export default function AiCreateEventPage() {
       TIMELINE: new Set(),
       CHECKLIST: new Set(),
     });
-    revokeBannerUrls();
-    setBannerImages([]);
-    setBannerImagesError('');
-    setSelectedBannerImageId('');
+    banners.reset();
     setByType(() => {
       const initial = {};
       for (const type of MANUAL_AI_TYPES) {
@@ -599,21 +544,16 @@ export default function AiCreateEventPage() {
   };
 
   const bannerExhausted = quota?.banner?.remaining === 0;
-  const handleRetryType = async (type) => {
+  const handleRetryType = async (type, improveFrom) => {
     if (type === 'BANNER' && bannerExhausted) return;
     const mergedForm = mergeWave1Form(confirmed, byType.EVENT_DRAFT?.generation);
     if (type === 'SCHEDULE' && (!mergedForm.startDate || !mergedForm.endDate)) {
       setValidationError('Vui lòng bổ sung khung giờ trong mô tả trước khi tạo lại lịch trình.');
       return;
     }
-    if (type === 'BANNER') {
-      revokeBannerUrls();
-      setBannerImages([]);
-      setSelectedBannerImageId('');
-    }
     setRunningAll(true);
     try {
-      await runSingleType(type, mergedForm);
+      await runSingleType(type, mergedForm, improveFrom);
     } finally {
       setRunningAll(false);
       refreshQuota();
@@ -675,7 +615,7 @@ export default function AiCreateEventPage() {
   const allSuggestions = useMemo(
     () =>
       dedupeSuggestions(
-        MANUAL_AI_TYPES.map((type) => previews[type]?.suggestions || [])
+        MANUAL_AI_TYPES.filter(t => t !== 'BANNER').map(type => previews[type]?.suggestions || [])
       ),
     [previews]
   );
@@ -687,12 +627,8 @@ export default function AiCreateEventPage() {
 
   const quotaStatus = useMemo(() => buildAiQuotaStatus(usesCount, quota), [usesCount, quota]);
 
-  const hasAnySucceeded = useMemo(
-    () =>
-      AI_CREATE_TYPES.some((t) => byType[t]?.generation?.status === 'SUCCEEDED') ||
-      bannerImages.length > 0,
-    [byType, bannerImages]
-  );
+  const hasAnySucceeded = AI_CREATE_TYPES.some(t => byType[t]?.generation?.status === 'SUCCEEDED') ||
+    Boolean(banners.selected);
 
   // The draft preview owns selectable fields. Only carry answers directly for schedule-only runs.
   const handoffInputs = previews.EVENT_DRAFT ? {} : confirmed;
@@ -721,11 +657,9 @@ export default function AiCreateEventPage() {
         .map((it) => it.clientItemId);
     }
 
-    let chosenBanner = null;
-    const selectedImg = bannerImages.find((img) => img.imageId === selectedBannerImageId);
-    if (selectedImg?.blob && byType.BANNER?.generation) {
-      chosenBanner = bannerSelectionFromGeneration(byType.BANNER.generation, selectedImg);
-    }
+    const chosenBanner = banners.selected
+      ? bannerSelectionFromGeneration(banners.selected.generation, banners.selected.image)
+      : null;
 
     return buildAiHandoffDraft({
       baseForm: { ...handoffInputs, ...overrideInputs },
@@ -738,7 +672,8 @@ export default function AiCreateEventPage() {
   };
 
   const navigateWithDraft = (aiDraft) => {
-    const ids = MANUAL_AI_TYPES.map((t) => byType[t]?.generation?.id).filter(Boolean);
+    const ids = MANUAL_AI_TYPES.map(t => t === 'BANNER'
+      ? banners.selected?.generation.id : byType[t]?.generation?.id).filter(Boolean);
     const params = new URLSearchParams();
     const encoded = encodeGenerationIdsParam(ids);
     if (encoded) {
@@ -750,6 +685,7 @@ export default function AiCreateEventPage() {
         deselectedFieldKeys,
         deselectedItemsByType,
         selectedBannerImageId,
+        bannerSets,
       });
     }
     if (selectedBannerImageId) params.set('b', selectedBannerImageId);
@@ -932,16 +868,17 @@ export default function AiCreateEventPage() {
                     {bannerImagePrompt.length}/{BANNER_IMAGE_PROMPT_MAX_CHARS}
                   </span>
                 </div>
-                <textarea
-                  id="ai-banner-prompt"
-                  rows={3}
-                  maxLength={BANNER_IMAGE_PROMPT_MAX_CHARS}
-                  disabled={runningAll}
-                  value={bannerImagePrompt}
-                  onChange={(e) => setBannerImagePrompt(e.target.value)}
-                  placeholder="Ví dụ: Phong cách tối giản, tông màu xanh dương đậm và ánh sáng neon hiện đại..."
-                  className="w-full min-h-[88px] px-3.5 py-3 rounded-[10px] border border-slate-200 bg-slate-50/50 focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none resize-none transition disabled:bg-slate-100"
-                />
+                <BannerBackground api={copilotApi} value={bannerSets.background}
+                  onChange={banners.setBackground} busy={banners.busy} setBusy={banners.setBusy}
+                  disabled={runningAll || hydratingFromUrl}>
+                  <textarea
+                    id="ai-banner-prompt" rows={3} maxLength={BANNER_IMAGE_PROMPT_MAX_CHARS}
+                    disabled={runningAll} value={bannerImagePrompt}
+                    onChange={e => setBannerImagePrompt(e.target.value)}
+                    placeholder="Ví dụ: Phong cách tối giản, tông màu xanh dương đậm và ánh sáng neon hiện đại..."
+                    className="block w-full resize-none bg-transparent px-3.5 py-3 text-xs leading-relaxed text-slate-800 outline-none"
+                  />
+                </BannerBackground>
               </div>
             )}
 
@@ -995,7 +932,7 @@ export default function AiCreateEventPage() {
               <button
                 type="submit"
                 disabled={
-                  runningAll || hydratingFromUrl || Object.values(byType).some(x => ACTIVE_STATUSES.has(x.status)) || !brief.trim() || selectedTypes.size === 0 || quotaStatus.blocked
+                  runningAll || banners.busy || hydratingFromUrl || Object.values(byType).some(x => ACTIVE_STATUSES.has(x.status)) || !brief.trim() || selectedTypes.size === 0 || quotaStatus.blocked
                 }
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-indigo-600/20 transition disabled:opacity-50 disabled:pointer-events-none cursor-pointer active:scale-95"
               >
@@ -1063,7 +1000,7 @@ export default function AiCreateEventPage() {
                     {type === 'BANNER' && !isBusy && (
                       <button
                         type="button"
-                        disabled={runningAll || bannerExhausted}
+                        disabled={runningAll || banners.busy || bannerExhausted}
                         title={bannerExhausted ? 'Đã hết lượt tạo banner hôm nay' : undefined}
                         onClick={() => handleRetryType('BANNER')}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition cursor-pointer"
@@ -1263,8 +1200,23 @@ export default function AiCreateEventPage() {
                   )}
 
                 {/* BANNER 1-of-4 picker */}
-                {type === 'BANNER' && entry.status === 'SUCCEEDED' && (
+                {type === 'BANNER' && bannerSets.versions.length > 0 && (
                   <div className="space-y-3">
+                    {bannerSets.versions.length > 1 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-3">
+                          <button type="button" aria-label="Bộ banner trước" disabled={banners.index <= 0}
+                            className="rounded-lg border border-slate-200 p-2 disabled:opacity-30"
+                            onClick={() => banners.go(banners.index - 1)}><ArrowLeft size={14}/></button>
+                          <span className="font-bold text-slate-700">Phiên bản {banners.index + 1}/{bannerSets.versions.length}</span>
+                          <button type="button" aria-label="Bộ banner sau" disabled={banners.index >= bannerSets.versions.length - 1}
+                            className="rounded-lg border border-slate-200 p-2 disabled:opacity-30"
+                            onClick={() => banners.go(banners.index + 1)}><ArrowRight size={14}/></button>
+                        </div>
+                        {selectedSetIndex >= 0 && <button type="button" className="font-semibold text-indigo-600"
+                          onClick={() => banners.go(selectedSetIndex)}>Ảnh đã chọn ở phiên bản {selectedSetIndex + 1}</button>}
+                      </div>
+                    )}
                     {bannerImagesLoading && (
                       <div className="flex items-center gap-2 text-xs text-slate-600">
                         <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
@@ -1283,7 +1235,7 @@ export default function AiCreateEventPage() {
                               key={img.imageId}
                               type="button"
                               onClick={() => {
-                                setSelectedBannerImageId(img.imageId);
+                                banners.choose(img);
                                 syncUrlParams(img.imageId);
                               }}
                               className={`relative rounded-2xl overflow-hidden border-2 transition cursor-pointer text-left ${
@@ -1299,11 +1251,11 @@ export default function AiCreateEventPage() {
                                   className="w-full h-full object-contain"
                                 />
                               </div>
-                              <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900/75 text-white">
-                                {AI_GENERATED_LABEL} #{idx + 1}
+                              <span className="inline-block px-3 py-2 text-xs font-semibold text-slate-700">
+                                {img.source === 'USER_BACKGROUND' ? 'Từ ảnh nền của bạn' : AI_GENERATED_LABEL} #{idx + 1}
                               </span>
                               {isSelected && (
-                                <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-600 text-white shadow">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-600 text-white">
                                   <Check className="w-3 h-3" />
                                   Đã chọn
                                 </span>
@@ -1312,6 +1264,39 @@ export default function AiCreateEventPage() {
                           );
                         })}
                       </div>
+                    )}
+                    {bannerView.generation?.suggestions?.length > 0 &&
+                      !bannerSets.versions[banners.index]?.dismissed && (
+                      <section className="bg-slate-50/90 p-4 sm:p-5 rounded-[12px] border border-slate-200/80 space-y-2 text-xs">
+                        <h3 className="flex items-center gap-2 text-slate-700 font-bold">
+                          <Lightbulb className="w-4 h-4 text-indigo-500"/>Gợi ý cải thiện banner
+                        </h3>
+                        {bannerView.generation.artifact.images.some(img => img.suggestion) ? (
+                          <div className="space-y-3">
+                            {bannerView.generation.artifact.images.map((img, index) => img.suggestion && (
+                              <div key={img.imageId} className="rounded-[8px] border border-slate-200 bg-white px-4 py-3">
+                                <p className="font-bold text-slate-800">Banner {index + 1} · {img.source === 'USER_BACKGROUND' ? 'Từ ảnh nền của bạn' : AI_GENERATED_LABEL}</p>
+                                <p className="mt-1 leading-relaxed text-slate-600">{img.suggestion}</p>
+                              </div>
+                            ))}
+                            <p className="text-slate-500">Chỉ chỉnh các ảnh có góp ý. Những ảnh khác được giữ nguyên. Sau khi chỉnh, AI sẽ không đánh giá lại.</p>
+                          </div>
+                        ) : <>
+                        {bannerView.generation.artifact.reviewSummary &&
+                          <p className="text-slate-600 leading-relaxed">{bannerView.generation.artifact.reviewSummary}</p>}
+                        <ul className="list-disc list-inside text-slate-600 space-y-1">
+                          {bannerView.generation.suggestions.map(s => <li key={s}>{s}</li>)}
+                        </ul>
+                        </>}
+                        <div className="flex flex-wrap items-center gap-3 pt-2">
+                          <button type="button" disabled={isBusy || runningAll || banners.busy || bannerExhausted}
+                            onClick={() => handleRetryType('BANNER', bannerView.generation.id)}
+                            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 font-bold text-white disabled:opacity-50">
+                            <Sparkles size={14}/>{bannerExhausted ? 'Đã hết lượt banner' : 'Tạo lại theo gợi ý · 1 lượt banner'}
+                          </button>
+                          <button type="button" className="font-semibold text-slate-600" onClick={banners.dismiss}>Bỏ qua</button>
+                        </div>
+                      </section>
                     )}
                     {!bannerImagesLoading && bannerImages.length === 0 && !bannerImagesError && (
                       <div className="flex items-center gap-2 text-xs text-slate-500">
@@ -1364,7 +1349,7 @@ export default function AiCreateEventPage() {
             </p>
             <button
               type="button"
-              disabled={runningAll}
+              disabled={runningAll || banners.restoring || !!bannerImagesLoading}
               onClick={handleUseDraft}
               className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition disabled:opacity-50 cursor-pointer"
             >
