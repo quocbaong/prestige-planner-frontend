@@ -7,28 +7,65 @@ import {
   formatTransferLocked,
   getTransferErrorMessage,
   getSecondsRemaining,
+  resolveLocalExpiresAtMs,
+  isQrStale,
 } from './dynamicQr.js';
 import { normalizeApiError } from '../errorMessages.js';
 
-test('nextRefreshDelayMs asks again 1s after the step ends, preferring the server ttl', () => {
+test('nextRefreshDelayMs asks again 1s after expiry with zero jitter, preferring the server ttl', () => {
   const now = Date.parse('2026-11-24T10:00:00.000Z');
 
   assert.equal(
-    nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:45.000Z', ttlSeconds: 45 }, now),
+    nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:45.000Z', ttlSeconds: 45 }, now, () => 0),
     46000
   );
 
   // A device clock 2 s ahead of the server must not make the page ask before the server has a new code.
   assert.equal(
-    nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:02.000Z', ttlSeconds: 4 }, now),
+    nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:02.000Z', ttlSeconds: 4 }, now, () => 0),
     5000
   );
 
-  assert.equal(nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:10.000Z' }, now), 11000);
-  assert.equal(nextRefreshDelayMs({ expiresAt: '2026-11-24T09:59:50.000Z' }, now), 1000);
-  assert.equal(nextRefreshDelayMs({ ttlSeconds: 0 }, now), 1000);
-  assert.equal(nextRefreshDelayMs({ ttlSeconds: 15 }, now), 16000);
-  assert.equal(nextRefreshDelayMs(null, now), 1000);
+  assert.equal(nextRefreshDelayMs({ expiresAt: '2026-11-24T10:00:10.000Z' }, now, () => 0), 11000);
+  assert.equal(nextRefreshDelayMs({ expiresAt: '2026-11-24T09:59:50.000Z' }, now, () => 1), 1000);
+  assert.equal(nextRefreshDelayMs({ ttlSeconds: 0 }, now, () => 1), 1000);
+  assert.equal(nextRefreshDelayMs({ ttlSeconds: 15 }, now, () => 0), 16000);
+  assert.equal(nextRefreshDelayMs(null, now, () => 1), 1000);
+});
+
+test('nextRefreshDelayMs spreads refreshes across 1 to 4.5 seconds after expiry', () => {
+  const response = { ttlSeconds: 60 };
+  assert.equal(nextRefreshDelayMs(response, 0, () => 0), 61000);
+  assert.equal(nextRefreshDelayMs(response, 0, () => 0.5), 62750);
+  assert.equal(nextRefreshDelayMs(response, 0, () => 1), 64500);
+});
+
+test('nextRefreshDelayMs clamps invalid jitter samples and bounds the default delay', () => {
+  const response = { ttlSeconds: 60 };
+  assert.equal(nextRefreshDelayMs(response, 0, () => -1), 61000);
+  assert.equal(nextRefreshDelayMs(response, 0, () => NaN), 61000);
+  assert.equal(nextRefreshDelayMs(response, 0, () => 2), 64500);
+  const delay = nextRefreshDelayMs(response);
+  assert.ok(delay >= 61000 && delay <= 64500);
+});
+
+test('resolveLocalExpiresAtMs anchors server TTL to the device clock and falls back to expiry', () => {
+  const now = Date.parse('2026-11-24T10:00:20Z');
+  const expiresAt = '2026-11-24T10:01:00Z';
+  assert.equal(resolveLocalExpiresAtMs({ ttlSeconds: 60, expiresAt }, now), now + 60000);
+  assert.equal(resolveLocalExpiresAtMs({ ttlSeconds: 0, expiresAt }, now), now + 40000);
+  assert.equal(resolveLocalExpiresAtMs({ ttlSeconds: Infinity, expiresAt: now }, now), now);
+  assert.equal(resolveLocalExpiresAtMs({ expiresAt: 'invalid' }), null);
+  assert.equal(resolveLocalExpiresAtMs(null), null);
+});
+
+test('isQrStale clears a QR exactly eight seconds after expiry', () => {
+  const expiry = Date.parse('2026-11-24T10:01:00Z');
+  assert.equal(isQrStale(expiry, expiry + 7999), false);
+  assert.equal(isQrStale(expiry, expiry + 8000), true);
+  assert.equal(isQrStale(new Date(expiry).toISOString(), expiry + 8001), true);
+  assert.equal(isQrStale(null), false);
+  assert.equal(isQrStale('invalid'), false);
 });
 
 test('getSecondsRemaining computes remaining whole seconds from expiresAt', () => {
@@ -78,6 +115,8 @@ test('mapQrError maps backend conflict, forbidden and network errors', () => {
   assert.deepEqual(mapQrError({ code: 'ERR_NETWORK', message: 'Network Error' }), {
     kind: 'NETWORK',
   });
+  assert.deepEqual(mapQrError({ response: { status: 429 } }), { kind: 'NETWORK' });
+  assert.deepEqual(mapQrError({ apiError: { status: 400, code: 'GATEWAY_RATE_LIMITED' } }), { kind: 'NETWORK' });
 });
 
 test('formatCheckedIn formats local HH:mm or falls back cleanly', () => {

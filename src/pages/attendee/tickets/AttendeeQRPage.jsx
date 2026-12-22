@@ -11,6 +11,9 @@ import {
   mapQrError,
   formatCheckedIn,
   getSecondsRemaining,
+  resolveLocalExpiresAtMs,
+  isQrStale,
+  NETWORK_RETRY_DELAY_MS,
 } from '@/lib/checkin/dynamicQr';
 
 /* categoryMap is retained in the UI data contract for future ticket detail rendering. */
@@ -48,6 +51,22 @@ const AttendeeQRPage = () => {
   });
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [refreshNonce, setRefreshNonce] = useState(0);
+  const [isTabVisible, setIsTabVisible] = useState(() =>
+    typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'
+  );
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      const visible = document.visibilityState !== 'hidden';
+      if (visible) {
+        setQrState((prev) => (prev.status === 'ready' || prev.status === 'loading') && isQrStale(prev.expiresAt)
+          ? { ...prev, status: 'loading', payload: '', expiresAt: null } : prev);
+      }
+      setIsTabVisible(visible);
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
 
   useEffect(() => {
     const handleOnline = () => setIsNetworkOnline(true);
@@ -177,6 +196,7 @@ const AttendeeQRPage = () => {
       return undefined;
     }
 
+    if (!isTabVisible) return undefined;
     if (!isNetworkOnline) {
       setQrState({
         status: 'network_error',
@@ -193,13 +213,13 @@ const AttendeeQRPage = () => {
 
     const fetchDynamicQr = async () => {
       setQrState((prev) =>
-        prev.status === 'ready' && prev.payload
+        prev.status === 'ready' && prev.payload && !isQrStale(prev.expiresAt)
           ? prev
           : {
               status: 'loading',
               payload: '',
               ttlSeconds: 0,
-              expiresAt: null,
+              expiresAt: prev.expiresAt,
               checkedInAt: null,
             }
       );
@@ -208,14 +228,15 @@ const AttendeeQRPage = () => {
         const res = await ticketService.getDynamicQr(currentTicketId);
         if (cancelled) return;
         const data = res?.data || {};
+        const localExpiresAt = resolveLocalExpiresAtMs(data);
         setQrState({
           status: 'ready',
           payload: data.payload || '',
           ttlSeconds: Number(data.ttlSeconds) || 0,
-          expiresAt: data.expiresAt || null,
+          expiresAt: localExpiresAt,
           checkedInAt: null,
         });
-        setSecondsLeft(getSecondsRemaining(data.expiresAt));
+        setSecondsLeft(getSecondsRemaining(localExpiresAt));
         const delayMs = nextRefreshDelayMs(data);
         refreshTimer = setTimeout(fetchDynamicQr, delayMs);
       } catch (err) {
@@ -247,6 +268,7 @@ const AttendeeQRPage = () => {
             checkedInAt: null,
           });
         } else if (mapped.kind === 'NETWORK') {
+          refreshTimer = setTimeout(fetchDynamicQr, NETWORK_RETRY_DELAY_MS);
           setQrState({
             status: 'network_error',
             payload: '',
@@ -278,22 +300,29 @@ const AttendeeQRPage = () => {
     currentTicketCheckedInAt,
     isOnlineEventForHook,
     isNetworkOnline,
+    isTabVisible,
     refreshNonce,
     markTicketUsedLocally,
   ]);
 
   useEffect(() => {
-    if (qrState.status !== 'ready' || !qrState.expiresAt) {
+    if (!isTabVisible || qrState.expiresAt == null) {
       setSecondsLeft(0);
       return undefined;
     }
     const update = () => {
+      if (isQrStale(qrState.expiresAt)) {
+        setQrState((prev) => prev.expiresAt === qrState.expiresAt
+          ? { ...prev, status: 'loading', payload: '', expiresAt: null } : prev);
+        setRefreshNonce((n) => n + 1);
+        return;
+      }
       setSecondsLeft(getSecondsRemaining(qrState.expiresAt));
     };
     update();
     const interval = setInterval(update, 1000);
     return () => clearInterval(interval);
-  }, [qrState.status, qrState.expiresAt]);
+  }, [qrState.status, qrState.expiresAt, isTabVisible]);
 
   if (loading) {
     return <div className="bg-[#fbfcff] min-h-screen" />;
