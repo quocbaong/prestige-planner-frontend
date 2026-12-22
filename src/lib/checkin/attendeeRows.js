@@ -97,6 +97,8 @@ export function buildAttendeeRows(registrations = [], ticketRows = [], options =
       holderName,
       holderEmail,
       ticketType: ticket.ticketTypeName?.trim() || 'Vé tham dự',
+      seatKey: ticket.seatKey?.trim() || '',
+      seatLabel: ticket.seatLabel?.trim() || '',
       ticketStatus: ticket.status || 'ACTIVE',
       status,
       time,

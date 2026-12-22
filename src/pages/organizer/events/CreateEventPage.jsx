@@ -71,6 +71,18 @@ import {
   extractBannerImages,
 } from '@/components/ai/copilot/banner/bannerState.js';
 import { VN_TIMEZONE, vnToday, vnWallTimeToIso, vnWallTimeToMs } from '@/lib/vnTime';
+import EventSeatMapPicker from '@/components/seatMap/EventSeatMapPicker';
+import EventTierSeatAssigner from '@/components/seatMap/EventTierSeatAssigner';
+import {
+  autoDistributeTiers,
+  computeSeatStats,
+  remapSeatMapTicketTypeIds,
+} from '@/lib/seatMap/simpleSeatMap';
+import {
+  clearCreateEventHandoffDraft,
+  loadCreateEventHandoffDraft,
+  saveCreateEventHandoffDraft,
+} from '@/lib/seatMap/createEventDraftStorage';
 
 const CATEGORIES = [
   { value: 'MUSIC', label: 'Âm nhạc', icon: Music, color: 'from-pink-500 to-rose-500', bg: 'bg-rose-50 dark:bg-rose-950/20', text: 'text-rose-600' },
@@ -181,6 +193,11 @@ const CreateEventPage = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
+  const restoredVenueIdParam = searchParams.get('restoredVenueId') || '';
+  const shouldRestoreDraft = Boolean(restoredVenueIdParam || searchParams.get('restoreDraft'));
+  const [selectedVenueId, setSelectedVenueId] = useState('');
+  const [seatMap, setSeatMap] = useState(null);
+
   // Form states
   const [form, setForm] = useState(() => ({
     title: '',
@@ -228,6 +245,74 @@ const CreateEventPage = () => {
 
   // Ticket types state (Step 4)
   const [ticketTypes, setTicketTypes] = useState(() => initialAiDraft?.ticketTypes || []);
+
+  // Restore draft saved in sessionStorage when returning from /organizer/venues
+  useEffect(() => {
+    if (!shouldRestoreDraft) return;
+    const handoff = loadCreateEventHandoffDraft();
+    if (!handoff) return;
+    if (handoff.form) setForm((prev) => ({ ...prev, ...handoff.form }));
+    if (Array.isArray(handoff.schedules)) setSchedules(handoff.schedules);
+    if (Array.isArray(handoff.timelines)) setTimelines(handoff.timelines);
+    if (Array.isArray(handoff.checklistItems)) setChecklistItems(handoff.checklistItems);
+    if (Array.isArray(handoff.ticketTypes)) setTicketTypes(handoff.ticketTypes);
+    if (handoff.fromAi) setFromAi(true);
+    setStep(handoff.step || 2);
+    clearCreateEventHandoffDraft();
+  }, [shouldRestoreDraft]);
+
+  const handleGoCreateVenue = () => {
+    saveCreateEventHandoffDraft({
+      form,
+      schedules,
+      timelines,
+      checklistItems,
+      ticketTypes,
+      step: 2,
+      fromAi,
+    });
+    const params = new URLSearchParams({ from: 'create-event' });
+    if (form.venue?.trim()) params.set('name', form.venue.trim());
+    if (form.city?.trim()) params.set('city', form.city.trim());
+    if (form.address?.trim()) params.set('address', form.address.trim());
+    navigate(`/organizer/venues?${params.toString()}`);
+  };
+
+  const handleSelectSurveyedVenue = (venueObj, clonedMap) => {
+    setSelectedVenueId(venueObj?.id || '');
+    setSeatMap(clonedMap);
+    const avail = computeSeatStats(clonedMap).available;
+    setForm((prev) => ({
+      ...prev,
+      venue: venueObj?.name || prev.venue,
+      city: venueObj?.city || prev.city,
+      address: venueObj?.address || prev.address,
+      maxAttendees:
+        !prev.maxAttendees || Number(prev.maxAttendees) > avail
+          ? String(avail)
+          : prev.maxAttendees,
+    }));
+    resetRekeyableSession();
+  };
+
+  const handleClearSeatMap = () => {
+    setSelectedVenueId('');
+    setSeatMap(null);
+    resetRekeyableSession();
+  };
+
+  const handleSeatMapTierChange = (nextMap) => {
+    setSeatMap(nextMap);
+    const stats = computeSeatStats(nextMap);
+    setTicketTypes((prev) =>
+      prev.map((tt) => {
+        const key = String(tt.clientTicketTypeKey || tt.id);
+        const count = stats.byTier[key];
+        return count > 0 ? { ...tt, totalQuantity: count } : tt;
+      })
+    );
+    resetRekeyableSession();
+  };
   const [newTicket, setNewTicket] = useState({
     name: '',
     price: '',
@@ -732,6 +817,7 @@ const CreateEventPage = () => {
       description: fullDescription,
       category: form.category,
       eventFormat: isOnline ? 'ONLINE' : 'OFFLINE',
+      venueId: !isOnline && selectedVenueId ? selectedVenueId : undefined,
       venue: venueValue,
       address: addressValue,
       city: cityValue,
@@ -949,6 +1035,24 @@ const CreateEventPage = () => {
       }
 
       if (result.status === 'completed') {
+        if (form.eventFormat === 'OFFLINE' && seatMap && result.session?.eventId) {
+          const stats = computeSeatStats(seatMap);
+          const hasAnyAssigned = Object.keys(stats.byTier).length > 0;
+          const preparedMap = hasAnyAssigned
+            ? seatMap
+            : autoDistributeTiers(seatMap, ticketTypes);
+          const keyToUuid = {};
+          (result.session.items || []).forEach((item) => {
+            if (item.kind === 'ticketType' && item.ownerId && item.clientItemId) {
+              keyToUuid[String(item.clientItemId)] = String(item.ownerId);
+            }
+          });
+          const remapped = remapSeatMapTicketTypeIds(preparedMap, keyToUuid);
+          await eventService.updateEvent(result.session.eventId, {
+            venueId: selectedVenueId || null,
+            seatMap: remapped,
+          });
+        }
         if (!shouldOfferBannerRetry) {
           setSuccess(true);
           setTimeout(() => {
@@ -1550,6 +1654,18 @@ const CreateEventPage = () => {
                               className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition text-sm font-semibold text-slate-900 placeholder:font-normal placeholder-slate-400 bg-white shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                             />
                           </div>
+
+                          {/* Seat Map Lookup & Selector based on the 3 fields above */}
+                          <EventSeatMapPicker
+                            form={form}
+                            selectedVenueId={selectedVenueId}
+                            seatMap={seatMap}
+                            onSelectVenue={handleSelectSurveyedVenue}
+                            onClearSeatMap={handleClearSeatMap}
+                            onGoCreateVenue={handleGoCreateVenue}
+                            restoredVenueId={restoredVenueIdParam}
+                            disabled={isSaveLocked || loading}
+                          />
                         </div>
                       ) : (
                         /* CONDITIONAL: ONLINE MEETING DETAILS */
@@ -2158,6 +2274,15 @@ const CreateEventPage = () => {
                       </div>
 
                       {/* Add new ticket type form */}
+                      {form.eventFormat === 'OFFLINE' && seatMap && (
+                        <EventTierSeatAssigner
+                          seatMap={seatMap}
+                          ticketTypes={ticketTypes}
+                          onChangeSeatMap={handleSeatMapTierChange}
+                          disabled={isSaveLocked || loading}
+                        />
+                      )}
+
                       <div className="p-5 rounded-2xl bg-indigo-50/40 border border-indigo-100 space-y-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <h4 className="text-xs font-black text-indigo-950 flex items-center gap-1.5">

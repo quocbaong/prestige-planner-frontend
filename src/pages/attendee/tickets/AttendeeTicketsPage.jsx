@@ -801,7 +801,7 @@ const AttendeeTicketsPage = () => {
         eventTitle: selectedReg?.eventTitle || 'Sự kiện',
         venue: selectedReg?.eventVenue || selectedReg?.venue || '',
         startDate: selectedReg?.eventStartDate || selectedReg?.startDate || '',
-        seatNumber: currentTicket?.seatNumber || '',
+        seatNumber: currentTicket?.seatLabel || currentTicket?.seatKey || currentTicket?.seatNumber || '',
         isOnline: isOnline,
         eventId: selectedReg?.eventId || selectedReg?.event?.id || ''
       });
@@ -1472,6 +1472,11 @@ const AttendeeTicketsPage = () => {
                             <span className="inline-block px-3 py-1 bg-indigo-100/80 text-indigo-800 text-[11px] font-black rounded-xl uppercase tracking-wider">
                               {currentTicket.ticketTypeName}
                             </span>
+                            {(currentTicket.seatLabel || currentTicket.seatKey) && (
+                              <span className="inline-block px-3 py-1 bg-amber-100 text-amber-900 text-[11px] font-black rounded-xl">
+                                {currentTicket.seatLabel || currentTicket.seatKey}
+                              </span>
+                            )}
                             {getTicketStatusBadge(currentTicket.status)}
                             {isOnline && (
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-sky-100 text-sky-800 text-[10px] font-black rounded-lg uppercase tracking-wider">
@@ -1590,6 +1595,11 @@ const AttendeeTicketsPage = () => {
                               <p className="text-sm sm:text-base font-black text-indigo-700 font-mono tracking-tight select-all">
                                 #{t.ticketCode}
                               </p>
+                              {(t.seatLabel || t.seatKey) && (
+                                <span className="inline-block mt-1 px-2.5 py-0.5 bg-amber-100 text-amber-900 text-[11px] font-black rounded-lg">
+                                  {t.seatLabel || t.seatKey}
+                                </span>
+                              )}
                               {isAssigned && (
                                 <div className="flex items-center gap-1.5 text-[11px]">
                                   <button

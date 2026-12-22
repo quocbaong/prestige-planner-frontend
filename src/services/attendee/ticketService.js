@@ -22,6 +22,8 @@ export const isEventOnline = (reg) => {
 };
 
 export const ticketService = {
+  getTakenSeats: (eventId) =>
+    api.get(`/tickets/events/${encodeURIComponent(eventId)}/taken-seats`),
   getDynamicQr: (ticketId) => api.get(`/tickets/${encodeURIComponent(ticketId)}/dynamic-qr`),
   getGuestQr: (t) =>
     api.get('/tickets/guest-qr', {
