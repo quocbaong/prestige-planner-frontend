@@ -34,8 +34,9 @@ const EventsPage = lazyPage(() => import('@/pages/public/events/EventsPage'));
 const EventDetailPage = lazyPage(() => import('@/pages/public/events/EventDetailPage'));
 const VirtualWaitingRoomPage = lazyPage(() => import('@/pages/public/events/VirtualWaitingRoomPage'));
 const InvitationAcceptPage = lazyPage(() => import('@/pages/public/invitations/InvitationAcceptPage'));
-const PaymentResultPage = lazyPage(() => import('@/pages/public/payment/PaymentResultPage'));
-const CheckoutPage = lazyPage(() => import('@/pages/public/payment/CheckoutPage'));
+// const PaymentResultPage = lazyPage(() => import('@/pages/public/payment/PaymentResultPage'));
+// const CheckoutPage = lazyPage(() => import('@/pages/public/payment/CheckoutPage'));
+const PaymentMaintenancePage = lazyPage(() => import('@/pages/public/payment/PaymentMaintenancePage'));
 const OrderSummaryPage = lazyPage(() => import('@/pages/public/order/OrderSummaryPage'));
 const GuestTicketViewPage = lazyPage(() => import('@/pages/public/tickets/GuestTicketViewPage'));
 const AboutPage = lazyPage(() => import('@/pages/public/info/AboutPage'));
@@ -84,8 +85,8 @@ const OrganizerKnowledgePage = lazyPage(() => import('@/pages/organizer/knowledg
 const CreateEventPage = lazyPage(() => import('@/pages/organizer/events/CreateEventPage'));
 const AiCreateEventPage = lazyPage(() => import('@/pages/organizer/events/AiCreateEventPage'));
 const OrganizerServicesPage = lazyPage(() => import('@/pages/organizer/services/OrganizerServicesPage'));
-const BookingCheckoutPage = lazyPage(() => import('@/pages/organizer/services/BookingCheckoutPage'));
-const BookingPaymentResultPage = lazyPage(() => import('@/pages/organizer/services/BookingPaymentResultPage'));
+// const BookingCheckoutPage = lazyPage(() => import('@/pages/organizer/services/BookingCheckoutPage'));
+// const BookingPaymentResultPage = lazyPage(() => import('@/pages/organizer/services/BookingPaymentResultPage'));
 
 const VendorDashboardPage = lazyPage(() => import('@/pages/vendor/dashboard/VendorDashboardPage'));
 const VendorServicesPage = lazyPage(() => import('@/pages/vendor/services/VendorServicesPage'));
@@ -147,8 +148,10 @@ const AppRouter = () => {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/invitations/:token" element={<InvitationAcceptPage />} />
-        <Route path="/payment-result" element={<PaymentResultPage />} />
-        <Route path="/checkout/:registrationId" element={<CheckoutPage />} />
+        {/* <Route path="/payment-result" element={<PaymentResultPage />} /> */}
+        {/* <Route path="/checkout/:registrationId" element={<CheckoutPage />} /> */}
+        <Route path="/payment-result" element={<PaymentMaintenancePage scope="ticket" />} />
+        <Route path="/checkout/:registrationId" element={<PaymentMaintenancePage scope="ticket" />} />
         <Route path="/order/summary/:registrationId" element={<OrderSummaryPage />} />
         <Route path="/order-summary/:registrationId" element={<OrderSummaryPage />} />
         <Route path="/tickets/guest-view" element={<GuestTicketViewPage />} />
@@ -204,8 +207,10 @@ const AppRouter = () => {
           <Route path="events/create/ai" element={<AiCreateEventPage />} />
           <Route path="events/:id/:slug?" element={<OrganizerEventDetailPage />} />
           <Route path="services" element={<OrganizerServicesPage />} />
-          <Route path="services/bookings/:bookingId/pay" element={<BookingCheckoutPage />} />
-          <Route path="services/booking-payment-result" element={<BookingPaymentResultPage />} />
+          {/* <Route path="services/bookings/:bookingId/pay" element={<BookingCheckoutPage />} /> */}
+          {/* <Route path="services/booking-payment-result" element={<BookingPaymentResultPage />} /> */}
+          <Route path="services/bookings/:bookingId/pay" element={<PaymentMaintenancePage scope="booking" />} />
+          <Route path="services/booking-payment-result" element={<PaymentMaintenancePage scope="booking" />} />
           <Route path="attendees" element={<OrganizerAttendeesPage />} />
           <Route path="events/:id/attendees" element={<OrganizerEventAttendeesPage />} />
           <Route path="schedule" element={<OrganizerTimelinePage />} />
